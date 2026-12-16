@@ -8,8 +8,10 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
@@ -20,9 +22,11 @@ import * as Str from "effect/String"
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
+import { beginEvidence } from "../src/commands/Journey/Evidence.task.ts"
 import { runEvidence } from "../src/commands/Journey/ImportSample.command.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
 import type { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
+import { StepThrew } from "../src/commands/Journey/Journey.errors.ts"
 import { Journey } from "../src/commands/Journey/Journey.service.ts"
 import { differences } from "../src/commands/Journey/TwoReviewers.rules.ts"
 import { built, cliOf, noTools, ranIn } from "./support/folder.ts"
@@ -130,3 +134,45 @@ describe("the two-reviewer undo notice", () => {
     ])
   })
 })
+
+it.effect(
+  "preserves the last completed step on either side of confirmation and during recovery without saving browser errors",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    PlatformError.PlatformError | JourneyFailed,
+    FileSystem.FileSystem | Scope.Scope
+  > {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.makeTempDirectoryScoped()
+    for (const label of ["Review", "Import confirmation submitted", "Ready to check pending recovery"]) {
+      const folder = yield* runEvidence(root)
+      const error = StepThrew.fromCause("secret-from-browser")
+      const failed = beginEvidence(folder).pipe(
+        Effect.flatMap((mark) => mark(label)),
+        Effect.andThen(Effect.fail(error)),
+        Effect.scoped,
+        Effect.result
+      )
+      const result = yield* failed
+      assertFailure(result, error)
+      const record = yield* fs.readFileString(`${folder}/record.json`)
+      const summary = yield* fs.readFileString(`${folder}/record.txt`)
+      for (const text of [record, summary]) {
+        expect(text).toContain(label)
+        expect(text).toContain("FAIL")
+        expect(text).not.toContain("secret-from-browser")
+      }
+    }
+    const folder = yield* runEvidence(root)
+    const interrupted = yield* beginEvidence(folder).pipe(
+      Effect.flatMap((mark) => mark("Confirmation dialog")),
+      Effect.andThen(Effect.interrupt),
+      Effect.scoped,
+      Effect.forkChild()
+    )
+    yield* Fiber.await(interrupted)
+    const record = yield* fs.readFileString(`${folder}/record.json`)
+    expect(record).toContain("INTERRUPTED")
+    expect(record).toContain("Confirmation dialog")
+  }, built(NodeServices.layer))
+)

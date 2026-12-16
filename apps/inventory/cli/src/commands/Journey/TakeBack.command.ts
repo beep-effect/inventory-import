@@ -33,7 +33,6 @@ import { gateOf, judged, opened, play, preview, shot } from "./ImportSample.comm
 import { differences, sampleFile, seenLines, spaced } from "./ImportSample.rules.ts"
 import type { BrowserMissing } from "./Journey.errors.ts"
 import { JourneyFailed, StepThrew } from "./Journey.errors.ts"
-import { threwLine } from "./Journey.rules.ts"
 import type { Journey } from "./Journey.service.ts"
 import { baselineOn, itemsLine, step, stepLimit } from "./Sample.task.ts"
 import type { TookBackSeen } from "./TakeBack.rules.ts"
@@ -129,7 +128,7 @@ const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (i
     Effect.catchTag("StepThrew", ({ thrown }) =>
       Effect.succeed({
         cut: true,
-        words: Str.includes("Timeout")(Formatter.format(thrown)) ? "cut off" : Formatter.format(thrown)
+        words: Str.includes("Timeout")(Formatter.format(thrown)) ? "cut off" : "request failed"
       })
     )
   )
@@ -170,7 +169,7 @@ export const openItemsTab = Effect.fn("journey.takeBack.openItemsTab")(function*
 }): Effect.fn.Return<Page, StepThrew> {
   const { pages, problems, origin } = input
   const other = yield* step(() => pages.newPage())
-  other.on("pageerror", (error) => MutableRef.update(problems, A.append(threwLine(error))))
+  other.on("pageerror", () => MutableRef.update(problems, A.append("The Items page reported an error.")))
   yield* step(() => other.goto(origin))
   return other
 })
@@ -236,7 +235,7 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   StepThrew | JourneyFailed | BrowserMissing,
   Journey | FileSystem.FileSystem | Scope.Scope
 > {
-  const { fs, pages, page, problems, headers, folder } = yield* opened({
+  const { fs, pages, page, problems, headers, folder, mark } = yield* opened({
     name: "take-back",
     origin: input.origin,
     folder: input.folder,
@@ -245,13 +244,15 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   yield* step(() => page.goto(input.origin))
   yield* step(() => page.getByText(sampleFile.firstScreen).first().waitFor({ timeout: stepLimit }))
   yield* ownRecovery(input.folder)
+  yield* mark("Ready to check pending recovery")
   const upload = yield* prepareSample({
     ...recoverySite({ ...input, page, headers, folder }),
     evidenceRoot: input.folder,
     samplePath: input.samplePath,
     readBaseline: baselineOn(page)
   })
-  const imported = yield* play({ page, origin: input.origin, folder, problems, upload })
+  yield* mark("Recovery check completed")
+  const imported = yield* play({ page, origin: input.origin, folder, problems, upload, mark })
   const importWrong = differences(imported)
   if (A.isReadonlyArrayNonEmpty(importWrong))
     return yield* JourneyFailed.make({
@@ -260,6 +261,7 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   const other = yield* openItemsTab({ pages, problems, origin: input.origin })
   const itemsBefore = yield* itemsLine({ page: other, expected: upload.baseline + upload.expected })
   yield* shot({ page: other, folder, name: "05-items-before.png" })
+  yield* mark("Inventory before take-back")
 
   yield* step(() => page.bringToFront())
   yield* step(() =>
@@ -271,6 +273,7 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   const confirmRead = yield* step(() => confirm.innerText())
   const confirmWords = spaced(confirmRead)
   yield* shot({ page, folder, name: "06-take-back-confirm.png" })
+  yield* mark("Take-back dialog")
   let cuts: ReadonlyArray<string> = []
   if (input.cutOff) {
     // The dialog is closed and the take-back sent as it sends it, by a client that hangs up mid-walk: the model takes
@@ -287,13 +290,16 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   const after = yield* resultHeading({ page, name: upload.name })
   const notice = yield* interruptedNotice(page)
   yield* shot({ page, folder, name: "07-took-back.png" })
+  yield* mark("Take-back result")
 
   yield* step(() => other.bringToFront())
   yield* step(() => other.reload())
   const itemsAfter = yield* itemsLine({ page: other, expected: upload.baseline })
   yield* shot({ page: other, folder, name: "08-items-after.png" })
+  yield* mark("Inventory after take-back")
   const activity = yield* activityRow({ page: other, rowWords: activityWords(input.cutOff), name: upload.name })
   yield* shot({ page: other, folder, name: "09-activity.png" })
+  yield* mark("Activity")
 
   const seen: TookBackSeen = {
     imported,
