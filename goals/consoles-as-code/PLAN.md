@@ -19,4 +19,12 @@ Benjamin started this goal on 2026-12-04. [Start decision](../../explorations/ag
 | 2 | Inventory Import | Bootstrap Cloudflare's token-minting credential and prove scoped, expiring tokens with readback. | 1 | done [history](history/2026-12-05-step-2-cloudflare-minter.md) |
 | 3 | Inventory Import | Move GitHub environments, repo and queue rulesets, branch settings and cache configuration to code. Run the cache probes. | 1 | done [history](history/2026-12-15-github.md) |
 | 4 | Inventory Import | Move preview Access, signup allowlist and HTTPS redirect to Alchemy where supported. Verify the preview and staging acceptance paths, rotation and the dedicated stage. | 2 | done [history](history/2026-12-15-preview.md) |
-| 5 | Inventory Import | Close the doc-site deploy and hosted Alchemy move holds as their dependencies are ready. Record proofs and remaining conditional holds against report 02. | 3, 4 | doing [history](history/2026-12-15-report-02.md) |
+| 5 | Inventory Import | Close the doc-site deploy and hosted Alchemy move holds as their dependencies are ready. Record proofs and remaining conditional holds against report 02. | 3, 4 | done [history](history/2026-12-15-report-02.md) |
+
+## Closing note
+
+The GitHub and Cloudflare settings now have repeatable setup and readback paths. The staging app and
+documentation site deployed separately. A passing docs build alone left the site returning 404, so we
+checked the revision in the deployment log and followed the published index to a served module.
+The [report 02 ledger](history/2026-12-15-report-02.md#hosted-alchemy-moves) records the vendor access
+and stage data each remaining integration needs.

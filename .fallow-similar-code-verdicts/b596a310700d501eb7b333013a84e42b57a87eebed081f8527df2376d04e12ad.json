@@ -5,5 +5,5 @@
   "behaviorally_equivalent": false,
   "refactor_safe": false,
   "outcome": "related-but-distinct",
-  "rationale": "modelPart and laws are distinct RunnerSettings presets: modelPart fixes timeoutMinutes 60, vitestWorkers none, forced false, readsRuns false, and takes propertyRuns; laws sets vitestWorkers 1, forced true, propertyRuns Full, readsRuns true, and configurable concurrency and timeoutMinutes."
+  "rationale": "modelPart takes a property-run policy and a 60-minute timeout. laws forces full properties, sets one worker and reads prior runs."
 }

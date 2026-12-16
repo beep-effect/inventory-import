@@ -1,11 +1,12 @@
 /**
- * The allowance's days as stories on the model in memory, every call sent as a command with the story's clock set:
+ * The allowance's days as stories on the model in memory. The stories send commands with the story's clock set:
  * forty calls in a UTC day, the forty-first refused and nothing recorded, the count back at 1 on the first call after
  * midnight UTC (decision 25), that call closing the day before it, a second organization's own count, a viewer
  * taking only the table assistant's call, a member of another organization refused, the role asked before the
  * organization, and a call stored for the model check still counted against its day. Each story reads
  * `AllowanceToday` too, the count a member's screen would follow. The one thing not to break: a story fails on a
  * rejection no `rejected` names and on an event no `then` names, so a refused take is shown to record nothing.
+ * Direct replay also covers a call on a closed day and a later call with no closing event between days.
  *
  * @packageDocumentation
  */
@@ -26,7 +27,7 @@ import type { ModelCallPurpose } from "@inventory/usage-contract/Allowance/value
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
-import { Counting, Fresh, dayOf } from "@inventory/usage-domain/Allowance/Allowance.state"
+import { Closed, Counting, Fresh, dayOf } from "@inventory/usage-domain/Allowance/Allowance.state"
 import { AllowanceToday, AllowanceTodayState } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
 import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
@@ -182,6 +183,22 @@ it.effect(
       Story.view(AllowanceToday, prairie, Story.none)
     )
 )
+
+it("reopens a closed day with one more call when the recorded call names that same day", () => {
+  const { organizationId, memberId } = ana
+  const previous = Closed.make({ organizationId, day: thursday, taken: dailyModelCalls - 1 })
+  const call = CallTaken.Event.make({ organizationId, day: thursday, by: memberId, purpose: "View" })
+  expect(CallTaken.evolve(previous, call)).toEqual(
+    Counting.make({ organizationId, day: thursday, taken: dailyModelCalls })
+  )
+})
+
+it("replays the first call of a new day even when no closing event precedes it", () => {
+  const { organizationId, memberId } = ana
+  const previous = Counting.make({ organizationId, day: thursday, taken: dailyModelCalls })
+  const call = CallTaken.Event.make({ organizationId, day: friday, by: memberId, purpose: "View" })
+  expect(CallTaken.evolve(previous, call)).toEqual(Counting.make({ organizationId, day: friday, taken: 1 }))
+})
 
 it.effect("a call stored for the model check still counts against its day", () =>
   story(

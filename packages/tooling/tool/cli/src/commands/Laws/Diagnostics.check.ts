@@ -55,12 +55,13 @@ const directive = new RegExp(
 /**
  * The lines of `text` that hold a directive, from 1.
  *
- * **Example** (An ordinary declaration has no diagnostic directive)
+ * **Example** (Finding a diagnostic directive on its 1-based line)
  *
  * ```ts
  * import { directiveLines } from "./Diagnostics.check.ts"
  *
  * directiveLines("const a = 1") // => []
+ * directiveLines("const a = 1\n// @effect-" + "diagnostics-next-line anyRule:off") // => [2]
  * ```
  *
  * @category getters

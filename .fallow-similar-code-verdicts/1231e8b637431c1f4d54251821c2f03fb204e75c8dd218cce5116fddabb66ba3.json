@@ -5,5 +5,5 @@
   "behaviorally_equivalent": false,
   "refactor_safe": false,
   "outcome": "related-but-distinct",
-  "rationale": "plain and laws are distinct RunnerSettings presets: plain configures non-turbo jobs with no concurrency, vitestWorkers, forced flag, sharedCache, readsRuns, or times artifact; laws configures turbo law jobs with concurrency, vitestWorkers 1, forced true, sharedCache true, readsRuns true, and a times artifact."
+  "rationale": "plain disables forcing, cache and run history. laws forces work with a single Vitest worker and records timing inputs."
 }

@@ -13,6 +13,7 @@ import * as Str from "effect/String"
 
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { collapsedLine } from "../../Text.schema.ts"
 import { bodyOf, frontmatterOf } from "../Docs/Corpus.rules.ts"
 import { Frontmatter } from "../Docs/Corpus.schema.ts"
 import { GoalStatus } from "../Docs/FrontmatterValue.schema.ts"
@@ -33,6 +34,36 @@ const isStepHeading = S.is(S.String.check(S.isPattern(/^(?:#|step)$/i)))
 
 /** A step whose status cell's word says it is finished: `done` or `dropped`. */
 const isSettled = S.is(S.String.check(S.isPattern(/^(?:done|dropped)(?:\s|$)/)))
+
+const acceptanceOf = (text: string) => {
+  const headings = readBody(bodyOf(text)).headings
+  const lines = visibleLines(text)
+  const sections = A.flatMap(headings, (heading, index) =>
+    isAcceptance(heading.text)
+      ? [
+          {
+            from: heading.line,
+            to: O.match(
+              A.findFirst(A.drop(headings, index + 1), (next) => next.level <= heading.level),
+              { onNone: () => A.length(lines) + 1, onSome: (next) => next.line }
+            )
+          }
+        ]
+      : []
+  )
+  return A.map(sections, ({ from, to }) => ({ from, lines: A.take(A.drop(lines, from), to - from - 1) }))
+}
+
+/**
+ * The checkbox text that identifies a criterion, independent of wrapping, position and check state.
+ *
+ * @category getters
+ */
+export const acceptanceItems = (text: string): ReadonlyArray<string> =>
+  A.flatMap(acceptanceOf(text), ({ lines }) => {
+    const body = A.join(lines, "\n")
+    return A.map(A.drop(Str.split(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\][ \t]+/m)(body), 1), collapsedLine)
+  })
 
 /**
  * What a goal's SPEC leaves: a status other than `done` (`dropped` said as dropped), and each unchecked box of its
@@ -55,23 +86,8 @@ export const specLeft = (text: string): ReadonlyArray<GoalDoneFinding> => {
       : said === "dropped"
         ? [GoalDoneFinding.cases.Dropped.make({})]
         : [GoalDoneFinding.cases.NotDone.make({ status: said })]
-  const headings = readBody(bodyOf(text)).headings
-  const lines = visibleLines(text)
-  const sections = A.flatMap(headings, (heading, index) =>
-    isAcceptance(heading.text)
-      ? [
-          {
-            from: heading.line,
-            to: O.match(
-              A.findFirst(A.drop(headings, index + 1), (next) => next.level <= heading.level),
-              { onNone: () => A.length(lines) + 1, onSome: (next) => next.line }
-            )
-          }
-        ]
-      : []
-  )
-  const unchecked = A.flatMap(sections, ({ from, to }) =>
-    A.flatMap(A.take(A.drop(lines, from), to - from - 1), (written, index) =>
+  const unchecked = A.flatMap(acceptanceOf(text), ({ from, lines }) =>
+    A.flatMap(lines, (written, index) =>
       isUnchecked(written)
         ? [GoalDoneFinding.cases.Unchecked.make({ line: from + index + 1, text: Str.trim(written) })]
         : []
@@ -174,6 +190,7 @@ export const goalDoneSentence = (slug: GoalSlug): ((finding: GoalDoneFinding) =>
         `${goal}/PLAN.md:${line} step ${step} is ${Str.isEmpty(status) ? "without a status" : status}, not done or dropped`
       ),
     OpenPullRequest: ({ number, title, url }) => err(`pull request #${number} is still open: ${title} (${url})`),
+    EvidenceInvalid: ({ said }) => err(`${goal} evidence: ${said}`),
     GitHubUnreachable: ({ said }) => err(`could not ask GitHub for the goal's open pull requests: ${said}`),
     Complete: () => out(`${goal}: complete`),
     NotComplete: () => err(`${goal}: not complete`)

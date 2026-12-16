@@ -20,6 +20,7 @@ import { pageRuntime } from "@beep/browser/PageRuntime"
 import { tabStorage } from "@beep/browser/Storage"
 import { browserLocks } from "@beep/browser/Window"
 
+import { answerOf } from "./Api.atoms.ts"
 import type { LockRefused } from "./Locks.browser.ts"
 import { holdLock, waitForLock } from "./Locks.browser.ts"
 import { lockOf, takingOf } from "./Tab.rules.ts"
@@ -58,6 +59,25 @@ const ownId = Effect.fn("Tab.ownId")(function* (input: {
   return tab
 })
 
+// The atom scope holds the lock until the registry closes. Page services supply the browser logger.
+const ownedTab = Atom.make(
+  Effect.gen(function* () {
+    const first = O.match(keptId(), { onSome: identity, onNone: newId })
+    const available = browserLocks()
+    if (O.isNone(available)) return first
+    const page = yield* pageRuntime().contextEffect
+    return yield* ownId({ locks: available.value, first }).pipe(
+      Effect.catchTag("LockRefused", () =>
+        Effect.logWarning("The browser refused a tab lock.").pipe(
+          Effect.annotateLogs("error.type", "LockRefused"),
+          Effect.as(first)
+        )
+      ),
+      Effect.provideContext(page)
+    )
+  })
+).pipe(Atom.keepAlive)
+
 /**
  * This tab's id, once it is the tab's own: none until the tab holds its lock. A tab opened as a copy of another (its
  * storage copied, the id with it) finds the lock held and takes a new id, so two open tabs never share one, and nothing
@@ -68,24 +88,4 @@ const ownId = Effect.fn("Tab.ownId")(function* (input: {
  *
  * @category constants
  */
-export const thisTab: Atom.Atom<O.Option<string>> = Atom.readable((get): O.Option<string> => {
-  const first = O.match(keptId(), { onSome: identity, onNone: newId })
-  const available = browserLocks()
-  if (O.isNone(available)) return O.some(first)
-  // Held for the page's life: the scope stays open until the atom is let go, which the app never does.
-  const held = pageRuntime().runFork(
-    ownId({ locks: available.value, first }).pipe(
-      Effect.catchTag("LockRefused", () =>
-        Effect.logWarning("The browser refused a tab lock.").pipe(
-          Effect.annotateLogs("error.type", "LockRefused"),
-          Effect.as(first)
-        )
-      ),
-      Effect.andThen((tab) => Effect.sync(() => get.setSelf(O.some(tab)))),
-      Effect.andThen(Effect.never),
-      Effect.scoped
-    )
-  )
-  get.addFinalizer(() => held.interruptUnsafe())
-  return O.none()
-}).pipe(Atom.keepAlive)
+export const thisTab: Atom.Atom<O.Option<string>> = answerOf(ownedTab).pipe(Atom.keepAlive)

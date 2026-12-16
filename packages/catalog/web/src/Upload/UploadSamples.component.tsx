@@ -4,8 +4,10 @@
  * @packageDocumentation
  */
 
+import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 
+import { purchasingAvailable } from "@inventory/client/Purchasing.atoms"
 import { Button } from "@inventory/ui/components/button"
 
 /**
@@ -19,6 +21,7 @@ const samples: ReadonlyArray<UploadSample> = [
   { name: "items_messy.csv", href: "/samples/items_messy.csv" },
   { name: "items_clean.csv", href: "/samples/items_clean.csv" }
 ]
+const withFood = A.append(samples, { name: "food_suppliers.csv", href: "/samples/food_suppliers.csv" })
 
 /**
  * Whether the reader only looks, whether a file can be taken now, and what taking a sample does.
@@ -37,10 +40,11 @@ export type UploadSamplesProps = {
  * @category constructors
  */
 export function UploadSamples(props: UploadSamplesProps) {
+  const purchasing = useAtomValue(purchasingAvailable)
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
       <span className="text-muted-foreground max-sm:w-full">Sample files</span>
-      {A.map(samples, (sample) => (
+      {A.map(purchasing ? withFood : samples, (sample) => (
         <span key={sample.name} className="flex items-center gap-2">
           {props.viewOnly ? null : (
             <Button variant="outline" size="sm" disabled={!props.takes} onClick={() => props.onTake(sample)}>

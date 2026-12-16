@@ -430,7 +430,7 @@ export declare namespace RegistryAddress {
  *
  * **Details**
  *
- * A version asked for that is a pinned one: `<version>-<seven hex>`.
+ * This is the form `manifestEdit` writes for a sibling in a kept manifest: the sibling's version, then the commit.
  *
  * @category models
  */

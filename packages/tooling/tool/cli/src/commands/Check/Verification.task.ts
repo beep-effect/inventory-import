@@ -157,6 +157,7 @@ const exercise = Effect.fn("Verification.exercise")(function* (
       sample: false,
       list: false,
       except: "",
+      shard: O.none(),
       jobs: 1,
       nice: 0,
       keep: false,

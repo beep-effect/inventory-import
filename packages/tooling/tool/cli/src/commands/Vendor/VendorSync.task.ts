@@ -387,7 +387,7 @@ const vendorClosure = Effect.fnUntraced(function* ({
 const isEffectImport = (specifier: string): boolean => specifier === "effect" || Str.startsWith("effect/")(specifier)
 
 /**
- * Vendors the subset from the checkout at `from`, at `commit` (its `HEAD` when none is given).
+ * Vendors the subset from the checkout at `from`, at the revision `wanted` (its `HEAD` when none is given).
  *
  * @category programs
  */

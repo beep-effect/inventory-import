@@ -75,7 +75,8 @@ const screens = ["--", "*.tsx", ":!.agents"]
  *
  * **Details**
  *
- * What `laws ref-callbacks` finds: nothing, or a refusal and each `ref` that is not steady, with why.
+ * What `laws ref-callbacks` finds: nothing; a refusal and each place it refuses, with why; and that git could not
+ * list the screens, so none was checked.
  *
  * @category models
  */

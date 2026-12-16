@@ -33,6 +33,7 @@ import { $I } from "../../../../src/internal/identity.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { step } from "../Journey/Journey.service.ts"
+import { TrialCheckout } from "./TrialCheckout.schema.ts"
 import {
   decoded,
   failed,
@@ -55,15 +56,6 @@ const CheckoutStatus = LiteralKit(["open", "complete", "expired"]).pipe(
 const EndpointStatus = LiteralKit(["enabled", "disabled"]).pipe(
   $I.annotate("EndpointStatus", { description: "The status of a Stripe webhook endpoint" })
 )
-
-class Checkout extends S.Opaque<Checkout, { readonly brand: unique symbol }>()(
-  S.Struct({
-    id: S.String.check(S.isPattern(/^cs_test_[A-Za-z0-9]+$/)).pipe(S.annotateKey({ description: "Test Checkout ID" })),
-    url: S.String.check(S.isPattern(/^https:\/\/checkout\.stripe\.com\/c\/pay\/cs_test_[^\s]+$/)).pipe(
-      S.annotateKey({ description: "Stripe's hosted test Checkout" })
-    )
-  }).pipe($I.annotate("Checkout", { description: "A hosted Stripe test session" }))
-) {}
 
 class Subscription extends S.Opaque<Subscription, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -118,12 +110,12 @@ const subscriptions = (input: { readonly origin: string; readonly cookies: Cooki
   }).pipe(Effect.flatMap((response) => decoded({ response, schema: S.Array(Subscription), what: input.what })))
 
 const completeCheckout = Effect.fn("TrialStripe.completeCheckout")(function* (
-  checkout: Checkout
+  checkout: TrialCheckout
 ): Effect.fn.Return<void, CommandFailed | Config.ConfigError, Scope.Scope> {
   const browser = yield* launchTrialChromium("Could not open Chromium for Stripe Checkout.")
   // A fresh browser has no Inventory session. Only the signed webhook can update the subscription.
   const page = yield* step("Could not open a fresh Checkout page.")(() => browser.newPage())
-  yield* step("Could not load Stripe Checkout.")(() => page.goto(checkout.url, { waitUntil: "domcontentloaded" }))
+  yield* step("Could not load Stripe Checkout.")(() => page.goto(checkout.url.href, { waitUntil: "domcontentloaded" }))
   const start = page.getByRole("button", { name: /^Start (?:free )?trial$/i })
   yield* step("Stripe Checkout did not offer Start trial.")(() => start.waitFor())
   const card = page.locator('input[autocomplete="cc-number"], input[name="cardNumber"]')
@@ -249,7 +241,7 @@ const signedCheckout = Effect.gen(function* () {
 
   const startedAt = Math.floor((yield* Clock.currentTimeMillis) / 1000)
   const response = yield* send({ ...upgrade, cookies, status: 200, what: "Start Stripe checkout for Prairie" })
-  const checkout = yield* decoded({ response, schema: Checkout, what: "Start Stripe checkout for Prairie" })
+  const checkout = yield* decoded({ response, schema: TrialCheckout, what: "Start Stripe checkout for Prairie" })
   const opened = yield* Stripe.GetCheckoutSession({ session: checkout.id }).pipe(
     Effect.mapError(() => failed("Stripe could not read back the opened Checkout session."))
   )

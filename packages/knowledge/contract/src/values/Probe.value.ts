@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { WellFormedText } from "@beep/schema/WellFormedText"
+
 import { $I } from "../internal/identity.ts"
 import { Conclusion } from "./Conclusion.value.ts"
 import { Digest } from "./Digest.value.ts"
@@ -21,17 +23,17 @@ export const Probe = S.TaggedUnion({
     number: S.Natural.check(S.isGreaterThan(0)).annotateKey({ description: "Pull request number." }),
     is: S.Literals(["Open", "Merged", "Closed"]).annotateKey({ description: "Expected pull request state." })
   },
-  GoalDone: { goal: S.NonEmptyString.annotateKey({ description: "Goal slug." }) },
+  GoalDone: { goal: WellFormedText.annotateKey({ description: "Goal slug." }) },
   CheckConclusion: {
-    check: S.NonEmptyString.annotateKey({ description: "Check name." }),
+    check: WellFormedText.annotateKey({ description: "Check name." }),
     commit: S.String.check(S.isPattern(/^[a-f0-9]{40}$/)).annotateKey({ description: "Commit to verify." }),
     is: Conclusion.annotateKey({ description: "Expected outcome." })
   },
   FileDigestAtHead: {
-    path: S.NonEmptyString.annotateKey({ description: "Path on main." }),
+    path: WellFormedText.annotateKey({ description: "Path on main." }),
     digest: Digest.annotateKey({ description: "Expected file digest." })
   },
-  DecisionAnswered: { decision: S.NonEmptyString.annotateKey({ description: "Decision path without its extension." }) }
+  DecisionAnswered: { decision: WellFormedText.annotateKey({ description: "Decision path without its extension." }) }
 }).pipe($I.annotate("Probe", { description: "A reproducible test of a dependency." }))
 export type Probe = typeof Probe.Type
 export declare namespace Probe {

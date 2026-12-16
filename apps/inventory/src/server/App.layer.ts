@@ -65,6 +65,8 @@ import {
   UploadCommandsOverCatalog
 } from "./Models.service.ts"
 import * as Observability from "./Observability.layer.ts"
+import type { PurchasingBinding } from "./Purchasing.route.ts"
+import { purchasingRoutes } from "./Purchasing.route.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
 import { SameOriginLive } from "./SameOrigin.layer.ts"
 import { withSecurityHeaders } from "./Security.rules.ts"
@@ -282,6 +284,7 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
   readonly models: Layer.Layer<Models, ME, MR>
   /** The one session lookup (`SessionLookupLive` in the Worker). */
   readonly sessions: Layer.Layer<SessionLookup, SE, SR>
+  readonly purchasing?: PurchasingBinding | undefined
 }) => {
   const observability = Observability.layer({ production: options.production })
   return makeRoutes({
@@ -290,6 +293,7 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
     identity: options.identity,
     limit: options.limit
   }).pipe(
+    Layer.merge(purchasingRoutes(options.purchasing)),
     Layer.provide(options.http),
     Layer.provide(
       servicesWith({

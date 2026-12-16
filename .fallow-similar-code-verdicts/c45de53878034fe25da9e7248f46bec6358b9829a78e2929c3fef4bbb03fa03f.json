@@ -5,5 +5,5 @@
   "behaviorally_equivalent": false,
   "refactor_safe": false,
   "outcome": "related-but-distinct",
-  "rationale": "laws and packageChecks are distinct RunnerSettings presets: laws sets continueOnFailure false, propertyRuns Full, readsRuns true, and configurable concurrency and timeoutMinutes; packageChecks fixes concurrency 2, timeoutMinutes 15, continueOnFailure true, propertyRuns ShortWhileNoCache, and readsRuns false."
+  "rationale": "laws reads run history, uses full properties and stops on failure. packageChecks uses shorter properties while uncached and continues on failure."
 }

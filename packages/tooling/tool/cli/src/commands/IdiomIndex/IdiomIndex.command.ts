@@ -67,7 +67,7 @@ const refuse = (message: string) => Console.error(message).pipe(Effect.andThen(C
  * Returns the `write` and `check` flags.
  *
  *
- * @category constants
+ * @category constructors
  */
 export const idiomIndexFlags = (
   options: Pick<IdiomIndexCommandOptions<never, never>, "committedIndex" | "directory" | "source">

@@ -11,6 +11,7 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -81,21 +82,29 @@ const askedOnce = (registry: AtomRegistry.AtomRegistry): void => {
 export const provideWhoIsSignedInAsked = (from: Atom.Atom<boolean>): readonly [Atom.Atom<unknown>, unknown] =>
   Atom.initialValue(whoIsSignedInAskedSource, from)
 
+/** Check at execution time. An already known session lets a write start in the same turn. */
+const waitUntil = <A>({
+  registry,
+  atom,
+  ready
+}: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly atom: Atom.Atom<A>
+  readonly ready: (value: A) => boolean
+}): Effect.Effect<void> =>
+  Effect.suspend(() =>
+    ready(registry.get(atom))
+      ? Effect.void
+      : AtomRegistry.toStream(registry, atom).pipe(Stream.filter(ready), Stream.runHead, Effect.asVoid)
+  )
+
 /**
  * Done once who is signed in is known: at once, or when the session that is being asked (again) has answered.
  *
  * @category programs
  */
 export const onceSignedInKnown = (registry: AtomRegistry.AtomRegistry): Effect.Effect<void> =>
-  Effect.callback<void>((resume) => {
-    if (!registry.get(whoIsSignedInAsked)) return resume(Effect.void)
-    const stop = registry.subscribe(whoIsSignedInAsked, (asked) => {
-      if (asked) return
-      stop()
-      resume(Effect.void)
-    })
-    return Effect.sync(stop)
-  })
+  waitUntil({ registry, atom: whoIsSignedInAsked, ready: (asked) => !asked })
 
 /**
  * A write withheld after the page changed organization
@@ -106,6 +115,7 @@ export const onceSignedInKnown = (registry: AtomRegistry.AtomRegistry): Effect.E
  * The screen can explain how to retry in the intended organization.
  * decision: 2026-11-29-not-sent-elsewhere-is-a-refusal
  *
+ * @see {@link NotSentElsewhere.Encoded} for the refusal on the wire.
  * @category errors
  */
 export class NotSentElsewhere extends S.TaggedError<NotSentElsewhere, { readonly brand: unique symbol }>(
@@ -132,6 +142,7 @@ export declare namespace NotSentElsewhere {
   /**
    * `NotSentElsewhere` on the wire.
    *
+   * @see {@link NotSentElsewhere} for the decoded refusal.
    * @category models
    */
   export interface Encoded {
@@ -189,16 +200,7 @@ export const onceBackAs = ({
 }: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly key: MemberKey
-}): Effect.Effect<void> =>
-  Effect.callback<void>((resume) => {
-    if (O.contains(registry.get(memberKey), key)) return resume(Effect.void)
-    const stop = registry.subscribe(memberKey, (now) => {
-      if (!O.contains(now, key)) return
-      stop()
-      resume(Effect.void)
-    })
-    return Effect.sync(stop)
-  })
+}): Effect.Effect<void> => waitUntil({ registry, atom: memberKey, ready: O.contains(key) })
 
 /**
  * A model call as the page's member sends it, `elsewhere` being what it does when the person switched organization

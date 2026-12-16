@@ -203,7 +203,7 @@ const checkDual = (input: {
 /**
  * The shared and overload blocks of exported duals as read by the extractor.
  *
- * @category converting
+ * @category getters
  */
 export const docOverloads = (model: DocModel.Encoded): ReadonlyArray<DocPlace.Encoded> => [
   ...A.flatMap(
@@ -325,7 +325,7 @@ const memberBindings = ({
 }
 
 /**
- * The shared and signature blocks of member duals, while their declaring program is open.
+ * The member-overload diagnostics for the shared and signature blocks of member duals, while their declaring program is open.
  *
  * @category getters
  */

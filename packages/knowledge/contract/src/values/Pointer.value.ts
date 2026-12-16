@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { WellFormedText } from "@beep/schema/WellFormedText"
+
 import { $I } from "../internal/identity.ts"
 import { Span } from "./Span.value.ts"
 
@@ -20,7 +22,7 @@ export const Pointer = S.TaggedUnion({
     commit: S.String.check(S.isPattern(/^[a-f0-9]{40}$/)).annotateKey({
       description: "Commit containing the cited file."
     }),
-    path: S.NonEmptyString.annotateKey({ description: "Repository path." }),
+    path: WellFormedText.annotateKey({ description: "Repository path." }),
     span: Span.annotateKey({ description: "Cited range." })
   },
   PullRequest: {
@@ -32,12 +34,12 @@ export const Pointer = S.TaggedUnion({
     commit: S.String.check(S.isPattern(/^[a-f0-9]{40}$/)).annotateKey({ description: "Checked commit." })
   },
   PlanRow: {
-    goal: S.NonEmptyString.annotateKey({ description: "Goal slug." }),
+    goal: WellFormedText.annotateKey({ description: "Goal slug." }),
     step: S.Natural.check(S.isGreaterThan(0)).annotateKey({ description: "Plan step number." }),
     commit: S.String.check(S.isPattern(/^[a-f0-9]{40}$/)).annotateKey({ description: "Plan commit." })
   },
   SessionSegment: {
-    session: S.NonEmptyString.annotateKey({ description: "Scrubbed session identifier." }),
+    session: WellFormedText.annotateKey({ description: "Scrubbed session identifier." }),
     span: Span.annotateKey({ description: "Cited segment." })
   }
 }).pipe($I.annotate("Pointer", { description: "A stable source location without copied evidence." }))

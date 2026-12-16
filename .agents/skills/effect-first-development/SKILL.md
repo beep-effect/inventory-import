@@ -14,6 +14,19 @@ metadata:
 Use this skill when implementing or reviewing production code in this repository.
 If there is any conflict, repository laws win.
 
+## Discover installed primitives before implementation
+
+Before writing asynchronous coordination, resource management, reactive state, caching, retries, concurrency or
+mutation logic, describe when the work starts, what counts as completion, what can overlap and who cancels it.
+Check the installed Effect version's public module signatures, documentation and implementation. A local helper
+may predate an available primitive. Compare a composition of existing primitives with the behavior you need.
+
+For atoms, check `AtomRegistry.getResult` and `AtomRegistry.toStream` for waits, effect atom scopes for resource
+ownership, and `Atom.optimistic` and `Atom.optimisticFn` for writes. Test the timing of the first value, failure,
+interruption and overlapping answers where relevant. Apply the
+[reactivity trait](../../traits/compose-effect-reactivity-primitives.md) to each part separately. For any custom
+coordination that remains, show the behavioral difference in a focused test or a nearby explanation.
+
 ## Zero-Fail Memory Rule
 
 Before writing code, walk the Non-Negotiable Laws below as a question checklist.

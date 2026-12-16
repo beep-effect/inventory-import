@@ -81,7 +81,7 @@ export const commonHeadings = ({ base, ours, theirs }: Sides<string>): ReadonlyA
  * its rows become one marker line, numbered by the heading's place in `headings`; the rows of each are returned in
  * that order. Every other table stays in the text.
  *
- * @category getters
+ * @category converting
  */
 export const cutPlan = ({ text, headings }: { readonly text: string; readonly headings: ReadonlyArray<string> }) => {
   const lines = Str.split("\n")(text)
@@ -217,7 +217,7 @@ const orderOf = ({ ours, theirs }: { readonly ours: ReadonlyArray<string>; reado
  * sides' new rows at the table's end are both kept in the plan's order of steps, and a row both sides changed
  * differently, cell by cell, is left between git's markers.
  *
- * @category getters
+ * @category combinators
  */
 export const mergeRows = ({ base, ours, theirs }: Sides<ReadonlyArray<string>>): MergedRows => {
   const keys = orderOf({

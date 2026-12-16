@@ -5,5 +5,5 @@
   "behaviorally_equivalent": false,
   "refactor_safe": false,
   "outcome": "related-but-distinct",
-  "rationale": "laws and slowTests are distinct RunnerSettings presets: laws sets vitestWorkers 1, continueOnFailure false, readsRuns true, and configurable concurrency and timeoutMinutes; slowTests fixes timeoutMinutes 25, concurrency 2, vitestWorkers 2, continueOnFailure true, and readsRuns false."
+  "rationale": "laws reads previous runs and stops on failure with one worker. slowTests uses two workers and continues on failure."
 }
