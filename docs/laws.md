@@ -256,14 +256,20 @@ copied tests included, with no override.
   within what is left of 15 seconds: their refusals on standard error with exit 2, then the notice, then the idioms
   hint; or the notice and the hint with exit 0. The notice is said only when the write held more than formatting:
   "The hook changed this file after your edit: it applied the safe fixes of hazards (1 place), repaired its imports,
-  and formatted it. The file on disk now differs from what you wrote, so read it before your next edit." Every call
-  appends one line to `beep/edit-hook.ndjson` in the git common dir (`git rev-parse --git-common-dir`), shared by every
+  and formatted it. The file on disk now differs from what you wrote, so read it before your next edit." The caller
+  appends one line per file to `beep/edit-hook.ndjson` in the git common dir (`git rev-parse --git-common-dir`), shared by every
   worktree of the clone and moved to `edit-hook.1.ndjson` past 2 MiB: the time, the file's ending, how the call and
   the fixing ended, the passes, each law's places fixed (`fixed`) and the lines its
   refusal said (`refusedLines`, headings included: the judging laws hand out rendered lines, not places), the
   milliseconds of the fixing and of the call (`ms.total`), the harness (`harness`: `BEEP_EDIT_HARNESS`, or
   `claude-code` when that is unset) and the peak memory (`peak`, bytes) when `/proc/self/status` gives one, never a
-  path or code. A line written before those two fields reads them back as absent. Read it with `jq`:
+  path or code. A line written before those two fields reads them back as absent.
+
+  When a second worktree judges the file, its hook returns counts to the caller. The caller records
+  the larger of the two process peaks and times delivery from the start of the batch through its own
+  reply. A refusal beyond Cursor’s limit still counts, with delivery unknown. An older checkout can
+  still append its own line. Exclude mixed versions from timing comparisons and never pair lines by
+  timestamp. Read the record with `jq`:
   `jq -c 'select(.outcome == "Refused")'` for the refusals,
   `jq -s 'map(.laws[]) | group_by(.law) | map({law: .[0].law, fixed: (map(.fixed) | add)})'` for the places each law
   fixed, `jq -s 'map(.ms.total) | max'` for the slowest call, `jq -c 'select(.ms.fix > 5000)'` for a fix that outran its

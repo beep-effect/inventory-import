@@ -75,7 +75,8 @@ import { SCHEMA_IDIOM_STATE_ENV, schemaIdiomHookOutput } from "../SchemaIdioms/S
 import { LawRefused } from "./EditOnce.schema.ts"
 import { filterIdiomHints } from "./FilterIdioms.rules.ts"
 import { codeFile, posixCksum, schemaFile, typeScriptFile } from "./Hook.rules.ts"
-import type { EditHook, LawHook } from "./Hook.schema.ts"
+import type { LawHook } from "./Hook.schema.ts"
+import { EditHook } from "./Hook.schema.ts"
 import { hereRepo, refuse, within } from "./Hook.task.ts"
 import { recordIdiomHints } from "./RecordIdioms.rules.ts"
 import { temporalIdiomHints } from "./TemporalIdioms.rules.ts"
@@ -208,6 +209,14 @@ export const editedIn = Effect.fn("EditHook.editedIn")(function* (input: {
 })
 
 /**
+ * A child edit hook sends its record to the caller that delivers the batch. Older hooks treat
+ * this as an unknown harness and still return refusals on standard error.
+ *
+ * @category constants
+ */
+export const relayHarness = "beep-edit-relay-v1"
+
+/**
  * The answer of the file's own checkout's program to the same payload: `hook <name>` started there, or none when
  * that checkout does not make the command.
  *
@@ -225,7 +234,8 @@ export const askItsCheckout = Effect.fn("EditHook.askItsCheckout")(function* (in
   if (!Str.includes(`Command.make("${input.hook}"`)(text)) return O.none()
   const answer = yield* repo.run("bun", [repo.join(input.root, entry), "hook", input.hook], {
     cwd: input.root,
-    stdin: input.payload
+    stdin: input.payload,
+    ...(EditHook.is.edit(input.hook) ? { env: { BEEP_EDIT_HARNESS: relayHarness } } : {})
   })
   return O.some(answer)
 })
