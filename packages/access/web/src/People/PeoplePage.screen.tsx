@@ -38,6 +38,38 @@ import { people, peoplePage, peopleWritePath, refreshAfterAdd, remove, setRole }
 import { adminPeopleBinding, peopleBinding } from "./PeopleTable.atoms.ts"
 import { peopleTable } from "./PeopleTable.data.ts"
 
+/**
+ * The columns the skeleton draws while the list loads, in the places the table draws them: the name, the columns held
+ * at the start (the email), the rest of the row's, then those held at the end (Remove). None when the table cannot be
+ * read.
+ */
+const skeletonColumns = (binding: typeof peopleBinding) =>
+  Result.match(Result.all({ table: peopleTable, bound: binding }), {
+    onFailure: () => [],
+    onSuccess: ({ table, bound }) => {
+      const labelled = (display: DisplayColumn<PeopleRow>) => ({
+        label: O.some(display.label),
+        width: display.width
+      })
+      const own = A.map(A.zip(table.columns, table.definition.columns), ([column, { opening }]) => ({
+        label: O.some(column.label),
+        ...R.getSomes({ width: opening.width })
+      }))
+      return A.flatten([
+        A.take(own, 1),
+        A.map(
+          A.filter(bound.display, (display) => ColumnPin.is.Start(display.pin)),
+          labelled
+        ),
+        A.drop(own, 1),
+        A.map(
+          A.filter(bound.display, (display) => !ColumnPin.is.Start(display.pin)),
+          labelled
+        )
+      ])
+    }
+  })
+
 /** Who is in the organization and with what role. An admin adds people, changes roles and removes members here.
  *
  * @category constructors
@@ -89,38 +121,7 @@ export function PeoplePage() {
         ),
         onNone: () =>
           O.match(data, {
-            onNone: () => (
-              <TableSkeleton
-                caption="People in the organization"
-                columns={Result.match(Result.all({ table: peopleTable, bound: binding }), {
-                  onFailure: () => [],
-                  onSuccess: ({ table, bound }) => {
-                    // In the places the table draws them: the name, the columns held at the start (the email), the
-                    // rest of the row's, then those held at the end (Remove).
-                    const labelled = (display: DisplayColumn<PeopleRow>) => ({
-                      label: O.some(display.label),
-                      width: display.width
-                    })
-                    const own = A.map(A.zip(table.columns, table.definition.columns), ([column, { opening }]) => ({
-                      label: O.some(column.label),
-                      ...R.getSomes({ width: opening.width })
-                    }))
-                    return A.flatten([
-                      A.take(own, 1),
-                      A.map(
-                        A.filter(bound.display, (display) => ColumnPin.is.Start(display.pin)),
-                        labelled
-                      ),
-                      A.drop(own, 1),
-                      A.map(
-                        A.filter(bound.display, (display) => !ColumnPin.is.Start(display.pin)),
-                        labelled
-                      )
-                    ])
-                  }
-                })}
-              />
-            ),
+            onNone: () => <TableSkeleton caption="People in the organization" columns={skeletonColumns(binding)} />,
             onSome: () =>
               Result.match(binding, {
                 // The table could not be read from People's row: said, never a guess at a table.

@@ -595,15 +595,17 @@ it.effect.each(cases)(
         request: HttpClientRequest.HttpClientRequest,
         url: URL
       ): Effect.fn.Return<HttpClientResponse.HttpClientResponse> {
-        if (url.pathname === "/api/v1/people/write-path") {
+        // The path of a read; a write is none of the three reads below.
+        const read = request.method === "GET" ? url.pathname : ""
+        if (read === "/api/v1/people/write-path") {
           return HttpClientResponse.fromWeb(request, Response.json(PeopleWritePath.cases.Stored.make({})))
         }
-        if (request.method === "GET" && url.pathname === "/api/v1/people") {
+        if (read === "/api/v1/people") {
           reads.people += 1
           const json = yield* Person.Collection.JsonValue.encodeEffect(stored.list).pipe(Effect.orDie)
           return HttpClientResponse.fromWeb(request, Response.json(json))
         }
-        if (request.method === "GET" && url.pathname === "/api/v1/activity") {
+        if (read === "/api/v1/activity") {
           activity.count += 1
           if (activity.count === 2) yield* Deferred.succeed(refreshedActivity, undefined)
           return HttpClientResponse.fromWeb(request, Response.json([]))
