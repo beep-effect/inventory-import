@@ -73,14 +73,21 @@ const currentPath = (result: Atom.Type<typeof writePath>): O.Option<PeopleWriteP
  */
 export const peopleWritePath = Atom.map(writePath, currentPath)
 
+/** How many roster reads this member's page has begun. */
+const rosterReads = keptOfMember(() => 0)
+
 // Asked again from outside a read: a read that refreshed its own source was built twice, and asked the server twice.
+// A model list asked again is a read begun, so a read after a write that began before it gives its list no more.
 const askRosterAgain = (registry: AtomRegistry.AtomRegistry): void =>
   O.match(registry.get(peopleWritePath), {
     onNone: () => registry.refresh(writePath),
     onSome: (path) =>
       PeopleWritePath.match(path, {
         Stored: () => registry.refresh(storedPeople),
-        Model: () => registry.refresh(modelPeople)
+        Model: () => {
+          registry.set(rosterReads, registry.get(rosterReads) + 1)
+          registry.refresh(modelPeople)
+        }
       })
   })
 
@@ -189,9 +196,6 @@ const selectWrite = <A, E, R, B, F, Q>(act: {
             })
     })
   )
-
-/** How many roster reads this member's page has begun. */
-const rosterReads = keptOfMember(() => 0)
 
 // Two reads can answer out of order. Only the one begun last gives its list, so an older list never covers a newer.
 const newestRoster = <E, R>(asked: {
@@ -369,17 +373,27 @@ export const changeRole =
   ({ person, role }: { readonly person: Person; readonly role: Role }): void =>
     registry.set(setRole, RoleChange.make({ person, role }))
 
-const recoverOldAdd = (answer: ListBehind): Effect.Effect<void, never, AtomRegistry.AtomRegistry> =>
+/** How often the list is asked for a person an answer with no commits says was added. */
+const oldAddAsks = 30
+
+// The person can be gone again before the list first shows them (another admin removed them), so the asking ends:
+// the last list read stays, and it is the truth.
+const recoverOldAdd = (asked: {
+  readonly answer: ListBehind
+  readonly left: number
+}): Effect.Effect<void, never, AtomRegistry.AtomRegistry> =>
   AtomRegistry.AtomRegistry.pipe(
     Effect.flatMap((registry) =>
       Effect.sync(() => askRosterAgain(registry)).pipe(
         Effect.andThen(AtomRegistry.getResult(registry, roster, { suspendOnWaiting: true })),
-        Effect.map(A.some((person: Person) => person.memberId === answer.person.memberId)),
+        Effect.map(A.some((person: Person) => person.memberId === asked.answer.person.memberId)),
         Effect.orElseSucceed(() => false),
         Effect.flatMap((visible) =>
-          visible
+          visible || asked.left <= 1
             ? Effect.void
-            : Effect.sleep("1 second").pipe(Effect.andThen(Effect.suspend(() => recoverOldAdd(answer))))
+            : Effect.sleep("1 second").pipe(
+                Effect.andThen(Effect.suspend(() => recoverOldAdd({ answer: asked.answer, left: asked.left - 1 })))
+              )
         )
       )
     )
@@ -400,7 +414,7 @@ const recoverAdd = ({
 > =>
   answer.commits.pipe(
     O.match({
-      onNone: () => recoverOldAdd(answer),
+      onNone: () => recoverOldAdd({ answer, left: oldAddAsks }),
       onSome: (commits) =>
         newestRoster({ registry, read: readThrough(commits).pipe(Effect.retry(recoverySchedule)) }).pipe(
           Effect.tap((newest) =>
@@ -425,6 +439,9 @@ export const refreshAfterAdd = apiRuntime.fn<O.Option<ListBehind>>()(
     Effect.flatMap(AtomRegistry.AtomRegistry, (registry) => {
       const pressed = registry.get(memberKey)
       const here = () => sameMemberKey(pressed, registry.get(memberKey))
+      const tellActivity = Effect.sync(() => {
+        if (here()) invalidate(accessKeys.activity)
+      })
       const refresh = Effect.sync(() => {
         if (!here()) return
         askRosterAgain(registry)
@@ -432,16 +449,15 @@ export const refreshAfterAdd = apiRuntime.fn<O.Option<ListBehind>>()(
       })
       return O.match(behind, {
         onNone: () => refresh,
+        // The add is recorded whatever the list shows, so Activity hears at once, and again once the list caught up.
         onSome: (answer) =>
-          Effect.raceFirst(
-            recoverAdd({ answer, here, registry }).pipe(
-              Effect.andThen(
-                Effect.sync(() => {
-                  if (here()) invalidate(accessKeys.activity)
-                })
+          tellActivity.pipe(
+            Effect.andThen(
+              Effect.raceFirst(
+                recoverAdd({ answer, here, registry }).pipe(Effect.andThen(tellActivity)),
+                pageOfPress(registry).untilLeft
               )
-            ),
-            pageOfPress(registry).untilLeft
+            )
           )
       })
     }),
