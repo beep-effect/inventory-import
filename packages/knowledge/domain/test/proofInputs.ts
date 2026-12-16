@@ -12,13 +12,15 @@ import {
   startsTooEarly,
   targetsBlocker
 } from "@inventory/knowledge-domain/WorkItem/Correction.rules"
-import { matchesRulingDigest, validatedProposalDigest } from "@inventory/knowledge-domain/WorkItem/Digest.rules"
+import { expectedRulingDigest, validatedProposalDigest } from "@inventory/knowledge-domain/WorkItem/Digest.rules"
 import {
   pendingProposal,
   proposalField,
   removeSettled,
   reserveSettled,
   settledIds,
+  unpublishedPending,
+  unpublishedRuled,
   wasRuled
 } from "@inventory/knowledge-domain/WorkItem/Ruling.rules"
 import {
@@ -44,13 +46,15 @@ export const proofInputs = [
   hasProbes,
   startsTooEarly,
   targetsBlocker,
-  matchesRulingDigest,
+  expectedRulingDigest,
   validatedProposalDigest,
   pendingProposal,
   proposalField,
   removeSettled,
   reserveSettled,
   settledIds,
+  unpublishedPending,
+  unpublishedRuled,
   wasRuled,
   firstDuplicate,
   matchingIds,

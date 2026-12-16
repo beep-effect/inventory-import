@@ -89,11 +89,8 @@ export const validatedProposalDigest = (proposal: Claim) =>
   )
 
 /**
- * Refuse a signature when the ruling cannot be encoded or its fingerprint differs.
+ * Compute the expected digest without the supplied signature. An encoding failure leaves no valid digest.
  *
- * @category predicates
+ * @category converting
  */
-export const matchesRulingDigest = ({ decision, digest }: { readonly decision: Ruling; readonly digest: Digest }) => {
-  const expected = rulingDigest(decision)
-  return Result.isSuccess(expected) && expected.success === digest
-}
+export const expectedRulingDigest = (decision: Ruling) => Result.getSuccess(rulingDigest(decision))

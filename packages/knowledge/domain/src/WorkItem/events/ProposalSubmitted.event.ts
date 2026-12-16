@@ -71,13 +71,13 @@ export const evolve = evolveOpen<Event>(({ state, event, at }) => {
   const pending = addPending({ pending: review.pending, proposal })
   return WorkItemState.isAnyOf(["Published"])(state)
     ? Published.make(Struct.assign(state, { pending, challenges }))
-    : Unpublished.make(
-        Struct.assign(state, {
-          challenges,
-          pending: O.some(pending),
-          ruled: O.some(review.ruled),
-          organizationId: O.some(event.organizationId),
-          item: O.some(proposal.item)
-        })
-      )
+    : Unpublished.make({
+        head: state.head,
+        lastRecordedAt: state.lastRecordedAt,
+        challenges,
+        pending: O.some(pending),
+        ruled: O.some(review.ruled),
+        organizationId: O.some(event.organizationId),
+        item: O.some(proposal.item)
+      })
 })

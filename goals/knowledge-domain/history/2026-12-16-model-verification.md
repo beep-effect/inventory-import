@@ -73,3 +73,13 @@ condition it was checking. The submission handler and shared agent rule now insp
 proposer's tag without validating the entire variant again. Test 53 uses the longer catalog proofs'
 50-minute budget within the existing hour-long job. The eight locked expressions and the list of
 assumed pure functions are unchanged. Hosted confirmation is pending.
+
+On `a46d1f180d`, [Prove](https://github.com/beep-effect/inventory-import/actions/runs/49861993174/job/153650729696)
+timed out after 50 minutes during the comparison with real command execution.
+[Verify](https://github.com/beep-effect/inventory-import/actions/runs/49861993174/job/153650729866)
+also timed out and reported a Z3 heap growth failure. The solver now sees the equality between the
+expected and signed digests directly. Only the expected digest calculation remains opaque for this
+comparison. Submission forwards the reason and private note through the existing field selector.
+Two more pure functions read the unpublished collections, whose absent and populated cases the value
+tests cover. Submission no longer reads the previous step identity before replacing it. Both suites
+keep all eight locked rules and their time budgets. Hosted confirmation is pending.

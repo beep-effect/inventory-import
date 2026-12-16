@@ -16,7 +16,7 @@ import { Revision } from "@inventory/knowledge-contract/values/Revision.value"
 
 import type { Actor } from "../Actor/Actor.context.ts"
 import { CurrentActor } from "../Actor/Actor.context.ts"
-import { matchesRulingDigest } from "./Digest.rules.ts"
+import { expectedRulingDigest } from "./Digest.rules.ts"
 import { mayRule } from "./Separation.rules.ts"
 import * as Refusal from "./WorkItem.rejection.ts"
 import { Published, Unpublished, WorkItemState } from "./WorkItem.state.ts"
@@ -64,24 +64,36 @@ export const authorize = Effect.fn("WorkItem.authorize")(function* ({
   const signed = cmd.ruler.signed
   if (O.isNone(signed)) return yield* Refusal.NotSigned.make({})
   const context = { organizationId: cmd.organizationId, head: cmd.head, commandId }
-  if (
-    !matchesRulingDigest({
-      digest: signed.value.digest,
-      decision:
-        "digest" in cmd
-          ? {
-              ...context,
-              ruling: "returnReason" in cmd ? "Reject" : "Accept",
-              proposalId: cmd.proposalId,
-              proposalDigest: cmd.digest
-            }
-          : { ...context, ruling: "Withdraw", item: cmd.item }
-    })
+  const expected = expectedRulingDigest(
+    "digest" in cmd
+      ? {
+          ...context,
+          ruling: "returnReason" in cmd ? "Reject" : "Accept",
+          proposalId: cmd.proposalId,
+          proposalDigest: cmd.digest
+        }
+      : { ...context, ruling: "Withdraw", item: cmd.item }
   )
-    return yield* Refusal.NotSigned.make({})
+  if (!O.exists(expected, (digest) => digest === signed.value.digest)) return yield* Refusal.NotSigned.make({})
   if (WorkItemState.isAnyOf(["Withdrawn"])(state)) return yield* Refusal.WorkItemWithdrawn.make({})
   return signed.value.keyId
 })
+
+/**
+ * Read pending submissions before the first publication.
+ *
+ * @category getters
+ */
+export const unpublishedPending = ({ state }: { readonly state: Unpublished }) =>
+  O.isSome(state.pending) ? state.pending.value : HashMap.empty<ProposalId, Proposal>()
+
+/**
+ * Keep settled IDs even when the first submission was rejected.
+ *
+ * @category getters
+ */
+export const unpublishedRuled = ({ state }: { readonly state: Unpublished }) =>
+  O.isSome(state.ruled) ? state.ruled.value : HashSet.empty<ProposalId>()
 
 /**
  * Read an untouched step as having no proposals or rulings. The first submission stores both collections.
@@ -91,8 +103,8 @@ export const authorize = Effect.fn("WorkItem.authorize")(function* ({
 export const reviewOf = (state: WorkItemState): Pick<Published, "pending" | "ruled"> =>
   WorkItemState.isAnyOf(["Unpublished"])(state)
     ? {
-        pending: O.isSome(state.pending) ? state.pending.value : HashMap.empty<ProposalId, Proposal>(),
-        ruled: O.isSome(state.ruled) ? state.ruled.value : HashSet.empty<ProposalId>()
+        pending: unpublishedPending({ state }),
+        ruled: unpublishedRuled({ state })
       }
     : { pending: state.pending, ruled: state.ruled }
 
@@ -113,17 +125,17 @@ export const pendingProposal = ({ pending, id }: { readonly pending: Published["
   HashMap.get(pending, id)
 
 /**
- * Select one field from a proposal retrieved from the pending map.
+ * Forward one claim field from a submission or a pending proposal.
  *
  * @category getters
  */
-export const proposalField = <K extends keyof Proposal>({
+export const proposalField = <P, K extends keyof P & keyof Proposal>({
   proposal,
   key
 }: {
-  readonly proposal: Proposal
+  readonly proposal: P
   readonly key: K
-}): Proposal[K] => proposal[key]
+}): P[K] => proposal[key]
 
 /**
  * Check the signed ruling against the pending claim and current head.

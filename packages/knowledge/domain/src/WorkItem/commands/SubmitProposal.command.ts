@@ -28,7 +28,7 @@ import { $I } from "../../internal/identity.ts"
 import { allHold, canRefute, currentClaim, hasProbes, startsTooEarly, targetsBlocker } from "../Correction.rules.ts"
 import { matchesDependency } from "../Dependency.rules.ts"
 import { validatedProposalDigest } from "../Digest.rules.ts"
-import { reviewOf } from "../Ruling.rules.ts"
+import { proposalField, reviewOf } from "../Ruling.rules.ts"
 import { mayPropose } from "../Separation.rules.ts"
 import * as Rejection from "../WorkItem.rejection.ts"
 import type { Published } from "../WorkItem.state.ts"
@@ -230,14 +230,14 @@ export const decide = Effect.fn("WorkItem.SubmitProposal")(function* ({
     item: cmd.item,
     proposalId: cmd.proposalId,
     state: cmd.state,
-    reason: cmd.reason,
+    reason: proposalField({ proposal: cmd, key: "reason" }),
     validFrom: cmd.validFrom,
     correction: cmd.correction,
     support: cmd.support,
     probes: cmd.probes,
     proposer: cmd.proposer,
     head: cmd.head,
-    note: cmd.note,
+    note: proposalField({ proposal: cmd, key: "note" }),
     digest,
     submittedAt: now
   })
