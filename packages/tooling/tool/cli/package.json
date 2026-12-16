@@ -40,6 +40,7 @@
     "diagnostics:check": "bun src/bin.main.ts laws diagnostics",
     "die:check": "bun src/bin.main.ts laws die",
     "direction-classes:check": "bun src/bin.main.ts laws direction-classes",
+    "discarded-nested-effect:check": "bun src/bin.main.ts laws discarded-nested-effect",
     "doc-findings": "beep-cli laws doc-findings",
     "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
     "doc-ledgers:check": "beep-cli laws doc-ledgers",

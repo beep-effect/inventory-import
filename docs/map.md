@@ -109,6 +109,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `diagnostics` | No @effect-diagnostics directive turns a rule off, in any code file git would commit | offered to beep-effect |
 | `die` | No Effect.die of a string or a template: a defect is Invariant or a named tagged error | offered to beep-effect |
 | `direction-classes` | Screen layout uses logical directions | own |
+| `discarded-nested-effect` | Find Effect.sync calls whose inner Effect is immediately discarded | offered to beep-effect |
 | `doc-annotation-leads` | Each annotated schema or block leads with its description | offered to beep-effect |
 | `doc-blocks` | Every export record has a doc block with a lead | offered to beep-effect |
 | `doc-categories` | Each export has one category and agrees with its generated role | offered to beep-effect |

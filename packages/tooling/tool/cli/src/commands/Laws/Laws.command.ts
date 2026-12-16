@@ -401,6 +401,25 @@ export const diagnosticsCommand = Command.make("diagnostics", {}, () =>
 )
 
 /**
+ * Checks for the immediate loss of an Effect returned by a sync thunk.
+ *
+ * @category programs
+ */
+export const discardedNestedEffectCommand = Command.make("discarded-nested-effect", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./DiscardedNestedEffect.check.ts")),
+    ({ discardedNestedEffect }) =>
+      Effect.flatMap(
+        discardedNestedEffect(),
+        emit((line: Line) => line)
+      )
+  )
+).pipe(
+  Command.withDescription("Find Effect.sync calls whose inner Effect is immediately discarded"),
+  example({ does: "Checks that asVoid and as do not discard an Effect returned by a sync thunk" })
+)
+
+/**
  * `laws die [file...]`: a defect is a tagged error, never a text given to `Effect.die`. It
  * reads tests too. Given files it reads only those.
  *
@@ -1900,6 +1919,7 @@ export const lawsCommand = Command.make("laws").pipe(
     diagnosticsCommand.pipe(withReach("offered to beep-effect")),
     dieCommand.pipe(withReach("offered to beep-effect")),
     directionLawCommand.pipe(withReach("own")),
+    discardedNestedEffectCommand.pipe(withReach("offered to beep-effect")),
     docAnnotationLeadsCommand.pipe(withReach("offered to beep-effect")),
     docBlocksCommand.pipe(withReach("offered to beep-effect")),
     docCategoriesCommand.pipe(withReach("offered to beep-effect")),
