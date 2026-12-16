@@ -13,19 +13,18 @@
  */
 
 import * as A from "effect/Array"
+import * as S from "effect/Schema"
 
 import * as MemberState from "./Member/Member.state.ts"
-import type * as MemberJoined from "./Member/events/MemberJoined.event.ts"
+import * as MemberJoined from "./Member/events/MemberJoined.event.ts"
 import * as MemberRemoved from "./Member/events/MemberRemoved.event.ts"
 import * as RoleChanged from "./Member/events/RoleChanged.event.ts"
 import * as MemberAccountState from "./MemberAccount/MemberAccount.state.ts"
 import type * as AccountClaimed from "./MemberAccount/events/AccountClaimed.event.ts"
 import type * as AccountReleased from "./MemberAccount/events/AccountReleased.event.ts"
 import * as OrganizationState from "./Organization/Organization.state.ts"
-import * as JoinCounted from "./Organization/events/JoinCounted.event.ts"
-import type * as LeaveCounted from "./Organization/events/LeaveCounted.event.ts"
-import * as OrganizationFounded from "./Organization/events/OrganizationFounded.event.ts"
-import type * as RoleChangeCounted from "./Organization/events/RoleChangeCounted.event.ts"
+import { OrganizationEvent } from "./Organization/events/OrganizationEvent.union.ts"
+import { $I } from "./internal/identity.ts"
 
 /** One instance as a relation or an invariant sees it: its id and what it holds. */
 type Held<State> = { readonly id: string; readonly state: State }
@@ -51,15 +50,19 @@ type MembersAndClaims = {
 /** A model invariant over the instances of `Over`. */
 type Invariant<Over> = (all: Over) => boolean
 
+/** The member events whose case guards the explorer can read. */
+const MemberEvent = S.Union([MemberJoined.Event, RoleChanged.Event, MemberRemoved.Event]).pipe(
+  $I.annotate("MemberEvent", { description: "An event recorded on a member" }),
+  S.toTaggedUnion("_tag")
+)
+
 /** What every instance of each aggregate recorded, as a `sometimes` rule sees it. */
 type Sometimes = (all: {
   readonly Organization: ReadonlyArray<{
-    readonly events: ReadonlyArray<
-      OrganizationFounded.Event | JoinCounted.Event | RoleChangeCounted.Event | LeaveCounted.Event
-    >
+    readonly events: ReadonlyArray<OrganizationEvent>
   }>
   readonly Member: ReadonlyArray<{
-    readonly events: ReadonlyArray<MemberJoined.Event | RoleChanged.Event | MemberRemoved.Event>
+    readonly events: ReadonlyArray<typeof MemberEvent.Type>
   }>
   readonly MemberAccount: ReadonlyArray<{
     readonly events: ReadonlyArray<AccountClaimed.Event | AccountReleased.Event>
@@ -146,7 +149,7 @@ export const TheClaimsAreTheMembers: Invariant<MembersAndClaims> = (all) =>
  * @category properties
  */
 export const AnOrganizationCanBeFounded: Sometimes = (all) =>
-  A.some(all.Organization, (organization) => A.some(organization.events, OrganizationFounded.Event.is))
+  A.some(all.Organization, (one) => A.some(one.events, OrganizationEvent.guards.OrganizationFounded))
 
 /**
  * A person can be added to an organization founded already.
@@ -154,7 +157,7 @@ export const AnOrganizationCanBeFounded: Sometimes = (all) =>
  * @category properties
  */
 export const APersonCanBeAdded: Sometimes = (all) =>
-  A.some(all.Organization, (organization) => A.some(organization.events, JoinCounted.Event.is))
+  A.some(all.Organization, (one) => A.some(one.events, OrganizationEvent.guards.JoinCounted))
 
 /**
  * A member's role can be changed.
@@ -162,7 +165,7 @@ export const APersonCanBeAdded: Sometimes = (all) =>
  * @category properties
  */
 export const ARoleCanBeChanged: Sometimes = (all) =>
-  A.some(all.Member, (member) => A.some(member.events, RoleChanged.Event.is))
+  A.some(all.Member, (one) => A.some(one.events, MemberEvent.guards.RoleChanged))
 
 /**
  * A member can be removed.
@@ -170,4 +173,4 @@ export const ARoleCanBeChanged: Sometimes = (all) =>
  * @category properties
  */
 export const AMemberCanBeRemoved: Sometimes = (all) =>
-  A.some(all.Member, (member) => A.some(member.events, MemberRemoved.Event.is))
+  A.some(all.Member, (one) => A.some(one.events, MemberEvent.guards.MemberRemoved))

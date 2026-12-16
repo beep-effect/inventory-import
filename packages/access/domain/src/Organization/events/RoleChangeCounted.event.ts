@@ -24,12 +24,12 @@ import * as OrganizationState from "../Organization.state.ts"
  *
  * @category constants
  */
-export const change = {
+export const change = S.Struct({
   memberId: MemberId.pipe(S.annotateKey({ description: "The member whose role changed" })),
   from: Role.pipe(S.annotateKey({ description: "Their role before" })),
   to: Role.pipe(S.annotateKey({ description: "Their role after" })),
   by: MemberId.pipe(S.annotateKey({ description: "The admin who changed it" }))
-}
+}).fields
 
 /**
  * A member's role changed, counted on their organization
