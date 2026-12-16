@@ -12,7 +12,7 @@ import { nullAsNone } from "@beep/schema/Wire"
 
 import { MemberId, UserId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
-import { aboutClass, aboutPath, aboutProperty } from "@inventory/kernel/TermsPointer"
+import { aboutClass, aboutPath, aboutProperty, noTerm } from "@inventory/kernel/TermsPointer"
 import { DisplayName, Instant } from "@inventory/kernel/Text"
 
 import { $I } from "../../internal/identity.ts"
@@ -43,7 +43,10 @@ export class Person extends S.Opaque<Person, { readonly brand: unique symbol }>(
       })
     ),
     userId: S.OptionFromNullOr(UserId).pipe(
-      S.annotateKey({ description: "The linked sign-in account used to target membership commands" }),
+      S.annotateKey({
+        description: "The linked sign-in account used to target membership commands",
+        ...noTerm("Screen")
+      }),
       S.withDecodingDefaultKey(Effect.succeed(null))
     ),
     name: DisplayName.pipe(

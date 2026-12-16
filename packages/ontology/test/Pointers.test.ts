@@ -105,6 +105,7 @@ const table: ReadonlyArray<readonly [string, string, S.Annotations.Key<string>]>
   [activity, "reference", noTerm("Error")],
   [activity, "createdAt", aboutProperty("inv:recordedAt")],
   [person, "memberId", aboutClass("inv:Member")],
+  [person, "userId", noTerm("Screen")],
   [person, "name", personName],
   [person, "role", roleGrant],
   [
