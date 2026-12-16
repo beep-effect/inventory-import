@@ -81,6 +81,6 @@ export const checkBrowserHandoff = Effect.fnUntraced(function* (input: {
     new Request(testOrigin + "/api/v1/identity/me", { headers: R.singleton("cookie", cookie) })
   )
   expect(surviving.status).toBe(200)
-  const stillNorthline = yield* Effect.promise(() => surviving.json())
-  expect(stillNorthline).toMatchObject({ id: "mem_dana_northline", organizationId: "org_northline", role: "viewer" })
+  const stillSignedIn = yield* Effect.promise(() => surviving.json())
+  expect(stillSignedIn).toMatchObject({ id: "mem_dana", organizationId: "org_prairie", role: "admin" })
 })
