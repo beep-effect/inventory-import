@@ -231,3 +231,10 @@ One reader also requested inline links to the three refusals in `AddMember.decid
 Benjamin chose all three alongside `openAdding`. The links distinguish a role mismatch
 (`AlreadyMember`), an unavailable ID (`MemberIdTaken`) and an account held under another
 ID (`AddedUnderAnotherId`). The two existing references still cover `Decided` and `Refusal`.
+
+The resumed run on `ccb33e7934` took 37 minutes 48 seconds and made 137 reader calls.
+Both readers covered all 765 items in 148 batches across 145 files, with no excluded files.
+Of the 62 open items, only the two AddMember blocks above reached escalation.
+[PR #2079](https://github.com/beep-effect/inventory-import/pull/2079) addresses the 62 items,
+including the test fixtures and proof reports. The result on the earlier revision records
+coverage, not acceptance of these edits. The edited blocks still need both readers.
