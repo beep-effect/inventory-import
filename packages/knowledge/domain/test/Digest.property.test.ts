@@ -9,11 +9,14 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { MemberId } from "@inventory/kernel/Ids"
 import { EvidenceRef } from "@inventory/knowledge-contract/values/EvidenceRef.value"
 import { Note } from "@inventory/knowledge-contract/values/Note.value"
+import { Pointer } from "@inventory/knowledge-contract/values/Pointer.value"
 import { Probe } from "@inventory/knowledge-contract/values/Probe.value"
 import { ProbeResult } from "@inventory/knowledge-contract/values/ProbeResult.value"
 import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
@@ -68,4 +71,13 @@ it.prop("13. composed and decomposed text have different digests", { claim: Prop
   const digest = (decision: string) =>
     digestOf(Proposal.make({ ...claim, reason: Reason.cases.WaitsOnDecision.make({ decision }) }))
   expect(digest("caf\u00e9")).not.toBe(digest("cafe\u0301"))
+})
+
+it("rejects lone surrogates before hashing and accepts complete Unicode pairs", () => {
+  for (const goal of ["\uD800", "\uDC00", "step-\u{1F600}"]) {
+    const valid = Str.isWellFormed(goal)
+    expect(S.is(Reason)({ _tag: "WaitsOnGoal", goal })).toBe(valid)
+    expect(S.is(Probe)({ _tag: "GoalDone", goal })).toBe(valid)
+    expect(S.is(Pointer)({ _tag: "PlanRow", goal, step: 1, commit: Str.repeat("a", 40) })).toBe(valid)
+  }
 })
