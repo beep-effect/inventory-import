@@ -160,7 +160,7 @@ it.effect(
           Effect.flip,
           Effect.tap((failure) => Effect.sync(() => expect(failure.cause).toMatchObject({ status: "FORBIDDEN" })))
         ),
-      { discard: true }
+      { concurrency: 1, discard: true }
     )
     expect(store["organization"]).toEqual([])
     expect(store["member"]).toEqual([])

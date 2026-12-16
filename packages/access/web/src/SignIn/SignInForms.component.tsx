@@ -427,6 +427,32 @@ function AuthCard({
 
 const isWaiting = (result: { readonly waiting: boolean }) => result.waiting
 
+/** Both sign-up forms are held, since hooks run every render; the stage's one is the one shown, sent and reset. */
+function useSignUpForms(canCreateOrganization: boolean) {
+  const { signUpForm, accountSignUpForm } = useAtomValue(readerSignInForms)
+  const selfServiceBoxes = signUpForm.useForm({ initial: {}, problems: noProblems })
+  const accountBoxes = accountSignUpForm.useForm({ initial: {}, problems: noProblems })
+  const selfServiceSubmit = signUpForm.submitOf(selfServiceBoxes)
+  const accountSubmit = accountSignUpForm.submitOf(accountBoxes)
+  const resetSelfService = useAtomSet(selfServiceSubmit)
+  const resetAccount = useAtomSet(accountSubmit)
+  const selfService: SignUpBoxes = { canCreateOrganization: true, form: selfServiceBoxes }
+  const account: SignUpBoxes = { canCreateOrganization: false, form: accountBoxes }
+  return canCreateOrganization
+    ? {
+        signUpBoxes: selfService,
+        signUpSubmit: selfServiceSubmit,
+        resetSignUp: resetSelfService,
+        clearSignUpProblems: () => signUpForm.put(selfServiceBoxes, "onServer", noProblems)
+      }
+    : {
+        signUpBoxes: account,
+        signUpSubmit: accountSubmit,
+        resetSignUp: resetAccount,
+        clearSignUpProblems: () => accountSignUpForm.put(accountBoxes, "onServer", noProblems)
+      }
+}
+
 function useCredentialForms({
   current,
   canCreateOrganization,
@@ -440,17 +466,9 @@ function useCredentialForms({
   readonly pressed: O.Option<AccountEmail>
   readonly setPressed: (next: O.Option<AccountEmail>) => void
 }) {
-  const { signInForm, signUpForm, accountSignUpForm } = useAtomValue(readerSignInForms)
+  const { signInForm } = useAtomValue(readerSignInForms)
   const signInBoxes = signInForm.useForm({ initial: {}, problems: noProblems })
-  const selfServiceBoxes = signUpForm.useForm({ initial: {}, problems: noProblems })
-  const accountBoxes = accountSignUpForm.useForm({ initial: {}, problems: noProblems })
-  const signUpBoxes: SignUpBoxes = canCreateOrganization
-    ? { canCreateOrganization: true, form: selfServiceBoxes }
-    : { canCreateOrganization: false, form: accountBoxes }
-  const activeSignUp = canCreateOrganization ? signUpForm : accountSignUpForm
-  const selfServiceSubmit = signUpForm.submitOf(selfServiceBoxes)
-  const accountSubmit = accountSignUpForm.submitOf(accountBoxes)
-  const signUpSubmit = canCreateOrganization ? selfServiceSubmit : accountSubmit
+  const { signUpBoxes, clearSignUpProblems, signUpSubmit, resetSignUp } = useSignUpForms(canCreateOrganization)
   // Each form's own submit (`submitOf`): Reset lets go of that form's attempt only.
   const signingIn = useAtomValue(signInForm.submitOf(signInBoxes), isWaiting)
   const signingUp = useAtomValue(signUpSubmit, isWaiting)
@@ -458,9 +476,6 @@ function useCredentialForms({
   const reloadSignIn = useAtomValue(signInForm.submitOf(signInBoxes), reloadOffered)
   const reloadSignUp = useAtomValue(signUpSubmit, reloadOffered)
   const sendSignIn = useAtomSet(signInForm.submitOf(signInBoxes))
-  const resetSelfService = useAtomSet(selfServiceSubmit)
-  const resetAccount = useAtomSet(accountSubmit)
-  const resetSignUp = canCreateOrganization ? resetSelfService : resetAccount
   const press = useAtomSet(formPressed)
   const { pending, ownPress, shownBoxes } = activeFormState({
     current,
@@ -480,7 +495,7 @@ function useCredentialForms({
     sendSignIn(Atom.Reset)
     resetSignUp(Atom.Reset)
     signInForm.put(signInBoxes, "onServer", noProblems)
-    activeSignUp.put(signUpBoxes.form, "onServer", noProblems)
+    clearSignUpProblems()
     setShown(other)
   }
 

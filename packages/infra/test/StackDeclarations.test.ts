@@ -1047,7 +1047,7 @@ for (const stage of ["pr-42", "staging"] as const) {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         RenderError,
-        Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+        Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
       > {
         yield* inventoryForStage
         const stack = yield* Alchemy.Stack

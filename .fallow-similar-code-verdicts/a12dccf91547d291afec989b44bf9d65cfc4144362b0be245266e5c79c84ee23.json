@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a12dccf91547d291afec989b44bf9d65cfc4144362b0be245266e5c79c84ee23",
+  "review_key": "similar-code:review:v1:d83a513816aa44cd9c79396acc8a21bb0d8075ab9d52e2fef0c388661f4e7de1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "signIn builds the site's Better Auth route on D1; trialSignIn builds the auth trial's on PostgreSQL with the SCIM plugin and the directory handoff. Each passes the stage's create-organization capability to the shared options, and the stores, plugins and closures around that call differ."
+}
