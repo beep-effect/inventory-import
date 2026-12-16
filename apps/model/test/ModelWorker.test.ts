@@ -539,7 +539,11 @@ const AdminAuth = Layer.effect(
       findOne: (query: Parameters<BetterAuthShape["adapter"]["findOne"]>[0]) =>
         Effect.succeedSome({ emailVerified: !A.some(query.where, (clause) => clause.value === "usr_unverified") })
     })
-    const { api, endpoint, handle, publicOrigin, session } = auth
+    const api: BetterAuthShape["api"] = auth.api
+    const endpoint: BetterAuthShape["endpoint"] = auth.endpoint
+    const handle: BetterAuthShape["handle"] = auth.handle
+    const publicOrigin: BetterAuthShape["publicOrigin"] = auth.publicOrigin
+    const session: BetterAuthShape["session"] = auth.session
     return BetterAuth.of({ adapter, api, endpoint, handle, publicOrigin, session })
   })
 ).pipe(Layer.provide(adminAuthSessions))

@@ -151,7 +151,7 @@ const sent: {
     MutableRef.set(foundings, [])
     const { handle } = yield* TestFetch
     const response = yield* handle(
-      new Request(`${testOrigin}${path}`, { method, headers, ...(body === undefined ? {} : { body }) })
+      new Request(`${testOrigin}${path}`, { method, headers, body: O.fromUndefinedOr(body).pipe(O.getOrNull) })
     )
     return {
       status: response.status,
