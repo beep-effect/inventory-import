@@ -179,7 +179,7 @@ export const guards = State.guards
 export const isAdminIn = (state: State): boolean => State.guards.In(state) && state.role === "admin"
 
 /**
- * The role the record holds for a member: their role when they are in, none otherwise.
+ * Returns the member’s role for the {@link In} state and `"none"` for the other cases of {@link State}.
  *
  * @category getters
  */

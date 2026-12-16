@@ -76,3 +76,6 @@ requests to Benjamin. Each correction still needs two fresh readings.
 | renameTeam | The readers split. Benjamin chose “for the replacement name” because RenameTeam carries only the name. The handler receives the team ID separately. |
 | MemberRowsLive | Both readers requested a link to MemberRowStore. The layer connects the MemberRows projection to that service. Keep writeOf for the conversion from input to write. |
 | MembershipRefusal | Both readers requested a link to openAdding. Both opening functions return MembershipRefusal in their error channel. Keep the openMembership reference for the order of checks. |
+| roleHeld | Both readers requested the In case. The getter reads the role in that state and returns "none" otherwise. |
+| MemberEvent | Both readers requested links to the role change and removal cases. Verified all three event schemas against the union and preserved MemberEvent.Encoded. |
+| Founding | Both readers requested links to the three records read by the decision. The organization, first admin and account claim use distinct keys. |

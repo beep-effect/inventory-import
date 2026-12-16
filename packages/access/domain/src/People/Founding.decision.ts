@@ -29,9 +29,9 @@ import * as FoundOrganization from "./commands/FoundOrganization.command.ts"
  *
  * **Details**
  *
- * It reads the organization the command names, the member record of its first admin, keyed
- * `<organizationId>/<memberId>`, and the claim of their account, keyed `<organizationId>/<userId>`. The first admin is
- * never the operator who founds.
+ * The decision reads the {@link Organization} named by the command, the first admin’s {@link Member} record
+ * keyed by `<organizationId>/<memberId>`, and the {@link MemberAccount} claim keyed by `<organizationId>/<userId>`.
+ * The operator who founds the organization cannot be its first admin.
  *
  * @see {@link FoundOrganization.decide} for the checks and events for this decision
  * @category models
