@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:246c311b850b078e188b3710fef70e070830633c2f23db65e11b18347239d325",
+  "review_key": "similar-code:review:v1:21c6ec5af6af92bcae59bd07bd22cf879ea6d3ea9161cc958b40ac94ad0890a5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The group rule keeps an undo timestamp stable. The removal rule keeps a claim held when the command targets another member."
+}

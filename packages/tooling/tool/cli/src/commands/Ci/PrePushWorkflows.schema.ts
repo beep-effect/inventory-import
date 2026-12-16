@@ -94,7 +94,7 @@ export declare namespace WorkflowFingerprint {
  * The cases of a workflow file that differs from the pre-push plan: its bytes changed, the plan does not name it, or
  * the plan names it and the folder does not hold it. A finding that reports drift spreads them.
  *
- * @category constants
+ * @category constructors
  */
 export const workflowDriftCases = () => ({
   Changed: {

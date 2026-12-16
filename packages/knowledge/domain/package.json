@@ -8,6 +8,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./*.rules": "./src/*.rules.ts",
     "./*.state": "./src/*.state.ts",
     "./*.value": "./src/*.value.ts",
     "./internal/*": null
@@ -24,9 +25,11 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/jsonc": "workspace:*",
     "@beep/schema": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "@inventory/knowledge-contract": "workspace:*",
+    "@noble/hashes": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {

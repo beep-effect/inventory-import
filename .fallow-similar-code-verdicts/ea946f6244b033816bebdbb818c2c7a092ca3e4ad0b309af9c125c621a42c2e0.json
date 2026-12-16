@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ea946f6244b033816bebdbb818c2c7a092ca3e4ad0b309af9c125c621a42c2e0",
+  "review_key": "similar-code:review:v1:431d67cdf60df7eae040efb25b2b0ec183dc0691f9a7e1505021f12dceaa0388",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Oxigraph returns a Result with a SPARQL error on variables. N3 returns an Effect with a Turtle codec error for the same invalid predicate."
+}

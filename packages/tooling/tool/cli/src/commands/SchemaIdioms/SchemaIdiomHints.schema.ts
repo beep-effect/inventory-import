@@ -61,7 +61,7 @@ export declare namespace HintablePath {
  *
  * **Details**
  *
- * The richer values a name can suggest.
+ * `schemaIdiomKindKey` gives the kebab-case word each kind had in the idiom hook's state keys.
  *
  * @category models
  */
@@ -174,7 +174,7 @@ const shippedSchemas = S.NonEmptyArray(
  *
  * **Details**
  *
- * A field-name pattern and the Effect schemas to suggest for it.
+ * A row fires only when the field's name matches `namePattern` and its decoded type is one of `decodes`.
  *
  * @category models
  */
@@ -214,7 +214,7 @@ export declare namespace SchemaIdiomTell {
  *
  * **Details**
  *
- * One advisory about a schema field.
+ * `schemaIdentifier` is none when the field does not use a named local constant.
  *
  * @category models
  */

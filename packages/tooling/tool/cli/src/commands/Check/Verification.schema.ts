@@ -70,7 +70,9 @@ export class VerificationDomain extends S.Opaque<VerificationDomain, { readonly 
     recovery: VerificationObligation.pipe(S.annotateKey({ description: "The result of retrying after interruption" })),
     mutant: MutantKey.pipe(S.annotateKey({ description: "A planted fault in the package's mutants/mutants.json" }))
   }).pipe($I.annotate("VerificationDomain", { description: "The executable requirements of an enrolled package" }))
-) {}
+) {
+  static readonly decode = S.decodeEffect(S.fromJsonString(VerificationDomain))
+}
 
 export declare namespace VerificationDomain {
   /**

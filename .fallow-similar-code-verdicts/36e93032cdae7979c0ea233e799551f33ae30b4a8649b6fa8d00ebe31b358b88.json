@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:36e93032cdae7979c0ea233e799551f33ae30b4a8649b6fa8d00ebe31b358b88",
+  "review_key": "similar-code:review:v1:ac89e35de46ba919a9b11402f8807457d3220c8a93d54fc70a654b3a32cb4f61",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Oxigraph builds objects through an injected module and node arms. N3 constructs its own quad objects through DataFactory and its literal adapter."
+}

@@ -179,6 +179,7 @@ const flags = (given: Partial<MutantsFlags>): MutantsFlags => ({
   list: false,
   only: O.none(),
   except: "",
+  shard: O.none(),
   jobs: 2,
   keep: false,
   baseline: true,
@@ -1210,6 +1211,51 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
           expect(Str.includes("sits two folders or more below the repository's root")(refused.message)).toBe(true)
         })
       )
+  )
+
+  it.effect(
+    "--shard splits the chosen mutants round-robin across shards, after --except",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const listedOne = yield* run({ list: true, shard: O.some("1/2") }, {})
+      const listedTwo = yield* run({ list: true, shard: O.some("2/2") }, {})
+      expect(listedOne.report.failed).toBe(false)
+      expect(listedTwo.report.failed).toBe(false)
+      expect(printed(listedOne.report)).toEqual([
+        "out: sell-negative                        Shop         check    rule   src/Shop.aggregate.ts",
+        "out: sell-unread                          Shop         check    story  src/Shop.aggregate.ts"
+      ])
+      expect(printed(listedTwo.report)).toEqual([
+        "out: sell-label                           Shop         check    story  src/Shop.aggregate.ts"
+      ])
+
+      const withoutUnread = { all: true, except: "sell-unread", baseline: false, jobs: 1 }
+      const ranOne = yield* run({ ...withoutUnread, shard: O.some("1/2") }, {})
+      const ranTwo = yield* run({ ...withoutUnread, shard: O.some("2/2") }, {})
+      expect(ranOne.report.failed).toBe(false)
+      expect(ranTwo.report.failed).toBe(false)
+      expect(A.head(ranOne.said)).toEqual(O.some("out: left out, to be run apart: sell-unread"))
+      expect(A.head(ranTwo.said)).toEqual(O.some("out: left out, to be run apart: sell-unread"))
+      expect(A.filter(ranOne.said, Str.startsWith("out: sell-"))).toEqual([
+        "out: sell-negative                        rule         #s  same        NeverNegative (Sell violated)"
+      ])
+      expect(A.filter(ranTwo.said, Str.startsWith("out: sell-"))).toEqual([
+        "out: sell-label                           story        #s  same        Shop: a sale is labelled sold"
+      ])
+    })
+  )
+
+  it.effect(
+    "refuses a malformed or out-of-range --shard before running anything",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      for (const bad of ["0/2", "3/2", "1/0", "abc"]) {
+        const result = yield* run({ all: true, shard: O.some(bad) }, {})
+        expect(result.report.failed).toBe(true)
+        expect(result.copies).toEqual([])
+        expect(printed(result.report)).toEqual([
+          `err: --shard must be <index>/<total> with 1 <= index <= total (got "${bad}")`
+        ])
+      }
+    })
   )
 })
 

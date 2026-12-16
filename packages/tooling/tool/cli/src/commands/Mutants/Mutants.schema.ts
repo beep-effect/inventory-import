@@ -26,7 +26,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * Where a package keeps its mutants, from the package's folder.
  *
- * @category models
+ * @category constants
  */
 export const mutantsFile = "mutants/mutants.json"
 
@@ -874,7 +874,7 @@ export const tookOf = (trial: Trial): Duration.Duration => (Trial.guards.NotAppl
  * keysIn(" a, b,,") // => ["a", "b"]
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const keysIn = (text: string): ReadonlyArray<string> =>
   A.filter(A.map(Str.split(",")(text), Str.trim), Str.isNonEmpty)

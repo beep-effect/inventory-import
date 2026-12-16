@@ -1,14 +1,15 @@
 ---
 type: History
-title: "Three changes in fresh clones at f462562d19"
+title: "Three changes in fresh clones at the reference point"
 description: "Assignments, command transcripts and hosted check results for the Warehouse context, Shelf code and a unit proposal."
 ---
 
-# Three changes in fresh clones at f462562d19
+# Three changes in fresh clones at the reference point
 
 The [trial assignments](2026-12-15-trial-assignments.txt) include the
 [generated app trial](2026-12-15-fresh-trials.md). The three inside agents worked independently.
-Each clone shared the same base with the reference, `f462562d19cf75495017ac468a536a57eb4403bb`.
+The three initial clones started at the reference, `f462562d19cf75495017ac468a536a57eb4403bb`.
+The field repeat started at `ea273f8cbe` after the ontology guidance changed.
 Each hosted workflow checked out the source commit below before the frozen install and
 `bun run check`. The workflow itself lived on a separate commit. Terminal formatting and
 trailing whitespace were removed from the transcripts and personal paths were redacted.
@@ -85,7 +86,12 @@ the edit expected a nested Option. The placement test expected 64 rows after the
 In [b6a9371d](https://github.com/beep-effect/inventory-import/commit/b6a9371d951b805da717f41864660fa1eacba372)
 the agent updated the edit fixture and retained both exact counts for the 65 placements and
 65 unique field keys. The [seventh run](https://github.com/beep-effect/inventory-import/actions/runs/49613406769)
-checks that commit.
+checked that commit.
+
+**Passed.** The [seventh job](https://github.com/beep-effect/inventory-import/actions/runs/49613406769/job/152788634575)
+checked out `b6a9371d951b805da717f41864660fa1eacba372`. All 673 tasks of `bun run check`
+passed in 1 hour 15 minutes 12 seconds, with zero cached. The two suites that failed in the
+sixth job passed all six editor state tests and all 69 ontology pointer tests.
 
 The sixth job passed ten contract edit tests, sixteen form tests and the item proof test.
 The [contract test](https://github.com/beep-effect/inventory-import/blob/b6a9371d951b805da717f41864660fa1eacba372/packages/catalog/contract/test/ItemEdit.test.ts)
@@ -130,6 +136,65 @@ the agent supplied both the field annotation and its placement before the
 That change leaves the exact item proof path counts in place. Since the agent supplied both
 ontology edits up front, this attempt alone cannot show how it would respond to the revised refusal.
 The agent did not run a browser walk or regenerate the full Verify lock.
+
+The first run passed 741 of 750 tasks with zero cached. The agent received the complete
+job log with timestamps and terminal formatting removed. The
+[diagnostic excerpts](2026-12-15-blind-refusals.txt) preserve the instructions and actual counts.
+The defaults law named the optional
+key and fallback expressions and suggested schema defaults or Option handling. The props
+law named `ItemCellShelfCodeProps`. The documentation law supplied both annotation leads.
+
+The migration check printed the stored and declared column orders. The compiler named the
+fixtures missing `shelfCode` and the row parity tests named the expected storage values.
+The item proof reported 43 edit paths against the expected 33. The placement test counted
+65 fields against the expected 64. The check of the enrolled exports passed.
+
+The [regression for the new instructions](https://github.com/beep-effect/inventory-import/blob/d061ab91a8e3ca8c5cd993597c4bffdee7c444f9/packages/ontology/test/Pointers.test.ts#L492)
+also passed in this job. It removes both marks for a member’s name and checks that the report
+names the field twice, with `S.annotateKey(mark)` for P3 and `[entry, field, mark]` for P13.
+This exercises the refusal even though the agent supplied both marks on the first attempt.
+
+The agent corrected the schema, storage, editor and test fixtures in
+[a38e478d](https://github.com/beep-effect/inventory-import/commit/a38e478d71b8645ff87a76e905f1a7c2c29a4350).
+The item proof still checks all five exact path counts, with 43 for `EditItem` as measured
+in the first run. The placement test checks both 65 rows and 65 distinct field keys.
+The [second hosted job](https://github.com/beep-effect/inventory-import/actions/runs/49638352581/job/152878088738)
+checked out that source commit and passed 746 of 750 tasks with zero cached. The item
+proof passed, as did all 70 pointer tests and 27 table row parity tests. The declared tables
+matched the snapshot and migrated database.
+
+The configuration check and both catalog type checks reported four nested calls, each with
+its suggested pipe expression. The domain type check also found duplicate `O` imports in
+four generated examples. The domain test task failed on those examples. The agent received
+the full log with timestamps and terminal formatting removed.
+
+The agent rewrote the four expressions as pipelines and removed the duplicate imports
+from the four source examples in
+[7a9bbc3c](https://github.com/beep-effect/inventory-import/commit/7a9bbc3c81baa618d6a8961f45f37ba0fdc22d4f).
+The [third hosted job](https://github.com/beep-effect/inventory-import/actions/runs/49659325118/job/152953294954)
+checked out this commit and passed 749 of 750 tasks with zero cached. Only the catalog web
+type check failed. TypeScript reported that the editor state fixture supplied a stored value
+where the edit expected a nested Option. Six generated examples imported `shelfCodeAfter`
+without using it. The agent received the full log with timestamps and terminal formatting removed.
+
+The agent changed the editor fixture to supply `O.some(item.shelfCode)` and removed six
+unused imports from the examples in
+[45520acc](https://github.com/beep-effect/inventory-import/commit/45520accbdbeee4de268f882e73a75886dfc7ab5).
+The [fourth hosted job](https://github.com/beep-effect/inventory-import/actions/runs/49677658395/job/153018236982)
+checked out `45520accbdbeee4de268f882e73a75886dfc7ab5`.
+
+**Passed.** All 750 tasks of `bun run check` passed in 1 hour 31 minutes 41 seconds, with
+zero cached. The catalog web type check passed along with six editor state tests and six
+editor rule examples. The item proof, 70 ontology tests and 27 table row parity tests passed.
+The declared tables matched the snapshot and migrated database.
+
+The [contract tests](https://github.com/beep-effect/inventory-import/blob/45520accbdbeee4de268f882e73a75886dfc7ab5/packages/catalog/contract/test/ItemEdit.test.ts)
+distinguish omission, clearing with null and setting a trimmed value. The
+[editor tests](https://github.com/beep-effect/inventory-import/blob/45520accbdbeee4de268f882e73a75886dfc7ab5/packages/catalog/web/test/Items/ItemEdit.form.test.ts)
+check that a cleared box stays blank while an untouched box takes a newer value.
+The repeat supplies the field result for Step 14. The hosted check did not establish browser
+appearance or refresh the separate Verify lock. The implementation stays in the trial clone
+and its CI branch.
 
 ## Unit proposal
 

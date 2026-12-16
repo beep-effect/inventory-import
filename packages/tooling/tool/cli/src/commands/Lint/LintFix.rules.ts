@@ -216,7 +216,7 @@ const lawsWords = (laws: ReadonlyArray<string>): string =>
  * safeFixesLines(run)[0]?.text // => "lint:fix: safe fixes: hazards:check: 2 places in 1 file"
  * ```
  *
- * @category getters
+ * @category formatting
  */
 export const safeFixesLines = (run: SafeFixesRun): ReadonlyArray<Line> =>
   A.flatten([

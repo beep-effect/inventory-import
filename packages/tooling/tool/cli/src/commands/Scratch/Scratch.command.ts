@@ -47,7 +47,7 @@ const question = Flag.String("question").pipe(
 )
 
 /**
- * `scratch new <name> [--template probe|service|screen|verify|served]`: an experiment whose test already passes.
+ * `scratch new <name> [--template probe|service|screen|verify|served] [--question <text>]`: an experiment whose test already passes.
  *
  * @category programs
  */

@@ -86,7 +86,7 @@ describe("which requests count", () => {
     expect(A.map(posts, (path) => counted({ method: "GET", path }))).toEqual([false, false, false])
   })
 
-  it("no other write, and no read", () => {
+  it("leaves ordinary account and import requests outside this limit", () => {
     const others = [
       "/api/auth/sign-out",
       "/api/auth/get-session",
@@ -96,6 +96,23 @@ describe("which requests count", () => {
       "/api/v1/imports/confirmed"
     ]
     expect(A.filter(others, (path) => counted({ method: "POST", path }))).toEqual([])
+  })
+
+  it("counts new exercises and model operations without charging the graph stream", () => {
+    expect(counted({ method: "GET", path: "/purchasing/api/desk" })).toBe(true)
+    for (const path of [
+      "/api/purchasing/confirmed/imp_1/cfm_1",
+      "/purchasing/api/demo/new",
+      "/purchasing/api/demo/example",
+      "/purchasing/api/lineage/ask",
+      "/purchasing/api/knowledge/ingest",
+      "/purchasing/api/live/purchase"
+    ]) {
+      expect(counted({ method: "POST", path })).toBe(true)
+      expect(counted({ method: "GET", path })).toBe(false)
+    }
+    expect(counted({ method: "GET", path: "/purchasing/api/knowledge/stream" })).toBe(false)
+    expect(counted({ method: "GET", path: "/purchasing/api/knowledge" })).toBe(false)
   })
 
   it("the numbers the binding is declared with", () => {

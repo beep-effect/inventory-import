@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:330be5707cb730f81e19fe8a3ee94f1a4584ccf1f4c8c163d1b41b0e580cbcf3",
+  "review_key": "similar-code:review:v1:56e60496403299ef2b2883461255e804b412554a94446c541875452f797ab90b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The Cloudflare fixture always exits successfully with empty stderr. The Git fixture exposes caller-controlled exit, kill and stream behavior."
+}

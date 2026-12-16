@@ -90,7 +90,7 @@ export const ledgerBase = (candidates: ReadonlyArray<BaseCandidate>): LedgerBase
 /**
  * What the base step hands the runner: `ledger_base=<commit>` when it named one.
  *
- * @category getters
+ * @category converting
  */
 export const ledgerBaseOutput: (base: LedgerBase) => ReadonlyArray<RunnerLine> = LedgerBase.match({
   Candidate: ({ commit }) => A.of(plain({ name: "ledger_base", value: commit })),
@@ -109,7 +109,7 @@ export const ghWarning =
 /**
  * The shared cache for this run, when every setting is given; none keeps turbo's local cache.
  *
- * @category getters
+ * @category constructors
  */
 export const sharedCache = (settings: {
   readonly api: O.Option<string>
@@ -124,7 +124,7 @@ export const sharedCache = (settings: {
 /**
  * The four variables turbo reads, for GITHUB_ENV; the token is a secret, never printed.
  *
- * @category getters
+ * @category converting
  */
 export const sharedCacheEnv = (settings: CacheSettings): ReadonlyArray<RunnerLine> => [
   plain({ name: "TURBO_API", value: settings.api }),
@@ -194,7 +194,7 @@ const plainOf = (pin: {
  * fields // => ["v1.9.11", "ab", "17"]
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const plainPin = (pin: RobotPin): Result.Result<PlainPin, string> =>
   Result.map(
@@ -227,7 +227,7 @@ export const pinEnv = (temp: string): ReadonlyArray<RunnerLine> =>
 /**
  * The step's outputs: Java's major version, the jar's hash, and the folder the jar is kept in.
  *
- * @category getters
+ * @category converting
  */
 export const pinOutput: {
   /**
@@ -337,7 +337,7 @@ export const stagingTurn = (facts: StagingFacts): StagingTurn =>
  * What staging's step hands the runner: `deploy=true` for the newest commit that passed, `deploy=false` for an older
  * one, and nothing when the job stops.
  *
- * @category getters
+ * @category converting
  */
 export const stagingTurnOutput: (turn: StagingTurn) => ReadonlyArray<RunnerLine> = StagingTurn.match({
   Unknown: () => A.empty(),
@@ -541,7 +541,7 @@ export const nightlyTitle = "The nightly proofs failed"
  * runAddress({ server: "https://github.com", repository: "o/r", runId: "7" }) // => "https://github.com/o/r/actions/runs/7"
  * ```
  *
- * @category converting
+ * @category formatting
  */
 export const runAddress = (run: {
   readonly server: string

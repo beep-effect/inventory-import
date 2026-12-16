@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4e25f6fa9eaaa569d7a14378b2b4f6ad2bb50bf037399d08be37d699e3356f04",
+  "review_key": "similar-code:review:v1:4402c12fce6a5d58247f3cda4bb6bdd215bc48049f471d4a81ed338f153aeb9c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "A held account keeps its member ID. Undoing a decided group restores the open import's top group from the prior link."
+}

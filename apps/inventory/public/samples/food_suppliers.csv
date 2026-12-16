@@ -1,0 +1,4 @@
+sku,name,description,category,uom,unit_cost,quantity_on_hand,reorder_point,is_active,lot_tracked,tags,first_received_on,discontinued_on,dimensions,vendors
+ALM-0114,Blanched almond flour,,raw-materials,KG,4.65,80,300,true,true,almond,2026-08-14,,,"[{""vendor_name"":""Flint Ridge Mills"",""vendor_sku"":""FR-114"",""unit_cost"":4.2,""lead_time_days"":6,""is_preferred"":true},{""vendor_name"":""Prairie Mill Co."",""vendor_sku"":""PM-114"",""unit_cost"":4.2,""lead_time_days"":9,""is_preferred"":false}]"
+SUG-0223,Cane sugar,,raw-materials,KG,1.12,125,250,true,true,sugar,2026-08-14,,,"[{""vendor_name"":""Flint Ridge Mills"",""vendor_sku"":""FR-223"",""unit_cost"":1.04,""lead_time_days"":4,""is_preferred"":true}]"
+HAZ-0116,Hazelnut meal,,raw-materials,KG,7.10,45,100,true,true,hazelnut,2026-08-14,,,"[{""vendor_name"":""Aspen Valley Foods"",""vendor_sku"":""AV-116"",""unit_cost"":6.8,""lead_time_days"":8,""is_preferred"":true}]"

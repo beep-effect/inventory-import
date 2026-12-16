@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:20dfc1bb0af093b2bc13e51711a349e7fec157b59d016f06b932cbe64f392fe1",
+  "review_key": "similar-code:review:v1:878afa1a8da5e51d89d9db43d2799607f4464debffe425f5f787caabf719af6d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The memory filesystem derives type and size from tagged nodes. JSONL models only files and directories and reads the byte length from a mutable reference."
+}

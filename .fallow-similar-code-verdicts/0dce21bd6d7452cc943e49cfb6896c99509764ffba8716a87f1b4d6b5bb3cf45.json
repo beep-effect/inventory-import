@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0dce21bd6d7452cc943e49cfb6896c99509764ffba8716a87f1b4d6b5bb3cf45",
+  "review_key": "similar-code:review:v1:26b0faa72b932b188e0da93ee707ccd11d52e1a693c040415b32da41f279923f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inMemoryAppLimited builds test routes with a supplied identity and in-memory stores. makeApp connects the website to D1, sign-in and the optional purchasing binding. Combining the two would couple isolated HTTP tests to deployed services."
+}

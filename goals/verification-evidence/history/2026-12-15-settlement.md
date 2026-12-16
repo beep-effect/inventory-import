@@ -23,3 +23,12 @@ The [hosted fixture results](2026-12-15-service-agreement.md#hosted-counterexamp
 cover the proposal reader and settlement on the proposed merge. The
 [push to main](https://github.com/beep-effect/inventory-import/actions/runs/49661160958)
 failed in planning. The scheduled observation and follow-up remain open.
+
+## December 16 readback
+
+At `ef2bec793f`, `bun run beep agents loop-settle beep-effect/inventory-import` read the
+enrolled repository with main at `b2e5a1892d`. It found zero labelled proposals. Rework,
+reverts and red main each had zero judged and zero unknown outcomes. With no proposal there
+is no prediction or follow-up date and no rate to estimate. This read did not start the
+[weekly service](../../../packages/tooling/tool/agent-record/systemd/agent-loop.timer)
+or count candidates in its private generation.

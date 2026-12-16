@@ -17,6 +17,7 @@
     "./ModelLineStoreD1": "./src/ModelLineStore.adapter.ts",
     "./DraftStoreD1": "./src/DraftStore.adapter.ts",
     "./ItemPagesD1": "./src/ItemPages.adapter.ts",
+    "./PurchasingSample": "./src/PurchasingSample.adapter.ts",
     "./ItemsBeforeTheModelD1": "./src/ItemsBeforeTheModel.adapter.ts",
     "./ItemOriginsD1": "./src/ItemOrigins.adapter.ts",
     "./ItemRowStoreD1": "./src/ItemRowStore.adapter.ts",

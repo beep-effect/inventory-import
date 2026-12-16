@@ -329,7 +329,8 @@ export const scanAttempts = 4
  * **Details**
  *
  * What `ci similar-code` finds: each candidate reviewed; or a partial discovery with its unfinished phases and skips;
- * or the candidates with no verdict, each with its two functions; or a review fallow could not give.
+ * or the functions a discovery left without a vector; or the candidates with no verdict, each with its two functions; or
+ * a review fallow could not give.
  *
  * @category models
  */
@@ -544,7 +545,7 @@ export const answerFindings = (input: {
  * discovery by discovery; or, when none fails, one line counting the candidates of every discovery, each with its
  * verdict.
  *
- * @category combinators
+ * @category getters
  */
 export const joinedFindings = (
   discoveries: ReadonlyArray<ReadonlyArray<SimilarCodeFinding>>
@@ -566,7 +567,7 @@ export const joinedFindings = (
  * review key given twice for candidates it does not list, so a verdict that only shares a key with a candidate that
  * has its own is left out. A discovery of a pull request, or of one slice, lists only part of what the folder reviews.
  *
- * @category combinators
+ * @category getters
  */
 export const verdictsOf = (input: {
   readonly verdicts: SimilarCodeVerdicts
@@ -600,7 +601,7 @@ export const verdictFileName = (candidateId: string): string =>
  * candidate id's. One file for each candidate id keeps the candidates apart; fallow refuses a document that names one
  * twice.
  *
- * @category combinators
+ * @category constructors
  */
 export const gatheredVerdicts = (
   read: ReadonlyArray<{ readonly file: string; readonly verdict: SimilarCodeVerdict }>
@@ -876,7 +877,7 @@ export const sliceDiscovery = (input: {
 /**
  * One slice's files in two halves, the first the larger.
  *
- * @category combinators
+ * @category getters
  */
 export const halves = (files: ReadonlyArray<string>): readonly [ReadonlyArray<string>, ReadonlyArray<string>] =>
   A.splitAt(files, Math.ceil(files.length / 2))

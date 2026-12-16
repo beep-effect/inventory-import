@@ -16,7 +16,7 @@ import { PartitionId } from "../Check/CiPartition.schema.ts"
 import { ciPlanStep } from "./CiPlan.task.ts"
 
 /**
- * `ci plan [--github] [--verify <partition>]... <base>`.
+ * `ci plan [--github] [--pr <number>] [--verify <partition>]... <base>`.
  *
  * @category programs
  */

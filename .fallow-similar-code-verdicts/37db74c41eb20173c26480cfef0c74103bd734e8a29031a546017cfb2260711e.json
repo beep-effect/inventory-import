@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:37db74c41eb20173c26480cfef0c74103bd734e8a29031a546017cfb2260711e",
+  "review_key": "similar-code:review:v1:97d44b6ba9b1eb845cddedb208616892c81b550dc72b7ed5a834b44dc16782e5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both map simple, typed and language-tagged literals to the same RDF forms. Each driver must use its own factory to return native terms without depending on the other driver."
+}

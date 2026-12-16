@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c45de53878034fe25da9e7248f46bec6358b9829a78e2929c3fef4bbb03fa03f",
+  "review_key": "similar-code:review:v1:a2c5caf52ae2221ef33b8d060bb84ce46396b14e1e5ecb846e2c0dc8a96843ff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "laws reads run history, uses full properties and stops on failure. packageChecks uses shorter properties while uncached and continues on failure."
+}

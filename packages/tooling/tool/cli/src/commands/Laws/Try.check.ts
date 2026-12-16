@@ -268,7 +268,7 @@ const insteadOf: (form: TryForm) => string = TryForm.match({
 /**
  * Reads every code file git would commit, from the repository's root, but what `tryLeftOut` names.
  *
- * @category getters
+ * @category programs
  */
 export const tryStatements = statementLawOf<TryFinding, TryForm>({
   name: "Try.tryStatements",

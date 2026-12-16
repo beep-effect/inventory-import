@@ -317,7 +317,7 @@ export const pathFrom =
  * The root `package.json` with a `workspaces` pattern added for a package's folder when none covers it, and the
  * pattern added: the folder's parent with `/*`. A file whose list cannot be found is left as it is, with none.
  *
- * @category getters
+ * @category combinators
  */
 export const withWorkspace =
   (folder: string) =>
@@ -342,7 +342,7 @@ export const withWorkspace =
  * `.fallowrc.jsonc` with paths added to `typeAware.projects`, each before the first one that sorts after it, so a
  * list kept in order stays in order. The comments around the list stay; a path already there is not added twice.
  *
- * @category getters
+ * @category combinators
  */
 export const withFallowProjects =
   (paths: ReadonlyArray<string>) =>
@@ -369,7 +369,7 @@ export const withFallowProjects =
  * `vite.config.ts` with a package added to `screenPackages`, last, as the entries there are written. None when the
  * block is not there or already names the package.
  *
- * @category getters
+ * @category combinators
  */
 export const withScreenPackage =
   (entry: { readonly name: string; readonly folder: string }) =>

@@ -40,6 +40,8 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
 
 ## Packets
 
+- [Package manifests](package-manifests/README.md) (parked) covers public module creation, metadata checks, release ownership and agent lookup.
+
 Each packet keeps its research and decisions. Graduated packets also record decisions their goals ask for.
 
 A decision reaching outside its own packet may name a goal, a numbered step or an exploration in one

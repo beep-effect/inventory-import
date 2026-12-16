@@ -143,6 +143,7 @@
     "@commitlint/parse": "21.3.0",
     "@effect/platform-bun": "catalog:",
     "@effect/platform-node": "catalog:",
+    "@oxlint/plugins": "1.95.0",
     "commonmark": "0.31.2",
     "effect": "catalog:",
     "messageformat": "4.1.0",
@@ -160,6 +161,7 @@
     "@types/node": "catalog:",
     "@types/pako": "2.0.4",
     "alchemy": "2.0.0-beta.88-6f7c0aa",
+    "oxlint": "catalog:",
     "vitest": "catalog:"
   },
   "beep": {
