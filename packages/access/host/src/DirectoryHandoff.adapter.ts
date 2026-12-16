@@ -231,21 +231,28 @@ const directoryChangeOf = Effect.fnUntraced(function* ({
   readonly current: O.Option<StoredMember>
   readonly common: Parameters<typeof HeldDirectoryChange.cases.Deactivation.make>[0]
 }): Effect.fn.Return<O.Option<HeldDirectoryChange>, never, SecureRandom.SecureRandom> {
-  if (row.active && O.isNone(current)) {
-    const random = yield* SecureRandom.SecureRandom
-    return O.some(
-      HeldDirectoryChange.cases.Reactivation.make({
-        ...common,
-        newMemberId: MemberId.make(yield* random.uuidV4()),
-        role: row.desiredRole === "viewer" ? O.some("viewer") : O.none()
-      })
-    )
-  }
-  if (!row.active && O.isSome(current)) return O.some(HeldDirectoryChange.cases.Deactivation.make(common))
-  const asksViewer =
-    row.active && row.desiredRole === "viewer" && O.exists(current, (member) => member.role !== "viewer")
-  return asksViewer ? O.some(HeldDirectoryChange.cases.ViewerGrant.make({ ...common, role: "viewer" })) : O.none()
+  if (O.isSome(current)) return heldForMember({ row, member: current.value, common })
+  if (!row.active) return O.none()
+  const random = yield* SecureRandom.SecureRandom
+  const newMemberId = MemberId.make(yield* random.uuidV4())
+  const role = O.fromNullishOr(row.desiredRole).pipe(O.filter((wanted): wanted is "viewer" => wanted === "viewer"))
+  return O.some(HeldDirectoryChange.cases.Reactivation.make({ ...common, newMemberId, role }))
 })
+
+/** For a current member: the directory removes them, gives them the viewer role, or asks nothing. */
+const heldForMember = ({
+  row,
+  member,
+  common
+}: {
+  readonly row: Link
+  readonly member: StoredMember
+  readonly common: Parameters<typeof HeldDirectoryChange.cases.Deactivation.make>[0]
+}): O.Option<HeldDirectoryChange> => {
+  if (!row.active) return O.some(HeldDirectoryChange.cases.Deactivation.make(common))
+  const asksViewer = row.desiredRole === "viewer" && member.role !== "viewer"
+  return asksViewer ? O.some(HeldDirectoryChange.cases.ViewerGrant.make({ ...common, role: "viewer" })) : O.none()
+}
 
 /**
  * Capture the directory assertion against the roster the admin will act on. Only the linked account's current

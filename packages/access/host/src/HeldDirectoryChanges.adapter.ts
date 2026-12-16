@@ -282,6 +282,39 @@ const pending = Effect.fn("HeldDirectoryChanges.pending")(function* ({
   return O.some(row.value.payload)
 })
 
+/** The held change a key names, under its link's lock, for the acting admin to act on; none once it is not held. */
+const reviewHeld = <A, E, R>(input: {
+  readonly connection: Effect.Effect<Pool, never, Scope.Scope>
+  readonly key: HeldDirectoryKey
+  readonly act: (held: {
+    readonly actor: Member
+    readonly payload: string
+    readonly scope: {
+      readonly client: PoolClient
+      readonly link: Link
+      readonly organizationId: OrganizationId
+      readonly key: HeldDirectoryKey
+    }
+  }) => Effect.Effect<A, E, R>
+}) =>
+  Effect.gen(function* () {
+    const actor = yield* requireRole("admin")
+    const pool = yield* input.connection
+    return yield* lockedDirectoryLink({
+      pool,
+      organizationId: actor.organizationId,
+      bindingId: input.key.linkId,
+      use: ({ client, link }) =>
+        Effect.gen(function* () {
+          const scope = { client, link, organizationId: actor.organizationId, key: input.key }
+          const payload = yield* pending(scope)
+          if (O.isNone(payload)) return O.none()
+          const done = yield* input.act({ actor, payload: payload.value, scope })
+          return O.some(done)
+        })
+    })
+  })
+
 /** Hold and review directory assertions in the trial PostgreSQL database.
  *
  * @category layers
@@ -322,18 +355,12 @@ export const heldDirectoryChanges = (connection: Effect.Effect<Pool, never, Scop
       confirm: (key) =>
         Effect.scoped(
           Effect.gen(function* () {
-            const actor = yield* requireRole("admin")
-            const pool = yield* connection
-            const receipt = yield* lockedDirectoryLink({
-              pool,
-              organizationId: actor.organizationId,
-              bindingId: key.linkId,
-              use: ({ client, link }) =>
+            const receipt = yield* reviewHeld({
+              connection,
+              key,
+              act: ({ actor, payload, scope }) =>
                 Effect.gen(function* () {
-                  const scope = { client, link, organizationId: actor.organizationId, key }
-                  const payload = yield* pending(scope)
-                  if (O.isNone(payload)) return O.none()
-                  const change = yield* decodeChange(payload.value)
+                  const change = yield* decodeChange(payload)
                   const commits = yield* apply({ change, actor })
                   yield* moveHeld({ ...scope, state: HeldDirectoryState.Enum.Confirmed, older: false })
                   return commits
@@ -342,7 +369,7 @@ export const heldDirectoryChanges = (connection: Effect.Effect<Pool, never, Scop
             // Wait outside the link lock so other reviews can proceed. A committed command still settles if the
             // roster read is behind or the admin removed their own membership.
             const model = yield* MemberCommands
-            yield* O.match(receipt.pipe(O.flatten), {
+            yield* O.match(receipt.pipe(O.flatten, O.flatten), {
               onNone: () => Effect.void,
               onSome: (commits) => model.people(commits).pipe(Effect.asVoid, Effect.ignore)
             })
@@ -350,23 +377,11 @@ export const heldDirectoryChanges = (connection: Effect.Effect<Pool, never, Scop
         ),
       dismiss: (key) =>
         Effect.scoped(
-          Effect.gen(function* () {
-            const actor = yield* requireRole("admin")
-            const pool = yield* connection
-            yield* lockedDirectoryLink({
-              pool,
-              organizationId: actor.organizationId,
-              bindingId: key.linkId,
-              use: ({ client, link }) =>
-                Effect.gen(function* () {
-                  const scope = { client, link, organizationId: actor.organizationId, key }
-                  const held = yield* pending(scope)
-                  if (O.isSome(held)) {
-                    yield* moveHeld({ ...scope, state: HeldDirectoryState.Enum.Dismissed, older: false })
-                  }
-                })
-            })
+          reviewHeld({
+            connection,
+            key,
+            act: ({ scope }) => moveHeld({ ...scope, state: HeldDirectoryState.Enum.Dismissed, older: false })
           })
-        )
+        ).pipe(Effect.asVoid)
     } satisfies HeldDirectoryChangesShape)
   )

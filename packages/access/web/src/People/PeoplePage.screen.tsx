@@ -82,9 +82,15 @@ export function PeoplePage() {
           </PageHeaderActions>
         ) : null}
       </PageHeader>
-      {admin ? <HeldDirectoryChangesPanel /> : null}
-      <PeopleList admin={admin} />
-      {admin ? <GroupsPanel /> : null}
+      {admin ? (
+        <>
+          <HeldDirectoryChangesPanel />
+          <PeopleList admin />
+          <GroupsPanel />
+        </>
+      ) : (
+        <PeopleList admin={false} />
+      )}
     </div>
   )
 }
