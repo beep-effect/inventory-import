@@ -434,7 +434,11 @@
       // with. The prover reads each `evolve` through it by a relative import, and each model's prove task lists the
       // file among its inputs (turbo.json); neither domain package depends on the other, and the kernel holds no
       // helper of a model's blocks.
-      "dup:772dafed:2"
+      "dup:772dafed:2",
+      // JoinCounted and RoleChangeCounted (access-domain Organization/events): each event's own `evolve` over the
+      // organization's count of admins, alike but for the event read. The prover reads an `evolve` as it is written
+      // in its own file, so the count is written out in each and not through a shared helper.
+      "dup:2236fad3:2"
     ]
   },
   "health": {

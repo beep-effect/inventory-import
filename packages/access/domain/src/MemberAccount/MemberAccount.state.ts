@@ -26,7 +26,7 @@ const Status = LiteralKit(["Free", "Held"]).annotate({
  */
 export class Free extends S.Opaque<Free, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.tag(Status.Enum.Free) }).pipe(
-    $I.annotate("MemberAccountFree", { description: "An account no member of this organization holds" })
+    $I.annotate("Free", { description: "An account no member of this organization holds" })
   )
 ) {}
 export declare namespace Free {
@@ -49,7 +49,7 @@ export class Held extends S.Opaque<Held, { readonly brand: unique symbol }>()(
   S.Struct({
     status: S.tag(Status.Enum.Held),
     memberId: MemberId.pipe(S.annotateKey({ description: "The member who holds the account here" }))
-  }).pipe($I.annotate("MemberAccountHeld", { description: "An account held by one member of this organization" }))
+  }).pipe($I.annotate("Held", { description: "An account held by one member of this organization" }))
 ) {}
 export declare namespace Held {
   /**

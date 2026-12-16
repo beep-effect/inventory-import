@@ -112,30 +112,32 @@ export const TheCountsAreTheMembers: Invariant<OrganizationsAndMembers> = (all) 
  * @category properties
  */
 export const TheClaimsAreTheMembers: Invariant<MembersAndClaims> = (all) =>
-  A.every(
-    all.Member,
-    (member) =>
-      !MemberState.guards.In(member.state)
+  A.every(all.Member, (member) => {
+    const state = member.state
+    return (
+      !MemberState.guards.In(state)
       || A.some(
         all.MemberAccount,
         (claim) =>
-          claim.id === `${member.state.organizationId}/${member.state.userId}`
+          claim.id === `${state.organizationId}/${state.userId}`
           && MemberAccountState.guards.Held(claim.state)
-          && claim.state.memberId === member.state.memberId
+          && claim.state.memberId === state.memberId
       )
-  )
-  && A.every(
-    all.MemberAccount,
-    (claim) =>
-      !MemberAccountState.guards.Held(claim.state)
+    )
+  })
+  && A.every(all.MemberAccount, (claim) => {
+    const held = claim.state
+    return (
+      !MemberAccountState.guards.Held(held)
       || A.some(
         all.Member,
         (member) =>
           MemberState.guards.In(member.state)
-          && member.state.memberId === claim.state.memberId
+          && member.state.memberId === held.memberId
           && `${member.state.organizationId}/${member.state.userId}` === claim.id
       )
-  )
+    )
+  })
 
 // What can happen: each is reached by one sequence of commands, and nothing more is said of it.
 
