@@ -125,7 +125,8 @@ const mayRedeem = (input: {
 }
 
 /**
- * Redeem only on a trusted press after the session check has completed.
+ * Redeem only on a trusted press after the session check has completed. The opening message replaces the button,
+ * so the request must outlive its last subscriber until the site answers.
  *
  * @category programs
  */
@@ -157,7 +158,7 @@ export const openDemo = Atom.fn((trusted: boolean, get) =>
       })
     )
   })
-)
+).pipe(Atom.keepAlive)
 
 /**
  * Offer passkey registration only after the first-use session resolves to the expected member.

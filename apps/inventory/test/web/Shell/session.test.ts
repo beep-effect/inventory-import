@@ -257,7 +257,7 @@ describe("opening a private demo from an email", () => {
     ).pipe(Effect.orDie)
     const { registry } = t
     registry.subscribe(entry.demoReady, (ready) => registry.set(entry.enterDemo, ready), { immediate: true })
-    registry.mount(entry.openDemo)
+    const unmountButton = registry.mount(entry.openDemo)
     expect(window.location.hash).toBe("")
     registry.set(entry.openDemo, false)
     yield* settle
@@ -271,6 +271,15 @@ describe("opening a private demo from an email", () => {
     const redemption = ["POST", "/api/auth" + demoPaths.redeem]
     expect(registry.get(entry.demoRedemption)).toBe("Opening")
     expect(sent()).toEqual([sessionRead, redemption])
+    // Opening replaces the button. The request stays active beyond the registry's 400 ms idle timeout.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    unmountButton()
+    yield* settle.pipe(
+      Effect.andThen(() => vi.advanceTimersByTime(1000)),
+      Effect.andThen(settle),
+      Effect.ensuring(Effect.sync(() => vi.useRealTimers()))
+    )
+    expect(registry.get(entry.openDemo).waiting).toBe(true)
     answerAt(t.page, 1, receipt, 200)
     yield* AtomRegistry.getResult(registry, entry.openDemo, { suspendOnWaiting: true }).pipe(Effect.orDie)
     yield* settle
