@@ -147,12 +147,13 @@ export const listingRefusal = (asked: {
  * ```ts
  * import * as DateTime from "effect/DateTime"
  * import * as O from "effect/Option"
+ * import * as Str from "effect/String"
  * import { planOf, refusalText } from "./CensusQuota.rules.ts"
  * import { CallCount, CoreQuota } from "./CensusQuota.schema.ts"
  *
  * const quota = CoreQuota.make({ limit: 5000, remaining: 100, resetsAt: DateTime.makeUnsafe("2026-12-05T20:00:00Z") })
  * const count = CallCount.make({ listing: 2, cached: 0, uncached: 300, quota, budget: O.none() })
- * refusalText({ count, plan: planOf(count) }).includes("one for each of 300 runs not in the cache") // => true
+ * Str.includes("one for each of 300 runs not in the cache")(refusalText({ count, plan: planOf(count) })) // => true
  * ```
  *
  * @category formatting

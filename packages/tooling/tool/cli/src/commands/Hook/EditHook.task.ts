@@ -543,8 +543,9 @@ const Uid = S.Trim.pipe(
 /**
  * The file that remembers the schema idiom hints a session saw, for a checkout, as the shell hook made it: in an
  * owner-only folder `beep-schema-idiom-<uid>` under `$XDG_RUNTIME_DIR` (else `$TMPDIR`, else `/tmp`), named by POSIX
- * `cksum` of the checkout's path, unless `BEEP_SCHEMA_IDIOM_STATE` names one. None when the user's id cannot be read, when the folder,
- * is a symbolic link or is not the user's own, and when the file is a symbolic link: its target is never written.
+ * `cksum` of the checkout's path, unless `BEEP_SCHEMA_IDIOM_STATE` names one. None when the user's id cannot be read,
+ * when the folder is a symbolic link or is not the user's own, and when the file is a symbolic link: its target is
+ * never written.
  *
  * @category programs
  */
