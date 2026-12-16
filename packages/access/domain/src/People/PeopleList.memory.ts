@@ -1,6 +1,6 @@
 /**
- * {@link PeopleList} in memory: the people of an organization read from the rows `MemberRows` writes to its twin
- * (`MemberRowStore.memory.ts`), so a story and an Api test read back what the projection wrote, as the D1 list reads
+ * {@link PeopleList} in memory: the people of an organization read from the rows `MemberRows` writes to
+ * {@link MemberRowsMemory}. Stories and API tests read back what the projection wrote, just as the D1 list reads
  * what the D1 adapter wrote. The one thing not to break: a removed member is not listed, and a list names one
  * organization only.
  *

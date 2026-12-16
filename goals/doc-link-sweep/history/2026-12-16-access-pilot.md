@@ -180,3 +180,33 @@ the query handler, the founding reads and the in-memory list.
 The retry on the same revision stopped after 5 minutes 19 seconds. Both readers had covered
 the first 24 items in `PeopleStore.port.ts`, but reader 1 again returned an invalid ballot
 for the next batch. The saved count stayed at 98. The report remains incomplete.
+
+## Review of d691d255a6
+
+[PR #2064](https://github.com/beep-effect/inventory-import/pull/2064) merged as `08494daa26`.
+All four required checks passed on `d691d255a6`, including the build rollup. The documentation
+laws also passed after the lead for `MemoryMembership` was restored. The merge added
+`MemberAct.rules.ts` and changed `People.handler.ts` relative to the reviewed head, so the
+branch receipts alone cannot certify the merged inventory.
+
+After three unresolved rounds both readers asked to link the result of decoding `SeedAccount`
+to `MemoryAccount`, which checks the lookup key. The existing `SeedAccount.Encoded` link
+still describes the input. An earlier-round split on `ChangingRole` led to links to the
+organization and member records, preserving the explanation of a self-change.
+
+After three rounds the readers split on `MemoryMembership.toAdminCandidate`. Benjamin chose
+to link `AdminCandidate` inline so the description identifies the record the last-admin rule
+checks for role and sign-in eligibility. The method already imports that record.
+
+The reread of `d691d255a6` saved 43 individual readings in 19 minutes 4 seconds before
+interruption. One reader wanted the private `lineOf` comment to explain why replay produces
+the same ID. The other found the implementation sufficient. The comment now links to
+`lineIdOf`, which derives the ID from the event stream and sequence. The resumed review
+still needs to cover the final tree.
+
+The next 12 minutes 23 seconds brought the count to 62 readings on that revision.
+Reader 1 returned an invalid ballot for the next batch of `PeopleStore.port.ts`.
+The CLI rejected it, so it contributes no review round. The valid pairs disagreed
+on the two membership rejections and the headers of `PeopleList.memory.ts` and
+`PeopleStore.port.ts`. The edits identify the session, the absent and removed states,
+the projection's in-memory store and the service that writes the audit line.

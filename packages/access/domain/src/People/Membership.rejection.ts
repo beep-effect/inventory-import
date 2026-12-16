@@ -60,6 +60,7 @@ export class NotPermitted extends Domain.Rejection(
  * Refused alike for an operator acting as a member and for a named operator signed in under their own membership, as
  * the People handlers refuse both today.
  *
+ * @see {@link CurrentActor} for the session checked for operator presence
  * @category errors
  */
 export class OperatorNotPermitted extends Domain.Rejection(
@@ -82,6 +83,7 @@ export class OperatorNotPermitted extends Domain.Rejection(
  * The member never joined, was removed, or is another organization's. All are answered alike, so nothing is told to
  * whoever names an id that is not theirs.
  *
+ * @see {@link MemberState.State} for the distinction between absent and removed members
  * @category errors
  */
 export class PersonNotFound extends Domain.Rejection(
