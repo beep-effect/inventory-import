@@ -12,18 +12,8 @@ import * as Str from "effect/String"
 import { ActionOutputs } from "@beep/github-actions/ActionOutputs"
 import { Secret } from "@beep/github-actions/Secret"
 
+import { recordingOutputs } from "./support/outputs.ts"
 import { sourceModules, sourceOf } from "./support/sourceGraph.ts"
-
-const recordingOutputs = () => {
-  const masked: Array<string> = []
-  const service = ActionOutputs.makeTest({
-    setSecret: (value) =>
-      Effect.sync(() => {
-        masked.push(value)
-      })
-  })
-  return { masked, service }
-}
 
 const configFrom = (values: Record<string, string>): ConfigProvider.ConfigProvider =>
   ConfigProvider.make((path) =>

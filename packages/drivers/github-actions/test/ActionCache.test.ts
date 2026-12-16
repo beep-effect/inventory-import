@@ -32,6 +32,7 @@ import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 
 import { spawnOnce } from "../src/internal/spawn.ts"
 import { UnstubbedMemberError } from "../src/internal/testDouble.ts"
+import { memoryFileTransfer } from "./support/blobTransfer.ts"
 import { commandArgs } from "./support/commandArgs.ts"
 import { nativePlatform } from "./support/host.ts"
 import type { Rpc } from "./support/results.ts"
@@ -45,35 +46,6 @@ type Env<F> =
   | Path.Path
   | ChildProcessSpawner.ChildProcessSpawner
   | Digest.Digest
-
-// A blob store in memory: what an upload stored, by url, and the transfer that reads and writes it.
-const fileTransfer = (fs: FileSystem.FileSystem) => {
-  const blobs = MutableHashMap.empty<string, Uint8Array>()
-  const transfer: FileBlobTransfer = {
-    uploadFile: dual(2, (url: string, file: string) =>
-      fs.readFile(file).pipe(
-        Effect.tap((bytes) =>
-          Effect.sync(() => {
-            MutableHashMap.set(blobs, url, bytes)
-          })
-        ),
-        Effect.asVoid,
-        Effect.mapError((cause) => BlobTransferError.make({ reason: "UploadFailed", cause }))
-      )
-    ),
-    downloadToFile: dual(2, (url: string, file: string) =>
-      O.match(MutableHashMap.get(blobs, url), {
-        onNone: () =>
-          Effect.fail(BlobTransferError.make({ reason: "DownloadFailed", cause: `nothing was uploaded to ${url}` })),
-        onSome: (found) =>
-          fs
-            .writeFile(file, found)
-            .pipe(Effect.mapError((cause) => BlobTransferError.make({ reason: "DownloadFailed", cause })))
-      })
-    )
-  }
-  return { blobs, transfer }
-}
 
 // The cache over the host's platform, a stubbed results backend and the given transfer.
 const live = (input: {
@@ -195,7 +167,8 @@ describe("ActionCache", () => {
       const file = join(root, "payload.txt")
       yield* fs.writeFileString(file, "cached contents")
       const url = "https://blob.example/archive?sig=abc"
-      const { blobs, transfer } = fileTransfer(fs)
+      const { blobs, transfer: transferOver } = memoryFileTransfer()
+      const transfer = transferOver(fs)
       const { fetch } = twirpFetch({
         CreateCacheEntry: () => json({ ok: true, signedUploadUrl: url }),
         FinalizeCacheEntryUpload: () => json({ ok: true }),
@@ -245,7 +218,7 @@ describe("ActionCache", () => {
       const file = join(root, "gone.txt")
       yield* fs.writeFileString(file, "recovered")
       const url = "https://blob.example/a"
-      const { transfer } = fileTransfer(fs)
+      const transfer = memoryFileTransfer().transfer(fs)
       const { fetch } = twirpFetch({
         CreateCacheEntry: () => json({ ok: true, signedUploadUrl: url }),
         FinalizeCacheEntryUpload: () => json({ ok: true }),
@@ -285,7 +258,7 @@ describe("ActionCache", () => {
   {
     const setup = Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
-      const { transfer } = fileTransfer(fs)
+      const transfer = memoryFileTransfer().transfer(fs)
       const { calls, fetch } = twirpFetch({ GetCacheEntryDownloadURL: () => json({ ok: false }) })
       return { transfer, calls, fetch, layer: live({ fetch, transfer, env: {} }) }
     })
@@ -319,7 +292,7 @@ describe("ActionCache", () => {
     const setup = Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const key = CacheKey.of("Linux", "pnpm-store", "abc123")
-      const { transfer } = fileTransfer(fs)
+      const transfer = memoryFileTransfer().transfer(fs)
       const { calls, fetch } = twirpFetch({ GetCacheEntryDownloadURL: () => json({ ok: false }) })
       return { key, transfer, calls, fetch, layer: live({ fetch, transfer, env: {} }) }
     })
@@ -353,7 +326,7 @@ describe("ActionCache", () => {
     const setup = Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const key = CacheKey.of("Linux", "X64", "v1hash", "main", "lockhash").withRestoreDepths([4, 3])
-      const { transfer } = fileTransfer(fs)
+      const transfer = memoryFileTransfer().transfer(fs)
       const { calls, fetch } = twirpFetch({ GetCacheEntryDownloadURL: () => json({ ok: false }) })
       return { key, transfer, calls, fetch, layer: live({ fetch, transfer, env: {} }) }
     })
@@ -387,7 +360,7 @@ describe("ActionCache", () => {
     const setup = Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const key = CacheKey.of("Linux", "pnpm-store", "abc123").withoutRestoreKeys()
-      const { transfer } = fileTransfer(fs)
+      const transfer = memoryFileTransfer().transfer(fs)
       const { calls, fetch } = twirpFetch({ GetCacheEntryDownloadURL: () => json({ ok: false }) })
       return { key, transfer, calls, fetch, layer: live({ fetch, transfer, env: {} }) }
     })
@@ -420,7 +393,7 @@ describe("ActionCache", () => {
   {
     const setup = Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
-      const { transfer } = fileTransfer(fs)
+      const transfer = memoryFileTransfer().transfer(fs)
       const { fetch } = twirpFetch({ GetCacheEntryDownloadURL: () => json({ ok: false }) })
       return { transfer, fetch, layer: live({ fetch, transfer, env: {} }) }
     })
@@ -452,7 +425,7 @@ describe("ActionCache", () => {
       const file = join(root, "f.txt")
       yield* fs.writeFileString(file, "x")
       const url = "https://blob.example/b"
-      const { transfer } = fileTransfer(fs)
+      const transfer = memoryFileTransfer().transfer(fs)
       const { fetch } = twirpFetch({
         CreateCacheEntry: () => json({ ok: true, signedUploadUrl: url }),
         FinalizeCacheEntryUpload: () => json({ ok: true }),
@@ -487,7 +460,7 @@ describe("ActionCache", () => {
   {
     const setup = Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
-      const { transfer } = fileTransfer(fs)
+      const transfer = memoryFileTransfer().transfer(fs)
       const { calls, fetch } = twirpFetch({})
       return { transfer, calls, fetch, layer: live({ fetch, transfer, env: {} }) }
     })
@@ -569,7 +542,8 @@ describe("ActionCache", () => {
 
       const file = join(root, "f.txt")
       yield* fs.writeFileString(file, "x")
-      const { blobs, transfer } = fileTransfer(fs)
+      const { blobs, transfer: transferOver } = memoryFileTransfer()
+      const transfer = transferOver(fs)
       const { calls, fetch } = twirpFetch({ CreateCacheEntry: () => new Response(null, { status: 409 }) })
       return { root, file, blobs, transfer, calls, fetch, layer: live({ fetch, transfer, env: {} }) }
     })
@@ -603,7 +577,8 @@ describe("ActionCache", () => {
 
       const file = join(root, "f.txt")
       yield* fs.writeFileString(file, "x")
-      const { blobs, transfer } = fileTransfer(fs)
+      const { blobs, transfer: transferOver } = memoryFileTransfer()
+      const transfer = transferOver(fs)
       const { fetch } = twirpFetch({
         CreateCacheEntry: () => json({ ok: true, signedUploadUrl: "https://blob.example/c" }),
         FinalizeCacheEntryUpload: () => json({ ok: false })
@@ -678,7 +653,7 @@ describe("ActionCache", () => {
   {
     const setup = Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
-      const { transfer } = fileTransfer(fs)
+      const transfer = memoryFileTransfer().transfer(fs)
       const { fetch } = twirpFetch({})
       return { transfer, fetch, layer: live({ fetch, transfer, env: { ACTIONS_RESULTS_URL: "" } }) }
     })
@@ -735,7 +710,7 @@ describe("ActionCache", () => {
         const root = yield* fs.makeTempDirectoryScoped({ prefix: "effected-cache-test-" })
 
         const { aDep, bDep, bystander } = yield* tree(root)
-        const { transfer } = fileTransfer(fs)
+        const transfer = memoryFileTransfer().transfer(fs)
         const { fetch } = backend("https://blob.example/resolved")
         const scope = live({ fetch, transfer, env: {} })
         return { root, aDep, bDep, bystander, transfer, fetch, scope, layer: scope }
@@ -783,7 +758,7 @@ describe("ActionCache", () => {
 
         yield* tree(root)
         const literals = [`${root}/**/node_modules`, `${root}/src`]
-        const { transfer } = fileTransfer(fs)
+        const transfer = memoryFileTransfer().transfer(fs)
         const { calls, fetch } = backend("https://blob.example/resolved")
         const scope = live({ fetch, transfer, env: {} })
         return { root, literals, transfer, calls, fetch, scope, layer: scope }
@@ -823,7 +798,8 @@ describe("ActionCache", () => {
 
         const file = join(root, "payload.txt")
         yield* fs.writeFileString(file, "kept")
-        const { blobs, transfer } = fileTransfer(fs)
+        const { blobs, transfer: transferOver } = memoryFileTransfer()
+        const transfer = transferOver(fs)
         const { fetch } = backend("https://blob.example/resolved")
         return { root, file, blobs, transfer, fetch, layer: live({ fetch, transfer, env: {} }) }
       })
@@ -860,7 +836,7 @@ describe("ActionCache", () => {
         const fs = yield* FileSystem.FileSystem
         const root = yield* fs.makeTempDirectoryScoped({ prefix: "effected-cache-test-" })
 
-        const { transfer } = fileTransfer(fs)
+        const transfer = memoryFileTransfer().transfer(fs)
         const { calls, fetch } = twirpFetch({})
         return { root, transfer, calls, fetch, layer: live({ fetch, transfer, env: {} }) }
       })
@@ -899,7 +875,7 @@ describe("ActionCache", () => {
         const root = yield* fs.makeTempDirectoryScoped({ prefix: "effected-cache-test-" })
 
         const { aDep } = yield* tree(root)
-        const { transfer } = fileTransfer(fs)
+        const transfer = memoryFileTransfer().transfer(fs)
         const { fetch } = backend("https://blob.example/resolved")
         const scope = live({ fetch, transfer, env: { GITHUB_WORKSPACE: root } })
         return { root, aDep, transfer, fetch, scope, layer: scope }
@@ -938,7 +914,8 @@ describe("ActionCache", () => {
 
         const file = join(root, "payload.txt")
         yield* fs.writeFileString(file, "from home")
-        const { blobs, transfer } = fileTransfer(fs)
+        const { blobs, transfer: transferOver } = memoryFileTransfer()
+        const transfer = transferOver(fs)
         const { fetch } = backend("https://blob.example/resolved")
         return { root, file, blobs, transfer, fetch, layer: live({ fetch, transfer, env: { HOME: root } }) }
       })
@@ -969,7 +946,7 @@ describe("ActionCache", () => {
         const root = yield* fs.makeTempDirectoryScoped({ prefix: "effected-cache-test-" })
 
         const { aDep, bDep } = yield* tree(root)
-        const { transfer } = fileTransfer(fs)
+        const transfer = memoryFileTransfer().transfer(fs)
         const { fetch } = backend("https://blob.example/resolved")
         const patterns = [`${root}/**/node_modules`, `!${root}/b/**`]
         const scope = live({ fetch, transfer, env: {} })
@@ -1223,7 +1200,7 @@ describe("ActionCache", () => {
           "the fixture must be big enough that argv would actually overflow ~2.7MB of resolved absolute paths: past Linux's ~2MB and macOS's 1MB execve budgets, so handing the list to tar as argv would die as E2BIG before tar even started — the ${workspace}/** shape at production scale."
         )
 
-        const { transfer } = fileTransfer(fs)
+        const transfer = memoryFileTransfer().transfer(fs)
         const { fetch } = backend("https://blob.example/resolved")
         const spy = spyingSpawner()
         const scope = ActionCache.layerWith(transfer).pipe(
@@ -1290,7 +1267,7 @@ describe("ActionCache", () => {
         const store = join(root, "store")
         yield* fs.makeDirectory(join(store, "v3"), { recursive: true })
         yield* fs.writeFileString(join(store, "v3", "entry.txt"), "stored")
-        const { transfer } = fileTransfer(fs)
+        const transfer = memoryFileTransfer().transfer(fs)
         const { fetch } = backend("https://blob.example/resolved")
         const counting = countingFileSystem()
         const scope = ActionCache.layerWith(transfer).pipe(
@@ -1347,7 +1324,7 @@ describe("ActionCache", () => {
         const fs = yield* FileSystem.FileSystem
         const root = yield* fs.makeTempDirectoryScoped({ prefix: "effected-cache-test-" })
 
-        const { transfer } = fileTransfer(fs)
+        const transfer = memoryFileTransfer().transfer(fs)
         const { calls, fetch } = twirpFetch({})
         return { root, transfer, calls, fetch, layer: live({ fetch, transfer, env: {} }) }
       })

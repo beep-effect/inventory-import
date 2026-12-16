@@ -65,21 +65,12 @@ const eventually = (predicate: () => boolean): Effect.Effect<boolean> =>
 
 const alive = (pid: number): boolean => Result.isSuccess(Result.try(() => process.kill(pid, 0)))
 
-const logIncludes =
-  (logFile: string): ((text: string) => boolean) =>
-  (text) =>
-    Result.match(
-      Result.try(() => readFileSync(logFile, "utf8")),
-      { onFailure: () => false, onSuccess: Str.includes(text) }
-    )
-
-const logEnds =
-  (logFile: string): ((text: string) => boolean) =>
-  (text) =>
-    Result.match(
-      Result.try(() => readFileSync(logFile, "utf8")),
-      { onFailure: () => false, onSuccess: Str.endsWith(text) }
-    )
+/** Whether the child's log file can be read yet and its text passes `test`. */
+const logSatisfies = (logFile: string, test: (text: string) => boolean): boolean =>
+  Result.match(
+    Result.try(() => readFileSync(logFile, "utf8")),
+    { onFailure: () => false, onSuccess: test }
+  )
 
 /** What a test reads of the `process.kill` spy its layer installed. */
 interface KillSpyShape {
@@ -509,7 +500,7 @@ describe("DetachedProcess", () => {
         })
         assert.isAbove(pid, 0)
 
-        const wrote = yield* eventually(() => logIncludes(logFile)("hello from the child"))
+        const wrote = yield* eventually(() => logSatisfies(logFile, Str.includes("hello from the child")))
         assertTrue(wrote, "the child's stdout must reach the log file")
 
         const reaped = yield* DetachedProcess.reap(pid, "SIGTERM")
@@ -540,7 +531,7 @@ describe("DetachedProcess", () => {
             env: { X: "y" }
           })
           assert.isAbove(pid, 0)
-          const wrote = yield* eventually(() => logEnds(logFile)("}"))
+          const wrote = yield* eventually(() => logSatisfies(logFile, Str.endsWith("}")))
           assertTrue(wrote, "the child must have printed its environment")
           const seen = yield* UnknownValue.FromJson.decodeEffect(readFileSync(logFile, "utf8"))
           assertTrue(EnvironmentRecord.is(seen), "expected a string environment record")
@@ -571,7 +562,7 @@ describe("DetachedProcess", () => {
           base: { PATH: CHILD_PATH, KEY: "from-base" },
           env: { KEY: "from-env" }
         })
-        const wrote = yield* eventually(() => logEnds(logFile)("}"))
+        const wrote = yield* eventually(() => logSatisfies(logFile, Str.endsWith("}")))
         assertTrue(wrote, "the child must have printed its environment")
         const seen = yield* UnknownValue.FromJson.decodeEffect(readFileSync(logFile, "utf8"))
         assertTrue(EnvironmentRecord.is(seen), "expected a string environment record")

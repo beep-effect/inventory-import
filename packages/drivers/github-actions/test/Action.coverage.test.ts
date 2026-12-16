@@ -1,14 +1,14 @@
 import { assert, it, vi } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
-import * as Runtime from "effect/Runtime"
 import * as S from "effect/Schema"
 
 import { Action, ActionFailedError, ActionRuntime, describeCause } from "@beep/github-actions/Action"
 import { throwInTest } from "@beep/test-throw"
+
+import { exitCodeOf } from "./support/teardown.ts"
 
 class Missing extends S.Opaque<Missing, { readonly brand: unique symbol }>()(S.TaggedStruct("Missing", {})) {}
 
@@ -28,12 +28,6 @@ class ConsoleFailed extends S.TaggedError<ConsoleFailed, { readonly brand: uniqu
 
 const onRealConsole = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<Exit.Exit<A, E>> =>
   effect.pipe(Effect.provideService(Console.Console, console), Effect.exit)
-
-const exitCodeOf = (exit: Exit.Exit<unknown, unknown>): number => {
-  const codes: Array<number> = []
-  Runtime.defaultTeardown(exit, (code) => codes.push(code))
-  return A.headNonEmpty(A.append(codes, -1))
-}
 
 it.effect("cause rendering distinguishes missing, nonstring and empty tagged messages", () =>
   Effect.sync(() => {

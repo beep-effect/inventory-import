@@ -7,7 +7,6 @@ import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Redacted from "effect/Redacted"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
@@ -22,11 +21,11 @@ import {
   RunnerFileUnavailableError
 } from "@beep/github-actions/ActionOutputs"
 import { Secret } from "@beep/github-actions/Secret"
-import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 import { deliberatelyInvalid } from "@beep/schema-tests/DeliberatelyInvalid"
-import { UnknownValue } from "@beep/schema/Wire"
 
 import { UnstubbedMemberError } from "../src/internal/testDouble.ts"
+import { quoted } from "./support/quoted.ts"
+import { runnerFiles } from "./support/runnerFiles.ts"
 
 class Payload extends S.Opaque<Payload>()(S.Struct({ count: S.Finite, tag: S.String })) {}
 
@@ -34,22 +33,11 @@ class Report extends S.Opaque<Report>()(S.Struct({ count: S.Int })) {}
 
 class Stamped extends S.Opaque<Stamped>()(S.Struct({ at: S.DateFromString })) {}
 
-const quoted = (value: unknown): string =>
-  UnknownValue.FromJson.encodeResult(value).pipe(
-    Result.mapError((error) => error.message),
-    Result.merge
-  )
-
 const FILES = {
   GITHUB_OUTPUT: "/rf/output",
   GITHUB_ENV: "/rf/env",
   GITHUB_PATH: "/rf/path",
   GITHUB_STEP_SUMMARY: "/rf/summary"
-}
-
-const runnerFiles = () => {
-  const handle = MemoryFileSystem.makeSync({ "/rf": MemoryFileSystem.directory() })
-  return { written: handle.volume, layer: handle.layer }
 }
 
 const outputLayer = (files: ReturnType<typeof runnerFiles>, env: Record<string, string>) =>

@@ -4,7 +4,6 @@ import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as References from "effect/References"
-import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -12,15 +11,9 @@ import { ActionEnvironment } from "@beep/github-actions/ActionEnvironment"
 import { ActionLogger } from "@beep/github-actions/ActionLogger"
 import { ActionOutputs } from "@beep/github-actions/ActionOutputs"
 import { WorkflowCommand } from "@beep/github-commands/WorkflowCommand"
-import { UnknownValue } from "@beep/schema/Wire"
 
+import { quoted } from "./support/quoted.ts"
 import { commandLines, isCommand } from "./support/runnerCommands.ts"
-
-const quoted = (value: unknown): string =>
-  UnknownValue.FromJson.encodeResult(value).pipe(
-    Result.mapError((error) => error.message),
-    Result.merge
-  )
 
 const ZWSP = String.fromCodePoint(0x200b)
 

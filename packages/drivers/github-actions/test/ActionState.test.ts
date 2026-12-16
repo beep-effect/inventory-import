@@ -11,11 +11,11 @@ import * as TestConsole from "effect/testing/TestConsole"
 import { ActionEnvironment } from "@beep/github-actions/ActionEnvironment"
 import { ActionOutputs } from "@beep/github-actions/ActionOutputs"
 import { ActionState, ActionStateError, ActionStateReason } from "@beep/github-actions/ActionState"
-import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { UnstubbedMemberError } from "../src/internal/testDouble.ts"
+import { runnerFiles } from "./support/runnerFiles.ts"
 
 const JsonString = S.fromJsonString(S.String).pipe(
   withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
@@ -34,11 +34,6 @@ class Token extends S.Opaque<Token, { readonly brand: unique symbol }>()(
 ) {}
 
 const defaultEnv: Record<string, string> = { GITHUB_STATE: "/rf/state" }
-
-const runnerFiles = () => {
-  const handle = MemoryFileSystem.makeSync({ "/rf": MemoryFileSystem.directory() })
-  return { written: handle.volume, layer: handle.layer }
-}
 
 const stateFixture = (env: Record<string, string>) => {
   const files = runnerFiles()

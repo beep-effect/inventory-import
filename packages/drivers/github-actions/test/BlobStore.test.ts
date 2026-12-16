@@ -28,6 +28,8 @@ import { BlobStore, BlobStoreError } from "@beep/github-actions/BlobStore"
 import { $I } from "../src/internal/identity.ts"
 import { canonicalize, digestHex, sign, signingKey, uriEncode } from "../src/internal/sigv4.ts"
 import { UnstubbedMemberError } from "../src/internal/testDouble.ts"
+import type { RecordingOutputs } from "./support/outputs.ts"
+import { recordingOutputs } from "./support/outputs.ts"
 
 interface AlternateBlobStoreShape extends BlobStoreShape {}
 
@@ -65,23 +67,6 @@ const SIGNING = {
   secretAccessKey: "secret-key",
   region: CONFIG.region,
   service: "s3"
-}
-
-interface RecordingOutputs {
-  readonly masked: Array<string>
-  readonly layer: Layer.Layer<ActionOutputs>
-}
-
-const recordingOutputs = (): RecordingOutputs => {
-  const masked: Array<string> = []
-  const layer = ActionOutputs.layerTest({
-    setSecret: (value) =>
-      Effect.suspend(() => {
-        masked.push(value)
-        return Effect.void
-      })
-  })
-  return { masked, layer }
 }
 
 const s3With = (setup: {

@@ -29,6 +29,8 @@ import { ActionEnvironment } from "@beep/github-actions/ActionEnvironment"
 import { ActionInput } from "@beep/github-actions/ActionInput"
 import { ActionOutputs } from "@beep/github-actions/ActionOutputs"
 
+import { exitCodeOf } from "./support/teardown.ts"
+
 const { env: runnerEnvironment } = NodeProcess
 
 interface ExtraShape {
@@ -97,12 +99,6 @@ const captureLayer = (env: Readonly<Record<string, string | undefined>>) =>
       }
     )
   )
-
-const exitCodeOf = (exit: Exit.Exit<unknown, unknown>): number => {
-  const codes: Array<number> = []
-  Runtime.defaultTeardown(exit, (code) => codes.push(code))
-  return A.headNonEmpty(A.append(codes, -1))
-}
 
 const mainExit: {
   <R = never>(

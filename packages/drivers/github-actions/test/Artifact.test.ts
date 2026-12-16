@@ -33,12 +33,12 @@ import {
   UploadResult
 } from "@beep/github-actions/Artifact"
 import type { FileBlobTransfer } from "@beep/github-actions/BlobTransfer"
-import { BlobTransferError } from "@beep/github-actions/BlobTransfer"
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 import { roundTrips } from "@beep/schema-tests/RoundTrips"
 
 import { $I } from "../src/internal/identity.ts"
 import { UnstubbedMemberError } from "../src/internal/testDouble.ts"
+import { memoryFileTransfer } from "./support/blobTransfer.ts"
 import { commandArgs } from "./support/commandArgs.ts"
 import { nativePlatform } from "./support/host.ts"
 import type { Rpc } from "./support/results.ts"
@@ -53,37 +53,6 @@ type ProtocolR = Artifact | FileSystem.FileSystem | Path.Path | Scope.Scope
 type LiveR = ProtocolR | Digest.Digest
 
 type TransferFor = (fs: FileSystem.FileSystem) => FileBlobTransfer
-
-interface FileTransfer {
-  readonly blobs: MutableHashMap.MutableHashMap<string, Uint8Array>
-  readonly transfer: TransferFor
-}
-
-const fileTransfer = (): FileTransfer => {
-  const blobs = MutableHashMap.empty<string, Uint8Array>()
-  const transfer = (fs: FileSystem.FileSystem): FileBlobTransfer => ({
-    uploadFile: dual(2, (url: string, file: string) =>
-      fs.readFile(file).pipe(
-        Effect.tap((bytes) => Effect.sync(() => MutableHashMap.set(blobs, url, bytes))),
-        Effect.asVoid,
-        Effect.mapError((cause) => BlobTransferError.make({ reason: "UploadFailed", cause }))
-      )
-    ),
-    downloadToFile: dual(2, (url: string, file: string) =>
-      Effect.suspend(() =>
-        O.match(MutableHashMap.get(blobs, url), {
-          onNone: () =>
-            Effect.fail(BlobTransferError.make({ reason: "DownloadFailed", cause: `nothing was uploaded to ${url}` })),
-          onSome: (found) =>
-            fs
-              .writeFile(file, found)
-              .pipe(Effect.mapError((cause) => BlobTransferError.make({ reason: "DownloadFailed", cause })))
-        })
-      )
-    )
-  })
-  return { blobs, transfer }
-}
 
 const artifactLayer = (transfer: TransferFor) =>
   Layer.unwrap(Effect.map(FileSystem.FileSystem, (fs) => Artifact.layerWith(transfer(fs))))
@@ -294,7 +263,7 @@ describe("Artifact", () => {
   }
 
   {
-    const { transfer } = fileTransfer()
+    const { transfer } = memoryFileTransfer()
     const { calls, fetch } = twirpFetch(uploadable)
     it.layer(protocol({ fetch, transfer, env: {}, spawner: fakeZipSpawner }), { timeout: "30 seconds" })((it) => {
       it.effect(
@@ -322,7 +291,7 @@ describe("Artifact", () => {
   }
 
   for (const { idField, malformed, method } of MALFORMED_ID_CASES) {
-    const { transfer } = fileTransfer()
+    const { transfer } = memoryFileTransfer()
     const { calls, fetch } = twirpFetch({
       ...uploadable,
       ListArtifacts: () => json({ artifacts: [{ databaseId: "11", name: "logs", size: "1" }] }),
@@ -350,7 +319,7 @@ describe("Artifact", () => {
   }
 
   {
-    const { transfer } = fileTransfer()
+    const { transfer } = memoryFileTransfer()
     const { fetch } = twirpFetch({
       ...uploadable,
       FinalizeArtifact: () => json({ ok: true }),
@@ -372,7 +341,7 @@ describe("Artifact", () => {
   }
 
   {
-    const { blobs, transfer } = fileTransfer()
+    const { blobs, transfer } = memoryFileTransfer()
     const { calls, fetch } = twirpFetch(uploadable)
     it.layer(live({ fetch, transfer, env: {} }), { timeout: "30 seconds" })((it) => {
       it.effect(
@@ -419,7 +388,7 @@ describe("Artifact", () => {
   }
 
   {
-    const { transfer } = fileTransfer()
+    const { transfer } = memoryFileTransfer()
     const { fetch } = twirpFetch({
       ...uploadable,
       ListArtifacts: () => json({ artifacts: [{ databaseId: "4242", name: "logs", size: "10" }] }),
@@ -453,7 +422,7 @@ describe("Artifact", () => {
   }
 
   {
-    const { transfer } = fileTransfer()
+    const { transfer } = memoryFileTransfer()
     const { calls, fetch } = twirpFetch({ ListArtifacts: () => json({ artifacts: [] }) })
     it.layer(protocol({ fetch, transfer, env: {}, spawner: noSpawner }), { timeout: "30 seconds" })((it) => {
       it.effect(
@@ -472,7 +441,7 @@ describe("Artifact", () => {
   }
 
   {
-    const { transfer } = fileTransfer()
+    const { transfer } = memoryFileTransfer()
     const { calls, fetch } = twirpFetch({})
     it.layer(
       protocol({
@@ -499,7 +468,7 @@ describe("Artifact", () => {
   }
 
   {
-    const { transfer } = fileTransfer()
+    const { transfer } = memoryFileTransfer()
     const { fetch } = twirpFetch({
       ListArtifacts: () =>
         json({
@@ -530,7 +499,7 @@ describe("Artifact", () => {
     for (const numericField of [idField, "size"]) {
       for (const malformed of ["not-a-number", "Infinity", "1e309"]) {
         {
-          const { transfer } = fileTransfer()
+          const { transfer } = memoryFileTransfer()
           const { calls, fetch } = twirpFetch({
             ListArtifacts: () =>
               json({
@@ -560,7 +529,7 @@ describe("Artifact", () => {
   }
 
   {
-    const { transfer } = fileTransfer()
+    const { transfer } = memoryFileTransfer()
     const { fetch } = twirpFetch({
       ListArtifacts: () => json({ artifacts: [{ databaseId: "7", name: "logs", size: "3" }] })
     })
@@ -582,7 +551,7 @@ describe("Artifact", () => {
   }
 
   {
-    const { transfer } = fileTransfer()
+    const { transfer } = memoryFileTransfer()
     const { fetch } = twirpFetch({ CreateArtifact: () => new Response(null, { status: 409 }) })
     it.layer(live({ fetch, transfer, env: {} }), { timeout: "30 seconds" })((it) => {
       it.effect(
@@ -607,7 +576,7 @@ describe("Artifact", () => {
   }
 
   {
-    const { transfer } = fileTransfer()
+    const { transfer } = memoryFileTransfer()
     const { calls, fetch } = twirpFetch({})
     const layer = protocol({ fetch, transfer, env: {}, spawner: noSpawner })
     it.layer(layer, { timeout: "30 seconds" })((it) => {
@@ -637,7 +606,7 @@ describe("Artifact", () => {
   }
 
   {
-    const { transfer } = fileTransfer()
+    const { transfer } = memoryFileTransfer()
     const { calls, fetch } = twirpFetch({})
     it.layer(protocol({ fetch, transfer, env: {}, spawner: noSpawner }), { timeout: "30 seconds" })((it) => {
       it.effect(
@@ -665,7 +634,7 @@ describe("Artifact", () => {
   }
 
   {
-    const { transfer } = fileTransfer()
+    const { transfer } = memoryFileTransfer()
     const { calls, fetch } = twirpFetch({})
     const spawns: Array<{
       readonly command: string
@@ -772,7 +741,7 @@ describe("Artifact", () => {
   }
 
   {
-    const { transfer } = fileTransfer()
+    const { transfer } = memoryFileTransfer()
     const { calls, fetch } = twirpFetch(uploadable)
     it.layer(live({ fetch, transfer, env: {} }), { timeout: "30 seconds" })((it) => {
       it.effect(
@@ -798,7 +767,7 @@ describe("Artifact", () => {
   }
 
   {
-    const { transfer } = fileTransfer()
+    const { transfer } = memoryFileTransfer()
     const { calls, fetch } = twirpFetch(uploadable)
     it.layer(live({ fetch, transfer, env: {} }), { timeout: "30 seconds" })((it) => {
       it.effect(
@@ -822,7 +791,7 @@ describe("Artifact", () => {
   }
 
   {
-    const { transfer } = fileTransfer()
+    const { transfer } = memoryFileTransfer()
     const { fetch } = twirpFetch({ ListArtifacts: () => json({ artifacts: [] }) })
     const layer = protocol({ fetch, transfer, env: {}, spawner: noSpawner })
     it.layer(layer, { timeout: "30 seconds" })((it) => {
@@ -839,7 +808,7 @@ describe("Artifact", () => {
   }
 
   {
-    const { transfer } = fileTransfer()
+    const { transfer } = memoryFileTransfer()
     const { calls, fetch } = twirpFetch({
       ListArtifacts: () => json({ artifacts: [{ databaseId: "11", name: "logs", size: "1" }] }),
       DeleteArtifact: () => json({ ok: true, artifact_id: "11" })
@@ -860,7 +829,7 @@ describe("Artifact", () => {
   }
 
   {
-    const { transfer } = fileTransfer()
+    const { transfer } = memoryFileTransfer()
     const { fetch } = twirpFetch({})
     it.layer(protocol({ fetch, transfer, env: { ACTIONS_RESULTS_URL: "" }, spawner: noSpawner }), {
       timeout: "30 seconds"
