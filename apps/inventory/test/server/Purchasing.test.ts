@@ -15,6 +15,7 @@ import {
   confirmedPurchasingRequest,
   needsPurchasingMember,
   purchasingRequest,
+  purchasingResponse,
   purchasingWrite
 } from "../../src/server/Purchasing.rules.ts"
 import type { UnreadablePage } from "../../src/server/Security.rules.ts"
@@ -101,6 +102,43 @@ layer(Digest.layerWebCrypto)("the purchasing website boundary", (it) => {
       expect(fresh.url).toBe("https://purchasing.internal/api/desk")
       expect(fresh.headers.has("X-Purchasing-Session")).toBe(false)
       expect(fresh.headers.has("X-Purchasing-Principal")).toBe(false)
+    })
+  )
+
+  it.effect(
+    "a late guest response cannot select itself over a newly confirmed import in either cookie order",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Digest.Digest> {
+      const choice = post("api/guest")
+      choice.headers.set("cookie", saved)
+      const attributes = "; Path=/purchasing/; Secure; HttpOnly; SameSite=Strict; Max-Age=3600"
+      const response = new Response("{}", { headers: { "Set-Cookie": guest + attributes } })
+      const late = purchasingResponse(choice)(response)
+      const selected = "__Secure-purchase-guest=cd52e65e-0a6b-4b3a-96bd-e50a4b8691cb.g." + session
+      expect(late.headers.get("Set-Cookie")).toBe(selected + attributes)
+      const read = (cookie: string) => new Request(url + "api/desk", { headers: { ...headers, cookie } })
+      const current = read(saved + "; " + selected)
+      expect(needsPurchasingMember(current)).toBe(false)
+      const opened = yield* purchasingRequest({ request: current })
+      assertTrue(opened instanceof Request)
+      expect(opened.headers.get("X-Purchasing-Session")).toBe("g." + session)
+      expect(opened.headers.has("X-Purchasing-Principal")).toBe(false)
+
+      const next = "m.736bcc8c-976e-4e4e-bcb7-20419dc2718f.f9febcc1-2400-4620-af23-c7cedc434af2"
+      const confirmed = "__Secure-purchase=" + next
+      for (const cookie of [confirmed + "; " + selected, selected + "; " + confirmed]) {
+        const request = read(cookie)
+        expect(needsPurchasingMember(request)).toBe(true)
+        const refused = yield* purchasingRequest({ request })
+        assertTrue(refused instanceof Response)
+        expect(refused.status).toBe(401)
+        const linked = yield* purchasingRequest({ request, member })
+        assertTrue(linked instanceof Request)
+        expect(linked.headers.get("X-Purchasing-Session")).toBe(next)
+        expect(linked.headers.has("X-Purchasing-Principal")).toBe(true)
+      }
+      const duplicate = yield* purchasingRequest({ request: read(selected + "; " + selected) })
+      assertTrue(duplicate instanceof Response)
+      expect(duplicate.status).toBe(400)
     })
   )
 
