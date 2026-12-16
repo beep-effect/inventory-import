@@ -13,6 +13,7 @@ import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import { browserStorage, storageText } from "@beep/browser/Storage"
 import { UnknownValue } from "@beep/schema/Wire"
@@ -44,7 +45,7 @@ const outcomes: Readonly<Record<string, string>> = { applied: "Applied", refused
 const word =
   (words: Readonly<Record<string, string>>) =>
   (value: unknown): unknown => {
-    if (typeof value !== "string") return value
+    if (!Str.isString(value)) return value
     const found = R.get(words, value)
     return O.isSome(found) ? found.value : value
   }
