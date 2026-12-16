@@ -162,7 +162,7 @@ const makeStandInReadable = (source: {
   const ended = MutableRef.make(false)
   const wasDestroyed = MutableRef.make(false)
   const listen = (entry: HeldListener): void => {
-    MutableRef.set(held, A.append(MutableRef.get(held), entry))
+    MutableRef.update(held, A.append(entry))
   }
   const forget = (gone: Pick<HeldListener, "event" | "listener">): void => {
     const now = MutableRef.get(held)
@@ -229,7 +229,11 @@ const makeStandInReadable = (source: {
     off: removeListener,
     removeListener,
     emit,
-    listenerCount: (event) => A.filter(MutableRef.get(held), (entry) => entry.event === event).length,
+    listenerCount: (event) =>
+      held.pipe(
+        MutableRef.get,
+        A.filter((entry) => entry.event === event)
+      ).length,
     destroy: () => {
       MutableRef.set(wasDestroyed, true)
       emit("close")
