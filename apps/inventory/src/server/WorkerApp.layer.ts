@@ -127,6 +127,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
     database: D1.layer({ db: env.DB }),
     // Sign-in: the actor comes from the session cookie (@inventory/access-host), and Better Auth answers /api/auth/*.
     identity: SessionIdentityLive,
+    purchasing: env.PURCHASING,
     auth: auth.pipe(Layer.provide(usernameDirectory)),
     production: import.meta.env.PROD,
     docs: import.meta.env.DEV,

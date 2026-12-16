@@ -14,6 +14,7 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { SignUpOffer } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import { purchasingAvailable } from "@inventory/client/Purchasing.atoms"
 import { noProblems } from "@inventory/form/values/Problems.value"
 import { Button } from "@inventory/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@inventory/ui/components/card"
@@ -203,6 +204,19 @@ function SwitchFormButton({
   )
 }
 
+function PurchasingExample() {
+  const available = useAtomValue(purchasingAvailable)
+  if (!available) return null
+  return (
+    <div className="mt-5 flex flex-col items-center gap-1 border-t pt-5 text-center text-sm">
+      <Button variant="outline" render={<a href="/purchasing/#lineage/RQ-1042" />}>
+        Try the purchasing example
+      </Button>
+      <span className="text-muted-foreground">Fictional records for one hour. No sign-in needed.</span>
+    </div>
+  )
+}
+
 function CredentialFormSection({
   current,
   features,
@@ -263,6 +277,7 @@ function CredentialFormSection({
         })}
       </form>
       {ShownForm.is.SignIn(current) ? <OtherSignInMethods features={features} /> : null}
+      <PurchasingExample />
     </>
   )
 }
