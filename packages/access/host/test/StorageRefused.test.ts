@@ -120,6 +120,7 @@ const unreadSessions = Layer.effect(
       updateUser
     }
     const adapter: BetterAuthShape["adapter"] = {
+      createOne: () => Effect.fail(fails),
       findOne: () => Effect.fail(fails),
       findMany: () => Effect.fail(fails),
       count: () => Effect.fail(fails)
@@ -375,6 +376,7 @@ const healthyChecksFailingUpdateUser = Layer.effect(
     const updateUser: BetterAuthDriverApi["updateUser"] = failingUpdateUser
     const api: BetterAuthShape["api"] = { ...base, updateUser }
     const adapter: BetterAuthShape["adapter"] = {
+      createOne: () => Effect.fail(fails),
       findOne: () => Effect.succeedSome(storedDanaMember),
       findMany: () => Effect.succeed([]),
       count: () => Effect.succeed(0)

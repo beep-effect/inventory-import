@@ -22,7 +22,7 @@ import { AddPerson } from "@inventory/access-contract/People/People.payload"
 import type { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
-import type { Person } from "@inventory/access-contract/People/values/Person.value"
+import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { outlivesThePage } from "@inventory/client/Api.runtime"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import { Role } from "@inventory/kernel/Role"
@@ -136,7 +136,7 @@ const add = Effect.fn("AddPerson.send")(function* (
       toast.info(answer.reason)
       registry.set(addOpen, false)
     })
-    return answer.person
+    return Person.make(answer.person)
   }
   const person = yield* Effect.fromResult(answer)
   yield* Effect.sync(() => {

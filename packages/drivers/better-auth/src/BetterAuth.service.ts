@@ -725,7 +725,11 @@ const readAdapterOver = (
               : Effect.tryPromise({
                   // The id is the caller's: Better Auth makes its own unless told to keep the one given.
                   try: () =>
-                    adapter.create<Record<string, unknown>>({ model: write.model, data: { ...write.data }, forceAllowId: true }),
+                    adapter.create<Record<string, unknown>>({
+                      model: write.model,
+                      data: { ...write.data },
+                      forceAllowId: true
+                    }),
                   catch: BetterAuthError.fromOperationError("Handle")
                 }).pipe(Effect.as(true))
           )

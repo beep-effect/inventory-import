@@ -961,7 +961,9 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       )
       yield* sql`INSERT INTO accessProjectionMarker (organizationId, projection, stream, seq)
         VALUES (${northline}, 'AnotherProjection', 'Organization/org_northline', 1)`.pipe(Effect.orDie)
-      const written = yield* Effect.all([people.rowsWritten(prairie), people.rowsWritten(northline)])
+      const written = yield* Effect.all([people.rowsWritten(prairie), people.rowsWritten(northline)], {
+        concurrency: 1
+      })
       expect([before, ...written]).toEqual([false, true, false])
     })
   )

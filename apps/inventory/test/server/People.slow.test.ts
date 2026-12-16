@@ -7,6 +7,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -25,15 +26,18 @@ import { hashPassword } from "better-auth/crypto"
 import type { BetterAuth } from "@beep/better-auth/BetterAuth"
 
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
+import type { AddPersonOutcome } from "@inventory/access-contract/People/People.payload"
 import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { DefinedRole } from "@inventory/access-contract/People/values/DefinedRole.value"
+import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Team } from "@inventory/access-contract/People/values/Team.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { withActingHeaders } from "@inventory/access-host/AccessTest"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { MemberId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds, TestFetch } from "./support/app.ts"
@@ -69,6 +73,11 @@ const refusedWith =
   (refusal: S.Top) =>
   <A, E, R>(request: Effect.Effect<A, E, R>) =>
     Effect.flip(request).pipe(Effect.map((error) => expect(S.is(refusal)(error)).toBe(true)))
+
+const fromCaughtUpAdd = Effect.filterOrElse(
+  (answer: AddPersonOutcome | ListBehind): answer is AddPersonOutcome => !ListBehind.is(answer),
+  () => Effect.die(Invariant.make({ message: "Expected the people list to be caught up" }))
+)
 
 layer(SignedInTypedApp)("people", (it) => {
   it.effect(
@@ -118,7 +127,7 @@ layer(SignedInTypedApp)("people", (it) => {
       yield* client.people.add(add).pipe(as("mem_marcus"), refusedWith(Forbidden))
 
       // The email is matched whatever its case. An email nobody signed up with is refused in a sentence.
-      const sam = yield* client.people.add(add).pipe(dana, Effect.flatMap(Effect.fromResult))
+      const sam = yield* client.people.add(add).pipe(dana, fromCaughtUpAdd, Effect.flatMap(Effect.fromResult))
       expect([sam.name, sam.role, O.map(sam.email, Redacted.value)]).toEqual([
         "Sam Okafor",
         "editor",
@@ -126,7 +135,7 @@ layer(SignedInTypedApp)("people", (it) => {
       ])
       // Adding them again with the same role is the same add (a second press); with another role it is the email's
       // problem, answered as data the form shows.
-      const again = yield* client.people.add(add).pipe(dana, Effect.flatMap(Effect.fromResult))
+      const again = yield* client.people.add(add).pipe(dana, fromCaughtUpAdd, Effect.flatMap(Effect.fromResult))
       expect(again).toEqual(sam)
       const otherRole = {
         payload: AddPerson.make({
@@ -136,6 +145,7 @@ layer(SignedInTypedApp)("people", (it) => {
       }
       const refused = yield* client.people.add(otherRole).pipe(
         dana,
+        fromCaughtUpAdd,
         Effect.flatMap((outcome) => outcome.pipe(Effect.fromResult, Effect.flip))
       )
       expect(Struct.assign(refused, { problem: Redacted.value(refused.problem) })).toMatchObject({
@@ -148,6 +158,7 @@ layer(SignedInTypedApp)("people", (it) => {
       const typed = yield* AddPerson.decodeEffect({ email: "  Nobody@Example.test ", role: "viewer" })
       const unknown = yield* client.people.add({ payload: typed }).pipe(
         dana,
+        fromCaughtUpAdd,
         Effect.flatMap((outcome) => outcome.pipe(Effect.fromResult, Effect.flip))
       )
       expect(Struct.assign(unknown, { problem: Redacted.value(unknown.problem) })).toMatchObject({
@@ -166,10 +177,12 @@ layer(SignedInTypedApp)("people", (it) => {
       const promoted = yield* client.people
         .setRole({ params: { memberId: sam.memberId }, payload: ChangeRole.make({ role: "admin" }) })
         .pipe(dana, asDana)
+      assertTrue(!ListBehind.is(promoted), "Expected the people list to be caught up")
       expect(promoted.role).toBe("admin")
       const stepped = yield* client.people
         .setRole({ ...self, payload: ChangeRole.make({ role: "editor" }) })
         .pipe(dana, asDana)
+      assertTrue(!ListBehind.is(stepped), "Expected the people list to be caught up")
       expect(stepped.role).toBe("editor")
       // Now Dana is an editor and can no longer manage people.
       yield* client.people

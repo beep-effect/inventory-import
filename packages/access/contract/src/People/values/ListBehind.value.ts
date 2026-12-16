@@ -12,6 +12,7 @@
 import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { Sentence } from "@inventory/kernel/Text"
 
 import { $I } from "../../internal/identity.ts"

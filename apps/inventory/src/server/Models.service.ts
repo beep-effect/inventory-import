@@ -510,7 +510,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           return yield* answeredInMemory({
             serve: serveMemberRequest({ model, fetch: members[model].fetch }),
             request: request.modify({ headers, url: memberForwardPath({ model, request }) }),
-            failed: "The member Api could not answer the call in memory"
+            step: "Models.member"
           })
         })
         const found: ModelsShape["found"] = foundOver(
@@ -540,12 +540,17 @@ const answeredInMemory = Effect.fnUntraced(function* <E>(call: {
     HttpServerRequest.HttpServerRequest | Scope.Scope
   >
   readonly request: HttpServerRequest.HttpServerRequest
-  readonly failed: string
+  readonly step: string
 }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
   return yield* call.serve.pipe(
     Effect.provideService(HttpServerRequest.HttpServerRequest, call.request),
     Effect.scoped,
-    Effect.catch(() => Effect.as(Effect.logWarning(call.failed), HttpServerResponse.empty({ status: 400 })))
+    Effect.catch(() =>
+      Effect.logWarning("A model's Api could not answer the call in memory").pipe(
+        Effect.annotateLogs("app.step", call.step),
+        Effect.as(HttpServerResponse.empty({ status: 400 }))
+      )
+    )
   )
 })
 
@@ -1550,6 +1555,12 @@ export const ItemCommandsOverCatalog = Layer.effect(
 /** A people read the model's rows did not catch up for in time: the act stands, and the handler says so. */
 const isConsistencyTimeout = S.is(ConsistencyTimeout)
 
+/** An add's refusals as the access model declares them; anything else is the records not reached. */
+const AddRefused = S.Union([...AddMember.Command.rejects]).pipe(
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
+
 /**
  * The refusals the access model answers a change of role or a removal with (the two declare the same); anything else
  * is the records not reached.
@@ -1559,6 +1570,9 @@ const MemberActRefused = S.Union([...ChangeRole.Command.rejects]).pipe(
   withStatics((schema) => ({ is: S.is(schema) }))
 )
 
+type AccessMemberClient = ClientOf<typeof AccessMemberApi>
+type MemberActError = Effect.Error<ReturnType<AccessMemberClient["ChangeRole" | "RemoveMember"]>>
+
 /**
  * A change of role or a removal on the access model's member Api, sent as the person making the request: its declared
  * refusals come back typed, anything else is the records not reached. Answers where the model committed it.
@@ -1567,9 +1581,9 @@ const memberActSent = Effect.fnUntraced(function* (act: {
   readonly models: ModelsShape
   readonly step: string
   readonly send: (sent: {
-    readonly member: ClientOf<typeof AccessMemberApi>
+    readonly member: AccessMemberClient
     readonly headers: Headers.Headers
-  }) => Effect.Effect<{ readonly commits: Query.AtLeastInput }, unknown, Scope.Scope>
+  }) => Effect.Effect<{ readonly commits: Query.AtLeastInput }, MemberActError, Scope.Scope>
 }): Effect.fn.Return<Query.AtLeastInput, ChangeRole.Refusal | StorageUnavailable, Scope.Scope> {
   const headers = yield* carriedNow
   const member = yield* act.models.accessMember
@@ -1615,13 +1629,7 @@ export const MemberCommandsOverAccess = Layer.effect(
       const server = yield* models.accessServer
       const receipt = yield* server
         .AddMember(command, { headers })
-        .pipe(
-          Effect.catchIf(
-            AddMember.Refused.is,
-            Effect.fail,
-            workerFailed({ step: "MemberCommands.add", during: "Write" })
-          )
-        )
+        .pipe(Effect.catchIf(AddRefused.is, Effect.fail, workerFailed({ step: "MemberCommands.add", during: "Write" })))
       return receipt.commits
     }, Effect.scoped)
     const changeRole: MemberCommandsShape["changeRole"] = Effect.fn("MemberCommands.changeRole")(function* (

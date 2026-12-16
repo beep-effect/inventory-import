@@ -10,13 +10,6 @@ import { organization } from "./Organization.table.ts"
 import { markerChecks } from "./internal/markerChecks.ts"
 
 /**
- * The stored projection name that identifies a `MemberRows` marker.
- *
- * @category constants
- */
-export const memberRowsProjection = "MemberRows"
-
-/**
  * An event an access projection already applied, kept so an event handed twice writes once.
  *
  * **Details**

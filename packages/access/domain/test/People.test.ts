@@ -54,6 +54,7 @@ import { Activity } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { ActingOperator } from "@inventory/kernel/Actor"
 import { ActivityId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -113,7 +114,12 @@ const add: {
     AddPerson.decodeEffect({ email, role }).pipe(
       Effect.flatMap(addPerson),
       // Today's path never answers that the list is behind: an answer that does is a defect of the test.
-      Effect.flatMap((answer) => (ListBehind.is(answer) ? Effect.die(answer) : Effect.succeed(answer)))
+      Effect.filterOrElse(
+        (
+          answer: Result.Result<Person, AddPersonProblem> | ListBehind
+        ): answer is Result.Result<Person, AddPersonProblem> => !ListBehind.is(answer),
+        () => Effect.die(Invariant.make({ message: "Expected the people list to be caught up" }))
+      )
     )
 )
 /** Runs `effect`, which must be refused, and expects the refusal to be of `kind`. */
@@ -566,12 +572,15 @@ describe("people", () => {
         yield* reads(lines.pipe(as(dana)), [])
         // Asked for the role they have, nothing changes and nothing is recorded.
         const same = yield* changeRole({ member: self, command: role("admin") }).pipe(as(dana))
+        assertTrue(!ListBehind.is(same), "Expected the people list to be caught up")
         expect(same.role).toBe("admin")
         yield* reads(lines.pipe(as(dana)), [])
 
         const promoted = yield* changeRole({ member: marcus.member.id, command: role("admin") }).pipe(as(dana))
+        assertTrue(!ListBehind.is(promoted), "Expected the people list to be caught up")
         expect(promoted.role).toBe("admin")
         const stepped = yield* changeRole({ member: self, command: role("editor") }).pipe(as(dana))
+        assertTrue(!ListBehind.is(stepped), "Expected the people list to be caught up")
         expect(stepped.role).toBe("editor")
         // An admin who has no account does not count: Marcus is now the only admin who can sign in.
         yield* changeRole({ member: priya.member.id, command: role("admin") }).pipe(as(marcus))

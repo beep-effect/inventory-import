@@ -59,12 +59,13 @@ import { Role } from "@inventory/kernel/Role"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import type { DisplayName } from "@inventory/kernel/Text"
 
-import { accessProjectionMarker, memberRowsProjection as projection } from "./AccessProjectionMarker.table.ts"
+import { accessProjectionMarker } from "./AccessProjectionMarker.table.ts"
 import { activity } from "./Activity.table.ts"
 import { member } from "./Member.table.ts"
 import { organization } from "./Organization.table.ts"
 import type { StoredMember } from "./internal/authRead.ts"
 import { AuthModels, findAuthRow, resolveMemberName } from "./internal/authRead.ts"
+import { memberRowsProjection as projection } from "./internal/markerChecks.ts"
 import { readRefused, writeRefused } from "./internal/storage.ts"
 
 /** The row of `memberId` in the organization of `at`. */

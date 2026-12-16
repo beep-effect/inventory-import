@@ -173,8 +173,8 @@ const listedAfter = (
   read: Effect.Effect<ReadonlyArray<Person>, ConsistencyTimeout | StorageUnavailable>
 ): Effect.Effect<O.Option<ReadonlyArray<Person>>, StorageUnavailable> =>
   read.pipe(
-    Effect.map(O.some),
-    Effect.catchTag("ConsistencyTimeout", () => Effect.succeed(O.none()))
+    Effect.asSome,
+    Effect.catchTag("ConsistencyTimeout", () => Effect.succeedNone)
   )
 
 /**
@@ -220,30 +220,28 @@ const addOnModel = Effect.fnUntraced(function* (add: {
   const joined = yield* sent(add.member).pipe(
     Effect.catchTag("AddedUnderAnotherId", (holder) => sent(holder.memberId)),
     Effect.map(Result.succeed),
-    Effect.catchIf(AddMember.Refused.is, (refusal) =>
-      AddMember.Refused.match(refusal, {
-        NotPermitted: notPermittedNow(add.actor),
-        OperatorNotPermitted: () => operatorRefused(add.actor),
-        PersonNotFound: () => recordsDisagree("People.add"),
-        AlreadyMember: ({ memberId }) =>
-          add.model.people([]).pipe(
-            Effect.catchTag("ConsistencyTimeout", () => Effect.succeed<ReadonlyArray<Person>>([])),
-            Effect.map((people) =>
-              Result.fail(
-                alreadyMember({
-                  name: add.account.name,
-                  existing: A.findFirst(people, (person) => person.memberId === memberId),
-                  organization: add.actor.organizationName
-                })
-              )
+    Effect.catchTags({
+      NotPermitted: notPermittedNow(add.actor),
+      OperatorNotPermitted: () => operatorRefused(add.actor),
+      PersonNotFound: () => recordsDisagree("People.add"),
+      AlreadyMember: ({ memberId }) =>
+        add.model.people([]).pipe(
+          Effect.catchTag("ConsistencyTimeout", () => Effect.succeed<ReadonlyArray<Person>>([])),
+          Effect.map((people) =>
+            Result.fail(
+              alreadyMember({
+                name: add.account.name,
+                existing: A.findFirst(people, (person) => person.memberId === memberId),
+                organization: add.actor.organizationName
+              })
             )
-          ),
-        // The member the first add made was removed before this add reached them, or the account was added again
-        // under yet another id: held and shown, for the admin to send again.
-        AddedUnderAnotherId: () => Effect.succeed(Result.fail(removedMeanwhile(add.account.name))),
-        MemberIdTaken: () => Effect.succeed(Result.fail(removedMeanwhile(add.account.name)))
-      })
-    )
+          )
+        ),
+      // The member the first add made was removed before this add reached them, or the account was added again
+      // under yet another id: held and shown, for the admin to send again.
+      AddedUnderAnotherId: () => Effect.succeed(Result.fail(removedMeanwhile(add.account.name))),
+      MemberIdTaken: () => Effect.succeed(Result.fail(removedMeanwhile(add.account.name)))
+    })
   )
   if (Result.isFailure(joined)) return Result.fail(joined.failure) satisfies AddPersonOutcome
   const listed = yield* add.model.people(joined.success.commits).pipe(listedAfter)

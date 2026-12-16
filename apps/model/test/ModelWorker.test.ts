@@ -36,6 +36,7 @@ import * as Domain from "@alchemy.run/domain"
 import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import type { HttpEffect } from "alchemy/Http"
 
+import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { AuthEmail, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
 import { UnknownValue } from "@beep/schema/Wire"
@@ -45,6 +46,7 @@ import { AccessAdminApi } from "@inventory/access-domain/AccessAdmin.api"
 import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
+import { NotAnOperator } from "@inventory/access-domain/Actor/Operator.rejection"
 import * as OrganizationState from "@inventory/access-domain/Organization/Organization.state"
 import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
 import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole.command"
@@ -532,8 +534,8 @@ const AdminAuth = Layer.effect(
   BetterAuth,
   Effect.gen(function* () {
     const auth = yield* BetterAuth
-    const adapter: BetterAuth["Service"]["adapter"] = Struct.assign(auth.adapter, {
-      findOne: (query: Parameters<BetterAuth["Service"]["adapter"]["findOne"]>[0]) =>
+    const adapter: BetterAuthShape["adapter"] = Struct.assign(auth.adapter, {
+      findOne: (query: Parameters<BetterAuthShape["adapter"]["findOne"]>[0]) =>
         Effect.succeedSome({ emailVerified: !A.some(query.where, (clause) => clause.value === "usr_unverified") })
     })
     const { api, endpoint, handle, publicOrigin, session } = auth
@@ -588,12 +590,10 @@ describe("the model's Worker at the access model's admin address", () => {
         const byImpersonating = yield* admin
           .FoundOrganization(foundingOf("org_by_impersonating"), asImpersonating)
           .pipe(Effect.flip, Effect.orDie)
-        expect([byMember._tag, byUnverified._tag, byImpersonating._tag, byNobody._tag]).toEqual([
-          "NotAnOperator",
-          "NotAnOperator",
-          "NotAnOperator",
-          "NotSignedIn"
-        ])
+        expect(byMember).toBeInstanceOf(NotAnOperator)
+        expect(byUnverified).toBeInstanceOf(NotAnOperator)
+        expect(byImpersonating).toBeInstanceOf(NotAnOperator)
+        expect(byNobody).toBeInstanceOf(NotSignedIn)
         const founding = foundingOf("org_by_operator")
         const headers = { ...asOperator, commandId: "founding-test-replay" }
         const founded = yield* admin.FoundOrganization(founding, headers).pipe(Effect.orDie)

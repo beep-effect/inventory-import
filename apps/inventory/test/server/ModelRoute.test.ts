@@ -32,6 +32,7 @@ import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, noVerdict } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import type { FoundingAccountsShape } from "../../src/server/FoundingAccounts.service.ts"
 import { FoundingAccounts } from "../../src/server/FoundingAccounts.service.ts"
 import { ModelRoute } from "../../src/server/Model.route.ts"
 import type { ModelsShape } from "../../src/server/Models.service.ts"
@@ -75,7 +76,9 @@ const RecordingModels = Layer.sync(Models, () => {
   const accessMember: ModelsShape["accessMember"] = Effect.die(
     Invariant.make({ message: "The route never builds an access client." })
   )
-  const found: ModelsShape["found"] = Effect.fn("RecordingModels.found")(function* ({ command }) {
+  const found: ModelsShape["found"] = Effect.fn("RecordingModels.found")(function* ({
+    command
+  }): Effect.fn.Return<void, StorageUnavailable> {
     MutableRef.update(foundings, (all) => [...all, command])
     if (MutableRef.getAndSet(loseNextFoundingAnswer, false)) {
       return yield* StorageUnavailable.make({ during: "Write" })
@@ -91,14 +94,14 @@ const operatorHeader = "x-test-operator"
 const OperatorLookup = Layer.sync(SessionLookup, () => {
   const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
   const operatorOf: SessionLookupShape["operatorOf"] = Effect.fn("SessionLookup.operatorOf")((headers) =>
-    Effect.succeed(O.map(Headers.get(headers, operatorHeader), UserId.make))
+    Headers.get(headers, operatorHeader).pipe(O.map(UserId.make), Effect.succeed)
   )
   const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
   return SessionLookup.of({ verdictOf, memberNow, operatorOf })
 })
 
 const KnownFounders = Layer.sync(FoundingAccounts, () => {
-  const canFound: FoundingAccounts["Service"]["canFound"] = (id) => Effect.succeed(id === "usr_hal")
+  const canFound: FoundingAccountsShape["canFound"] = (id) => Effect.succeed(id === "usr_hal")
   return FoundingAccounts.of({ canFound })
 })
 
@@ -147,7 +150,9 @@ const sent: {
     MutableRef.set(forwarded, [])
     MutableRef.set(foundings, [])
     const { handle } = yield* TestFetch
-    const response = yield* handle(new Request(`${testOrigin}${path}`, { method, headers, body }))
+    const response = yield* handle(
+      new Request(`${testOrigin}${path}`, { method, headers, ...(body === undefined ? {} : { body }) })
+    )
     return {
       status: response.status,
       body: response.status === 204 ? undefined : yield* jsonOf(response),

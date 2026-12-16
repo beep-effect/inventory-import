@@ -235,11 +235,10 @@ describe("people on the access model", () => {
   })
 
   layer(App)("a change of role", (it) => {
+    const promotion = { member: marcus.member.id, command: ChangeRole.make({ role: "admin" }) }
     /** Marcus made an admin by Dana, on the model `answers` stands in for; the refusal it ends with. */
     const promote = (answers: Partial<MemberCommandsShape>) =>
-      Effect.flatMap(ChangeRole.decodeEffect({ role: "admin" }), (command) =>
-        changeRoleOf({ member: marcus.member.id, command })
-      ).pipe(as(dana), Effect.provideService(MemberCommands, model(answers)), Effect.flip)
+      changeRoleOf(promotion).pipe(as(dana), Effect.provideService(MemberCommands, model(answers)), Effect.flip)
     const refusedAs = (held: NotPermitted["held"]) =>
       promote({ changeRole: () => Effect.fail(NotPermitted.make({ required: "admin", held })) })
 
@@ -262,9 +261,7 @@ describe("people on the access model", () => {
     )
 
     it.effect("recorded before the list shows it answers the member with the new role, in the decided words", () =>
-      Effect.flatMap(ChangeRole.decodeEffect({ role: "admin" }), (command) =>
-        changeRoleOf({ member: marcus.member.id, command })
-      ).pipe(
+      changeRoleOf(promotion).pipe(
         as(dana),
         Effect.provideService(
           MemberCommands,

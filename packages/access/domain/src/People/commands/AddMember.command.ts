@@ -15,8 +15,6 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { withStatics } from "@beep/schema/SchemaUtils"
-
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 
@@ -132,20 +130,6 @@ export class Command extends Domain.Command(
   },
   $I.named("AddMember", { description: "Add an account to an organization with a role, as an admin of it" })
 ) {}
-
-/**
- * The refusals `AddMember` answers with, read by their tag
- *
- * **Details**
- *
- * Built from the command's own `rejects`, so a refusal added there is one a reader of this union must answer.
- *
- * @category models
- */
-export const Refused = S.Union([...Command.rejects]).pipe(
-  S.toTaggedUnion("_tag"),
-  withStatics((schema) => ({ is: S.is(schema) }))
-)
 
 /**
  * Events recorded by `AddMember`.

@@ -9,6 +9,8 @@ import { expect, it } from "@effect/vitest"
 import { assertDefined, assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -31,7 +33,7 @@ import { authTrialOrganizationCommand } from "../src/commands/Auth/AuthTrialOrga
 import { authTrialReferenceCommand } from "../src/commands/Auth/AuthTrialReference.command.ts"
 import { authTrialTokensCommand } from "../src/commands/Auth/AuthTrialTokens.command.ts"
 import { ranAgainst } from "./support/folder.ts"
-import { answering, sentRequests, session } from "./support/trialSite.ts"
+import { answering, decodeJsonBody, sentRequests, session } from "./support/trialSite.ts"
 
 const host = "inventory-website-auth-integration.account.workers.dev"
 const origin = `https://${host}`
@@ -260,6 +262,10 @@ const unattributedActivity = () =>
     }
   ])
 
+const bannedSignIn = () =>
+  Response.json({ code: "BANNED_USER", message: "You have been banned from this application." }, { status: 403 })
+const takenBack = operatorImportView({ revision: 2, seen: 2, shown: "digest-3" })
+
 const operators = [
   session("admin"),
   operatorForbidden,
@@ -287,7 +293,7 @@ const operators = [
   session("northline-before-ban"),
   () => Response.json({ user: { id: "usr_northline_only", banned: true } }),
   () => Response.json(null),
-  () => Response.json({ code: "BANNED_USER", message: "You have been banned from this application." }, { status: 403 }),
+  bannedSignIn,
   () => Response.json({ user: { id: "usr_northline_only", banned: false } }),
   session("northline-restored"),
   session("as-reviewer"),
@@ -315,7 +321,7 @@ const operators = [
   () => Response.json({ _tag: "Success", success: { revision: 0, press: { seen: 0, shown: "digest-1" } } }),
   operatorImportView({ revision: 1, seen: 1, shown: "digest-2" }),
   () => Response.json([attributedActivity("UploadedAFile"), attributedActivity("ImportedItems")]),
-  operatorImportView({ revision: 2, seen: 2, shown: "digest-3" }),
+  takenBack,
   operatorImportView({ revision: 3, seen: 3, shown: "digest-4" }),
   () => new Response(null, { status: 204 }),
   () =>
@@ -416,7 +422,12 @@ it.effect(
 it.effect(
   "step 12: fails when a banned account is allowed to sign in",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const fetch = answering({ answers: operators, overrides: { 25: session("banned-allowed") } })
+    const signIn = pipe(
+      operators,
+      A.findFirstIndex((answer) => answer === bannedSignIn),
+      O.getOrThrow
+    )
+    const fetch = answering({ answers: operators, overrides: { [signIn]: session("banned-allowed") } })
     const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
     assertFailure(
       ran.result,
@@ -501,12 +512,17 @@ it.effect(
 it.effect(
   "step 12: retries take-back after 409 using the refreshed press.seen",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const takeBack = pipe(
+      operators,
+      A.findFirstIndex((answer) => answer === takenBack),
+      O.getOrThrow
+    )
     const fetch = answering({
       answers: [
-        ...A.take(operators, 40),
-        () => Response.json({ _tag: "DraftMoved" }, { status: 409 }),
+        ...A.take(operators, takeBack),
+        () => new Response(null, { status: 409 }),
         operatorImportView({ revision: 1, seen: 7, shown: "digest-refreshed" }),
-        ...A.drop(operators, 40)
+        ...A.drop(operators, takeBack)
       ]
     })
     const ran = yield* Effect.raceFirst(
@@ -514,6 +530,8 @@ it.effect(
       TestClock.adjust("1 second").pipe(Effect.andThen(Effect.yieldNow), Effect.forever)
     )
     assertSuccess(ran.result, undefined)
+    expect(decodeJsonBody(fetch.mock.calls[takeBack]?.[1]?.body).seen).toBe(1)
+    expect(decodeJsonBody(fetch.mock.calls[takeBack + 2]?.[1]?.body).seen).toBe(7)
   })
 )
 

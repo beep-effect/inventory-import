@@ -147,7 +147,7 @@ it.effect(
     const account = MemoryAccount.make({ ...samAccount, emailKey: samAccount.email })
     const decoded = AccessSeedInput.make({ accounts: [account] })
     yield* seedInput.decoding().succeedEffect(seed, decoded)
-    yield* seedInput.encoding().succeedEffect(decoded, seed)
+    yield* seedInput.encoding().succeedEffect(decoded, { ...seed, memberRowsWritten: [] })
   })
 )
 

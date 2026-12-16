@@ -56,10 +56,10 @@ export class FoundingAccounts extends Context.Service<FoundingAccounts, Founding
             .pipe(Effect.catchTag("BetterAuthError", (failure) => storageUnreachable({ during: "Read", failure })))
           if (O.isNone(account)) return false
           const roster = yield* rosterAccount(id).pipe(
-            Effect.catchTag("SqlError", (failure) => storageUnreachable({ during: "Read", failure })),
-            Effect.catchTag("SchemaError", () =>
-              Effect.die(Invariant.make({ message: "The D1 account id did not decode" }))
-            )
+            Effect.catchTags({
+              SqlError: (failure) => storageUnreachable({ during: "Read", failure }),
+              SchemaError: () => Effect.die(Invariant.make({ message: "The D1 account id did not decode" }))
+            })
           )
           return O.isSome(roster)
         }
