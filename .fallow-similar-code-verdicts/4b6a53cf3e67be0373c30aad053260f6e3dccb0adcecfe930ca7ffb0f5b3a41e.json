@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4b6a53cf3e67be0373c30aad053260f6e3dccb0adcecfe930ca7ffb0f5b3a41e",
+  "review_key": "similar-code:review:v1:68421f429c8d29b3179c009a0d09eaff4fe12d58b4dbf610b727109e628d7b19",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "assertEncoded checks a value encodes to an exact shape; assertWire decodes a wire input, calls assertEncoded on the result and returns the decoded value. assertWire already reuses assertEncoded."
+}

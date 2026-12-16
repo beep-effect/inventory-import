@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b435e9215553ee809c1bff382d442816036f7934c120d2a54b8da6f171a0f09f",
+  "review_key": "similar-code:review:v1:8be27c08d883232bcd5f5a66aefd68b8603defe58c46a77ad0c434bf85698bb7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "assertRoundTrip checks a value survives encode, decode and encode again with an equivalent value; assertEncoded checks a value encodes to one exact wire shape. Two different codec assertions."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e249ee0f7f9160dd368aa437c6fc78a8377f129843c3a38e4ebedd8d21dc9a7a",
+  "review_key": "similar-code:review:v1:1b4977669dcd09588ed4a4020c1ebcb625539bfc4ad37dd5297383d64f245319",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The app's recorder keeps each span's name, kind, id and parent as a summary for the model-trace test; m365's makeRecordingTracer keeps the native spans themselves so the mail test can read their attributes. Different records, in unrelated packages."
+}

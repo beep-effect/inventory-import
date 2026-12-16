@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ad457f8d14312d3748cafa54a82eb9db59cef5007d6269f89760fb450975bc62",
+  "review_key": "similar-code:review:v1:9ab6b0f0b64caef1df173de6d12306f9d83fafd36d904305223e856d701026db",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OutboxAuditLog.test draftCreated builds a draft-created record with the time, draft id and attachments a rotation case varies; OutboxWorld draftCreatedRecord is the fixed record create_draft writes for the world's stored draft, with its recipients and subject. Fixtures for different tests."
+}

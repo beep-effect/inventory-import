@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:86be6b837ef0aaba9cef48c99f3aea99b457dbfc3ad8b6d1d4f7bae52424dace",
+  "review_key": "similar-code:review:v1:df18650b2dd965e36777387804238dd97c2d3b1a26d2b6b804318c631f2875b5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "m365-mcp's makeServerLayer serves the M365 registrations with its instructions and the handshake protocols; nlp-mcp's merges two sanitized toolkits with their handlers on one fixed protocol. Each server's own tools and requirements on the shared McpServer.layerStdio."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e36bb1858d7cbeadc6a95665bcde24f418ee0140ef594e7b768e1b2921733c36",
+  "review_key": "similar-code:review:v1:52c8e32fd4114378f8e6c341d1e4d768c8540afcf5d5b6261dbbbed33197fddc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "datasetSelectorToSdk maps a dataset selector (id or name, splits, version) to the SDK's selector; datasetExampleToSdk maps a dataset example (input, output, metadata, span, splits). Two different SDK inputs."
+}

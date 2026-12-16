@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a6806c26469c8601b5d197c45bc25bdbed6fdbbb5c0451b535bf6539e3cf739f",
+  "review_key": "similar-code:review:v1:9ad48b6fc2ce4639057324c257ee6488c9b2d120efa952646fe1c7a0f6321669",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "phoenix's optionalKey and mcp-kit's optionalField both turn an Option into an empty object or a one-key record; one is curried by key, the other takes a key and value together. mcp-kit's is module-private and phoenix does not depend on mcp-kit."
+}

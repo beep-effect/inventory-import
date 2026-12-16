@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:de6ecaec01f38207bf09d37cb7c92100735bdfa46de9cead25b9f74eb991ffa7",
+  "review_key": "similar-code:review:v1:72771eaf55561e09da9990d594718a7e6f0f93ce8278bb28954d1215c6574750",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isTerminal says a record ends a draft (deleted, closed or sent); isMarkOrClear says a record marks or clears a draft's basis. Different record sets for different audit questions."
+}

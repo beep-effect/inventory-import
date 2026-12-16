@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2f5a0bdbfb53fb0a68a5e665affe7e40c248a3e3144ac5bc4627174bb34955c5",
+  "review_key": "similar-code:review:v1:90b478cddf5cf538a22416ab177e08e2a665dfefff1f85a775e51b89d952766d",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "The outbox test's load runs loadOutboxConfig over an environment config provider; agent-record's secretsFrom runs machineSecrets over one. Each test feeds its own package's config reader, and only the provideService of ConfigProvider.fromEnv is shared."
+}

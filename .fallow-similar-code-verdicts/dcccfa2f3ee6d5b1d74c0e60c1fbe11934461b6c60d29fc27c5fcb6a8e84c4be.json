@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dcccfa2f3ee6d5b1d74c0e60c1fbe11934461b6c60d29fc27c5fcb6a8e84c4be",
+  "review_key": "similar-code:review:v1:fd554e95fdd68caddc895132e576504339ac50f68e8bfecd0537e7e92bdbad17",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The read-only server's finalize maps an M365Error to an M365ToolError; the outbox's finalizeOutboxTool maps an M365Error or an outbox refusal to an OutboxToolError with its own retry rule. Different error types and mappings for two toolkits."
+}

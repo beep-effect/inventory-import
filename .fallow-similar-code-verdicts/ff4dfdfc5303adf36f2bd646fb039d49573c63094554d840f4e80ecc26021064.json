@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ff4dfdfc5303adf36f2bd646fb039d49573c63094554d840f4e80ecc26021064",
+  "review_key": "similar-code:review:v1:885c2df8e6c727c977c0ded124005b141a7c567b4d3f25723507e24a4204abbf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "writeRsvgOutput writes the PDF the scripted rsvg-convert produces; writeOutputs picks which scripted tool writes what and calls it. Writer versus dispatcher."
+}

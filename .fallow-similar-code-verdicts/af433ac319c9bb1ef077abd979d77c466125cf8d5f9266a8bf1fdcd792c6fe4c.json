@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:af433ac319c9bb1ef077abd979d77c466125cf8d5f9266a8bf1fdcd792c6fe4c",
+  "review_key": "similar-code:review:v1:6f58a4d979df0897f13bcc58bcdc7142679320d97e38913512095cdd46effeb4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "mailboxUserId declares an optional Graph path segment key for a mailbox's user id; optionalDefectMessage declares an optional non-empty message key of a defect's diagnostics. The same optional-key-with-default shape over different field schemas."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:31c171b2413db3231cfc5f4c1a33eff82980e3bbcef0357700fea99e4721554b",
+  "review_key": "similar-code:review:v1:bdd9587e1770e9e603bbb852b1a4c21afa7300a2e4a12fb05494f340a1aa301d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "consumeProgressLine reads one key=value line into the current block and emits an event at a progress line; consumeProgressChunk splits a chunk into lines, keeps the unfinished tail and folds consumeProgressLine over them. The chunk reader is built on the line reader."
+}

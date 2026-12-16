@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:881493ac47a66a710c8506b966d68b2b86f5bda8384db380e322b777d02439ba",
+  "review_key": "similar-code:review:v1:a1a2f53df9998b19aa909db11ba9238d37254a24eb82ec2e40b8347234c11e70",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "skipComment advances to the end of one PPM header comment; skipWhitespaceAndComments skips whitespace and calls skipComment for each comment it meets. The second is built on the first."
+}

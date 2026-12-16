@@ -35,12 +35,15 @@ import {
   loopPrefix,
   sessionName
 } from "@beep/agent-record-model/ReplayCandidate"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { IngestBindings } from "./bucket.ts"
 import { authorizeCredential, listKeys } from "./bucket.ts"
 
 const journal = "erase/current"
+// The state the journal object's metadata records: Active while a batch runs, Complete once it has finished.
+const JournalState = LiteralKit(["Active", "Complete"])
 const failed = () => HttpApiError.InternalServerError.make({})
 const conflict = () => HttpApiError.Conflict.make({})
 const keyListJson = S.Array(S.String).pipe(
@@ -121,7 +124,7 @@ export const eraseHandlers = (env: IngestBindings) => {
     HttpApiError.InternalServerError
   > {
     const object = yield* read(journal)
-    if (O.isNone(object) || object.value.customMetadata?.state === "Complete") return O.none()
+    if (O.isNone(object) || JournalState.is.Complete(object.value.customMetadata?.state)) return O.none()
     const batch = yield* textOf(object.value).pipe(
       Effect.flatMap(EraseBatch.FromJson.decodeEffect),
       Effect.mapError(failed)
