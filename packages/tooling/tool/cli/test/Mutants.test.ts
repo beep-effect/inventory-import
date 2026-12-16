@@ -836,6 +836,11 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
       name: "a compared line",
       said: "expected [ 'not decided  NeverNegative' ] to deeply equal []",
       why: "not decided NeverNegative"
+    },
+    {
+      name: "a report and a compared line that say the same, said once",
+      said: "✗ NeverNegative\n    ✗ Sell: not decided\nexpected [ 'not decided  NeverNegative' ] to deeply equal []",
+      why: "NeverNegative (Sell not decided)"
     }
   ])(
     "a rule the prover gave no answer for is undecided, not weaker, and fails the run: $name",
@@ -860,7 +865,11 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
     { name: "not supported", said: "    ✗ Count: not supported" },
     { name: "proved for short lists only", said: "    ✗ Count: proved for short lists only" },
     { name: "broken at the start", said: "    ✗ does not hold on the initial state" },
-    { name: "not proved in another report", said: "✗ NeverNegative: not proved" }
+    { name: "not proved in another report", said: "✗ NeverNegative: not proved" },
+    {
+      name: "not proved in a compared line",
+      said: "expected [ 'not proved  NeverNegative' ] to deeply equal []"
+    }
   ])(
     "a rule not decided for one command and $name elsewhere is weaker",
     Effect.fnUntraced(function* ({ said }): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {

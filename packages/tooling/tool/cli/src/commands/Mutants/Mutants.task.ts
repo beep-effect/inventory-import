@@ -865,75 +865,83 @@ export const fileOf = (path: string): string => Str.replace(".test.ts", "")(A.la
 const baselineName = (proof: O.Option<string>): string =>
   O.match(proof, { onNone: () => "stories", onSome: (file) => Str.replace(".prove", "")(fileOf(file)) })
 
+// The report printed beside a failure (`whatBroke` in a model's `proving.ts`): a line "✗ <rule>" for each rule
+// not proved, and under it "    ✗ <command>: <how it stands>" for the import's rules. A "✗" line that names no rule
+// ("✗ DecideGroup is never accepted") is the report's own, and no rule.
+interface Walk {
+  readonly current: O.Option<string>
+  readonly under: Chunk.Chunk<string>
+  readonly proved: O.Option<string>
+}
+const nothingUnder = { under: Chunk.empty<string>(), proved: O.none<string>() }
+
+/**
+ * The rule a walk is at, with how it stands. A rule that is violated says enough by that. One only left undecided says
+ * what it is proved for, since the command that broke it before may be among those.
+ */
+const closed = (walk: Walk): O.Option<string> =>
+  O.map(walk.current, (rule) => {
+    const under = A.fromIterable(walk.under)
+    const said = A.every(under, Str.endsWith(" not decided")) ? A.appendAll(A.fromOption(walk.proved), under) : under
+    return A.isReadonlyArrayNonEmpty(under) ? `${rule} (${A.join(said, ", ")})` : rule
+  })
+
+/** A walk one line further, with the rule that line closes. */
+const walkedLine = (walk: Walk, line: string): readonly [Walk, O.Option<string>] => {
+  const top = Str.match(topLine)(line)
+  if (O.isSome(top)) return [{ current: A.get(top.value, 1), ...nothingUnder }, closed(walk)]
+  if (O.isNone(walk.current)) return [walk, O.none()]
+  const sub = Str.match(subLine)(line)
+  if (O.isSome(sub)) {
+    return [{ ...walk, under: Chunk.append(walk.under, `${sub.value[1]} ${sub.value[2]}`) }, O.none()]
+  }
+  const proved = O.flatMap(Str.match(provedLine)(line), (match) => A.get(match, 1))
+  if (O.isSome(proved)) {
+    return [{ ...walk, proved: O.some(`proved for ${Str.replaceAll(", ", " and ")(proved.value)}`) }, O.none()]
+  }
+  return Str.startsWith(" ")(line) ? [walk, O.none()] : [{ current: O.none(), ...nothingUnder }, closed(walk)]
+}
+
+/** What the printed report says failed, a line for each rule. */
+const reportedLines = (text: string): ReadonlyArray<string> => {
+  const start: Walk = { current: O.none(), ...nothingUnder }
+  const [last, before] = A.mapAccum(lines(text), start, walkedLine)
+  return A.filter(A.dedupe(A.getSomes(A.append(before, closed(last)))), (r) => !Str.startsWith("Import folds")(r))
+}
+
+/**
+ * What a compared list of rules says that the report does not: each rule with its standing, but for one the report
+ * gives with that standing. A proof can fail with both, each with its own rules.
+ */
+const comparedLines = (text: string, reported: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const named = A.map(A.fromIterable(Str.matchAll(ruleLine)(text)), (m) => ({
+    stands: `${m[1]}`,
+    line: `${m[1]} ${Str.trim(`${m[2]}`)}`
+  }))
+  const isReported = (item: { readonly stands: string; readonly line: string }) =>
+    A.some(
+      reported,
+      (r) => Str.includes(item.stands)(r) && O.exists(ruleName(item.line), (name) => O.contains(ruleName(r), name))
+    )
+  return A.dedupe(
+    A.map(
+      A.filter(named, (item) => !isReported(item)),
+      (item) => item.line
+    )
+  )
+}
+
 /** What the proof said broke, in two lists: the rules violated, and what failed that is no rule. */
 const whyProof = (messages: ReadonlyArray<string>) => {
   const text = A.join(messages, "\n")
-  // The report printed beside a failure (`whatBroke` in a model's `proving.ts`): a line "✗ <rule>" for each rule
-  // not proved, and under it "    ✗ <command>: <how it stands>" for the import's rules. A "✗" line that names no rule
-  // ("✗ DecideGroup is never accepted") is the report's own, and no rule.
-  interface Walk {
-    readonly current: O.Option<string>
-    readonly under: Chunk.Chunk<string>
-    readonly proved: O.Option<string>
-  }
-  const nothingUnder = { under: Chunk.empty<string>(), proved: O.none<string>() }
-  // A rule that is violated says enough by that. One only left undecided says what it is proved for, since the command
-  // that broke it before may be among those.
-  const close = (walk: Walk): O.Option<string> =>
-    O.map(walk.current, (rule) => {
-      const under = A.fromIterable(walk.under)
-      const said = A.every(under, Str.endsWith(" not decided")) ? A.appendAll(A.fromOption(walk.proved), under) : under
-      return A.isReadonlyArrayNonEmpty(under) ? `${rule} (${A.join(said, ", ")})` : rule
-    })
-  const [walked, closed] = A.mapAccum(
-    lines(text),
-    { current: O.none<string>(), ...nothingUnder } satisfies Walk,
-    (walk, line): readonly [Walk, O.Option<string>] => {
-      const top = Str.match(topLine)(line)
-      if (O.isSome(top)) {
-        return [{ current: A.get(top.value, 1), ...nothingUnder }, close(walk)]
-      }
-      const sub = Str.match(subLine)(line)
-      if (O.isSome(sub) && O.isSome(walk.current)) {
-        return [{ ...walk, under: Chunk.append(walk.under, `${sub.value[1]} ${sub.value[2]}`) }, O.none()]
-      }
-      const proved = O.flatMap(Str.match(provedLine)(line), (match) => A.get(match, 1))
-      if (O.isSome(proved) && O.isSome(walk.current)) {
-        return [{ ...walk, proved: O.some(`proved for ${Str.replaceAll(", ", " and ")(proved.value)}`) }, O.none()]
-      }
-      if (O.isSome(walk.current) && !Str.startsWith(" ")(line)) {
-        return [{ current: O.none(), ...nothingUnder }, close(walk)]
-      }
-      return [walk, O.none()]
-    }
-  )
-  const found = A.filter(
-    A.dedupe(A.getSomes(A.append(closed, close(walked)))),
-    (r) => !Str.startsWith("Import folds")(r)
-  )
+  const reported = reportedLines(text)
+  const found = A.appendAll(reported, comparedLines(text, reported))
   // Only "violated" is a rule noticing the change: the solver found a state and a command, and the real code broke
   // the rule on them. Every other standing is the prover not finishing, not reading the changed code, or not
   // confirming what it found, and none of those shows that a rule forbids the change.
   const isRule = (r: string) => O.isSome(ruleName(r)) && broken.test(r)
   const rules = A.filter(found, isRule)
   const other = A.filter(found, (r) => !isRule(r))
-  if (A.isReadonlyArrayEmpty(found)) {
-    const named = A.fromIterable(Str.matchAll(ruleLine)(text))
-    const items = A.dedupe(A.map(named, (m) => ({ standing: `${m[1]}`, item: `${m[1]} ${Str.trim(`${m[2]}`)}` })))
-    const violated = A.dedupe(
-      A.map(
-        A.filter(items, (i) => i.standing === "violated"),
-        (i) => i.item
-      )
-    )
-    const rest = A.dedupe(
-      A.map(
-        A.filter(items, (i) => i.standing !== "violated"),
-        (i) => i.item
-      )
-    )
-    if (A.isReadonlyArrayNonEmpty(violated) || A.isReadonlyArrayNonEmpty(rest)) return { rules: violated, other: rest }
-  }
   if (A.isReadonlyArrayNonEmpty(rules) || A.isReadonlyArrayNonEmpty(other)) return { rules, other }
   return O.match(Str.match(expected)(text), {
     onSome: (m) => ({
