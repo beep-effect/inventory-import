@@ -77,7 +77,14 @@ const committed: Query.AtLeastInput = [{ stream: "Member/mem_marcus", version: 3
 
 /** The person an add made, as the model's list shows them. */
 const listed = (command: AddMember.Command): Person =>
-  Person.make({ memberId: command.memberId, name: sam, email: O.none(), role: command.role, joinedAt: O.none() })
+  Person.make({
+    memberId: command.memberId,
+    userId: O.some(command.userId),
+    name: sam,
+    email: O.none(),
+    role: command.role,
+    joinedAt: O.none()
+  })
 
 const recordingAdds = (sent: Ref.Ref<ReadonlyArray<AddMember.Command>>) =>
   model({
@@ -216,6 +223,12 @@ describe("people on the access model", () => {
         assertTrue(ListBehind.is(answer))
         expect(answer.reason).toBe("Sam Okafor was added. The list will show the change in a moment.")
         expect(answer.reason).toBe(addedBeforeTheList(sam))
+        expect(answer.person.userId).toEqual(O.some(command.userId))
+        const wire = yield* ListBehind.encodeEffect(answer)
+        expect(wire.person.userId).toBe(command.userId)
+        const legacyWire = Struct.assign(wire, { person: Struct.omit(wire.person, ["userId"]) })
+        const legacy = yield* ListBehind.decodeEffect(legacyWire)
+        expect(legacy.person.userId).toEqual(O.none())
         expect([answer.person.memberId, answer.person.name, answer.person.role]).toEqual([
           command.memberId,
           sam,

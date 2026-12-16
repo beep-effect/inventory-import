@@ -6,9 +6,8 @@
  * the Api after it. The site's Worker forwards a page's call to a member address only (host-04, host-14); a server
  * address is reached by the site's own code over the service binding. The one thing not to break: a path under a
  * member address never reaches an Api that serves a command a browser may not send, and a name that is not hosted
- * reaches no Api at all. The access model is served at three fixed addresses of its own: `/access/member`,
- * `/access/server`, and `/access/admin`, what a named operator's own session may send, which the site forwards only
- * for a session the operator list names.
+ * reaches no Api at all. Access also serves `/access/admin`, which the site forwards only for a session the operator
+ * list names.
  *
  * @packageDocumentation
  */
@@ -26,10 +25,9 @@ import type { ApiServer } from "@alchemy.run/domain/Api"
 
 import { usernameServerPath } from "@inventory/access-domain/Username/UsernameServer.api"
 
-import type { HostedModel } from "./HostedModel.schema.ts"
 import type { ApiSegment } from "./HostedModel.schema.ts"
-import { ModelAddress } from "./HostedModel.schema.ts"
-import { serveMemberRequest, serveMemberRequestAt } from "./Session.layer.ts"
+import { HostedModel, ModelAddress } from "./HostedModel.schema.ts"
+import { serveMemberRequestAt } from "./Session.layer.ts"
 
 /**
  * The two Apis one hosted model serves: what a member's page may send, and what only the site's Worker sends.
@@ -39,14 +37,12 @@ import { serveMemberRequest, serveMemberRequestAt } from "./Session.layer.ts"
 export type ServedApis = R.ReadonlyRecord<ApiSegment, ApiServer>
 
 /**
- * The two APIs for each hosted model, the private API for the username registry, and the access model's three.
+ * The two APIs for each hosted model, the private username registry and the access operator API.
  *
  * @category models
  */
 export type HostedApis = R.ReadonlyRecord<HostedModel, ServedApis> & {
   readonly usernameServer: ApiServer
-  readonly accessMember: ApiServer
-  readonly accessServer: ApiServer
   readonly accessAdmin: ApiServer
 }
 
@@ -55,14 +51,14 @@ export type HostedApis = R.ReadonlyRecord<HostedModel, ServedApis> & {
  *
  * @category constants
  */
-export const accessMemberPath = "/access/member"
+export const accessMemberPath = HostedModel.memberPath(HostedModel.Enum.access)
 
 /**
  * Where the access model's server Api is served: reached only through the service binding.
  *
  * @category constants
  */
-export const accessServerPath = "/access/server"
+export const accessServerPath = HostedModel.serverPath(HostedModel.Enum.access)
 
 /**
  * Where the access model's admin Api is served: what a named operator's own session may send, judged by the Worker's
@@ -90,13 +86,13 @@ export const routeByModel = Effect.fnUntraced(function* (
   // The HTTP RPC client joins the endpoint to an empty POST path, adding one trailing slash.
   const at = (path: string) => O.exists(url, ({ pathname }) => pathname === path || pathname === path + "/")
   if (at(usernameServerPath)) return yield* hosted.usernameServer.fetch
-  if (at(accessMemberPath))
-    return yield* serveMemberRequestAt({ path: accessMemberPath, fetch: hosted.accessMember.fetch })
-  if (at(accessServerPath)) return yield* hosted.accessServer.fetch
   if (at(accessAdminPath)) return yield* hosted.accessAdmin.fetch
   const served = O.flatMap(url, (url) => ModelAddress.decodeOption(url.pathname))
   if (O.isNone(served)) return HttpServerResponse.empty({ status: 404 })
   const { model, api } = served.value
+  if (model === HostedModel.Enum.access && !at(`/access/${api}`)) {
+    return HttpServerResponse.empty({ status: 404 })
+  }
   const fetch = hosted[model][api].fetch
-  return yield* api === "member" ? serveMemberRequest({ model, fetch }) : fetch
+  return yield* api === "member" ? serveMemberRequestAt({ path: HostedModel.memberPath(model), fetch }) : fetch
 })

@@ -43,6 +43,7 @@ describe("the access groups", () => {
       identity: { session: false, members: true, me: true, setLanguage: true },
       people: {
         list: true,
+        writePath: true,
         add: true,
         setRole: true,
         remove: true,
@@ -65,6 +66,7 @@ describe("the access groups", () => {
   it("keep the statuses their refusals answer with", () => {
     expect(R.map(PeopleApi.endpoints, statuses)).toEqual({
       list: [503],
+      writePath: [503],
       add: [403, 503],
       setRole: [403, 404, 409, 503],
       remove: [403, 404, 409, 503],

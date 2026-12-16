@@ -45,6 +45,7 @@ const written = {
   "imports.remove": "DELETE /api/v1/imports/:id",
   "items.edit": "PUT /api/v1/items/:id",
   "people.list": "GET /api/v1/people",
+  "people.writePath": "GET /api/v1/people/write-path",
   "people.add": "POST /api/v1/people",
   "people.setRole": "POST /api/v1/people/:memberId/role",
   "people.remove": "DELETE /api/v1/people/:memberId",

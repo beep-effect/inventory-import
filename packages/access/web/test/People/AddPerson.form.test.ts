@@ -51,7 +51,7 @@ import { FormSentence } from "@inventory/form/values/FormSentence.value"
 import { Problems, noProblems, saidOfForm } from "@inventory/form/values/Problems.value"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
-import { ActivityId, MemberId, OrganizationId, TraceId, referenceHeader } from "@inventory/kernel/Ids"
+import { ActivityId, MemberId, OrganizationId, TraceId, UserId, referenceHeader } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { DisplayName } from "@inventory/kernel/Text"
 
@@ -290,6 +290,7 @@ const ourSideSentence = "It may not have gone through. Reload the page to see wh
 /** A person as the endpoint answers an add. */
 const sam = Person.make({
   memberId: MemberId.make("mem_sam"),
+  userId: UserId.makeOption("usr_sam"),
   name: "Sam Okafor",
   email: AccountEmail.decodeOption("sam@example.test"),
   role: "viewer",

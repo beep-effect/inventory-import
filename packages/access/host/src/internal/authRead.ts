@@ -438,7 +438,7 @@ export const resolveMemberName = (options: {
 
 /**
  * A stored member as the People page shows them: the linked account's name and email, or the name stored on the row
- * and no email, with the row's role and when they joined.
+ * and no email, with the row's account id, role and joining time.
  *
  * @category converting
  */
@@ -449,6 +449,7 @@ export const personOfMember = Effect.fnUntraced(function* (options: {
   const name = yield* resolveMemberName(options)
   return Person.make({
     memberId: options.member.id,
+    userId: options.member.userId,
     name,
     email: O.map(options.user, (found) => found.email),
     role: options.member.role,
