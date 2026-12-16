@@ -5,18 +5,25 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
-import type * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpClientError from "effect/http/HttpClientError"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as RpcClientError from "effect/rpc/RpcClientError"
 
+import * as Domain from "@alchemy.run/domain"
+import * as Query from "@alchemy.run/domain/Query"
+import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 import { vi } from "vitest"
@@ -24,24 +31,43 @@ import { vi } from "vitest"
 import { readerTags } from "@beep/locale/LocaleTag"
 
 import { ChangeRole } from "@inventory/access-contract/People/People.payload"
-import { LastAdmin } from "@inventory/access-contract/People/People.rejection"
+import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import { PeopleWritePath } from "@inventory/access-contract/People/PeopleWritePath.read"
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import type { PeopleRow } from "@inventory/access-contract/People/values/PeopleRow.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import { Access, AccessHandlers } from "@inventory/access-domain/Access.model"
+import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
+import { Actor, CurrentActor } from "@inventory/access-domain/Actor/Actor.context"
+import { Session } from "@inventory/access-domain/Actor/Session.middleware"
+import { personNotFoundSentence } from "@inventory/access-domain/People/LastAdmin.rules"
+import * as Membership from "@inventory/access-domain/People/Membership.rejection"
 import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
 import { drawnFormOf, readerAddPersonForm } from "@inventory/access-web/People/AddPerson.atoms"
-import { addOpen, changeRole, people, peopleRows, remove, setRole } from "@inventory/access-web/People/People.atoms"
+import {
+  addOpen,
+  changeRole,
+  people,
+  peoplePage,
+  peopleRows,
+  refreshAfterAdd,
+  remove,
+  setRole
+} from "@inventory/access-web/People/People.atoms"
 import { removeCellOf, roleCellOf } from "@inventory/access-web/People/PeopleCells.atoms"
 import { PeoplePage } from "@inventory/access-web/People/PeoplePage.screen"
 import { peopleTableRows } from "@inventory/access-web/People/PeopleTable.atoms"
 import { PeopleTableRemoveCell, PeopleTableRoleCell } from "@inventory/access-web/People/PeopleTable.component"
 import { actor as signedIn } from "@inventory/access-web/Session/Session.atoms"
+import { provideMember } from "@inventory/client/Member.runtime"
 import { readerSettings } from "@inventory/data-table/Formatted.rules"
 import type { HeldTableProps } from "@inventory/data-table/HeldTable.component"
 import { Drawn } from "@inventory/data-table/Kit.rules"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import { DisplayName, Sentence } from "@inventory/kernel/Text"
@@ -99,7 +125,7 @@ const sam = Person.make({
   joinedAt: O.none()
 })
 const reconciledSam = Person.make(Struct.assign(sam, { name: "Samuel Okafor" }))
-const danaAsEditor = Person.make(Struct.assign(dana, { role: "editor" } as const))
+const danaAsEditor = Person.make(Struct.assign(dana, { role: "editor" as const }))
 const admin = Member.make({
   id: dana.memberId,
   name: DisplayName.make(dana.name),
@@ -107,6 +133,399 @@ const admin = Member.make({
   organizationId: OrganizationId.make("org_prairie"),
   organizationName: DisplayName.make("Prairie Tools")
 })
+
+type ModelClient = typeof AccessMemberApi.Client.Service
+type RosterFailure = Atom.Failure<typeof people>
+type RoleFailure = Atom.Failure<typeof setRole>
+type RemovalFailure = Atom.Failure<typeof remove>
+
+const receipt = {
+  stream: "Member/org_prairie/mem_sam",
+  version: 2,
+  commits: [{ stream: "Member/org_prairie/mem_sam", version: 2, sig: "signed" }],
+  reply: undefined
+}
+
+const acceptWrite: ModelClient["ChangeRole"] & ModelClient["RemoveMember"] = () => Effect.succeed(receipt)
+const listPeople: ModelClient["People"] = () => Effect.succeed([dana, sam])
+const adminActor = Actor.make({
+  organizationId: admin.organizationId,
+  memberId: admin.id,
+  role: admin.role,
+  operator: "None",
+  agent: O.none()
+})
+const emptyAuditTrail: ModelClient["AuditTrail"] = () => Effect.succeed([])
+
+it.effect(
+  "selects Access RPC and stored HTTP in two page registries sharing the same in-process Access host",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | RosterFailure | RemovalFailure, Scope.Scope> {
+    const requests: Array<string> = []
+    const answered = yield* Person.Collection.JsonValue.encodeEffect([sam])
+    const hosted = Access.layer(AccessHandlers).pipe(
+      Layer.provide(AccessModelStoresMemory),
+      Layer.provide(Domain.InMemory),
+      Layer.merge(Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, adminActor)))
+    )
+    const clients = AccessMemberApi.layerClientInProcess.pipe(Layer.provide(hosted))
+    const access = yield* Layer.build(clients)
+    const server = (writer: PeopleWritePath) =>
+      HttpClient.make((request, url) =>
+        Effect.sync(() => {
+          requests.push(`${request.method} ${url.pathname}`)
+          if (request.method === "DELETE")
+            return HttpClientResponse.fromWeb(request, new Response(null, { status: 204 }))
+          return HttpClientResponse.fromWeb(
+            request,
+            Response.json(url.pathname === "/api/v1/people/write-path" ? writer : answered)
+          )
+        })
+      )
+    const founded = yield* accessRegistry({
+      network: server(PeopleWritePath.cases.Model.make({})),
+      model: access.pipe(Layer.succeedContext, O.some),
+      initialValues: [provideMember(Atom.make<O.Option<Member>>(O.some(admin)))]
+    })
+    const stored = yield* accessRegistry({
+      network: server(PeopleWritePath.cases.Stored.make({})),
+      model: access.pipe(Layer.succeedContext, O.some),
+      initialValues: [
+        provideMember(
+          Atom.make<O.Option<Member>>(
+            Member.makeOption(
+              Struct.assign(admin, {
+                id: MemberId.make("mem_other"),
+                organizationId: OrganizationId.make("org_other")
+              })
+            )
+          )
+        )
+      ]
+    })
+    yield* AtomRegistry.mount(founded, people)
+    yield* AtomRegistry.mount(stored, people)
+    const found = yield* AtomRegistry.getResult(founded, people, { suspendOnWaiting: true })
+    const legacy = yield* AtomRegistry.getResult(stored, people, { suspendOnWaiting: true })
+    expect(found).toEqual([])
+    expect(legacy).toEqual([sam])
+    expect(A.filter(requests, (route) => route === "GET /api/v1/people")).toHaveLength(1)
+    changeRole(founded)({ person: sam, role: "editor" })
+    const refusal = yield* Effect.result(AtomRegistry.getResult(founded, setRole, { suspendOnWaiting: true }))
+    expect(refusal).toMatchObject({ failure: PersonNotFound.make({ reason: personNotFoundSentence }) })
+    stored.set(remove, sam)
+    yield* AtomRegistry.getResult(stored, remove, { suspendOnWaiting: true })
+    expect(A.filter(requests, (route) => !Str.startsWith(route, "GET "))).toEqual(["DELETE /api/v1/people/mem_sam"])
+  })
+)
+
+// The page's member as most cases have it: the admin, in an atom of the case's own.
+const asAdmin = () => Atom.make<O.Option<Member>>(O.some(admin))
+
+const onModel = (fixture: {
+  readonly model: ModelClient
+  readonly seen: (route: string) => void
+  readonly who: Atom.Writable<O.Option<Member>>
+}) => {
+  const { who } = fixture
+  const network = HttpClient.make((request, url) =>
+    Effect.sync(() => {
+      fixture.seen(`${request.method} ${url.pathname}`)
+      const response =
+        url.pathname === "/api/v1/people/write-path"
+          ? Response.json(PeopleWritePath.cases.Model.make({}))
+          : Response.json([])
+      return HttpClientResponse.fromWeb(request, response)
+    })
+  )
+  return accessRegistry({
+    network,
+    model: O.some(Layer.succeed(AccessMemberApi.Client, fixture.model)),
+    initialValues: [provideMember(who), [signedIn, O.some(admin)]]
+  }).pipe(
+    Effect.tap((registry) =>
+      Effect.all(
+        [
+          AtomRegistry.mount(registry, peoplePage),
+          AtomRegistry.mount(registry, setRole),
+          AtomRegistry.mount(registry, remove)
+        ],
+        { concurrency: 1, discard: true }
+      )
+    )
+  )
+}
+
+it.effect.each(["role", "removal"] as const)(
+  "keeps an optimistic %s through a timed-out receipt read and uses the eventual authoritative list",
+  Effect.fnUntraced(function* (
+    operation: "role" | "removal"
+  ): Effect.fn.Return<
+    void,
+    RosterFailure | RoleFailure | RemovalFailure | Atom.Failure<typeof auditEvents>,
+    Scope.Scope
+  > {
+    info.mockClear()
+    const sent = yield* Deferred.make<void>()
+    const accept = yield* Deferred.make<void>()
+    const retrying = yield* Deferred.make<void>()
+    const caughtUp = yield* Deferred.make<void>()
+    const requests: Array<string> = []
+    const commandIds: Array<string> = []
+    const waits: Array<ReadonlyArray<Query.AtLeast>> = []
+    const commit = (id: string) =>
+      Effect.sync(() => commandIds.push(id)).pipe(
+        Effect.andThen(Deferred.succeed(sent, undefined)),
+        Effect.andThen(Deferred.await(accept)),
+        Effect.as(receipt)
+      )
+    const projected = { people: [dana, sam] }
+    const behind = ConsistencyTimeout.make({
+      view: "MemberRows",
+      key: admin.organizationId,
+      stream: receipt.stream,
+      version: receipt.version
+    })
+    const changeRoleCall: ModelClient["ChangeRole"] = (_input, options) => commit(String(options?.commandId))
+    const removeMemberCall: ModelClient["RemoveMember"] = (_input, options) => commit(String(options?.commandId))
+    const readPeople: ModelClient["People"] = (_input, options) =>
+      Effect.suspend(() => {
+        const commits = Query.receiptsOf(options?.atLeast)
+        if (A.isReadonlyArrayEmpty(commits)) return Effect.succeed(projected.people)
+        waits.push(commits)
+        if (waits.length === 1) return Effect.fail(behind)
+        return Deferred.succeed(retrying, undefined).pipe(
+          Effect.andThen(Deferred.await(caughtUp)),
+          Effect.map(() => projected.people)
+        )
+      })
+    const model = AccessMemberApi.Client.of({
+      ChangeRole: changeRoleCall,
+      RemoveMember: removeMemberCall,
+      AuditTrail: emptyAuditTrail,
+      People: readPeople
+    })
+    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: asAdmin() })
+    yield* AtomRegistry.mount(registry, peopleRows)
+    yield* AtomRegistry.mount(registry, auditEvents)
+    yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
+    yield* AtomRegistry.getResult(registry, auditEvents, { suspendOnWaiting: true })
+    if (operation === "role") changeRole(registry)({ person: sam, role: "editor" })
+    else registry.set(remove, sam)
+    yield* Deferred.await(sent)
+    expect(registry.get(peopleRows)).toEqual(
+      operation === "role"
+        ? [
+            { person: dana, saving: false },
+            { person: Person.make(Struct.assign(sam, { role: "editor" as const })), saving: true }
+          ]
+        : [{ person: dana, saving: false }]
+    )
+    yield* Deferred.succeed(accept, undefined)
+    yield* Deferred.await(retrying)
+    expect(operation === "role" ? registry.get(setRole).waiting : registry.get(remove).waiting).toBe(true)
+    expect(info).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("The list will show the change in a moment."))
+    expect(waits).toEqual([receipt.commits, receipt.commits])
+    expect(commandIds).toEqual([expect.stringMatching(/^[\da-f-]{36}$/i)])
+    expect(A.filter(requests, (route) => route === "GET /api/v1/activity")).toHaveLength(1)
+    projected.people = [dana, reconciledSam]
+    yield* Deferred.succeed(caughtUp, undefined)
+    if (operation === "role") yield* AtomRegistry.getResult(registry, setRole, { suspendOnWaiting: true })
+    else yield* AtomRegistry.getResult(registry, remove, { suspendOnWaiting: true })
+    yield* AtomRegistry.getResult(registry, auditEvents, { suspendOnWaiting: true })
+    expect(registry.get(peopleRows)).toEqual([
+      { person: dana, saving: false },
+      { person: reconciledSam, saving: false }
+    ])
+    expect(A.filter(requests, (route) => route === "GET /api/v1/activity")).toHaveLength(2)
+    expect(A.filter(requests, (route) => !Str.startsWith(route, "GET "))).toEqual([])
+  })
+)
+
+it.effect.each([
+  { refusal: Membership.LastAdmin.make({}), words: "only admin of Prairie Tools" },
+  { refusal: Membership.PersonNotFound.make({}), words: "not a member of your organization" },
+  { refusal: Membership.NotPermitted.make({ required: "admin", held: "viewer" }), words: "viewer" },
+  { refusal: Membership.NotPermitted.make({ required: "admin", held: "none" }), words: "Prairie Tools" },
+  { refusal: Membership.OperatorNotPermitted.make({}), words: "operator" }
+])(
+  "rolls back a model refusal with the existing words $words and sends no stored write",
+  Effect.fnUntraced(function* ({
+    refusal,
+    words
+  }: {
+    readonly refusal: Membership.MembershipRefusal | Membership.LastAdmin
+    readonly words: string
+  }): Effect.fn.Return<void, RosterFailure, Scope.Scope> {
+    toast.mockClear()
+    const requests: Array<string> = []
+    const changeRoleCall: ModelClient["ChangeRole"] = () => Effect.fail(refusal)
+    const removeMemberCall: ModelClient["RemoveMember"] = () => Effect.fail(refusal)
+    const model = AccessMemberApi.Client.of({
+      ChangeRole: changeRoleCall,
+      RemoveMember: removeMemberCall,
+      People: listPeople,
+      AuditTrail: emptyAuditTrail
+    })
+    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: asAdmin() })
+    yield* AtomRegistry.mount(registry, peopleRows)
+    yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
+    changeRole(registry)({ person: dana, role: "viewer" })
+    yield* Effect.exit(AtomRegistry.getResult(registry, setRole, { suspendOnWaiting: true }))
+    expect(registry.get(peopleRows)).toEqual([
+      { person: dana, saving: false },
+      { person: sam, saving: false }
+    ])
+    expect(toast).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        description: expect.stringContaining(words)
+      })
+    )
+    expect(requests).toEqual(["GET /api/v1/people/write-path"])
+  })
+)
+
+it.effect(
+  "makes the writer unavailable when its site read fails",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, Atom.Success<typeof people | typeof remove>, Scope.Scope> {
+    const requests: Array<string> = []
+    const network = HttpClient.make((request, url) =>
+      Effect.sync(() => {
+        requests.push(`${request.method} ${url.pathname}`)
+        return HttpClientResponse.fromWeb(request, new Response(null, { status: 403 }))
+      })
+    )
+    const registry = yield* accessRegistry({ network, model: O.none(), initialValues: [] })
+    yield* AtomRegistry.mount(registry, people)
+    yield* Effect.flip(AtomRegistry.getResult(registry, people, { suspendOnWaiting: true }))
+    registry.set(remove, sam)
+    yield* Effect.flip(AtomRegistry.getResult(registry, remove, { suspendOnWaiting: true }))
+    expect(requests).toEqual(["GET /api/v1/people/write-path"])
+  })
+)
+
+it.effect(
+  "reuses the same command UUID when the first transport answer is lost",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, RosterFailure | RoleFailure, Scope.Scope> {
+    const ids: Array<string> = []
+    const lost = RpcClientError.RpcClientError.make({
+      reason: HttpClientError.HttpClientErrorSchema.fromHttpClientError(
+        new HttpClientError.HttpClientError({
+          reason: new HttpClientError.TransportError({
+            request: HttpClientRequest.post("https://site.test/api/model/access/member")
+          })
+        })
+      )
+    })
+    const changeRoleCall: ModelClient["ChangeRole"] = (_input, options) =>
+      Effect.suspend(() => {
+        ids.push(String(options?.commandId))
+        if (ids.length === 1) {
+          return Effect.fail(lost)
+        }
+        return Effect.succeed(receipt)
+      })
+    const model = AccessMemberApi.Client.of({
+      ChangeRole: changeRoleCall,
+      RemoveMember: acceptWrite,
+      People: listPeople,
+      AuditTrail: emptyAuditTrail
+    })
+    const requests: Array<string> = []
+    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: asAdmin() })
+    yield* AtomRegistry.mount(registry, people)
+    yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
+    changeRole(registry)({ person: sam, role: "editor" })
+    yield* AtomRegistry.getResult(registry, setRole, { suspendOnWaiting: true })
+    expect(ids).toEqual([expect.stringMatching(/^[\da-f-]{36}$/i), ids[0]])
+    expect(A.filter(requests, (route) => !Str.startsWith(route, "GET "))).toEqual([])
+  })
+)
+
+it.effect(
+  "recovers an Add 202 using its signed receipts and accepts a list from which the added member was removed",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    RosterFailure | Atom.Failure<typeof refreshAfterAdd>,
+    Scope.Scope
+  > {
+    const waits: Array<ReadonlyArray<Query.AtLeast>> = []
+    const requests: Array<string> = []
+    const changeRoleCall: ModelClient["ChangeRole"] = () =>
+      Effect.die(Invariant.make({ message: "Add must not call ChangeRole" }))
+    const removeMemberCall: ModelClient["RemoveMember"] = () =>
+      Effect.die(Invariant.make({ message: "Add must not call RemoveMember" }))
+    const readPeople: ModelClient["People"] = (_input, options) =>
+      Effect.sync(() => {
+        const commits = Query.receiptsOf(options?.atLeast)
+        waits.push(commits)
+        return A.isReadonlyArrayEmpty(commits) ? [dana, sam] : [dana]
+      })
+    const model = AccessMemberApi.Client.of({
+      ChangeRole: changeRoleCall,
+      RemoveMember: removeMemberCall,
+      AuditTrail: emptyAuditTrail,
+      People: readPeople
+    })
+    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: asAdmin() })
+    yield* AtomRegistry.mount(registry, peopleRows)
+    yield* AtomRegistry.mount(registry, refreshAfterAdd)
+    yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
+    registry.set(
+      refreshAfterAdd,
+      ListBehind.makeOption({
+        person: sam,
+        reason: Sentence.make("Sam Okafor was added. The list will show the change in a moment."),
+        commits: O.some(receipt.commits)
+      })
+    )
+    yield* AtomRegistry.getResult(registry, refreshAfterAdd, { suspendOnWaiting: true })
+    expect(waits).toEqual([[], receipt.commits])
+    expect(registry.get(peopleRows)).toEqual([{ person: dana, saving: false }])
+    expect(requests).toEqual(["GET /api/v1/people/write-path"])
+  })
+)
+
+it.effect(
+  "drops an outstanding receipt and optimistic row when the page member switches organizations",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, RosterFailure | RemovalFailure, Scope.Scope> {
+    const who = Atom.make<O.Option<Member>>(O.some(admin))
+    const waiting = yield* Deferred.make<void>()
+    const requests: Array<string> = []
+    const readPeople: ModelClient["People"] = (_input, options) =>
+      A.isReadonlyArrayEmpty(Query.receiptsOf(options?.atLeast))
+        ? Effect.succeed([dana, sam])
+        : Deferred.succeed(waiting, undefined).pipe(Effect.andThen(Effect.never))
+    const model = AccessMemberApi.Client.of({
+      ChangeRole: acceptWrite,
+      RemoveMember: acceptWrite,
+      AuditTrail: emptyAuditTrail,
+      People: readPeople
+    })
+    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who })
+    yield* AtomRegistry.mount(registry, peopleRows)
+    yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
+    registry.set(remove, sam)
+    yield* Deferred.await(waiting)
+    expect(registry.get(peopleRows)).toEqual([{ person: dana, saving: false }])
+    registry.set(
+      who,
+      Member.makeOption(
+        Struct.assign(admin, {
+          id: MemberId.make("mem_elsewhere"),
+          organizationId: OrganizationId.make("org_elsewhere")
+        })
+      )
+    )
+    yield* AtomRegistry.getResult(registry, remove, { suspendOnWaiting: true })
+    yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
+    expect(registry.get(peopleRows)).toEqual([
+      { person: dana, saving: false },
+      { person: sam, saving: false }
+    ])
+    expect(requests).toEqual(["GET /api/v1/people/write-path", "GET /api/v1/people/write-path"])
+  })
+)
 
 const drawPeople = (registry: AtomRegistry.AtomRegistry) =>
   ReactDOMServer.renderToStaticMarkup(
@@ -143,7 +562,7 @@ const listBehindAnswer = (behind: ListBehind) =>
  */
 const byOperation = {
   role: {
-    press: (registry: AtomRegistry.AtomRegistry) => changeRole(registry)(dana, "editor"),
+    press: (registry: AtomRegistry.AtomRegistry) => changeRole(registry)({ person: dana, role: "editor" }),
     expectPending: ({ sent, shown }: { readonly sent: Sent; readonly shown: unknown }) => {
       expect(sent.route).toBe("POST /api/v1/people/mem_dana/role")
       assertSome(sent.payload, ChangeRole.make({ role: "editor" }))
@@ -209,12 +628,17 @@ it.effect.each(cases)(
         request: HttpClientRequest.HttpClientRequest,
         url: URL
       ): Effect.fn.Return<HttpClientResponse.HttpClientResponse> {
-        if (request.method === "GET" && url.pathname === "/api/v1/people") {
+        // The path of a read; a write is none of the three reads below.
+        const read = request.method === "GET" ? url.pathname : ""
+        if (read === "/api/v1/people/write-path") {
+          return HttpClientResponse.fromWeb(request, Response.json(PeopleWritePath.cases.Stored.make({})))
+        }
+        if (read === "/api/v1/people") {
           reads.people += 1
           const json = yield* Person.Collection.JsonValue.encodeEffect(stored.list).pipe(Effect.orDie)
           return HttpClientResponse.fromWeb(request, Response.json(json))
         }
-        if (request.method === "GET" && url.pathname === "/api/v1/activity") {
+        if (read === "/api/v1/activity") {
           activity.count += 1
           if (activity.count === 2) yield* Deferred.succeed(refreshedActivity, undefined)
           return HttpClientResponse.fromWeb(request, Response.json([]))
@@ -231,7 +655,7 @@ it.effect.each(cases)(
         return HttpClientResponse.fromWeb(request, response)
       })
     )
-    const registry = yield* accessRegistry({ network, initialValues: [] })
+    const registry = yield* accessRegistry({ network, model: O.none(), initialValues: [] })
     yield* AtomRegistry.mount(registry, setRole)
     yield* AtomRegistry.mount(registry, remove)
     yield* AtomRegistry.mount(registry, peopleRows)
@@ -308,6 +732,9 @@ it.effect.each([
         request: HttpClientRequest.HttpClientRequest,
         url: URL
       ): Effect.fn.Return<HttpClientResponse.HttpClientResponse> {
+        if (url.pathname === "/api/v1/people/write-path") {
+          return HttpClientResponse.fromWeb(request, Response.json(PeopleWritePath.cases.Stored.make({})))
+        }
         if (request.method === "GET" && url.pathname !== "/api/v1/people") {
           return HttpClientResponse.fromWeb(request, Response.json([]))
         }
@@ -317,7 +744,7 @@ it.effect.each([
         return HttpClientResponse.fromWeb(request, response)
       })
     )
-    const registry = yield* accessRegistry({ network, initialValues: [[signedIn, O.some(actor)]] })
+    const registry = yield* accessRegistry({ network, model: O.none(), initialValues: [[signedIn, O.some(actor)]] })
     yield* AtomRegistry.mount(registry, setRole)
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true }).pipe(Effect.orDie)
     const page = drawPeople(registry)
@@ -418,8 +845,12 @@ it.effect(
     const arrived = yield* Deferred.make<boolean>()
     const network = HttpClient.make(
       Effect.fnUntraced(function* (
-        request: HttpClientRequest.HttpClientRequest
+        request: HttpClientRequest.HttpClientRequest,
+        url: URL
       ): Effect.fn.Return<HttpClientResponse.HttpClientResponse> {
+        if (url.pathname === "/api/v1/people/write-path") {
+          return HttpClientResponse.fromWeb(request, Response.json(PeopleWritePath.cases.Stored.make({})))
+        }
         if (request.method === "GET") return HttpClientResponse.fromWeb(request, Response.json([]))
         const init = yield* Effect.serviceOption(FetchHttpClient.RequestInit)
         yield* Deferred.succeed(
@@ -429,8 +860,9 @@ it.effect(
         return yield* Effect.never
       })
     )
-    const registry = yield* accessRegistry({ network, initialValues: [[signedIn, O.some(admin)]] })
+    const registry = yield* accessRegistry({ network, model: O.none(), initialValues: [[signedIn, O.some(admin)]] })
     yield* AtomRegistry.mount(registry, addOpen)
+    yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true }).pipe(Effect.orDie)
     const originalDialog = Dialogs.Dialog
     const dialog = vi
       .spyOn(Dialogs, "Dialog")

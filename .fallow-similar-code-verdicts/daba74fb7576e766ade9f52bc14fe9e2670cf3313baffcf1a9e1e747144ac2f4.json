@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:daba74fb7576e766ade9f52bc14fe9e2670cf3313baffcf1a9e1e747144ac2f4",
+  "review_key": "similar-code:review:v1:e8d0bfcc6949650b109e1b11e8529fb0a764ab8a4599ef7c240701717262fc12",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "notPermittedNow is the access model's refusal of a people act, said from the role the record holds now. needsEditor is the catalog upload's refusal in the app's server, a fixed reason asking for the editor role. They live in different contexts and say different reasons; only the Forbidden constructor is common."
+}

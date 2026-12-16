@@ -26,6 +26,8 @@ import * as Socket from "effect/socket/Socket"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
+import { Session as AccessSession } from "@inventory/access-domain/Actor/Session.middleware"
 import { Session as CatalogSession } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { serverAnswered } from "@inventory/client/Connection.browser"
@@ -73,6 +75,20 @@ const ModelHttp = HttpClient.HttpClient.pipe(
   ),
   Layer.effect(HttpClient.HttpClient),
   Layer.provide(modelHttpClient)
+)
+
+const AccessSessionClient = RpcMiddleware.layerClient(AccessSession, ({ next, request }) =>
+  withPageMember(request.headers).pipe(Effect.flatMap((headers) => next({ ...request, headers })))
+)
+
+/**
+ * The Access member client over the page's HTTP forwarding route.
+ *
+ * @category layers
+ */
+export const AccessMemberClientLive = AccessMemberApi.layerClient.pipe(
+  Layer.provide(traceContextHeld(Domain.protocolHttp(onOwnOrigin(HostedModel.memberPath("access"))))),
+  Layer.provide(Layer.mergeAll(ModelHttp, AccessSessionClient))
 )
 
 /**

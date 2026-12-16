@@ -63,7 +63,7 @@ it.effect(
     const network = HttpClient.make((request) =>
       Effect.sync(() => HttpClientResponse.fromWeb(request, Response.json(body)))
     )
-    const registry = yield* accessRegistry({ network, initialValues: [] })
+    const registry = yield* accessRegistry({ network, model: O.none(), initialValues: [] })
     yield* AtomRegistry.mount(registry, call[0].rows)
     yield* AtomRegistry.getResult(registry, auditEvents, { suspendOnWaiting: true }).pipe(Effect.orDie)
     const rows = registry.get(call[0].rows)

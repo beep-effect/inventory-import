@@ -22,7 +22,7 @@ import * as Result from "effect/Result"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import type * as Query from "@alchemy.run/domain/Query"
+import * as Query from "@alchemy.run/domain/Query"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
 import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.payload"
@@ -226,8 +226,12 @@ describe("people on the access model", () => {
         expect(answer.person.userId).toEqual(O.some(command.userId))
         const wire = yield* ListBehind.encodeEffect(answer)
         expect(wire.person.userId).toBe(command.userId)
-        const legacyWire = Struct.assign(wire, { person: Struct.omit(wire.person, ["userId"]) })
+        expect(wire.commits).toEqual(Query.receiptsOf(committed))
+        const legacyWire: ListBehind.Encoded = Struct.assign(Struct.omit(wire, ["commits"]), {
+          person: Struct.omit(wire.person, ["userId"])
+        })
         const legacy = yield* ListBehind.decodeEffect(legacyWire)
+        expect(legacy.commits).toEqual(O.none())
         expect(legacy.person.userId).toEqual(O.none())
         expect([answer.person.memberId, answer.person.name, answer.person.role]).toEqual([
           command.memberId,

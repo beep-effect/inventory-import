@@ -216,6 +216,7 @@
       "name": "@inventory/access-contract",
       "version": "0.0.0",
       "dependencies": {
+        "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
         "@beep/identity": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/schema": "workspace:*",
@@ -297,6 +298,7 @@
       "name": "@inventory/access-web",
       "version": "0.0.0",
       "dependencies": {
+        "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
         "@beep/better-auth": "workspace:*",
         "@beep/browser": "workspace:*",
         "@beep/identity": "workspace:*",
@@ -305,6 +307,7 @@
         "@beep/table-schema": "workspace:*",
         "@effect/atom-react": "catalog:",
         "@inventory/access-contract": "workspace:*",
+        "@inventory/access-domain": "workspace:*",
         "@inventory/client": "workspace:*",
         "@inventory/data-table": "workspace:*",
         "@inventory/form": "workspace:*",

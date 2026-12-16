@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0ea59d472712dd92d19a1407b495aec91a2f19c73dc6ab3ad2e8edfedd639325",
+  "review_key": "similar-code:review:v1:6d06c4eedb9058e3d6a6b16ab2553b0f7226ec34a12f14d6b9a3bef86ec7df47",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "listedAfterAct is the site handler's wait: a command already sent through MemberCommands, then the model's People read at its commits on the server. changeOnModel is the browser's press: it builds the command, sends it through the page's registry atom and keeps the optimistic patch while the list catches up. They share the refusal wording, which is one function both call."
+}

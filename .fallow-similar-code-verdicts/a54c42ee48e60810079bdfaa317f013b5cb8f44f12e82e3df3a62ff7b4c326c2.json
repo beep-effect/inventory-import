@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a54c42ee48e60810079bdfaa317f013b5cb8f44f12e82e3df3a62ff7b4c326c2",
+  "review_key": "similar-code:review:v1:5936e44558a68d65ed7f229dc55c33559a22d137ffa58b43fcd6178f6b2d1314",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both send one member command to the model, say its refusal in the shared words and wait for the list at its commits. changeOnModel builds a ChangeRole and the role-changed sentence; removeOnModel first needs the target's account id, fails as a missing person without it, builds a RemoveMember and the removed sentence. The shared steps are already sendModelPress, sayMemberActRefusal and afterCommit; what is left is each command's own fields."
+}
