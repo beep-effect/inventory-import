@@ -543,6 +543,19 @@
         "vitest": "catalog:",
       },
     },
+    "packages/drivers/box": {
+      "name": "@beep/box",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/drivers/commands": {
       "name": "@beep/commands",
       "version": "0.0.0",
@@ -643,6 +656,19 @@
         "@beep/memory-file-system": "workspace:*",
         "@beep/schema-tests": "workspace:*",
         "@effect/platform-node": "catalog:",
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/drivers/ffmpeg": {
+      "name": "@beep/ffmpeg",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
@@ -753,6 +779,19 @@
         "vitest": "catalog:",
       },
     },
+    "packages/drivers/hubspot": {
+      "name": "@beep/hubspot",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/drivers/libpff": {
       "name": "@beep/libpff",
       "version": "0.0.0",
@@ -765,6 +804,32 @@
       },
       "devDependencies": {
         "@effect/platform-node": "catalog:",
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/drivers/m365": {
+      "name": "@beep/m365",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/drivers/m365-mcp": {
+      "name": "@beep/m365-mcp",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
@@ -859,6 +924,45 @@
         "vitest": "catalog:",
       },
     },
+    "packages/drivers/pdf-tools": {
+      "name": "@beep/pdf-tools",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/drivers/phoenix": {
+      "name": "@beep/phoenix",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/drivers/poppler": {
+      "name": "@beep/poppler",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/drivers/quickbooks-online": {
       "name": "@beep/quickbooks-online",
       "version": "0.0.0",
@@ -903,6 +1007,19 @@
         "@rdfjs/dataset": "catalog:",
         "effect": "catalog:",
         "shacl-engine": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/drivers/tesseract": {
+      "name": "@beep/tesseract",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
       },
       "devDependencies": {
         "@effect/vitest": "catalog:",
@@ -2435,6 +2552,8 @@
 
     "@beep/better-auth": ["@beep/better-auth@workspace:packages/drivers/better-auth"],
 
+    "@beep/box": ["@beep/box@workspace:packages/drivers/box"],
+
     "@beep/browser": ["@beep/browser@workspace:packages/foundation/browser/browser"],
 
     "@beep/cli-help": ["@beep/cli-help@workspace:packages/foundation/primitive/cli-help"],
@@ -2457,6 +2576,8 @@
 
     "@beep/exiftool": ["@beep/exiftool@workspace:packages/drivers/exiftool"],
 
+    "@beep/ffmpeg": ["@beep/ffmpeg@workspace:packages/drivers/ffmpeg"],
+
     "@beep/file-processing": ["@beep/file-processing@workspace:packages/foundation/capability/file-processing"],
 
     "@beep/firecrawl": ["@beep/firecrawl@workspace:packages/drivers/firecrawl"],
@@ -2476,6 +2597,8 @@
     "@beep/glob": ["@beep/glob@workspace:packages/foundation/modeling/glob"],
 
     "@beep/google-workspace": ["@beep/google-workspace@workspace:packages/drivers/google-workspace"],
+
+    "@beep/hubspot": ["@beep/hubspot@workspace:packages/drivers/hubspot"],
 
     "@beep/identity": ["@beep/identity@workspace:packages/foundation/modeling/identity"],
 
@@ -2500,6 +2623,10 @@
     "@beep/locale": ["@beep/locale@workspace:packages/foundation/primitive/locale"],
 
     "@beep/lockfiles": ["@beep/lockfiles@workspace:packages/foundation/modeling/lockfiles"],
+
+    "@beep/m365": ["@beep/m365@workspace:packages/drivers/m365"],
+
+    "@beep/m365-mcp": ["@beep/m365-mcp@workspace:packages/drivers/m365-mcp"],
 
     "@beep/managed-section": ["@beep/managed-section@workspace:packages/foundation/modeling/managed-section"],
 
@@ -2526,6 +2653,12 @@
     "@beep/oxigraph": ["@beep/oxigraph@workspace:packages/drivers/oxigraph"],
 
     "@beep/package-json": ["@beep/package-json@workspace:packages/foundation/modeling/package-json"],
+
+    "@beep/pdf-tools": ["@beep/pdf-tools@workspace:packages/drivers/pdf-tools"],
+
+    "@beep/phoenix": ["@beep/phoenix@workspace:packages/drivers/phoenix"],
+
+    "@beep/poppler": ["@beep/poppler@workspace:packages/drivers/poppler"],
 
     "@beep/quickbooks-online": ["@beep/quickbooks-online@workspace:packages/drivers/quickbooks-online"],
 
@@ -2556,6 +2689,8 @@
     "@beep/system-chrome": ["@beep/system-chrome@workspace:packages/foundation/primitive/system-chrome"],
 
     "@beep/table-schema": ["@beep/table-schema@workspace:packages/foundation/modeling/table-schema"],
+
+    "@beep/tesseract": ["@beep/tesseract@workspace:packages/drivers/tesseract"],
 
     "@beep/test-throw": ["@beep/test-throw@workspace:packages/foundation/testing/test-throw"],
 
