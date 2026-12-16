@@ -13,3 +13,7 @@ that needed to bind the yielded observation before calling the matcher.
 
 [PR #2017](https://github.com/beep-effect/inventory-import/pull/2017) connects the stories to a fresh
 in-memory model per scenario. The model owns command receipts and the history of the step.
+
+All 36 checks passed on `c9200fb358` in [hosted CI](https://github.com/beep-effect/inventory-import/actions/runs/49780283181).
+The queue merged the command stories as `09272ff1bf`. The [read stories](2026-12-16-read-stories.md)
+also check which competing proposals remain in the queue after a ruling.

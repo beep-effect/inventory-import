@@ -129,7 +129,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* openStory
     yield* send(submit)
-    yield* send({ ...submit, id: "compete", proposalId: "other" })
+    yield* send({ ...submit, id: "compete", proposalId: "other", pullRequest: 705 })
     yield* send(accept)
     for (const request of [submit, accept, reject, withdraw]) {
       expect((yield* send({ ...request, id: `late-${request.id}`, proposalId: "other", head: 0 })).result).toBe(
@@ -266,5 +266,35 @@ it.effect(
     for (const request of [submit, accept, reject, withdraw]) {
       expect((yield* send({ ...request, id: `after-${request.id}`, head: 2 })).result).toBe("WorkItemWithdrawn")
     }
+  })
+)
+
+it.effect(
+  "acceptance closes only proposals with the same state and dependency target",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const send = yield* openStory
+    yield* send(submit)
+    yield* send({ ...submit, id: "same", proposalId: "same" })
+    yield* send({ ...submit, id: "other", proposalId: "other", pullRequest: 705 })
+    yield* send({ ...submit, id: "opposite", proposalId: "opposite", state: "Cleared", probe: "Holds" })
+    const result = yield* send(accept)
+    expect(result.events).toEqual(
+      expect.arrayContaining(["ProposalAccepted", "PublicationVersionPublished", "ProposalRejected"])
+    )
+    expect(result.pending).toHaveLength(2)
+    expect(result.pending).toEqual(expect.arrayContaining(["other", "opposite"]))
+    expect(result.ruled).toContain("same")
+  })
+)
+
+it.effect(
+  "a proposal may start at submission time but never later",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const send = yield* openStory
+    const future = yield* send({ ...submit, start: submit.now + 1 })
+    expect(future.result).toBe("StartsInTheFuture")
+    expect(future.events).toEqual([])
+    const now = yield* send({ ...submit, start: submit.now })
+    expect(now.result).toBe("Committed")
   })
 )

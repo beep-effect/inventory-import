@@ -20,6 +20,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { CensusSpan } from "../Ci/Census.schema.ts"
+import { Sha256Hex } from "../Ci/PrePushWorkflows.schema.ts"
 
 /**
  * Where a check refused
@@ -269,6 +270,24 @@ export class PressureReport extends S.Opaque<PressureReport, { readonly brand: u
     shares: S.Array(PressureShare).pipe(
       S.annotateKey({ description: "Each late check's count of the window's late refusals, the largest first" })
     ),
+    byHook: S.Array(
+      S.Struct({
+        hookDigest: Sha256Hex.pipe(
+          S.annotateKey({ description: "Digest shared by the invoking and judging hooks, absent if unconfirmed" }),
+          S.OptionFromOptionalKey
+        ),
+        harness: PressureHarness.pipe(
+          S.annotateKey({ description: "The calling harness when known" }),
+          S.OptionFromOptionalKey
+        ),
+        editCalls: Count0.pipe(S.annotateKey({ description: "Calls for this hook and harness" })),
+        editP95: duration("The 95th percentile of this group's call times"),
+        editPeak: PeakBytes.pipe(
+          S.annotateKey({ description: "Largest recorded process peak in this group" }),
+          S.OptionFromOptionalKey
+        )
+      })
+    ).pipe(S.annotateKey({ description: "Edit costs by hook implementation and harness, including unknowns" })),
     editCalls: Count0.pipe(S.annotateKey({ description: "Edit calls in the window, whatever they ended as" })),
     editP95: duration("The 95th percentile of those calls' time; none when the window has no edit call"),
     editPeak: PeakBytes.pipe(
@@ -303,6 +322,13 @@ export declare namespace PressureReport {
     readonly lateMedian?: number
     readonly lateP90?: number
     readonly shares: ReadonlyArray<PressureShare.Encoded>
+    readonly byHook: ReadonlyArray<{
+      readonly hookDigest?: Sha256Hex.Encoded
+      readonly harness?: PressureHarness.Encoded
+      readonly editCalls: number
+      readonly editP95?: number
+      readonly editPeak?: number
+    }>
     readonly editCalls: number
     readonly editP95?: number
     readonly editPeak?: number
