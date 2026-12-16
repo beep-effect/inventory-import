@@ -4,11 +4,11 @@
     "Knowledge": {
       "WorkItem.OnlyAPersonRules": {
         "kind": "transition",
-        "source": "Effect.fn(\"WorkItem.OnlyAPersonRules\")(function* ({\n  command,\n  events\n}): Effect.fn.Return<boolean, never, CurrentActor> {\n  if (S.is(Submit.Command)(command) || A.isReadonlyArrayEmpty(events)) return true\n  const actor = yield* CurrentActor\n  return O.isNone(actor.agent) && O.isNone(command.ruler.agent)\n})"
+        "source": "forRulingActor(\n  (actor, command) => O.isNone(actor.agent) && O.isNone(command.ruler.agent)\n)"
       },
       "WorkItem.OnlyAnAdminRules": {
         "kind": "transition",
-        "source": "Effect.fn(\"WorkItem.OnlyAnAdminRules\")(function* ({\n  command,\n  events\n}): Effect.fn.Return<boolean, never, CurrentActor> {\n  if (S.is(Submit.Command)(command) || A.isReadonlyArrayEmpty(events)) return true\n  const actor = yield* CurrentActor\n  return (\n    actor.role === \"admin\"\n    && actor.organizationId === command.organizationId\n    && actor.memberId === command.ruler.memberId\n  )\n})"
+        "source": "forRulingActor(\n  (actor, command) =>\n    actor.role === \"admin\"\n    && actor.organizationId === command.organizationId\n    && actor.memberId === command.ruler.memberId\n)"
       },
       "WorkItem.EveryRulingIsSigned": {
         "kind": "transition",
