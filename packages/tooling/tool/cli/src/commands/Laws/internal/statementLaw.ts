@@ -43,7 +43,7 @@ export const isLeftOutBy =
 /**
  * The paths not read, as a law's output names them each time.
  *
- * **Example** (The paths not read, as a law's output names them each time)
+ * **Example** (Naming several paths)
  *
  * ```ts
  * import { notReadOf } from "./statementLaw.ts"
@@ -51,7 +51,7 @@ export const isLeftOutBy =
  * notReadOf([".agents/", "a/b.ts"]) // => ".agents/ and a/b.ts are not read"
  * ```
  *
- * @category getters
+ * @category formatting
  */
 export const notReadOf = (leftOut: ReadonlyArray<string>): string =>
   leftOut.length === 1
@@ -62,7 +62,7 @@ export const notReadOf = (leftOut: ReadonlyArray<string>): string =>
  * The fields of the findings every law of this shape has beside its own: nothing found, the refusal that heads the
  * lines, a listing git could not give, a comment that would turn the law off, and a file it did not read.
  *
- * @category getters
+ * @category constants
  */
 export const statementFindings = {
   Clean: {},

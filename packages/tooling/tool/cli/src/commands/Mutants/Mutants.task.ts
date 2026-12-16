@@ -1310,7 +1310,7 @@ export const copiesFolder = Effect.fn("Mutants.copiesFolder")(function* (
   if (parts.length === 2) return repo.join(repo.root, ".scratch")
   return parts.length === 3
     ? repo.join(repo.root, ".scratch", `mutants-${slug}`)
-    : repo.join(repo.root, ".scratch", "mutants", slug, ...A.replicate("deeper", parts.length - 4))
+    : repo.join(repo.root, ".scratch", "mutants", slug, ...A.map(A.drop(parts, 4), () => "deeper"))
 })
 
 /** The package's files a copy holds: what vitest needs to run its tests as the package does. */

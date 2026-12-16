@@ -45,6 +45,25 @@ export declare namespace CommitId {
 }
 
 /**
+ * The state GitHub reports for a pull request
+ *
+ * @category models
+ */
+// literal-case: GitHub returns these state names through gh pr view and gh pr list
+export const PullState = LiteralKit(["OPEN", "CLOSED", "MERGED"]).pipe(
+  $I.annotate("PullState", { description: "The state GitHub reports for a pull request" })
+)
+export type PullState = typeof PullState.Type
+export declare namespace PullState {
+  /**
+   * The state as returned by GitHub.
+   *
+   * @category models
+   */
+  export type Encoded = PullState
+}
+
+/**
  * How a check run ended
  *
  * **Details**

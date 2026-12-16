@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e32b9fe0871cb83d77cffed13e1a7b5d7f708007f1a8a6d405189acb6eef275d",
+  "review_key": "similar-code:review:v1:aeff32d7b5b0d25dbf18efff27aa6d71b009af77e3cc4306c699550b01d0f90d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.AGroupNeverChangesImportOrOrganization (catalog-domain) compares a decided group's import and organization; Member.AMemberKeepsItsOrganizationAndAccount (access-domain) requires a joined member to keep their organization, id and account. Two aggregates in two packages, each over its own state's cases."
+}

@@ -27,7 +27,7 @@ export interface TagQuery {
 }
 
 /**
- * The branch checked out in a folder.
+ * The branch checked out in a folder, and which of the asked names are tags there.
  *
  * @category services
  */

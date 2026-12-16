@@ -1,0 +1,24 @@
+{
+  "invariant": {
+    "example": "A transition recorded Approved as both its origin and destination.",
+    "test": "packages/foundation/modeling/workflow/test/WorkflowAgreement.test.ts",
+    "title": "keeps the alternative route and records both transitions in order",
+    "inputs": [
+      "packages/foundation/modeling/workflow/src/Step.rules.ts",
+      "packages/foundation/modeling/workflow/src/WorkflowSnapshot.schema.ts"
+    ]
+  },
+  "refusal": {
+    "example": "The definition allowed a state reached only by leaving an ending state.",
+    "test": "packages/foundation/modeling/workflow/test/WorkflowAgreement.test.ts",
+    "title": "reports a state reachable only by leaving an ending state",
+    "inputs": ["packages/foundation/modeling/workflow/src/CheckDefinition.rules.ts"]
+  },
+  "recovery": {
+    "example": "Resuming a failed action runs the side effect a second time.",
+    "test": "packages/foundation/modeling/workflow/test/EngineRunner.test.ts",
+    "title": "journals a failed action: resume replays the stored exit, the effect runs once, and the run does not succeed",
+    "inputs": ["packages/foundation/modeling/workflow/src/WorkflowRunner.ts"]
+  },
+  "mutant": "history-origin"
+}

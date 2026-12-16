@@ -97,7 +97,7 @@ export const maxFileSize = 1_000_000
  *
  * **Details**
  *
- * Why a law did not read a file.
+ * `Names` is a file whose names lead into each other too far to follow, `Nested` is code nested too deep, `Large` is a file longer than `maxFileSize` characters, and `Unparsed` is a file that did not parse; `Unparsed` carries the parser's first error as `message`.
  *
  * @category models
  */

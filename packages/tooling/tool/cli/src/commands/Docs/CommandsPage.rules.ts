@@ -174,7 +174,7 @@ const byCommand: Order.Order<PageRow> = Order.mapInput(Str.Order, (row: PageRow)
  *
  * `options.manifests` — Every tabled package's scripts, this one's among them.
  *
- * Returns the section.
+ * The section holds the source's heading, its words before and after, and a two-column table of the sorted scripts.
  *
  *
  * @category converting
@@ -363,7 +363,7 @@ const renderSection = (section: PageSection): string =>
  * Returns the page's text, ending in one line break.
  *
  *
- * @category converting
+ * @category formatting
  */
 export const renderPage = (options: {
   readonly start: string

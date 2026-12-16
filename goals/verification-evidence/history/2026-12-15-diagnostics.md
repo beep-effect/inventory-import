@@ -79,3 +79,80 @@ At 18:34 UTC two reads of the December 15 hour above with `--budget 5 --json` le
 none. The second read used 41 cached runs and three GitHub calls. It returned `complete: true` and
 `weekly: DifferentDuration`, with 43 unknowns and no measured replies. The focused pressure tests
 also exercised a future cutoff, a short week, an incomplete census and empty samples.
+
+## First coverage week
+
+[PR 1913](https://github.com/beep-effect/inventory-import/pull/1913) merged at 19:38:36 UTC on
+December 15. The [merge queue job](https://github.com/beep-effect/inventory-import/actions/runs/49625871614/job/152834649056)
+passed eight pressure tests, eight by-file tests and 27 hook-command tests on
+`bbf0b92391b217e4ebc871987e62ba993c969ab3`, tree `51e70e5165cf77cc238c32ba16c04a460abd47c7`.
+
+At 19:40 UTC the DankStation clone's local record held 2,259 calls dated December 15, ending
+at 19:36:24 UTC. Claude Code accounted for 375 refusals and Codex for two. None of those
+377 refusals contained the new timing fields. A checkout that still runs the previous hook can
+add more unknowns after the merge. This reading covers only the worktrees of this clone.
+
+Use the first seven UTC days starting after the merge to measure coverage. Run
+`bun run beep check pressure --since 2026-12-16T00:00:00Z --until 2026-12-23T00:00:00Z --json`
+after the cutoff and account for runs still in flight. Preserve the counts even if the sample
+cannot qualify. The [original back-pressure week](../../back-pressure/PLAN.md) still ends on
+December 17 and measures the earlier refusal counts and cost.
+
+[Benjamin's hold](../../../decisions/2026-12-15-hold-back-pressure-commit-record-and-alchemy-off-the-pin.md)
+keeps the edit checks in place until that week ends. The
+[December 17 decision](../../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md)
+lets the local work proceed after the reading and ceiling decision, independently of the hosted
+CI week. If check placement changes during December 16–23, report coverage on each side of that
+change. A week spanning the rollout cannot serve as either comparison window.
+
+Keep the check placement fixed within each comparison week. If the baseline lacks usable observations,
+report which measurements are missing. Do not assign zero latency to an unknown CI write,
+replace an ordinary edit with a replay or pool the two weeks. Start the comparison week after
+the selected check reaches the edit hook and record the revision and harness coverage again.
+
+## Which weeks can qualify
+
+At `c555055522` the 13 [edit laws](../../../packages/tooling/tool/cli/src/commands/Hook/EditStage.data.ts)
+include none of the seven by-file laws. A CI job cannot supply the missing edit time. With that
+placement, a week can reveal how often existing checks give useful answers, but it cannot yield
+a measured late-check baseline. Preserve that result even if the overall median looks good.
+
+After the original week and the [ceiling decision](../../back-pressure/PLAN.md#benjamins),
+use the first by-file rollout to establish late observations. Hold its placement for seven full
+days of ordinary work. Use the counts to choose another high-delay check, compare its failures
+and repairs with the full check, then move it earlier and hold the new placement for seven days.
+Keep the common checks separate from newly measurable ones in the comparison. A change in the
+mix of checks alone cannot show that the same mistake reached an agent sooner.
+
+[PR 1936](https://github.com/beep-effect/inventory-import/pull/1936) closed a delivery gap.
+At `c555055522` Cursor could receive only the first 10,000 characters of a batch, yet all refused
+files contributed timings. The regression places a long hint between two refusals. Only the
+first refusal should have a delivery time. Count the second as unknown, preserving both refusals.
+Exclude earlier Cursor readings from claims about confirmed delivery.
+
+## Hosted delivery regression
+
+[The payload tests](https://github.com/beep-effect/inventory-import/actions/runs/49636819537/job/152876476747)
+and [the hook and pressure tests](https://github.com/beep-effect/inventory-import/actions/runs/49636819537/job/152876476552)
+checked `35a6911eaf4b46462e1be96ce581ec7034e69e7a`, tree `d0cbe965c7a6501b1ad8e1c4b3e895a5cca36c48`.
+That tree matches the head of PR 1936 at `b889339476`.
+
+- `bun run --cwd packages/tooling/tool/cli test EditPayload.test.ts` passed 11 cases. One
+  compares an exact fit with a partial answer that produces the same visible text. Only the
+  complete answer qualifies. The separator consumes two characters and silent files consume none.
+- `bun run --cwd packages/tooling/tool/cli test:second HookCommand.test.ts Pressure.test.ts`
+  passed 28 hook cases and eight pressure cases. In the three-file regression the recorded outcomes
+  were refused, passed and refused. Only the first record had a diagnostic. The test used the CLI
+  with captured output. It cannot establish when a live agent read the message.
+
+## What reached main
+
+The [merge commit](https://github.com/beep-effect/inventory-import/commit/e0a05e6fff9ae0580a730fb5778e837f8c35b44f)
+has tree `18343de98f41c718863560e3824fbe34c947b9d0`. The hook sources and both changed tests
+match the PR head. The queue ran the tests on the merged tree. The push to main replayed the
+same two Turbo tasks from the cache. Count each suite once.
+
+| Cases | Queue execution | Push replay | Task hash |
+| --- | --- | --- | --- |
+| 11 payload cases | [First CLI group](https://github.com/beep-effect/inventory-import/actions/runs/49650995010/job/152924574144) | [First CLI group on main](https://github.com/beep-effect/inventory-import/actions/runs/49653727529/job/152933733963) | `9655a42d2b22c923` |
+| 28 hook and 8 pressure cases | [Second CLI group](https://github.com/beep-effect/inventory-import/actions/runs/49650995010/job/152924574319) | [Second CLI group on main](https://github.com/beep-effect/inventory-import/actions/runs/49653727529/job/152933733981) | `108e69f42ed5e090` |

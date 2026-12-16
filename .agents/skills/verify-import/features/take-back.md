@@ -7,7 +7,7 @@ since is kept and named, and the take-back is recorded in the import's history.
 
 - `take-back-ready` the Result step's **Take back this import** is enabled once the import's writes are done.
 - `take-back-confirm` the confirm says what it removes and keeps.
-- `take-back-done` the Result step reads "Took back items_messy.csv" and the Review comes back with every decision.
+- `take-back-done` the Result step reads "Took back <file>" and the Review comes back with every decision.
 - `take-back-kept` a changed item is kept and listed (not driven by the journey).
 
 ## How to get to it (user POV)
@@ -18,28 +18,39 @@ since is kept and named, and the take-back is recorded in the import's history.
 
 Preconditions:
 
-- The skill's Launch and Doctor passed on a fresh stack; nothing was imported on it. The journey imports the sample
-  itself, as `import-sample` does, so do not run `import-sample` first.
+- The skill's Launch and Doctor passed, or the journey has signed in to a preview. Keep other writers idle
+  while comparing counts. The journey reads the initial inventory and uploads a copy of the messy sample with a
+  unique filename and a fresh range of valid SKUs. The examples below start with zero items. Replace `<file>`
+  with the exact `take-back-<uuid>.csv` name from this run.
 
 - **Whole feature.** Run `bun run beep app journey take-back --origin <origin>`. The last line reads
   `take-back PASS  took back 155 items: the Items page lists none of them, and the Result step and Activity record the take-back`.
   It took 53 seconds on 2026-12-10.
 - **Before.** `record.txt` reads `Items, before: 155 items`; `05-items-before.png` shows the Items page.
 - **Confirm.** `record.txt` reads `Take back: Take back 155 items`; `06-take-back-confirm.png` shows the dialog
-  "Take back this import?" with "This removes the 155 items that items_messy.csv created."
-- **Result.** `record.txt` reads `Result: Took back items_messy.csv · Dana Whitfield · <when> · removed 155 items`;
+  "Take back this import?" with "This removes the 155 items that <file> created."
+- **Result.** `record.txt` reads `Result: Took back <file> · Dana Whitfield · <when> · removed 155 items`;
   `07-took-back.png` shows it.
 - **Stored, a second view.** `record.txt` reads `Items, after: 0 items` (`08-items-after.png`: "No items yet") and
-  `Activity: Took back an import Dana Whitfield items_messy.csv: removed 155 items <when>` (`09-activity.png`, the
+  `Activity: Took back an import Dana Whitfield <file>: removed 155 items <when>` (`09-activity.png`, the
   **Events** view).
 
 Evidence goes to `.scratch/shots/verify-import/take-back/` unless `--evidence` names another folder.
 
 ## Gotchas
 
-- Run it once per stack, on a fresh one: it imports the sample first and stops when the Review counts nothing Ready.
+- Retry against the same origin with the same evidence folder. Before confirming, the journey saves the starting count, draft ID
+  and run ID in `pending-take-back.json`. A retry checks the origin, import ID and filename and uses the app's
+  take-back endpoint for an unchanged, creation-only import. It stops if ownership or safety is uncertain.
+  Keep the receipt until the retry succeeds. Use separate evidence folders for different sites and never run two
+  journeys concurrently in the same folder.
+- On a populated site the Items count must rise by 155 and return to its initial value. Activity must name the
+  current file even when several earlier take-backs removed the same number of items.
+- On a preview the Result can arrive while items are still appearing or disappearing. The journey reloads Items
+  up to 15 times, two seconds apart, to check the expected count. Recovery keeps the receipt if the saved
+  starting count does not return.
 - The button is disabled while the take-back is being checked; the journey waits for it (up to a minute).
-- A take-back that fails leaves the heading "Imported items_messy.csv"; the journey still reads the Items page and
+- A take-back that fails leaves the heading "Imported <file>"; the journey still reads the Items page and
   Activity and names each page that disagrees, instead of stopping at the heading.
 - The kept-item case (`take-back-kept`) needs an item edited between the import and the take-back; it is driven by
   hand (the `item-editor` journey edits an item on its own stack).
