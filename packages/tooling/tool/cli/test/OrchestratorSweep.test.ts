@@ -221,6 +221,25 @@ describe("orchestrator sweep", () => {
     expect(A.map(report.rows, (row) => row.introduced)).toStrictEqual([[], ["Lint"]])
   })
 
+  it("matches Fleet-prefixed and unprefixed job names when attributing inherited reds", () => {
+    const fleetMain = mainWith([["Fleet / The root laws", "Red"]])
+    expect(A.fromIterable(mainRedJobs(fleetMain))).toStrictEqual(["The root laws"])
+    const prRun = runOf({ id: 12, conclusion: "failure" })
+    const unprefixedHead = SweepHead.make({ pull: pullOf({ number: 12 }), runs: [prRun] })
+    const crossFromMain = swept({
+      heads: [unprefixedHead],
+      jobs: [[12, [jobOf({ name: "The root laws", conclusion: "failure" })]]],
+      mainPush: fleetMain
+    })
+    expect(onlyRow(crossFromMain.rows).standing).toBe("RedInherited")
+    const crossFromPr = swept({
+      heads: [unprefixedHead],
+      jobs: [[12, [jobOf({ name: "Fleet / The root laws", conclusion: "failure" })]]],
+      mainPush: mainWith([["The root laws", "Red"]])
+    })
+    expect(onlyRow(crossFromPr.rows).standing).toBe("RedInherited")
+  })
+
   it("a red run whose jobs were not read is introduced, naming the run", () => {
     const report = swept({
       heads: [SweepHead.make({ pull: pullOf({ number: 3 }), runs: [runOf({ id: 31, conclusion: "timed_out" })] })]
