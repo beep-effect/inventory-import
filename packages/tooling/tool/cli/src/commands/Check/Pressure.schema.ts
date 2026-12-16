@@ -49,7 +49,7 @@ export declare namespace PressureStage {
  * @category models
  */
 // literal-case: the harness words of the edit record and of BEEP_EDIT_HARNESS
-export const PressureHarness = LiteralKit(["claude-code", "codex", "cursor", "junie", "grok"]).pipe(
+export const PressureHarness = LiteralKit(["claude-code", "codex", "cursor", "junie", "grok", "antigravity"]).pipe(
   $I.annotate("PressureHarness", { description: "Which harness ran the check" })
 )
 
@@ -61,7 +61,7 @@ export declare namespace PressureHarness {
    *
    * @category models
    */
-  export type Encoded = "claude-code" | "codex" | "cursor" | "junie" | "grok"
+  export type Encoded = "claude-code" | "codex" | "cursor" | "junie" | "grok" | "antigravity"
 }
 
 /**

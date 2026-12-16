@@ -84,6 +84,10 @@ whose dependencies are installed (`bun install`); in one without them it fails b
   machine trusts the checkout with `/hooks-trust` or `--trust`. Its passive exit 2 reaches the model. That terminal
   also loads the Claude and Cursor hook files, and those two commands exit at once when `GROK_HOOK_EVENT` is set, so
   one edit is recorded once, as `grok`.
+- **Antigravity** uses a workstation adapter in this clone. After a successful `write_file` or
+  `edit_file`, it passes the path to the shared edit program with `BEEP_EDIT_HARNESS=antigravity`
+  and appends feedback to the tool result. The pressure report groups those calls under
+  `antigravity`. Earlier records without a harness stay in the unknown group.
 
 No harness can undo an edit from this hook: each hears the refusal after the file is written.
 
@@ -101,7 +105,7 @@ runs it every five minutes. It fast-forwards only the detached copy and skips tr
 A failed fetch leaves the last copy in place. Existing installations keep the same timer and
 `beep.editHookRoot` setting.
 
-- All five agents share the edit program. The edited worktree supplies the file, formatter and
+- The registered agents share the edit program. The edited worktree supplies the file, formatter and
   ledgers. An edit in a different clone still goes to that clone's hook.
 - Claude Code also shares its Bash and question guards, script check, schema hint and redaction
   hook. Older registrations for formatting, defaults, shapes and idioms each keep their own

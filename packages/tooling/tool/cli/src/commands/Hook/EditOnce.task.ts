@@ -495,8 +495,8 @@ const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (input: {
 })
 
 /**
- * The harness this call runs in: `BEEP_EDIT_HARNESS` when it names one of the five, none when it is set and does not,
- * and Claude Code when it is unset. A failure of the read is Claude Code, so the record never fails the hook.
+ * A recognised `BEEP_EDIT_HARNESS` identifies the caller. An unknown name leaves the harness absent.
+ * An unset or unreadable variable defaults to Claude Code.
  */
 interface Recipient {
   readonly shared: boolean

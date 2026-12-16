@@ -356,7 +356,7 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
     ms: EditTimes.pipe(S.annotateKey({ description: "How long the call took" })),
     harness: PressureHarness.pipe(
       S.annotateKey({
-        description: "The harness that ran the call; none when the name was empty or not one of the five"
+        description: "The harness that ran the call, absent for an empty or unknown name"
       }),
       S.OptionFromOptionalKey
     ),

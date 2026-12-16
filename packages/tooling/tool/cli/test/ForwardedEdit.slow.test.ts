@@ -114,7 +114,7 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
       const editFromBranch = repo.run("bun", [repo.join(other, cli, "src/bin.main.ts"), "hook", "edit"], {
         cwd: other,
         stdin: json({ tool_input: { file_path: "packages/x/src/first.ts" } }),
-        env: { BEEP_EDIT_HARNESS: "codex" }
+        env: { BEEP_EDIT_HARNESS: "antigravity" }
       })
       const shared = yield* editFromBranch
       expect(shared.code, shared.stderr).toBe(2)
@@ -133,6 +133,7 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
         (line) => EditRecord.FromJson.decodeEffect(line),
         { concurrency: 1 }
       )
+      expect(A.map(records, (record) => record.harness)).toEqual([O.some("antigravity"), O.some("antigravity")])
       const selected = A.getSomes(A.map(records, (record) => record.hookDigest))
       expect(selected).toHaveLength(2)
       expect(A.head(selected)).toEqual(A.head(digests))
