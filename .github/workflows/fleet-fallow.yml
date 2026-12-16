@@ -23,7 +23,7 @@ jobs:
   badge:
     name: Fallow health badge
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
@@ -54,7 +54,7 @@ jobs:
   similar-code-vectors:
     name: Fallow similar code vectors
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
@@ -103,7 +103,7 @@ jobs:
   mutation:
     name: Fallow mutation sample, ${{ matrix.package }}
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.complexity-only)
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
       fail-fast: false
@@ -155,7 +155,7 @@ jobs:
   complexity:
     name: Fallow complexity report
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -192,7 +192,7 @@ jobs:
   crap:
     name: Fallow measured CRAP, ${{ matrix.package }}
     if: github.event_name == 'workflow_dispatch' && inputs.coverage != ''
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -227,7 +227,7 @@ jobs:
   similar-code:
     name: Fallow similar code
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.complexity-only)
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     # Keep inside the EC2 runner reaper TTL (90 minutes from launch).
     timeout-minutes: 80
     steps:
