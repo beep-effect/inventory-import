@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:16c6af42470774e6ddf6751db6c0d3def8aab971b8ad6881e8c6ae33f9170c54",
+  "review_key": "similar-code:review:v1:24e47b0ef6c895b882b6e6448425c96f1bdf7181cc96b5f33cf53fe8516806ee",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both use resolveByCandidates. Bun filters ancestors by lockfile positions while npm probes node_modules paths from the starting directory."
+}

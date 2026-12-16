@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4642be7828cc9ebfc35d23318267c02c993ca123f5881190526096a49dcd21f4",
+  "review_key": "similar-code:review:v1:4808c25af83579b244b14298ccf35495cfbf4514f8d3ca13d4c51da2b583e03d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "stringKey checks the first generic type argument. stringTyped follows a declaration's nested type annotation."
+}

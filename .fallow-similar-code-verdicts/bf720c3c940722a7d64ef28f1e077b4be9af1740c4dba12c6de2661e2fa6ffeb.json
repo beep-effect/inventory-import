@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bf720c3c940722a7d64ef28f1e077b4be9af1740c4dba12c6de2661e2fa6ffeb",
+  "review_key": "similar-code:review:v1:3457d2456bff0e2a74a4e9e3ee42a19fc8abc15394035b7b81b99cff29f310ab",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lineGroups partitions lines and creates group actions. It calls lineSentence for each row's text and individual actions."
+}

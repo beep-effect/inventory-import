@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a25ebba4c5155c2b44344cd92f1172cfd4c6206768aed155c6931e1f734f6860",
+  "review_key": "similar-code:review:v1:822d131445c3542bc8617f345aded4c57e1d7cc8e38a9b703f2f0dc055ac41bd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "bindingsOf examines ES import sources and runtime specifiers. requiredOf reads TypeScript external module references in import-equals declarations."
+}

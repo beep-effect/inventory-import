@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6f1284cec2a96674dbf7651ea38530710b39340c9580dfa13fa8adf536623383",
+  "review_key": "similar-code:review:v1:8c1b25c6afd093e7e30e6e673cd205d1b344df441d518fc9bab60b81b31be0e5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tagAt searches exact and namespaced keys for an unknown value. textTag calls it and applies the text decoder."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b4605f45c736ab13ecb329b0fd09a94a21459ecd7e92728e5c6f1dfb1471da07",
+  "review_key": "similar-code:review:v1:2b561022bfa66416be2edd22296685c0977e595a3244d83b03d2651c82a7197b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The inspector fixture returns the inspector environment or a prefixed refusal. headed exercises launchDisplay with configurable owners and reports the chosen display."
+}

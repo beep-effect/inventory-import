@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0e16152181959edb3d7556b27a9a2773e716554471899ff91d28862501d69077",
+  "review_key": "similar-code:review:v1:841e1880599cd6d8019585d6e358fa7e351503eeba3b31e405ebea8505188eb9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "historySummary groups finished runs by subject and label. reasonLines extracts explanations for unavailable resource measurements."
+}

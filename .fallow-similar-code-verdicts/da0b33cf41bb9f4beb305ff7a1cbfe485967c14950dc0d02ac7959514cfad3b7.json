@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da0b33cf41bb9f4beb305ff7a1cbfe485967c14950dc0d02ac7959514cfad3b7",
+  "review_key": "similar-code:review:v1:7661b4869f4309dd374c3407ebcbec87259d362ea175edb4e343d7be068d8fe0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "referenceOf groups public APIs into documentation pages. keepModelRules normalizes module identities and deduplicates the input model."
+}

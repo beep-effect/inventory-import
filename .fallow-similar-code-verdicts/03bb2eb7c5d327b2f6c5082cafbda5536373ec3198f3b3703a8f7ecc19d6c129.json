@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:03bb2eb7c5d327b2f6c5082cafbda5536373ec3198f3b3703a8f7ecc19d6c129",
+  "review_key": "similar-code:review:v1:218df3ea6c315ed0b76b61be6b1dbb27ce158444418344950f8a25fd06e28c41",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The schema renderer writes operation spec data. The service renderer chooses factories and emits callable declarations that reference those specs."
+}

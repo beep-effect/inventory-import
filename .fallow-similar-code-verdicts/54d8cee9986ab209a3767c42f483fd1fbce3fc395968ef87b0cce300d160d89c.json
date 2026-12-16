@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:54d8cee9986ab209a3767c42f483fd1fbce3fc395968ef87b0cce300d160d89c",
+  "review_key": "similar-code:review:v1:c109c3d970b41ed37d66fa0be6b56405b1d7b1351ff48c81e4341b831fed8e6d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both readers share rawAt. One requires a finite number and the other uses textOf, so they accept different tag values."
+}

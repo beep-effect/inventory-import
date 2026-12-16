@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1d07780b4f22ba1a2c1b59a7f2b2af344aa48bbb9a94ed46f61e1cf5cc0120aa",
+  "review_key": "similar-code:review:v1:ae20e1806cf4a6091a51434e47c1776a83261548e2cda5456777c4163b9451f9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "choiceFindings interprets document state and field locations. mismatchedOf only checks how a closed choice was asked against who chose it."
+}

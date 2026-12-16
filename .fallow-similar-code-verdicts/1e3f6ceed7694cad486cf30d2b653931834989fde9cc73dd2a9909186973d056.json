@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e3f6ceed7694cad486cf30d2b653931834989fde9cc73dd2a9909186973d056",
+  "review_key": "similar-code:review:v1:ab22732d633104699d9265b1e5523113d8587636fd92c0f1f474c16cca79d956",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "C8 checks property domains and ranges. C10 validates concepts within schemes, with separate finding codes and subjects."
+}

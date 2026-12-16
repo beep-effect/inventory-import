@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3803d19ec206a3cf1c492972f7ebc41bcc9e863a1c67376ac8ec0954c1196665",
+  "review_key": "similar-code:review:v1:83d7a9654e1733c3f95dc4ca20b39b64f6bd44dd8264c903dcf1d9eb17298bf8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "builtinsOf extracts builtin module loads. The QuickBooks task extracts exported const identifiers with a different pattern and purpose."
+}

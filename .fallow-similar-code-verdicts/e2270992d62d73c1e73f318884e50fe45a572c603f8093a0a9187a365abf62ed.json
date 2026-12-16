@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e2270992d62d73c1e73f318884e50fe45a572c603f8093a0a9187a365abf62ed",
+  "review_key": "similar-code:review:v1:6418a00911f460b5ffb460486135fc6ed33fcd8fd0955a0791d2520918ce5b39",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "C3 validates class parents against local and gist classes. C10 checks for empty schemes and invalid concept class references."
+}

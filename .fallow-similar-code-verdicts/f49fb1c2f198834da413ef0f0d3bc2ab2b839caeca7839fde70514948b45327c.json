@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f49fb1c2f198834da413ef0f0d3bc2ab2b839caeca7839fde70514948b45327c",
+  "review_key": "similar-code:review:v1:87c67d7e691d25007c15ed9c03ab5efdb494f2aeb33020d8be21f585fc0d690a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The body renders a focusable grid cell with refusal tone and column markers. The subhead renders a small header with optional end alignment."
+}
