@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as MutableRef from "effect/MutableRef"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as HttpClient from "effect/http/HttpClient"
@@ -123,7 +124,7 @@ describe("lighthouse, run through its command line", () => {
         tree: {},
         run: lighthouse(["lighthouse"]).pipe(Effect.provideService(HttpClient.HttpClient, answering(addresses))),
         tools: standIns({ asked: said, built: 0 }),
-        env: { LH_PORT: "4291" }
+        env: R.singleton("LH_PORT", "4291")
       })
       expect(ran.result).toEqual(Result.succeed(undefined))
       expect(ran.out).toEqual([
@@ -143,12 +144,12 @@ describe("lighthouse, run through its command line", () => {
         {
           command: "bunx",
           args: lighthouseWords({ url: "http://localhost:4291/", preset: "mobile" }),
-          env: { CHROME_PATH: "/usr/bin/chromium" }
+          env: R.singleton("CHROME_PATH", "/usr/bin/chromium")
         },
         {
           command: "bunx",
           args: lighthouseWords({ url: "http://localhost:4291/", preset: "desktop" }),
-          env: { CHROME_PATH: "/usr/bin/chromium" }
+          env: R.singleton("CHROME_PATH", "/usr/bin/chromium")
         }
       ])
     })
@@ -165,7 +166,7 @@ describe("lighthouse, run through its command line", () => {
           Effect.provideService(HttpClient.HttpClient, answering(addresses))
         ),
         tools: standIns({ asked: said, built: 0 }),
-        env: { CHROME_PATH: "/nope/chromium" }
+        env: R.singleton("CHROME_PATH", "/nope/chromium")
       })
       expect(ran.result).toEqual(Result.succeed(undefined))
       expect(A.length(ran.out)).toBe(4)

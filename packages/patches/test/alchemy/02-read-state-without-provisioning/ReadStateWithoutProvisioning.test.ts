@@ -10,6 +10,7 @@ import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
@@ -56,7 +57,7 @@ it.effect(
       Effect.provideService(State.StateAccess, "read-only"),
       Effect.provideService(Provisioning.MaintenanceAllowed, false),
       Effect.provideService(AlchemyContext.AlchemyContext, context),
-      Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv({ env: { CI: "false" } }))
+      Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv({ env: R.singleton("CI", "false") }))
     )
     assertFailure(
       Result.mapError(initialized, (error) => error instanceof State.StateStoreError),
@@ -121,7 +122,7 @@ const fixture = (expectedProfile: string) =>
           const access = yield* State.StateAccess
           const maintenance = yield* Provisioning.MaintenanceAllowed
           const supplied = yield* ConfigProvider.ConfigProvider
-          const config = ConfigProvider.orElse(ConfigProvider.fromEnv({ env: { CI: "false" } }), supplied)
+          const config = ConfigProvider.orElse(ConfigProvider.fromEnv({ env: R.singleton("CI", "false") }), supplied)
           const loaded = yield* Auth.resolveProviderConfig<SavedAccount, string>("Synthetic").pipe(
             Effect.provideService(ConfigProvider.ConfigProvider, config)
           )

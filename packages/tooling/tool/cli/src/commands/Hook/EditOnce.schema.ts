@@ -447,7 +447,7 @@ const readFirst = "The file on disk now differs from what you wrote, so read it 
  * Str.includes("The file on disk now differs from what you wrote, so read it before your next edit.")(notice) // => true
  * ```
  *
- * @category converting
+ * @category formatting
  */
 export const editNotice = (done: EditDone): O.Option<string> =>
   EditWrite.is.Written(done.written) &&

@@ -5,6 +5,7 @@
  */
 
 import type * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { Field } from "@inventory/catalog-contract/values/Field.value"
@@ -38,6 +39,6 @@ export declare namespace RowItem {
     /** Which of the row's several items it is; none when the row is one item. */
     readonly part: O.Option<RowPart.Encoded>
     /** The item's values by field, read from the row. */
-    readonly file: Readonly<Record<Field.Encoded, string>>
+    readonly file: R.ReadonlyRecord<Field.Encoded, string>
   }
 }

@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -190,8 +191,11 @@ describe("stringifier uncovered rendering cases", () => {
       const key = Str.repeat(1025)("k")
       for (const value of ["a\nb\n", "a\nb\n\n", { a: "a\nb\n\n", b: 2 }, ["a\nb\n\n", 2]]) {
         for (const defaultScalarStyle of ["plain", "block-literal", "block-folded"] as const) {
-          const text = stringifyValue({ [key]: value }, StringifyOptionsInput.make({ defaultScalarStyle, indent: 4 }))
-          assert.deepStrictEqual(parse(text), { [key]: value })
+          const text = stringifyValue(
+            R.singleton(key, value),
+            StringifyOptionsInput.make({ defaultScalarStyle, indent: 4 })
+          )
+          assert.deepStrictEqual(parse(text), R.singleton(key, value))
         }
       }
     })
@@ -288,7 +292,7 @@ describe("stringifier metadata and blank-line branch matrix", () => {
       })
       for (const node of [seq, mapping]) {
         const text = stringifyDocument(document(map(key, node, {}), {}), StringifyOptionsInput.make({}))
-        assert.deepStrictEqual(parse(text), { [Str.repeat(1025)("k")]: node.toValue() })
+        assert.deepStrictEqual(parse(text), R.singleton(Str.repeat(1025)("k"), node.toValue()))
       }
       const block = scalar("", { style: "block-literal", comment: " empty" })
       assert.strictEqual(stringifyDocument(document(block, {}), StringifyOptionsInput.make({})), '"" # empty\n')
@@ -326,7 +330,7 @@ describe("stringifier remaining presentation edges", () => {
         scalar("a\nb\n\n", { style: "block-literal", commentBefore: "\n lead\n" })
       ]) {
         const text = stringifyDocument(document(map(key, value, {}), {}), StringifyOptionsInput.make({}))
-        assert.deepStrictEqual(parse(text), { [Str.repeat(1025)("k")]: value.toValue() })
+        assert.deepStrictEqual(parse(text), R.singleton(Str.repeat(1025)("k"), value.toValue()))
         assert.include(text, "# lead")
       }
       const seq = YamlSeq.make({
@@ -337,9 +341,7 @@ describe("stringifier remaining presentation edges", () => {
       })
       assert.deepStrictEqual(
         parse(stringifyDocument(document(map(key, seq, {}), {}), StringifyOptionsInput.make({}))),
-        {
-          [Str.repeat(1025)("k")]: ["a\nb\n\n"]
-        }
+        R.singleton(Str.repeat(1025)("k"), ["a\nb\n\n"])
       )
       const empty = scalar(null, { length: 0, commentBefore: " lead" })
       assert.include(
@@ -416,7 +418,7 @@ describe("stringifier explicit compact and leading flow comments", () => {
 it.effect("keeps one-pair block map values nested beneath explicit newline keys", () =>
   Effect.sync(() => {
     for (const key of ["a", "", "x y"]) {
-      const value = [{ "\n": { [key]: [] } }]
+      const value = [{ "\n": R.singleton(key, []) }]
       const input = stringifyValue(value, StringifyOptionsInput.make({}))
       for (const forceDefaultStyles of [false, true]) {
         const options = StringifyOptionsInput.make({ forceDefaultStyles })

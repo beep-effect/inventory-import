@@ -336,13 +336,13 @@ export const indexAuthRowsById = <A extends { readonly id: string }>(options: {
     readonly many: (input: unknown) => Effect.Effect<ReadonlyArray<A>, S.SchemaError>
   }
   readonly ids: ReadonlyArray<string>
-}): Effect.Effect<Readonly<Record<string, A>>, BetterAuthError | S.SchemaError> =>
+}): Effect.Effect<R.ReadonlyRecord<string, A>, BetterAuthError | S.SchemaError> =>
   findAuthRowsByIds({
     adapter: options.adapter,
     spec: options.spec,
     field: "id",
     ids: options.ids
-  }).pipe(Effect.map((rows) => R.fromEntries(A.map(rows, (row) => [row.id, row] as const))))
+  }).pipe(Effect.map((rows) => R.fromIterableBy(rows, (row) => row.id)))
 
 /**
  * Loads and indexes every linked `user` record referenced by `rows`.
@@ -352,7 +352,7 @@ export const indexAuthRowsById = <A extends { readonly id: string }>(options: {
 export const usersForMembers = (options: {
   readonly adapter: BetterAuthReadAdapter
   readonly rows: ReadonlyArray<StoredMember>
-}): Effect.Effect<Readonly<Record<string, StoredUser>>, BetterAuthError | S.SchemaError> =>
+}): Effect.Effect<R.ReadonlyRecord<string, StoredUser>, BetterAuthError | S.SchemaError> =>
   indexAuthRowsById({
     adapter: options.adapter,
     spec: AuthModels.user,

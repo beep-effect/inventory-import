@@ -179,27 +179,29 @@ describe("CycloneDX 1.6 conformance — expectations derived from the vendored s
   })
 
   it("emits only property names the schema knows, at every level", () => {
-    const known = (name: string): ReadonlyArray<string> => {
-      const properties = definition(name).properties
-      return P.isNotUndefined(properties) ? R.keys(properties) : []
-    }
     const document = emitted()
 
-    const componentKeys = known("component")
+    const componentProperties = definition("component").properties
     const rootComponent = document.metadata.component
     for (const key of R.keys(rootComponent)) {
-      assert.isTrue(A.contains(componentKeys, key), `component.${key} is not in the CycloneDX component definition`)
+      assert.isTrue(
+        P.isNotUndefined(componentProperties) && R.has(componentProperties, key),
+        `component.${key} is not in the CycloneDX component definition`
+      )
     }
 
-    const metadataKeys = known("metadata")
+    const metadataProperties = definition("metadata").properties
     for (const key of R.keys(document.metadata)) {
-      assert.isTrue(A.contains(metadataKeys, key), `metadata.${key} is not in the CycloneDX metadata definition`)
+      assert.isTrue(
+        P.isNotUndefined(metadataProperties) && R.has(metadataProperties, key),
+        `metadata.${key} is not in the CycloneDX metadata definition`
+      )
     }
 
-    const documentKeys = P.isNotUndefined(SCHEMA.properties) ? R.keys(SCHEMA.properties) : []
+    const documentProperties = SCHEMA.properties
     for (const key of R.keys(document)) {
       assert.isTrue(
-        A.contains(documentKeys, key),
+        P.isNotUndefined(documentProperties) && R.has(documentProperties, key),
         `${key} is not a CycloneDX document property: a typo or an invention looks right to us, wrong to a verifier`
       )
     }
@@ -281,12 +283,14 @@ describe("licenses — the three shapes the schema permits, chosen by @beep/spdx
 
   it("emits only keys the schema's license object defines", () => {
     const properties = definition("license").properties
-    const known = P.isNotUndefined(properties) ? R.keys(properties) : []
     for (const entry of licensesOf(["MIT"])) {
       const license = entry["license"]
       assertTrue(P.isObject(license))
       for (const key of R.keys(license)) {
-        assert.isTrue(A.contains(known, key), `license.${key} is not in the CycloneDX license definition`)
+        assert.isTrue(
+          P.isNotUndefined(properties) && R.has(properties, key),
+          `license.${key} is not in the CycloneDX license definition`
+        )
       }
     }
   })

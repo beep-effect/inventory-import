@@ -22,6 +22,7 @@ import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Headers from "effect/http/Headers"
 import * as HttpEffect from "effect/http/HttpEffect"
@@ -198,7 +199,7 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
       const binding = yield* bindingTo(seen)
       const gateway = yield* gatewayOver(binding)
       const elsewhere = yield* take.pipe(
-        answering({ [pageMemberHeader]: "mem_marcus/org_prairie" }),
+        answering(R.singleton(pageMemberHeader, "mem_marcus/org_prairie")),
         Effect.provideContext(gateway),
         Effect.exit
       )
@@ -262,13 +263,13 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
       )
       const context = yield* Layer.build(Models.overBinding(binding))
       const models = Context.get(context, Models)
-      const headers = { [addressedMemberHeader]: "mem_supplied" }
+      const headers = R.singleton(addressedMemberHeader, "mem_supplied")
       const path = `http://localhost${modelRoutePrefix}/usage/member`
       const post = HttpServerRequest.fromWeb(new Request(`${path}?member=${ana.id}`, { method: "POST", headers }))
       yield* models.member({ model: "usage", request: post, addressedMember: O.none() })
       for (const suffix of [`/${ana.id}?read=fixture%2Bframe`, `?member=${ana.id}&read=fixture%2Bframe`]) {
         const upgrade = HttpServerRequest.fromWeb(
-          new Request(`${path}${suffix}`, { headers: { ...headers, upgrade: "websocket" } })
+          new Request(`${path}${suffix}`, { headers: R.set(headers, "upgrade", "websocket") })
         )
         yield* models.member({ model: "usage", request: upgrade, addressedMember: O.some(ana.id) })
       }
@@ -293,7 +294,7 @@ describe("the allowance's gateway over the binding to the model's Worker", () =>
       const request = HttpServerRequest.fromWeb(
         new Request(`http://localhost${modelRoutePrefix}/usage/member`, {
           method: "POST",
-          headers: { cookie: anasCookie }
+          headers: R.singleton("cookie", anasCookie)
         })
       )
       const lines: Array<string> = []

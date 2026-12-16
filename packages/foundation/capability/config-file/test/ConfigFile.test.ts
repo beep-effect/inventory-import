@@ -9,6 +9,7 @@ import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as PubSub from "effect/PubSub"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 
@@ -373,7 +374,7 @@ describe("ConfigFile cyclic codec documents", () => {
   const codec: ConfigCodec = {
     name: "cyclic",
     parse: Effect.fnUntraced(function* (_raw: string): Effect.fn.Return<Record<string, unknown>> {
-      const record: Record<string, unknown> = {}
+      const record: Record<string, unknown> = R.empty<string, unknown>()
       record.self = record
       return record
     }),

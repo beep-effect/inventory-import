@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
@@ -46,7 +47,7 @@ const LowercaseText = S.String.pipe(
 )
 
 const fieldText = (input: {
-  readonly record: Readonly<Record<string, unknown>>
+  readonly record: R.ReadonlyRecord<string, unknown>
   readonly key: string
   readonly lower?: boolean
 }): string => {
@@ -77,7 +78,7 @@ type MailRecord = {
 type RouteContext = {
   readonly request: Request
   readonly parsed: URL
-  readonly body: Readonly<Record<string, unknown>>
+  readonly body: R.ReadonlyRecord<string, unknown>
 }
 
 const createStageTwin = (options?: {
@@ -88,8 +89,8 @@ const createStageTwin = (options?: {
 }) => {
   const knownUsers: Record<string, boolean> = { [baseMailbox]: true, [reviewerEmail]: true }
   const verifiedUsers: Record<string, boolean> = { [baseMailbox]: true, [reviewerEmail]: true }
-  const passwords: Record<string, string> = { [reviewerEmail]: reviewerPassword }
-  const otps: Record<string, { readonly code: string }> = {}
+  const passwords: Record<string, string> = R.singleton(reviewerEmail, reviewerPassword)
+  const otps: Record<string, { readonly code: string }> = R.empty<string, { readonly code: string }>()
   const leakSignIn = options?.sendUnverifiedSignInCode === true
   const mails: Array<MailRecord> = []
   let otpCounter = 100000
@@ -169,7 +170,7 @@ const createStageTwin = (options?: {
     if (email === verifyUserEmail) verifyUserSessionActive = true
     return Response.json(
       { user: { email } },
-      { headers: { "set-cookie": `__Secure-inventory.session_token=${cookieName}; Path=/; HttpOnly; Secure` } }
+      { headers: R.singleton("set-cookie", `__Secure-inventory.session_token=${cookieName}; Path=/; HttpOnly; Secure`) }
     )
   }
 
@@ -265,7 +266,12 @@ const createStageTwin = (options?: {
     }
     return Response.json(
       { user: { email } },
-      { headers: { "set-cookie": `__Secure-inventory.session_token=${email}_session; Path=/; HttpOnly; Secure` } }
+      {
+        headers: R.singleton(
+          "set-cookie",
+          `__Secure-inventory.session_token=${email}_session; Path=/; HttpOnly; Secure`
+        )
+      }
     )
   }
 
@@ -284,7 +290,7 @@ const createStageTwin = (options?: {
     return Response.json({ id: invitationId, email, role: "viewer" })
   }
 
-  const routes: Readonly<Record<string, (ctx: RouteContext) => Response>> = {
+  const routes: R.ReadonlyRecord<string, (ctx: RouteContext) => Response> = {
     "/api/auth/email-otp/send-verification-otp": handleSendOtp,
     "/api/auth/sign-in/email-otp": handleSignInOtp,
     "/api/auth/email-otp/verify-email": handleVerifyEmail,
@@ -305,7 +311,7 @@ const createStageTwin = (options?: {
     const ctx: RouteContext = { request, parsed, body }
     if (parsed.origin === "https://api.resend.com") return handleResend(ctx)
     expect(request.headers.get("origin")).toBe(origin)
-    return O.match(O.fromUndefinedOr(routes[parsed.pathname]), {
+    return O.match(R.get(routes, parsed.pathname), {
       onNone: () => errorJson({ status: 404, code: "NOT_FOUND", message: `Unexpected path ${parsed.pathname}` }),
       onSome: (handler) => handler(ctx)
     })
@@ -374,7 +380,7 @@ it.effect(
     const ran = yield* ranAgainst({
       command: authTrialEmailCodeCommand,
       words: ["trial-email-code", "--no-expiry"],
-      env: { ...env, AUTH_INTEGRATION_MAILBOX: "dana@example.test" },
+      env: R.set(env, "AUTH_INTEGRATION_MAILBOX", "dana@example.test"),
       fetch: twin.fetch
     })
     assertFailure(

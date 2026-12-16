@@ -5,6 +5,7 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import type { PlatformError } from "effect/PlatformError"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
@@ -71,7 +72,7 @@ const changedIn = ({
   selected,
   stage
 }: {
-  readonly tree: Readonly<Record<string, string>>
+  readonly tree: R.ReadonlyRecord<string, string>
   readonly file: string
   readonly selected: ReadonlyArray<{ readonly name: string }>
   readonly stage: LocalStage

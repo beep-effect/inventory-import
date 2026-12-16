@@ -30,7 +30,7 @@ class WithProperties extends S.Opaque<WithProperties, { readonly brand: unique s
 ) {}
 declare namespace WithProperties {
   export interface Encoded {
-    readonly properties: Readonly<Record<string, unknown>>
+    readonly properties: R.ReadonlyRecord<string, unknown>
   }
 }
 
@@ -50,7 +50,7 @@ const isWithProperties = S.is(S.toType(WithProperties))
 const isAlternatives = S.is(S.toType(Alternatives))
 
 /** The fields of one schema of the document: an object's, or every alternative's of an `anyOf`. */
-const fieldsOf = (schema: unknown): O.Option<Readonly<Record<string, unknown>>> =>
+const fieldsOf = (schema: unknown): O.Option<R.ReadonlyRecord<string, unknown>> =>
   isWithProperties(schema)
     ? O.some(schema.properties)
     : isAlternatives(schema)

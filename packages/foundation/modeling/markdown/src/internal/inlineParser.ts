@@ -53,6 +53,7 @@ import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableRef from "effect/MutableRef"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { defect } from "@beep/utils/Defect"
@@ -133,7 +134,7 @@ const indexBacktickRuns = (subject: string): MutableHashMap.MutableHashMap<numbe
  * `openers_bottom`'s base slot per closer character: upstream's 14-slot
  * layout for `*` and `_`, with GFM strikethrough's six appended at 14.
  */
-const OPENERS_BOTTOM_BASE: Readonly<Record<string, number>> = { _: 2, "~": 14 }
+const OPENERS_BOTTOM_BASE: R.ReadonlyRecord<string, number> = { _: 2, "~": 14 }
 
 /**
  * One lower bound per (character, can-open, length mod 3) combination.

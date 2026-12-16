@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -60,7 +61,7 @@ const unsplit = (row: NotImportedRow): boolean => !leftOut(row) && !changed(row)
  *
  * @category getters
  */
-export const countNotImportedParts = (rows: ReadonlyArray<RowOutcome>): Readonly<Record<Part, number>> => {
+export const countNotImportedParts = (rows: ReadonlyArray<RowOutcome>): R.ReadonlyRecord<Part, number> => {
   const notImported = A.filter(rows, RowOutcome.guards.NotImported)
   const kept = (outcome: UnsettledOutcome) => A.countBy(notImported, (row) => O.contains(storedOutcome(row), outcome))
   return {

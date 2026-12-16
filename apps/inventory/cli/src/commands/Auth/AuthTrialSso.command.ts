@@ -18,6 +18,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Queue from "effect/Queue"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -143,7 +144,7 @@ const isSamlRefusal = (response: HttpClientResponse.HttpClientResponse): boolean
   redirectsWith({ location: locationOf(response), part: "error" })
 
 const socketsWithHeaders = Effect.fnUntraced(function* (
-  headers: Readonly<Record<string, string>>
+  headers: R.ReadonlyRecord<string, string>
 ): Effect.fn.Return<Socket.WebSocketConstructor["Service"], never, Scope.Scope> {
   const node = yield* Layer.build(NodeSocket.layerWebSocketConstructor)
   const open = Context.get(node, Socket.WebSocketConstructor)
@@ -258,7 +259,7 @@ const fetchSpMetadata = Effect.fn("AuthTrialSso.fetchSpMetadata")(function* (inp
     method: "GET",
     path: `/api/auth/sso/saml2/sp/metadata?providerId=${input.providerId}`,
     status: 200,
-    headers: { accept: "application/xml" },
+    headers: R.singleton("accept", "application/xml"),
     what: `Reading SAML SP metadata for ${input.providerId}`
   })
   return yield* response.text.pipe(
@@ -680,7 +681,7 @@ interface WatchedDraft {
   readonly sockets: Socket.WebSocketConstructor["Service"]
   readonly frames: Queue.Queue<boolean>
   readonly watching: Fiber.Fiber<boolean>
-  readonly rpcHeaders: Readonly<Record<string, string>>
+  readonly rpcHeaders: R.ReadonlyRecord<string, string>
 }
 
 const openWatchedDraft = Effect.fn("AuthTrialSso.openWatchedDraft")(function* (input: {

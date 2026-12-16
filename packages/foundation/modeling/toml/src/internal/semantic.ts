@@ -477,13 +477,6 @@ export const analyze: {
   }
 )
 
-const getOwnProperty: {
-  (target: Record<string, unknown>, key: string): O.Option<unknown>
-  (key: string): (target: Record<string, unknown>) => O.Option<unknown>
-} = dual(2, (target: Record<string, unknown>, key: string): O.Option<unknown> =>
-  R.has(target, key) ? O.some(target[key]) : O.none()
-)
-
 const lastOfArray = (child: unknown): unknown => {
   if (!A.isArray(child)) {
     return child
@@ -500,10 +493,10 @@ const navigateOutput: {
   let current = target
   for (const segment of path) {
     const parent = current
-    const child = getOwnProperty(parent, segment).pipe(
+    const child = R.get(parent, segment).pipe(
       O.match({
         onNone: () => {
-          const created = {}
+          const created = R.empty<string, unknown>()
           setOwnProperty(parent, segment, created)
           return created
         },
@@ -522,7 +515,7 @@ const materialize = (value: TomlValueNode): unknown => {
     return A.map(value.items, materialize)
   }
   if (TomlValueNode.guards.TomlInlineTable(value)) {
-    const output: Record<string, unknown> = {}
+    const output: Record<string, unknown> = R.empty<string, unknown>()
     for (const entry of value.entries) {
       const parent = navigateOutput(
         output,
@@ -559,7 +552,7 @@ const materialize = (value: TomlValueNode): unknown => {
  * @category converting
  */
 export const buildValue = (expressions: ReadonlyArray<TomlExpression>): unknown => {
-  const result: Record<string, unknown> = {}
+  const result: Record<string, unknown> = R.empty<string, unknown>()
   analyze(expressions, {
     onTableStart: ({ path }) => {
       navigateOutput(result, path)
@@ -567,7 +560,7 @@ export const buildValue = (expressions: ReadonlyArray<TomlExpression>): unknown 
     onArrayTableStart: ({ path }) => {
       const parent = navigateOutput(result, A.dropRight(path, 1))
       const key = keyAt(path, path.length - 1)
-      const existing = getOwnProperty(parent, key)
+      const existing = R.get(parent, key)
       if (O.isSome(existing) && A.isArray(existing.value)) {
         existing.value.push({})
       } else {

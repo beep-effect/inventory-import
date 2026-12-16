@@ -169,7 +169,7 @@ export interface OperationWireSpec {
   /** Parameterized path template such as /v3/company/{realmId}/invoice/{entityId}. */
   readonly path: string
   /** Fixed query parameters required by the action (for example operation=delete or include=void). */
-  readonly staticQuery: Readonly<Record<string, string>>
+  readonly staticQuery: R.ReadonlyRecord<string, string>
   /** Outgoing request body encoding. */
   readonly requestEncoding: QuickBooksRequestEncoding
   /** Expected response envelope encoding. */
@@ -193,9 +193,9 @@ export interface WireCallInput {
   /** Operation wire specification. */
   readonly spec: OperationWireSpec
   /** Path parameter substitutions beyond realmId (for example entityId or parentId). */
-  readonly pathParams?: Readonly<Record<string, string>>
+  readonly pathParams?: R.ReadonlyRecord<string, string>
   /** Dynamic query parameters merged before minorversion and requestid. */
-  readonly queryParams?: Readonly<Record<string, string>>
+  readonly queryParams?: R.ReadonlyRecord<string, string>
   /** JSON request body when spec.requestEncoding is Json. */
   readonly jsonBody?: QuickBooksJsonRecord
   /** Plain text request body when spec.requestEncoding is Text. */
@@ -287,7 +287,7 @@ const validateIdempotency = (input: {
 const substitutePath = (input: {
   readonly template: string
   readonly realmId: string
-  readonly pathParams: Readonly<Record<string, string>>
+  readonly pathParams: R.ReadonlyRecord<string, string>
 }): string => {
   const withRealm = Str.replace(/\{realmId\}/g, encodeURIComponent(input.realmId))(input.template)
   return A.reduce(R.toEntries(input.pathParams), withRealm, (acc, [key, value]) =>

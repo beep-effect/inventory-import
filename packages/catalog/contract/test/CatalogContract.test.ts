@@ -67,7 +67,7 @@ import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 
 const runs = { arbitrary: { runs: 50 } }
-const schemas: Readonly<Record<string, S.Top>> = {
+const schemas: R.ReadonlyRecord<string, S.Top> = {
   ImportId,
   ItemId,
   ConfirmId,
@@ -498,7 +498,7 @@ describe("the Items GET query", () => {
         ["sort", "[", ["sort"]],
         ["filters", '[{"id":"unknown","value":"steel","variant":"text","operator":"iLike"}]', ["filters", 0, "id"]]
       ] as const) {
-        const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ ...input, [field]: invalid }))
+        const issue = yield* Effect.flip(decoding.decodeUnknownEffect(R.set(input, field, invalid)))
         expect(A.map(formatIssue(issue).issues, (entry) => entry.path)).toEqual([path])
       }
     })

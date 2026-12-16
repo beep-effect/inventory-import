@@ -88,7 +88,7 @@ describe("deepMerge structural properties", () => {
   it.effect(
     "compatible self-cycles reuse the allocated result without mutating either input",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, never> {
-      const target: Record<PropertyKey, unknown> = { priority: "higher" }
+      const target: Record<PropertyKey, unknown> = R.singleton("priority", "higher")
       const source: Record<PropertyKey, unknown> = { priority: "lower", fallback: "base" }
       target.self = target
       source.self = source
@@ -111,7 +111,7 @@ describe("deepMerge structural properties", () => {
   it.effect(
     "mutual cycles close over the corresponding result pair rather than a different ancestor",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, never> {
-      const target: Record<string, unknown> = { priority: "higher root" }
+      const target: Record<string, unknown> = R.singleton("priority", "higher root")
       const targetChild: Record<string, unknown> = { priority: "higher child", parent: target }
       target.child = targetChild
       const source: Record<string, unknown> = { priority: "lower root", fallback: "root base" }
@@ -231,7 +231,7 @@ describe("deepMerge structural properties", () => {
     "direct merging excludes non-enumerable keys on both inputs without reading them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, never> {
       const hidden = Symbol("hidden")
-      const target: Record<PropertyKey, unknown> = { priority: "higher" }
+      const target: Record<PropertyKey, unknown> = R.singleton("priority", "higher")
       const source: Record<PropertyKey, unknown> = { priority: "lower", fallback: "base" }
       for (const record of [target, source]) {
         for (const key of ["hidden", hidden]) {
@@ -320,9 +320,10 @@ describe("deepMerge structural properties", () => {
     "nested own fields keep target priority while absent fields are filled, without mutating either input",
     [Arbitrary.schema(Fields), Arbitrary.schema(Fields)],
     Effect.fnUntraced(function* ([higher, lower]): Effect.fn.Return<void, unknown, never> {
-      const target: Record<string, unknown> = {
-        section: { constructor: higher.constructor, payload: [higher.payload] }
-      }
+      const target: Record<string, unknown> = R.singleton("section", {
+        constructor: higher.constructor,
+        payload: [higher.payload]
+      })
       const source = {
         section: { constructor: lower.constructor, prototype: lower.prototype, payload: [lower.payload] },
         fallback: lower.payload

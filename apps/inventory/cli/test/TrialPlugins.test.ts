@@ -9,6 +9,7 @@ import { expect, it } from "@effect/vitest"
 import { assertDefined, assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -589,9 +590,9 @@ const mcp = [
   session("reviewer"),
   () => Response.json({ id: "org_prairie" }),
   () => Response.json({ client_id: "client_trial_mcp" }, { status: 201 }),
-  () => new Response(null, { status: 302, headers: { location: "/consent?state=trial-denied" } }),
+  () => new Response(null, { status: 302, headers: R.singleton("location", "/consent?state=trial-denied") }),
   () => Response.json({ url: "http://127.0.0.1/callback?error=access_denied&state=trial-denied" }),
-  () => new Response(null, { status: 302, headers: { location: "/consent?state=trial-approved" } }),
+  () => new Response(null, { status: 302, headers: R.singleton("location", "/consent?state=trial-approved") }),
   () => Response.json({ url: "http://127.0.0.1/callback?code=code_reviewer&state=trial-approved" }),
   () => Response.json({ access_token: jwtToken({ organizationId: "org_prairie" }) }),
   () => Response.json({ keys: [{ kid: "kid_1", kty: "RSA" }] }),
@@ -608,12 +609,12 @@ const mcp = [
   session("operator-2"),
   session("as-mcp-member"),
   () => Response.json({ id: "org_prairie" }),
-  () => new Response(null, { status: 302, headers: { location: "/consent?state=member-prairie" } }),
+  () => new Response(null, { status: 302, headers: R.singleton("location", "/consent?state=member-prairie") }),
   () => Response.json({ url: "http://127.0.0.1/callback?code=code_prairie&state=member-prairie" }),
   () => Response.json({ access_token: jwtToken({ organizationId: "org_prairie" }) }),
   () => Response.json({ jsonrpc: "2.0", id: "member-prairie-ok", result: { content: [{ type: "text", text: "[]" }] } }),
   () => Response.json({ id: "org_northline" }),
-  () => new Response(null, { status: 302, headers: { location: "/consent?state=member-northline" } }),
+  () => new Response(null, { status: 302, headers: R.singleton("location", "/consent?state=member-northline") }),
   () => Response.json({ url: "http://127.0.0.1/callback?code=code_northline&state=member-northline" }),
   () => Response.json({ access_token: jwtToken({ organizationId: "org_northline" }) }),
   () =>

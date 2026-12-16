@@ -15,6 +15,7 @@ import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -147,7 +148,7 @@ describe("Git exported schema property floor", () => {
 })
 
 /** The status letter git writes for each change kind. */
-const codes: Readonly<Record<NameStatusCode, string>> = {
+const codes: R.ReadonlyRecord<NameStatusCode, string> = {
   Added: "A",
   Broken: "B",
   Copied: "C",
@@ -160,7 +161,7 @@ const codes: Readonly<Record<NameStatusCode, string>> = {
 }
 
 /** The line prefix git writes for each submodule state. */
-const prefixes: Readonly<Record<SubmoduleState, string>> = {
+const prefixes: R.ReadonlyRecord<SubmoduleState, string> = {
   Current: " ",
   Uninitialized: "-",
   OutOfSync: "+",

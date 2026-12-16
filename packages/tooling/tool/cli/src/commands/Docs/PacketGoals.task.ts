@@ -95,14 +95,13 @@ const inheritedGoalList = ({
   fields
 }: {
   readonly prior: string
-  readonly fields: Readonly<Record<string, unknown>>
+  readonly fields: R.ReadonlyRecord<string, unknown>
 }): boolean => {
   const before = frontmatterOf(prior)
   return (
     Frontmatter.guards.Mapping(before) &&
     O.contains(typeOf(before), "Exploration") &&
-    R.has(fields, "goals") &&
-    Eq.equals(before.fields.goals, fields.goals)
+    R.isSubrecord<string, unknown>({ goals: before.fields.goals }, fields)
   )
 }
 
@@ -270,7 +269,7 @@ const checkedGoalList = ({
   fields,
   members
 }: {
-  readonly fields: Readonly<Record<string, unknown>>
+  readonly fields: R.ReadonlyRecord<string, unknown>
   readonly members: HashSet.HashSet<string>
 }): boolean => {
   const list = fields.goals

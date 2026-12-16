@@ -120,7 +120,7 @@ export const CreateItemsLive = CreateItems.toLayer(
         return yield* Effect.die(Invariant.make({ message: "The confirmed import has no matching staged plan" }))
       }
       const { rows } = staged.value.plan
-      const versions = R.fromEntries(A.map(staged.value.replacements, ({ row, version }) => [row, version] as const))
+      const versions = R.fromIterableWith(staged.value.replacements, ({ row, version }) => [row, version] as const)
       const actor = Actor.make({ organizationId, memberId: by, name: "Create items", role: "editor", agent: O.none() })
       const writes = A.filter(rows, PlannedRow.isAnyOf(["Ready", "Update"]))
       type Receipt = Parameters<typeof itemRows.caughtUp>[0]

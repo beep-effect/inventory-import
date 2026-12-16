@@ -18,7 +18,6 @@ import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
@@ -41,6 +40,7 @@ import { example } from "../../Door.data.ts"
 import {
   decoded,
   failed,
+  hasSessionCookie,
   holds,
   kept,
   labeledTrialMailbox,
@@ -421,7 +421,7 @@ const verifyUnverifiedAddressFlow = Effect.fn("TrialEmailCode.verifyUnverifiedAd
     what: "Signing in after address verification"
   })
   yield* holds({
-    ok: verifyCookies.pipe(Cookies.toRecord, R.keys, A.some(Str.endsWith("session_token"))),
+    ok: hasSessionCookie(verifyCookies),
     message: "Signing in after address verification set no session cookie."
   })
   yield* Console.log(

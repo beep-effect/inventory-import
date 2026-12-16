@@ -360,7 +360,7 @@ export const gitApply: {
     const repo = yield* Repo
     return yield* repo.run("git", ["apply", ...flags, patch], {
       cwd: dir,
-      env: { GIT_CEILING_DIRECTORIES: repo.dirname(dir) }
+      env: R.singleton("GIT_CEILING_DIRECTORIES", repo.dirname(dir))
     })
   })
 )

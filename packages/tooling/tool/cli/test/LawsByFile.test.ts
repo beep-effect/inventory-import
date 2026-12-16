@@ -56,7 +56,7 @@ const passed = (findings: ReadonlyArray<ListedFinding>): boolean => A.every(find
 
 /** Main holds `main`; the change writes `change` (a path to text, or none to delete it) and is committed. */
 const bothWays = Effect.fn("bothWays")(function* (
-  change: Readonly<Record<string, O.Option<string>>>
+  change: R.ReadonlyRecord<string, O.Option<string>>
 ): Effect.fn.Return<{ readonly whole: boolean; readonly byFile: boolean }, RepoError, Repo> {
   const repo = yield* Repo
   yield* onMain()
@@ -84,13 +84,13 @@ describe("a listed law run by file", () => {
   it.effect(
     "gives the whole run's verdict on a change whose main passed it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const main = { [ledger]: json({ [listed]: 2 }), [listed]: matched(2), [other]: matched(0) }
-      const cases: ReadonlyArray<readonly [string, Readonly<Record<string, O.Option<string>>>, boolean]> = [
+      const main = { [ledger]: json(R.singleton(listed, 2)), [listed]: matched(2), [other]: matched(0) }
+      const cases: ReadonlyArray<readonly [string, R.ReadonlyRecord<string, O.Option<string>>, boolean]> = [
         ["a clean file added", { "packages/tooling/x/src/new.ts": O.some(matched(0)) }, true],
-        ["a place added to a file no ledger names", { [other]: O.some(matched(1)) }, false],
-        ["a listed file that gained a place", { [listed]: O.some(matched(3)) }, false],
-        ["a listed file whose number fell", { [listed]: O.some(matched(1)) }, false],
-        ["a listed file deleted, its line kept", { [listed]: O.none() }, false],
+        ["a place added to a file no ledger names", R.singleton(other, O.some(matched(1))), false],
+        ["a listed file that gained a place", R.singleton(listed, O.some(matched(3))), false],
+        ["a listed file whose number fell", R.singleton(listed, O.some(matched(1))), false],
+        ["a listed file deleted, its line kept", R.singleton(listed, O.none()), false],
         [
           "a listed file moved, its line kept",
           { [listed]: O.none(), "packages/tooling/x/src/moved.ts": O.some(matched(2)) },
@@ -172,7 +172,7 @@ describe("a correction before the next push", () => {
       const held =
         'expect(Result.isFailure(targetOf(requestOf({ name: "apps", family: "drivers", module: "X" })))).toBe(true)\n'
       yield* inGitTree(
-        { "ledgers/test-asserts.json": json({ [file]: 1 }), [file]: held },
+        { "ledgers/test-asserts.json": json(R.singleton(file, 1)), [file]: held },
         replayRefusal({
           file,
           spec: testAssertsSpec,

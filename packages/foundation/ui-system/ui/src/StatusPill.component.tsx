@@ -18,8 +18,9 @@ import { statusPill, statusPillWithLabel } from "@beep/kit-description/StatusPil
 import { pillClasses } from "./Theme.data.ts"
 
 const common = A.map(statusPill.tokens, (token) => pillClasses[token])
-const treatments = R.fromEntries(
-  A.map(statusPill.states, ([tone, tokens]) => [tone, A.map(tokens, (token) => pillClasses[token])] as const)
+const treatments = R.fromIterableWith(
+  statusPill.states,
+  ([tone, tokens]) => [tone, A.map(tokens, (token) => pillClasses[token])] as const
 )
 
 /**

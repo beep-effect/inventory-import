@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -315,7 +316,7 @@ export class Attestation extends Context.Service<Attestation, AttestationShape>(
         const { owner, repo } = yield* Repo
         const stored = yield* client.requestDecoded(
           "POST /repos/{owner}/{repo}/attestations",
-          { owner, repo, bundle, headers: { "x-github-api-version": API_VERSION } },
+          { owner, repo, bundle, headers: R.singleton("x-github-api-version", API_VERSION) },
           AttestationUploadResponse
         )
         return AttestationRecord.make({
@@ -339,7 +340,7 @@ export class Attestation extends Context.Service<Attestation, AttestationShape>(
                 repo,
                 subject_digest: digestOf(self),
                 ...O.getSomesStruct({ predicate_type: O.fromUndefinedOr(options.predicateType) }),
-                headers: { "x-github-api-version": API_VERSION }
+                headers: R.singleton("x-github-api-version", API_VERSION)
               },
               AttestationListResponse
             )

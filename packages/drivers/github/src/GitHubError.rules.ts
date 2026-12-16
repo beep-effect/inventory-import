@@ -629,7 +629,7 @@ export declare namespace GitHubError {
 }
 
 interface Throwable {
-  readonly headers: Readonly<Record<string, unknown>> | undefined
+  readonly headers: R.ReadonlyRecord<string, unknown> | undefined
   readonly reason: string
   readonly status: number | undefined
   readonly validation: ReadonlyArray<GitHubValidationEntry>
@@ -760,7 +760,7 @@ const classify: {
  * @category converting
  */
 export const readRateLimitHeaders = (
-  headers: Readonly<Record<string, unknown>> | undefined
+  headers: R.ReadonlyRecord<string, unknown> | undefined
 ): O.Option<RateLimitSnapshot.Encoded> =>
   O.all({
     remaining: O.fromUndefinedOr(headerNumber(headers, "x-ratelimit-remaining")),

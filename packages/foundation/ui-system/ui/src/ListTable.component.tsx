@@ -11,6 +11,7 @@
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
@@ -254,7 +255,10 @@ function ListCards<Row extends RowData>(props: {
         label={props.caption}
         empty={props.empty}
         blank={dual(2, (columnId: string, row: Row): boolean =>
-          R.has(blanks, columnId) ? blanks[columnId]?.(row) === true : false
+          O.exists(
+            R.get(blanks, columnId),
+            (blank) => P.isNotNullish(blank) && Reflect.apply(blank, blanks, [row]) === true
+          )
         )}
       />
       {props.paged ? (

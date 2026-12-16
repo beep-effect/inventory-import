@@ -63,7 +63,7 @@ interface History {
   readonly tip: CommitId
   readonly now: DateTime.Utc
   readonly history: ReadonlyArray<string>
-  readonly reverts: O.Option<Readonly<Record<string, CommitId>>>
+  readonly reverts: O.Option<R.ReadonlyRecord<string, CommitId>>
 }
 
 const mainMerge = ({ history, pull }: { readonly history: History; readonly pull: LoopSettlement.Pull }) => {

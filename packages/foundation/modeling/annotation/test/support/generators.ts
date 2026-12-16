@@ -595,12 +595,13 @@ export const containmentCase: Arbitrary.Arbitrary<ContainmentCase> = Arbitrary.f
             text: drawn.source,
             anchors: HashMap.make([occurrenceOf(wholeRow), wholeRow], [occurrenceOf(innerRow), innerRow]),
             annotations: HashMap.fromIterable(
-              A.map(R.values(annotations), (annotation) => [annotationIdOf(annotation), annotation] as const)
+              R.collect(annotations, (_key, annotation) => [annotationIdOf(annotation), annotation] as const)
             ),
             attribution: HashMap.fromIterable(
-              A.map(
-                R.values(roles),
-                (content) => [content, HashSet.make(generationOf({ content, activity, at: O.some(drawn.at) }))] as const
+              R.collect(
+                roles,
+                (_key, content) =>
+                  [content, HashSet.make(generationOf({ content, activity, at: O.some(drawn.at) }))] as const
               )
             )
           })
@@ -623,7 +624,13 @@ export type DocumentKindName = KindName<typeof DocumentKinds>
  */
 export const kindSetCase: Arbitrary.Arbitrary<HashSet.HashSet<DocumentKindName>> = Arbitrary.map(
   Arbitrary.all(R.map(DocumentKinds, () => Arbitrary.schema(S.Boolean))),
-  (drawn) => HashSet.fromIterable(A.filter(R.keys(drawn), (name) => drawn[name]))
+  (drawn) =>
+    HashSet.fromIterable(
+      A.map(
+        A.filter(R.toEntries(drawn), ([, selected]) => selected),
+        ([name]) => name
+      )
+    )
 )
 
 /**

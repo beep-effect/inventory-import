@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Struct from "effect/Struct"
 
 import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values/ColumnCatalog.value"
@@ -49,7 +50,7 @@ export type AssistedTable = {
   readonly atoms: {
     readonly sorting: { get(): ReadonlyArray<{ readonly id: string; readonly desc: boolean }> }
     readonly columnFilters: { get(): ReadonlyArray<unknown> }
-    readonly columnVisibility: { get(): Readonly<Record<string, boolean>> }
+    readonly columnVisibility: { get(): R.ReadonlyRecord<string, boolean> }
     readonly globalFilter?: { get(): unknown }
   }
   setSorting(next: ReadonlyArray<{ readonly id: string; readonly desc: boolean }>): void

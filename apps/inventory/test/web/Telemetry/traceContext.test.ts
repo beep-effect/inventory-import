@@ -4,6 +4,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
@@ -38,7 +39,7 @@ class Client extends Context.Service<Client, ClientShape>()(
         seen.push(Headers.has(request.headers, "traceparent"))
         return HttpClientResponse.fromWeb(
           request,
-          new Response("{}", { status: 200, headers: { "content-type": "application/json" } })
+          new Response("{}", { status: 200, headers: R.singleton("content-type", "application/json") })
         )
       })
     )

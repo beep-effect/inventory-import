@@ -235,7 +235,7 @@ describe("signed in last time, kept under signed-in in the storage every tab sha
   it.live(
     "is written as yes when the session answers someone, and forgotten when it answers nobody",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
-      const shared: Record<string, string> = {}
+      const shared: Record<string, string> = R.empty<string, string>()
       openPage({ shared, tab: {} })
       const noOrganization = yield* askedOnce({ answer: inNoOrganization, heard: false }).pipe(
         Effect.map((registry) => registry.get(sessionView)),
@@ -283,7 +283,7 @@ describe("a session found ended, kept under session-ended in the tab's own stora
   it.live(
     "is written as the member and the address, on two lines, when the page is reloaded after it ended",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
-      const tab: Record<string, string> = {}
+      const tab: Record<string, string> = R.empty<string, string>()
       openPage({ shared: {}, tab })
       vi.stubGlobal("window", Object.assign(window, { location: { pathname: "/items", search: "?search=oak" } }))
       const registry = yield* askedOnce({ answer: dana, heard: false })
@@ -313,7 +313,7 @@ describe("a session found ended, kept under session-ended in the tab's own stora
   it.live(
     "keeps an empty member line when the account had no organization",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SessionFailure, Scope.Scope> {
-      const tab: Record<string, string> = {}
+      const tab: Record<string, string> = R.empty<string, string>()
       openPage({ shared: {}, tab })
       vi.stubGlobal("window", Object.assign(window, { location: { pathname: "/items", search: "?search=oak" } }))
       const registry = yield* askedOnce({ answer: inNoOrganization, heard: false })
@@ -342,7 +342,7 @@ describe("a session found ended, kept under session-ended in the tab's own stora
       S.SchemaError | SessionFailure,
       Scope.Scope
     > {
-      const tab: Record<string, string> = { "session-ended": text }
+      const tab: Record<string, string> = R.singleton("session-ended", text)
       openPage({ shared: {}, tab })
       yield* askedOnce({ answer: dana, heard: false })
       expect(route.to).toEqual(to)
@@ -379,8 +379,8 @@ describe("who is signed in changed, said under inventory:signed-in-changed in th
   it.effect(
     "a sign-out forgets signed-in, keeps signed-out-here as yes, and says a new UUID v4 as plain text",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionRefused | ChunkNotLoaded> {
-      const shared: Record<string, string> = { "signed-in": "yes" }
-      const tab: Record<string, string> = {}
+      const shared: Record<string, string> = R.singleton("signed-in", "yes")
+      const tab: Record<string, string> = R.empty<string, string>()
       openPage({ shared, tab })
       yield* signOut
       expect(R.keys(shared)).toEqual(["inventory:signed-in-changed"])
@@ -393,8 +393,8 @@ describe("who is signed in changed, said under inventory:signed-in-changed in th
   it.effect(
     "signing in as another account forgets signed-out-here, and says a new value each time",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionRefused | ChunkNotLoaded> {
-      const shared: Record<string, string> = {}
-      const tab: Record<string, string> = { "signed-out-here": "yes" }
+      const shared: Record<string, string> = R.empty<string, string>()
+      const tab: Record<string, string> = R.singleton("signed-out-here", "yes")
       openPage({ shared, tab })
       yield* signInAs({ email, password: Redacted.make("a password"), forgetProgress: Effect.void })
       const first = shared["inventory:signed-in-changed"]
@@ -591,8 +591,8 @@ it.effect(
 it.effect(
   "a sign-in as another account refused after the sign-out went through lands signed out, and says so to the other tabs",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionRefused | ChunkNotLoaded> {
-    const shared: Record<string, string> = { "signed-in": "yes" }
-    const tab: Record<string, string> = {}
+    const shared: Record<string, string> = R.singleton("signed-in", "yes")
+    const tab: Record<string, string> = R.empty<string, string>()
     openPage({ shared, tab })
     auth.refuseSignIn = true
     yield* signInAs({ email, password: Redacted.make("a password"), forgetProgress: Effect.void })

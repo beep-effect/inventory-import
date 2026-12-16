@@ -11,6 +11,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -163,7 +164,7 @@ describe("the published upload routes", () => {
           chunkCount: 2
         })
       )
-      const headers = { "content-type": "application/json" }
+      const headers = R.singleton("content-type", "application/json")
       const startBody = yield* UnknownValue.FromJson.encodeEffect(start)
       const started = yield* send(new Request(uploadUrl, { method: "POST", headers, body: startBody }))
       expect(started.status).toBe(200)

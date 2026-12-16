@@ -169,7 +169,7 @@ layer(App)("the limit through the Worker's own fetch", (it) => {
         path: "/api/v1/activity",
         actingAs: O.some("mem_dana"),
         body: O.none(),
-        headers: { "cf-connecting-ip": "10.0.0.9" }
+        headers: R.singleton("cf-connecting-ip", "10.0.0.9")
       })
       expect(read.status).toBe(200)
       const statuses = yield* Effect.forEach(A.range(1, 4), () => ask(O.none()), { concurrency: 1 })

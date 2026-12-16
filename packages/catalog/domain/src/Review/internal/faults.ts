@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
@@ -93,7 +94,7 @@ const absentFault = (cell: {
 const discontinuedFault = (cell: {
   readonly field: Field
   readonly text: string
-  readonly values: Readonly<Record<Field, string>>
+  readonly values: R.ReadonlyRecord<Field, string>
 }): O.Option<Wrong> => {
   const { field, text, values } = cell
   const empty = isBlank(text)
@@ -175,7 +176,7 @@ export const fault: {
    * O.isSome(after) && after.value.kind // => "Column"
    * ```
    */
-  (field: Field, values: Readonly<Record<Field, string>>): (ctx: Context) => O.Option<Wrong>
+  (field: Field, values: R.ReadonlyRecord<Field, string>): (ctx: Context) => O.Option<Wrong>
   /**
    * Data-first. Pass the input before the other arguments.
    *
@@ -206,8 +207,8 @@ export const fault: {
    * O.isSome(after) && after.value.kind // => "Column"
    * ```
    */
-  (ctx: Context, field: Field, values: Readonly<Record<Field, string>>): O.Option<Wrong>
-} = dual(3, (ctx: Context, field: Field, values: Readonly<Record<Field, string>>): O.Option<Wrong> => {
+  (ctx: Context, field: Field, values: R.ReadonlyRecord<Field, string>): O.Option<Wrong>
+} = dual(3, (ctx: Context, field: Field, values: R.ReadonlyRecord<Field, string>): O.Option<Wrong> => {
   const text = values[field]
   // What the edit button names: "SKU" keeps its capitals.
   const asked = fieldWords[field]

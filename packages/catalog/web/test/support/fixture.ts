@@ -6,7 +6,6 @@
  */
 
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -18,11 +17,9 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 
-const fixtures = R.fromEntries(
-  A.map(
-    R.toEntries(import.meta.glob<string>("../fixtures/**/*", { query: "?url&inline", import: "default", eager: true })),
-    ([path, dataUrl]) => [new URL(path, import.meta.url).href, dataUrl]
-  )
+const fixtures = R.mapKeys(
+  import.meta.glob<string>("../fixtures/**/*", { query: "?url&inline", import: "default", eager: true }),
+  (path) => new URL(path, import.meta.url).href
 )
 
 /** A fixture's original bytes, without opening a file in the test runner. */
@@ -37,13 +34,9 @@ export const readBytes = (url: URL): Uint8Array<ArrayBuffer> => {
   return new Uint8Array(decoded.success)
 }
 
-const snapshots = R.fromEntries(
-  A.map(
-    R.toEntries(
-      import.meta.glob<string>("../fixtures/*-expected/*.json", { query: "?raw", import: "default", eager: true })
-    ),
-    ([path, text]) => [new URL(path, import.meta.url).href, text]
-  )
+const snapshots = R.mapKeys(
+  import.meta.glob<string>("../fixtures/*-expected/*.json", { query: "?raw", import: "default", eager: true }),
+  (path) => new URL(path, import.meta.url).href
 )
 
 /** Historical parity snapshots use Vite's existing text loader. */

@@ -169,7 +169,7 @@ export const goalTables = (text: string): ReadonlyArray<GoalTable> => {
  *
  * @category constants
  */
-export const openingSource: Readonly<Record<string, { readonly fact: string; readonly source: string }>> = {
+export const openingSource: R.ReadonlyRecord<string, { readonly fact: string; readonly source: string }> = {
   "workspace-and-strictness": {
     fact: 'steps 0 to 2; accepted as opened ("packets")',
     source: "explorations/ideal-architecture/DECISIONS.md"

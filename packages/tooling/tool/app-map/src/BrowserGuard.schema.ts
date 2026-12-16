@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -388,7 +389,7 @@ export declare namespace PausedRequest {
     readonly url: string
     readonly urlFragment?: string
     readonly method: string
-    readonly headers: Readonly<Record<string, string>>
+    readonly headers: R.ReadonlyRecord<string, string>
     readonly postData?: string
     readonly postDataEntries?: ReadonlyArray<PostDataEntry.Encoded>
     readonly hasPostData?: boolean

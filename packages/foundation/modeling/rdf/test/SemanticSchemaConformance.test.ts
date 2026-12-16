@@ -201,7 +201,7 @@ describe("semantic schema conformance", () => {
   })
 
   it("validates collected annotation payloads before exposing them", () => {
-    const Invalid = S.String.annotate(R.fromEntries([["semanticSchemaMetadata", "not-metadata"]]))
+    const Invalid = S.String.annotate(R.singleton<string, string>("semanticSchemaMetadata", "not-metadata"))
 
     const collectedResult = collectSemanticSchemaMetadataResult(Invalid)
     const metadataResult = makeSemanticSchemaMetadataResult({ kind: "Unknown" })

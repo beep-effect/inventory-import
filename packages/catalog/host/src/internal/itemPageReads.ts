@@ -17,6 +17,7 @@ import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -66,7 +67,7 @@ import { storageRefused } from "./storage.ts"
 export type ItemSource = {
   readonly table: SQLiteTable
   readonly organizationId: SQLWrapper
-  readonly columns: { readonly [K in ItemFilterColumn | ItemSortColumn]: SQLWrapper }
+  readonly columns: R.ReadonlyRecord<ItemFilterColumn | ItemSortColumn, SQLWrapper>
   readonly key: SQLWrapper
   readonly searchKey: SQL
   readonly search: SQL
@@ -99,7 +100,7 @@ type SortKind = Data.TaggedEnum<{
 const SortKind = Data.taggedEnum<SortKind>()
 
 // How each column the table may sort by is ordered.
-const sortKinds: { readonly [K in ItemSortColumn]: SortKind } = {
+const sortKinds: R.ReadonlyRecord<ItemSortColumn, SortKind> = {
   name: SortKind.Text(),
   sku: SortKind.Text(),
   category: SortKind.Text(),

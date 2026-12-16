@@ -11,6 +11,7 @@ import * as DateTime from "effect/DateTime"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -122,7 +123,7 @@ export interface ReaderSettings {
 // Each language's formatters in the browser's zone, built once: a cell's draw never builds a formatter.
 const formattersIn = (tag: LocaleTag): Formatters.Formatters =>
   Formatters.make(Reader.make({ tag, zone: DateTime.zoneMakeLocal() }))
-const readerFormatters: { readonly [Tag in LocaleTag]: Formatters.Formatters } = {
+const readerFormatters: R.ReadonlyRecord<LocaleTag, Formatters.Formatters> = {
   [readerTags.english]: formattersIn(readerTags.english),
   [readerTags.spanish]: formattersIn(readerTags.spanish),
   [readerTags.mexicanSpanish]: formattersIn(readerTags.mexicanSpanish),

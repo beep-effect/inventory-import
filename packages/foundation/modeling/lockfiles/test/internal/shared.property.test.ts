@@ -138,7 +138,7 @@ it.effect.prop(
     )
     assert.deepStrictEqual(
       A.map(dependencies, (dep) => [dep.name, dep.specifier.raw, dep.depType]),
-      A.map(R.toEntries(sections.dependencies), ([name, specifier]) => [name, specifier, "dependencies"])
+      R.collect(sections.dependencies, (name, specifier) => [name, specifier, "dependencies"])
     )
     const names = HashSet.fromIterable(["app", "lib"])
     const extract = (entry: WorkspaceEntry.Encoded) =>

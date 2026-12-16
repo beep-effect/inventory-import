@@ -5,6 +5,7 @@
  */
 
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -70,7 +71,7 @@ export type DeclarationKind = typeof DeclarationKind.Type
  *
  * @category constants
  */
-export const declarationLabel: Readonly<Record<DeclarationKind, string>> = {
+export const declarationLabel: R.ReadonlyRecord<DeclarationKind, string> = {
   Class: "class",
   TaggedClass: "tagged-class",
   Error: "error",
@@ -233,7 +234,7 @@ export interface IdentityRead {
  * @category models
  */
 export interface PackageOf {
-  readonly imports?: Readonly<Record<string, unknown>>
+  readonly imports?: R.ReadonlyRecord<string, unknown>
   readonly isMakerSource?: (path: string) => boolean
   readonly name: string
   readonly root: string

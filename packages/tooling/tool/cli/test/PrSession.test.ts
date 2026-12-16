@@ -18,6 +18,7 @@ import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
+import type * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -45,7 +46,7 @@ import { inTree, json } from "./support/tree.ts"
 
 /** Detection with these variables over stand-in sources; what it found, and which lookups it made. */
 const detectingCase = Effect.fn("test.detecting")(function* (found: {
-  readonly env: Readonly<Record<string, string>>
+  readonly env: R.ReadonlyRecord<string, string>
   readonly table: SourceTable
 }): Effect.fn.Return<Detected & { readonly asked: ReadonlyArray<string> }, never, SessionFixture | SessionSources> {
   const sources = yield* seedSources(found.table)
@@ -59,15 +60,15 @@ type Detection = Detected & { readonly asked: ReadonlyArray<string> }
 const detecting: {
   (
     table: SourceTable
-  ): (env: Readonly<Record<string, string>>) => Effect.Effect<Detection, never, SessionSources | SessionFixture>
+  ): (env: R.ReadonlyRecord<string, string>) => Effect.Effect<Detection, never, SessionSources | SessionFixture>
   (
-    env: Readonly<Record<string, string>>,
+    env: R.ReadonlyRecord<string, string>,
     table: SourceTable
   ): Effect.Effect<Detection, never, SessionSources | SessionFixture>
 } = dual(
   2,
   (
-    env: Readonly<Record<string, string>>,
+    env: R.ReadonlyRecord<string, string>,
     table: SourceTable
   ): Effect.Effect<Detection, never, SessionSources | SessionFixture> => detectingCase({ env, table })
 )

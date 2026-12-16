@@ -15,6 +15,7 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -65,15 +66,15 @@ const Given = GivenKind.mapMembers(() => Tuple.make(Repository, Blank, Text)).pi
 const read: {
   (
     production: boolean
-  ): (values: Readonly<Record<string, string>>) => Effect.Effect<Result.Result<AuthSettings, Config.ConfigError>>
+  ): (values: R.ReadonlyRecord<string, string>) => Effect.Effect<Result.Result<AuthSettings, Config.ConfigError>>
   (
-    values: Readonly<Record<string, string>>,
+    values: R.ReadonlyRecord<string, string>,
     production: boolean
   ): Effect.Effect<Result.Result<AuthSettings, Config.ConfigError>>
 } = dual(
   2,
   (
-    values: Readonly<Record<string, string>>,
+    values: R.ReadonlyRecord<string, string>,
     production: boolean
   ): Effect.Effect<Result.Result<AuthSettings, Config.ConfigError>> =>
     authSettings({ production }).parse(ConfigProvider.fromUnknown(values)).pipe(Effect.result)

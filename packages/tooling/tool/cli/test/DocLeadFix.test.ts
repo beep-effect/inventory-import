@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 
@@ -46,7 +47,7 @@ it.effect(
     const lead = "The `@beep/*` package writes a `@category` tag."
     const original = reading({ doc: "/** Old. @category models @deprecated Keep this. */", lead })
     return inTree(
-      { ...config, [first]: original },
+      R.set(config, first, original),
       Effect.gen(function* () {
         const repo = yield* Repo
         const path = repo.join(repo.root, first)
@@ -112,7 +113,7 @@ it.effect(
     )
     const fix = (write: boolean) => fixDocRecords({ kind: "tags", asked: O.some("@fixture/sample"), write })
     return inTree(
-      { ...config, [first]: original },
+      R.set(config, first, original),
       Effect.gen(function* () {
         const repo = yield* Repo
         const path = repo.join(repo.root, first)
@@ -196,7 +197,7 @@ it.effect(
     const cli = Command.runWith(docsFixCommand, { version: "0.0.0" })
     const args = ["tags", "--package", "@fixture/sample"]
     return inTree(
-      { ...config, [first]: original },
+      R.set(config, first, original),
       Effect.gen(function* () {
         const repo = yield* Repo
         const path = repo.join(repo.root, first)
@@ -273,7 +274,7 @@ it.effect(
     const entry = fileURLToPath(new URL("../src/bin.main.ts", import.meta.url))
     const args = [entry, "docs", "fix", "tags", "--package", "@fixture/sample"]
     return inTree(
-      { ...config, [first]: original },
+      R.set(config, first, original),
       Effect.gen(function* () {
         const repo = yield* Repo
         const path = repo.join(repo.root, first)

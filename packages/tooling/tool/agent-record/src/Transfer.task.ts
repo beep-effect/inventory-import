@@ -7,9 +7,12 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Num from "effect/Number"
+import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
@@ -156,7 +159,7 @@ export const send = Effect.fn("agents.send")(function* (input: {
       )
       yield* fs.makeDirectory(sent, { recursive: true })
       yield* fs.rename(dir, path.join(sent, run))
-      return { ...sentFiles, runs: sentFiles.runs + 1 }
+      return O.getOrThrow(R.modify(sentFiles, "runs", Num.increment))
     })
   )
 })

@@ -75,7 +75,7 @@ export const postgresNothingMissing =
  * @category getters
  */
 export const undeclaredColumns = (input: {
-  readonly wanted: Readonly<Record<string, ReadonlyArray<string>>>
+  readonly wanted: R.ReadonlyRecord<string, ReadonlyArray<string>>
   readonly declared: ReadonlyArray<string>
 }): ReadonlyArray<string> =>
   A.filter(

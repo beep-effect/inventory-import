@@ -76,6 +76,7 @@ export const diffIdiomIndexDirectory: {
    * ```ts
    * import { diffIdiomIndexDirectory } from "./IdiomIndex.task.ts"
    * import * as Effect from "effect/Effect"
+   * import * as R from "effect/Record"
    * import { Repo } from "../../Repo.service.ts"
    * import { inTree } from "../../../test/support/tree.ts"
    * import { IdiomIndexDirectory, IdiomIndexFile } from "./IdiomIndex.schema.ts"
@@ -89,7 +90,7 @@ export const diffIdiomIndexDirectory: {
    *   const drift = yield* diffIdiomIndexDirectory([page])(index)
    *   return drift[0]?.change
    * })
-   * const result = await Effect.runPromise(inTree({ [folder + "/" + page.file]: "# Older" }, task))
+   * const result = await Effect.runPromise(inTree(R.singleton(folder + "/" + page.file, "# Older"), task))
    * result // => "Changed"
    * ```
    */
@@ -185,6 +186,7 @@ export const writeIdiomIndexDirectory: {
    * ```ts
    * import { writeIdiomIndexDirectory } from "./IdiomIndex.task.ts"
    * import * as Effect from "effect/Effect"
+   * import * as R from "effect/Record"
    * import { Repo } from "../../Repo.service.ts"
    * import { inTree } from "../../../test/support/tree.ts"
    * import { IdiomIndexDirectory, IdiomIndexFile } from "./IdiomIndex.schema.ts"
@@ -197,7 +199,7 @@ export const writeIdiomIndexDirectory: {
    *   const index = IdiomIndexDirectory.make({ repoRoot: repo.root, directory: folder })
    *   return yield* writeIdiomIndexDirectory([page])(index)
    * })
-   * const result = await Effect.runPromise(inTree({ [folder + "/" + page.file]: page.content }, task))
+   * const result = await Effect.runPromise(inTree(R.singleton(folder + "/" + page.file, page.content), task))
    * result // => []
    * ```
    */

@@ -274,12 +274,10 @@ const define =
         O.filter(A.isReadonlyArrayNonEmpty),
         O.map((fields) =>
           Problems.make({
-            fields: R.fromEntries(
-              A.map(fields, (field) => {
-                const { path, message } = NormalizedFieldProblem.make(field)
-                return [path, message] as const
-              })
-            )
+            fields: R.fromIterableWith(fields, (field) => {
+              const { path, message } = NormalizedFieldProblem.make(field)
+              return [path, message] as const
+            })
           })
         )
       )

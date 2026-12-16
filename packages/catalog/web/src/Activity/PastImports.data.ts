@@ -8,6 +8,7 @@
 
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 
 import type { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { when } from "@inventory/ui/Dates.rules"
@@ -21,8 +22,9 @@ import { PastImportsTableFile, PastImportsTableStatus, PastImportsTableWhen } fr
  *
  * @category constants
  */
-export const pastImportStatusWords: Readonly<
-  Record<PastImport["status"], { readonly words: string; readonly tone: Tone }>
+export const pastImportStatusWords: R.ReadonlyRecord<
+  PastImport["status"],
+  { readonly words: string; readonly tone: Tone }
 > = {
   Imported: { words: "Imported", tone: "Success" },
   TakenBack: { words: "Taken back", tone: "Neutral" },

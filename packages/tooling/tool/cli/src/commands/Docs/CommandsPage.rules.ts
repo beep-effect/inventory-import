@@ -190,8 +190,7 @@ export const scriptsSection = (options: {
     columns: ["Script", "What it does"],
     rows: R.get(options.manifests, options.source.folder).pipe(
       O.getOrElse(R.empty<string, string>),
-      R.toEntries,
-      A.map(([name, line]) =>
+      R.collect((name, line) =>
         PageRow.make({
           command: `\`${options.source.run} ${name}\``,
           does: doesOf({

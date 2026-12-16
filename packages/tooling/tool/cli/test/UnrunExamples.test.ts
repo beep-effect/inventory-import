@@ -8,6 +8,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as R from "effect/Record"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import type { Repo } from "../src/Repo.service.ts"
@@ -56,7 +57,7 @@ describe("laws unrun-examples", () => {
   })
 
   /** The law's lines in a repository whose main holds the ledger as given. */
-  const run = (input: { readonly source: string; readonly ledger: Readonly<Record<string, number>> }) =>
+  const run = (input: { readonly source: string; readonly ledger: R.ReadonlyRecord<string, number> }) =>
     inTree(
       {
         "packages/x/package.json": json({ name: "x" }),

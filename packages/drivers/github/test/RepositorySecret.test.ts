@@ -3,6 +3,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import type * as S from "effect/Schema"
@@ -59,15 +60,11 @@ describe("RepositorySecret, per store", () => {
     it.effect(
       `list (${scope}) reads that store's list route`,
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+        const route: string = `GET /repos/{owner}/{repo}/${scope}/secrets`
         const { value, requested } = yield* run({
           effect: Effect.flatMap(RepositorySecret, (s) => s.list(scope)),
           request: {},
-          paginate: {
-            [`GET /repos/{owner}/{repo}/${scope}/secrets`]: Result.succeed([
-              secretFixture({ name: "A" }),
-              secretFixture({ name: "B" })
-            ])
-          }
+          paginate: R.singleton(route, Result.succeed([secretFixture({ name: "A" }), secretFixture({ name: "B" })]))
         })
 
         assert.deepStrictEqual(value, [SecretInfo.make({ name: "A" }), SecretInfo.make({ name: "B" })])
@@ -80,9 +77,10 @@ describe("RepositorySecret, per store", () => {
     it.effect(
       `remove (${scope}) deletes on that store's route`,
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+        const route: string = `DELETE /repos/{owner}/{repo}/${scope}/secrets/{secret_name}`
         const { value, requested } = yield* run({
           effect: Effect.flatMap(RepositorySecret, (s) => s.remove("TOKEN", scope)),
-          request: { [`DELETE /repos/{owner}/{repo}/${scope}/secrets/{secret_name}`]: Result.succeed("") },
+          request: R.singleton(route, Result.succeed<"">("")),
           paginate: {}
         })
 
@@ -218,7 +216,7 @@ describe("RepositorySecret key-shape failures", () => {
             effect: Effect.flatMap(RepositorySecret, (s) => s.set("TOKEN", Redacted.make("plaintext"), scope)).pipe(
               Effect.flip
             ),
-            request: { [route]: Result.succeed({ key: Base64.encode(new Uint8Array(size)), key_id: "k" }) },
+            request: R.singleton(route, Result.succeed({ key: Base64.encode(new Uint8Array(size)), key_id: "k" })),
             paginate: {}
           })
           assertTrue(GitHubError.is(value))
@@ -242,7 +240,7 @@ describe("RepositorySecret key-shape failures", () => {
           effect: Effect.flatMap(RepositorySecret, (s) =>
             s.setForEnvironment("prod", "TOKEN", Redacted.make("plaintext"))
           ).pipe(Effect.flip),
-          request: { [route]: Result.succeed({ key: Base64.encode(new Uint8Array(size)), key_id: "k" }) },
+          request: R.singleton(route, Result.succeed({ key: Base64.encode(new Uint8Array(size)), key_id: "k" })),
           paginate: {}
         })
         assert.deepStrictEqual(

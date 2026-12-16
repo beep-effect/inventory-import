@@ -39,7 +39,7 @@ export type ListTableCellProps = {
 }
 
 // The record's name, first, in semibold; numbers at the right in tabular figures.
-const cellStyles: Readonly<Record<ListTableCellLook, string>> = {
+const cellStyles: R.ReadonlyRecord<ListTableCellLook, string> = {
   Number: "block truncate text-right tabular-nums",
   Name: "block truncate font-semibold",
   Sentence: "block py-1 leading-snug whitespace-normal",

@@ -36,7 +36,7 @@ const real: {
 
 /** The law, in a repository whose main holds what `inTree` wrote and the real profile, with `after` on the branch. */
 const inRepository = Effect.fn("inRepository")(function* (
-  after: Tree = {}
+  after: Tree = R.empty<string, string>()
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   const here = (path: string) => repo.join(repo.root, path)
@@ -69,7 +69,7 @@ describe("laws fast-refresh", () => {
   it.effect(
     "passes component-only files and refuses other exports in UI package and experiment source",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const clean = yield* inTree({ [screen]: components }, inRepository())
+      const clean = yield* inTree(R.singleton(screen, components), inRepository())
       expect(clean).toEqual([expect.stringContaining("out: fast-refresh:check OK")])
       const scratch = "scratchpad/experiments/probe/Panel.component.tsx"
       const said = yield* inTree({ [screen]: mixed(1), [scratch]: mixed(1) }, inRepository())
@@ -90,10 +90,10 @@ describe("laws fast-refresh", () => {
     Effect.fnUntraced(
       function* (): Effect.fn.Return<void, RepoError> {
         vi.stubEnv("TERMINAL_EMULATOR", "JetBrains-JediTerm")
-        const held = { [fastRefreshLedger]: json({ [screen]: 2 }), [screen]: mixed(2) }
+        const held = { [fastRefreshLedger]: json(R.singleton(screen, 2)), [screen]: mixed(2) }
         const kept = yield* inTree(held, inRepository())
         expect(kept).toEqual([expect.stringContaining("out: fast-refresh:check OK")])
-        const said = yield* inTree({ [screen]: mixed(1) }, inRepository())
+        const said = yield* inTree(R.singleton(screen, mixed(1)), inRepository())
         expect(said).toContain(
           `err: ${screen}:3  an export that is not a component: move it to a file of its own (an atom to a .atoms.ts, a helper to a .rules.ts), so fast refresh keeps the screen's state`
         )
@@ -122,16 +122,16 @@ describe("laws fast-refresh", () => {
   it.effect(
     "holds a listed file at its number, against its ledger and against main's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const held = { [fastRefreshLedger]: json({ [screen]: 2 }), [screen]: mixed(2) }
+      const held = { [fastRefreshLedger]: json(R.singleton(screen, 2)), [screen]: mixed(2) }
       const kept = yield* inTree(held, inRepository())
       expect(kept).toEqual([expect.stringContaining("out: fast-refresh:check OK")])
-      const more = yield* inTree(held, inRepository({ [screen]: mixed(3) }))
+      const more = yield* inTree(held, inRepository(R.singleton(screen, mixed(3))))
       expect(more).toContain(
         `err: ${screen}  breaks the rule in 3 places, more than the 2 ${fastRefreshLedger} holds it to: a listed file may only lose places. Fix the new ones`
       )
       const raised = yield* inTree(
         held,
-        inRepository({ [fastRefreshLedger]: json({ [screen]: 3 }), [screen]: mixed(3) })
+        inRepository({ [fastRefreshLedger]: json(R.singleton(screen, 3)), [screen]: mixed(3) })
       )
       expect(raised).toContain(
         `err: ${screen}  is held at 3 in ${fastRefreshLedger}, above the 2 main holds it to: a number only falls`
@@ -143,18 +143,22 @@ describe("laws fast-refresh", () => {
     "refuses a comment that turns the rule off, and a profile loosened",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const off = Str.trim(`oxlint-disable-next-line react/only-export-components`)
-      const said = yield* inTree({ [screen]: `${components}// ${off}\nexport const limit = 1\n` }, inRepository())
+      const said = yield* inTree(
+        R.singleton(screen, `${components}// ${off}\nexport const limit = 1\n`),
+        inRepository()
+      )
       expect(said).toContain(
         `err: ${screen}:3  a comment that turns only-export-components off (oxlint-disable-next-line): no comment does. Remove it`
       )
       const loosened = yield* inTree(
-        {
-          [fastRefreshProfile]: json({
+        R.singleton(
+          fastRefreshProfile,
+          json({
             plugins: ["react"],
             categories: {},
             rules: { "react/only-export-components": "warn" }
           })
-        },
+        ),
         inRepository()
       )
       expect(loosened).toContain(

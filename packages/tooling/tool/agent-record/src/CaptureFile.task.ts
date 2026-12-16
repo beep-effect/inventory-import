@@ -100,7 +100,7 @@ export const jsonColumnsDecoded: {
    * jsonColumnsDecoded(["item_json"])({ id: 1, item_json: '{"a":1}' }) // => { id: 1, item_json: { a: 1 } }
    * ```
    */
-  (columns: ReadonlyArray<string>): (row: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>
+  (columns: ReadonlyArray<string>): (row: R.ReadonlyRecord<string, unknown>) => R.ReadonlyRecord<string, unknown>
   /**
    * Data-first. Decoding the JSON columns of one row.
    *
@@ -112,10 +112,10 @@ export const jsonColumnsDecoded: {
    * jsonColumnsDecoded({ id: 1, error_json: "not json" }, ["error_json"]) // => { id: 1, error_json: "not json" }
    * ```
    */
-  (row: Readonly<Record<string, unknown>>, columns: ReadonlyArray<string>): Readonly<Record<string, unknown>>
+  (row: R.ReadonlyRecord<string, unknown>, columns: ReadonlyArray<string>): R.ReadonlyRecord<string, unknown>
 } = dual(
   2,
-  (row: Readonly<Record<string, unknown>>, columns: ReadonlyArray<string>): Readonly<Record<string, unknown>> =>
+  (row: R.ReadonlyRecord<string, unknown>, columns: ReadonlyArray<string>): R.ReadonlyRecord<string, unknown> =>
     R.map(row, (value, key) =>
       A.contains(columns, key) ? O.getOrElse(UnknownValue.FromJson.decodeUnknownOption(value), () => value) : value
     )

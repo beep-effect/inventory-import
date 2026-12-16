@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { ConditionOperator } from "@beep/table-schema/Condition"
 
 /**
@@ -11,7 +13,7 @@ import type { ConditionOperator } from "@beep/table-schema/Condition"
  *
  * @category constants
  */
-export const operatorNames: { readonly [K in ConditionOperator]: string } = {
+export const operatorNames: R.ReadonlyRecord<ConditionOperator, string> = {
   Is: "eq",
   IsNot: "neq",
   Contains: "ilike",

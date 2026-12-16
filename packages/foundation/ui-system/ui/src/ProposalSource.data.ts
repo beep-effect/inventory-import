@@ -6,6 +6,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { Confidence } from "./values/Confidence.value.ts"
 import type { ProposalSource } from "./values/ProposalSource.value.ts"
 import { SourceWords } from "./values/SourceWords.value.ts"
@@ -15,7 +17,7 @@ import { SourceWords } from "./values/SourceWords.value.ts"
  *
  * @category constants
  */
-export const known: Readonly<Record<ProposalSource, SourceWords>> = {
+export const known: R.ReadonlyRecord<ProposalSource, SourceWords> = {
   Rule: SourceWords.make({
     tag: "Rule",
     hidden: "read by a rule",
@@ -45,11 +47,11 @@ export const unknownSource: SourceWords = SourceWords.make({
  *
  * @category constants
  */
-export const confidenceWords: Readonly<Record<Confidence, string>> = { High: "High", Medium: "Medium", Low: "Low" }
+export const confidenceWords: R.ReadonlyRecord<Confidence, string> = { High: "High", Medium: "Medium", Low: "Low" }
 
 /**
  * Each confidence as a sentence reads it, after the source ("Model's suggestion, medium confidence").
  *
  * @category constants
  */
-export const confidenceInSentence: Readonly<Record<Confidence, string>> = { High: "high", Medium: "medium", Low: "low" }
+export const confidenceInSentence: R.ReadonlyRecord<Confidence, string> = { High: "high", Medium: "medium", Low: "low" }

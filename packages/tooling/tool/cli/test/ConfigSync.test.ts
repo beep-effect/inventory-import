@@ -212,7 +212,7 @@ describe("config-sync", () => {
       const root = json({
         name: "root",
         workspaces: ["packages/*"],
-        catalog: R.fromEntries(A.map(names, (name) => [name, "1.0.0"] as const))
+        catalog: R.fromIterableWith(names, (name) => [name, "1.0.0"] as const)
       })
       const config = (group: ReadonlyArray<string>) =>
         lines([

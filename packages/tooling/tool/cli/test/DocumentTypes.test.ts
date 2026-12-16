@@ -217,7 +217,7 @@ describe("docs check, the schemas of the document types", () => {
       const [required, specific] = matrix[type]
       const allowed = type === "Term" ? specific : [...specific, "terms"]
       const values = frontmatterValues(type)
-      const minimal = R.fromEntries(A.map(required, (key) => [key, values[key]] as const))
+      const minimal = R.fromIterableWith(required, (key) => [key, values[key]] as const)
       const member = DocumentFrontmatter.cases[type]
       expect(A.sort(R.keys<string, S.Top>(member.fields), Order.String)).toEqual(
         A.sort([...required, ...allowed], Order.String)
@@ -440,11 +440,9 @@ describe("docs check, the schemas of the document types", () => {
       })
       expect(taken.failed).toBe(false)
       const refused = yield* refusalOf(
-        R.fromEntries(
-          A.map(
-            sets,
-            ({ folder, frontmatter, wrong }) => [`${folder}/wrong.md`, `---\n${frontmatter(wrong)}\n---\n`] as const
-          )
+        R.fromIterableWith(
+          sets,
+          ({ folder, frontmatter, wrong }) => [`${folder}/wrong.md`, `---\n${frontmatter(wrong)}\n---\n`] as const
         )
       )
       expect(A.map(refused, (line) => A.headNonEmpty(Str.split("\n")(line)))).toEqual([

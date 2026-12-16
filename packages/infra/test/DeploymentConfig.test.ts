@@ -11,6 +11,7 @@ import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
@@ -99,15 +100,15 @@ describe("staging Cloudflare authentication", () => {
   )
 
   it.effect.each([
-    { env: { STAGING_DEPLOY_ENABLED: "false" }, setting: "STAGING_DEPLOY_ENABLED" },
-    { env: { STAGING_CLOUDFLARE_API_TOKEN: " \t " }, setting: "STAGING_CLOUDFLARE_API_TOKEN" },
-    { env: { STAGING_CLOUDFLARE_ACCOUNT_ID: "" }, setting: "STAGING_CLOUDFLARE_ACCOUNT_ID" },
+    { env: R.singleton("STAGING_DEPLOY_ENABLED", "false"), setting: "STAGING_DEPLOY_ENABLED" },
+    { env: R.singleton("STAGING_CLOUDFLARE_API_TOKEN", " \t "), setting: "STAGING_CLOUDFLARE_API_TOKEN" },
+    { env: R.singleton("STAGING_CLOUDFLARE_ACCOUNT_ID", ""), setting: "STAGING_CLOUDFLARE_ACCOUNT_ID" },
     {
-      env: { STAGING_CLOUDFLARE_ACCOUNT_ID: stagingConfig.PREVIEW_CLOUDFLARE_ACCOUNT_ID },
+      env: R.singleton("STAGING_CLOUDFLARE_ACCOUNT_ID", stagingConfig.PREVIEW_CLOUDFLARE_ACCOUNT_ID),
       setting: "three different Cloudflare accounts"
     },
     {
-      env: { STAGING_CLOUDFLARE_ACCOUNT_ID: stagingConfig.PRODUCTION_CLOUDFLARE_ACCOUNT_ID },
+      env: R.singleton("STAGING_CLOUDFLARE_ACCOUNT_ID", stagingConfig.PRODUCTION_CLOUDFLARE_ACCOUNT_ID),
       setting: "three different Cloudflare accounts"
     }
   ])(
@@ -116,7 +117,7 @@ describe("staging Cloudflare authentication", () => {
       env,
       setting
     }: {
-      readonly env: Readonly<Record<string, string>>
+      readonly env: R.ReadonlyRecord<string, string>
       readonly setting: string
     }): Effect.fn.Return<void> {
       const config = yield* stagingCloudflareConfig.pipe(
@@ -319,7 +320,9 @@ describe("settings decoded where they are read, a refusal naming the variable", 
       readonly CI: string
       readonly workflow: boolean
     }): Effect.fn.Return<void, Config.ConfigError> {
-      const read = yield* inWorkflow.parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true, env: { CI } }))
+      const read = yield* inWorkflow.parse(
+        ConfigProvider.fromEnv({ preserveEmptyStrings: true, env: R.singleton("CI", CI) })
+      )
       expect(read).toBe(workflow)
     })
   )
@@ -336,7 +339,7 @@ describe("settings decoded where they are read, a refusal naming the variable", 
     "takes a Cloudflare account id of 32 lower-case hex digits",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
       const id = "0123456789abcdef0123456789abcdef"
-      const read = yield* accountIdOf("ACCOUNT").parse(ConfigProvider.fromEnv({ env: { ACCOUNT: id } }))
+      const read = yield* accountIdOf("ACCOUNT").parse(ConfigProvider.fromEnv({ env: R.singleton("ACCOUNT", id) }))
       expect(read).toBe(id)
     })
   )
@@ -346,9 +349,7 @@ describe("settings decoded where they are read, a refusal naming the variable", 
     Effect.fnUntraced(function* (value: string): Effect.fn.Return<void> {
       const words = yield* refusedWords({
         read: accountIdOf("PRODUCTION_CLOUDFLARE_ACCOUNT_ID"),
-        env: {
-          PRODUCTION_CLOUDFLARE_ACCOUNT_ID: value
-        }
+        env: R.singleton("PRODUCTION_CLOUDFLARE_ACCOUNT_ID", value)
       })
       expect(words).toContain("PRODUCTION_CLOUDFLARE_ACCOUNT_ID")
     })
@@ -357,7 +358,9 @@ describe("settings decoded where they are read, a refusal naming the variable", 
   it.effect(
     "takes a GitHub login",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError> {
-      const read = yield* loginOf("APPROVER").parse(ConfigProvider.fromEnv({ env: { APPROVER: "octo-cat9" } }))
+      const read = yield* loginOf("APPROVER").parse(
+        ConfigProvider.fromEnv({ env: R.singleton("APPROVER", "octo-cat9") })
+      )
       expect(read).toBe("octo-cat9")
     })
   )
@@ -365,7 +368,10 @@ describe("settings decoded where they are read, a refusal naming the variable", 
   it.effect.each(["", " ", "-octocat", "octo--cat", "octo cat", "octocat-", Str.repeat(40)("a")])(
     "refuses the login %j, naming its variable",
     Effect.fnUntraced(function* (value: string): Effect.fn.Return<void> {
-      const words = yield* refusedWords({ read: loginOf("PRODUCTION_APPROVER"), env: { PRODUCTION_APPROVER: value } })
+      const words = yield* refusedWords({
+        read: loginOf("PRODUCTION_APPROVER"),
+        env: R.singleton("PRODUCTION_APPROVER", value)
+      })
       expect(words).toContain("PRODUCTION_APPROVER")
     })
   )
@@ -404,7 +410,10 @@ describe("settings decoded where they are read, a refusal naming the variable", 
   it.effect.each(["cache.example", "ftp://cache.example.test", "https://cache.example.test:65536", "https://"])(
     "refuses the address %j, naming its variable",
     Effect.fnUntraced(function* (value: string): Effect.fn.Return<void> {
-      const words = yield* refusedWords({ read: httpAddressOf("TURBO_CACHE_API"), env: { TURBO_CACHE_API: value } })
+      const words = yield* refusedWords({
+        read: httpAddressOf("TURBO_CACHE_API"),
+        env: R.singleton("TURBO_CACHE_API", value)
+      })
       expect(words).toContain("TURBO_CACHE_API")
     })
   )

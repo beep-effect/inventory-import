@@ -1785,16 +1785,14 @@ describe("coherenceFindings on deep chains", () => {
   it.effect(
     "a chain of 6,000 local parents is walked to its end",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const chain = R.fromEntries(
-        A.map(A.range(1, depth), (n) => [
-          level(n),
-          {
-            ...branch,
-            prefLabel: `Branch level ${n}`,
-            parent: { kind: "Local", key: n === 1 ? "Library" : level(n - 1) }
-          }
-        ])
-      )
+      const chain = R.fromIterableWith(A.range(1, depth), (n) => [
+        level(n),
+        {
+          ...branch,
+          prefLabel: `Branch level ${n}`,
+          parent: { kind: "Local", key: n === 1 ? "Library" : level(n - 1) }
+        }
+      ])
       const { findings } = yield* findingsWith({ vocabulary: withClasses(chain), list: exceptions })
       expect(A.filter(findings, ({ rule }) => rule === "C3")).toEqual([])
     }),
@@ -1804,9 +1802,10 @@ describe("coherenceFindings on deep chains", () => {
   it.effect(
     "a chain of 6,000 gist parents is walked once, and only the two classes of the cycle it ends in are reported",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const chain = R.fromEntries(
-        A.map(A.range(1, depth), (n) => [level(n), { parent: n === 1 ? "Content" : level(n - 1) }])
-      )
+      const chain = R.fromIterableWith(A.range(1, depth), (n) => [
+        level(n),
+        { parent: n === 1 ? "Content" : level(n - 1) }
+      ])
       const classes = { ...gist.classes, ...chain, Content: { parent: "Loop" }, Loop: { parent: "Content" } }
       const { keys } = yield* findingsWith({ vocabulary: { ...valid, gist: { ...gist, classes } }, list: exceptions })
       expect(A.filter(keys, ([rule]) => rule === "C5")).toEqual([

@@ -178,7 +178,7 @@ const specsOfTurbo = (input: {
   readonly lawNames: ReadonlyArray<string>
 }): ReadonlyArray<TaskSpec> =>
   A.getSomes(
-    A.map(R.toEntries(input.turbo.tasks), ([key, entry]) =>
+    R.collect(input.turbo.tasks, (key, entry) =>
       specOfEntry({ key, entry, defaultOwner: input.defaultOwner, lawNames: input.lawNames })
     )
   )

@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -49,7 +50,7 @@ const json = (value: unknown): string => Result.getOrThrow(UnknownValue.FromJson
 /** A page to answer with: its name, and the fields of its data that differ from a plain HTML report. */
 interface PageInput {
   readonly name: string
-  readonly data: Readonly<Record<string, unknown>>
+  readonly data: R.ReadonlyRecord<string, unknown>
 }
 
 /** A successful scrape answer for a page. */

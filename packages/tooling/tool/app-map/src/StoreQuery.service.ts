@@ -64,7 +64,7 @@ const quoted = (value: string) => `'${Str.replaceAll(value, "'", "''")}'`
 const loadTable = (input: { readonly table: keyof typeof tableColumns; readonly folder: string }): string => {
   const types: R.ReadonlyRecord<string, string> = tableColumns[input.table]
   const columns = A.join(
-    A.map(R.toEntries(types), ([name, type]) => `"${name}": ${quoted(type)}`),
+    R.collect(types, (name, type) => `"${name}": ${quoted(type)}`),
     ", "
   )
   const file = quoted(`${input.folder}/${input.table}.json`)

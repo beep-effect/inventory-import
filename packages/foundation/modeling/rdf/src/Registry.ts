@@ -173,10 +173,10 @@ const curieOf = (term: Term): string => `${term.namespace}:${term.local}`
 
 const makeView = (data: {
   readonly vocab: VocabShape
-  readonly bindings: Readonly<Record<string, { readonly iri: string }>>
-  readonly deprecations: Readonly<Record<string, { readonly replacement?: string | undefined }>>
+  readonly bindings: R.ReadonlyRecord<string, { readonly iri: string }>
+  readonly deprecations: R.ReadonlyRecord<string, { readonly replacement?: string | undefined }>
 }): RegistryView => {
-  const namespaces = A.map(R.toEntries(data.vocab), ([prefix, entry]) => ({
+  const namespaces = R.collect(data.vocab, (prefix, entry) => ({
     namespace: Namespace.make({ prefix, iri: NamespaceIri.make(entry.iri) }),
     locals: entry.terms
   }))
@@ -189,10 +189,10 @@ const makeView = (data: {
   const termByCurie = HashMap.fromIterable(A.map(terms, (term): readonly [string, Term] => [curieOf(term), term]))
   const termByIri = HashMap.fromIterable(A.map(terms, (term): readonly [string, Term] => [term.iri, term]))
   const bindingByCode = HashMap.fromIterable(
-    A.map(R.toEntries(data.bindings), ([code, binding]): readonly [string, string] => [code, binding.iri])
+    R.collect(data.bindings, (code, binding): readonly [string, string] => [code, binding.iri])
   )
   const replacementByTerm = HashMap.fromIterable(
-    A.map(R.toEntries(data.deprecations), ([term, deprecation]): readonly [string, O.Option<string>] => [
+    R.collect(data.deprecations, (term, deprecation): readonly [string, O.Option<string>] => [
       term,
       O.fromUndefinedOr(deprecation.replacement)
     ])
@@ -271,7 +271,12 @@ const makeView = (data: {
  *
  * @category constructors
  */
-export const fromVocab = (vocab: VocabShape): RegistryView => makeView({ vocab, bindings: {}, deprecations: {} })
+export const fromVocab = (vocab: VocabShape): RegistryView =>
+  makeView({
+    vocab,
+    bindings: R.empty<string, { readonly iri: string }>(),
+    deprecations: R.empty<string, { readonly replacement?: string | undefined }>()
+  })
 
 const generated: RegistryView = /*#__PURE__*/ makeView({
   vocab: RegistryVocab,
@@ -528,10 +533,13 @@ export declare namespace RegistryMintError {
   }
 }
 
-const deprecatedTerms: Readonly<Record<string, unknown>> = RegistryDeprecations
+const deprecatedTerms: R.ReadonlyRecord<string, unknown> = RegistryDeprecations
 
-const publishedReasons: Readonly<Record<string, RegistryMintError["reason"]>> = {
-  ...R.fromEntries(A.map(R.values(RegistryVocab), (entry) => [entry.iri, "NamespaceIri"] as const)),
+const publishedReasons: R.ReadonlyRecord<string, RegistryMintError["reason"]> = {
+  ...R.fromIterableWith(R.values(RegistryVocab), (entry): readonly [string, "NamespaceIri"] => [
+    entry.iri,
+    "NamespaceIri"
+  ]),
   ...R.map(deprecatedTerms, constant<RegistryMintError["reason"]>("DeprecatedTerm"))
 }
 

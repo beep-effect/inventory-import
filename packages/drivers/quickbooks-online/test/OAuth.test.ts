@@ -97,7 +97,7 @@ describe("QuickBooks Online OAuth 2.0 lifecycle", () => {
             expires_in: 3600,
             x_refresh_token_expires_in: 8726400
           },
-          headers: { intuit_tid: "tid-exchange-1" }
+          headers: R.singleton("intuit_tid", "tid-exchange-1")
         })
       })
 
@@ -237,14 +237,14 @@ describe("QuickBooks Online OAuth 2.0 lifecycle", () => {
       const httpLayer = fakeHttpClientLayer(
         Effect.fnUntraced(function* (request): Effect.fn.Return<Response> {
           if (Str.includes("/tokens/revoke")(request.url)) {
-            return new Response("", { status: 200, headers: { intuit_tid: "tid-revoke" } })
+            return new Response("", { status: 200, headers: R.singleton("intuit_tid", "tid-revoke") })
           }
           const isRevoked = yield* Ref.get(revokedRef)
           if (isRevoked) {
             return yield* jsonStatusResponse({
               body: { error: "invalid_grant", error_description: "Refresh token revoked" },
               status: 400,
-              headers: { intuit_tid: "tid-revoked" }
+              headers: R.singleton("intuit_tid", "tid-revoked")
             })
           }
           yield* Ref.update(refreshCounter, Num.increment)
@@ -256,7 +256,7 @@ describe("QuickBooks Online OAuth 2.0 lifecycle", () => {
               expires_in: 3600,
               x_refresh_token_expires_in: 8726400
             },
-            headers: { intuit_tid: "tid-refresh-1" }
+            headers: R.singleton("intuit_tid", "tid-refresh-1")
           })
         })
       )
@@ -350,7 +350,7 @@ describe("QuickBooks Online OAuth 2.0 lifecycle", () => {
               }
             },
             status: 401,
-            headers: { intuit_tid: "tid-auth-401" }
+            headers: R.singleton("intuit_tid", "tid-auth-401")
           })
         }
         return jsonResponse({
@@ -358,7 +358,7 @@ describe("QuickBooks Online OAuth 2.0 lifecycle", () => {
             CompanyInfo: { Id: "1", SyncToken: "0", CompanyName: "Isolated Co" },
             time: "2026-12-09T00:00:00Z"
           },
-          headers: { intuit_tid: "tid-iso" }
+          headers: R.singleton("intuit_tid", "tid-iso")
         })
       })
 

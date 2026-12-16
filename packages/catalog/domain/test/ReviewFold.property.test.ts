@@ -201,10 +201,13 @@ const laid = (patches: ReadonlyArray<Patch>): RowDecision =>
 
 const instancesOf = (generated: Generated): Instances =>
   Instances.make({
-    own: R.fromEntries(
-      A.getSomes(
-        A.zipWith(rowIds, generated.own, (row, own) =>
-          O.map(own, ({ change, patches }) => [row, Own.make({ change, decision: laid(patches) })] as const)
+    own: R.getSomes(
+      R.fromEntries(
+        A.zipWith(
+          rowIds,
+          generated.own,
+          (row, own) =>
+            [row, O.map(own, ({ change, patches }) => Own.make({ change, decision: laid(patches) }))] as const
         )
       )
     ),
@@ -223,9 +226,7 @@ describe("the fold, over any instances", () => {
     [Generated],
     ([generated]) => {
       const instances = instancesOf(Generated.make(generated))
-      const byRow = R.fromEntries(
-        A.getSomes(A.map(rowIds, (row) => O.map(foldRow(instances, row), (decision) => [row, decision] as const)))
-      )
+      const byRow = R.getSomes(R.fromIterableWith(rowIds, (row) => [row, foldRow(instances, row)]))
       expect(fold(instances)).toEqual(byRow)
     }
   )
@@ -247,7 +248,7 @@ describe("the fold, over any instances", () => {
     ([generated]) => {
       const instances = instancesOf(Generated.make(generated))
       const own = R.map(instances.own, (held) => Struct.assign(held, { change: instances.groups.length }))
-      expect(R.filter(fold(Struct.assign(instances, { own })), (_decision, row) => R.has(own, row))).toEqual(
+      expect(R.intersection(fold(Struct.assign(instances, { own })), own, (decision) => decision)).toEqual(
         R.map(own, (held) => held.decision)
       )
     }

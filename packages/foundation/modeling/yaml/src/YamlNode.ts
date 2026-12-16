@@ -1075,13 +1075,6 @@ const descendThroughPair: {
   return P.isNotNull(pair.value) && descendWithSegment(pair.value, target, path, pair.key.value)
 })
 
-const setOwnProperty: {
-  (obj: Record<string, unknown>, key: string, value: unknown): void
-  (key: string, value: unknown): (obj: Record<string, unknown>) => void
-} = dual(3, (obj: Record<string, unknown>, key: string, value: unknown): void => {
-  R.assignProperty(obj, key, value)
-})
-
 /**
  * Value extraction exceeded its alias-expanded output-node budget.
  *
@@ -1407,10 +1400,10 @@ const mapToValue: {
   (walk: ValueWalk): (node: YamlMap) => Result.Result<Record<string, unknown>, AliasExpansionBudgetExceeded>
 } = dual(2, (node: YamlMap, walk: ValueWalk): Result.Result<Record<string, unknown>, AliasExpansionBudgetExceeded> =>
   Result.gen(function* () {
-    const result: Record<string, unknown> = {}
+    const result: Record<string, unknown> = R.empty<string, unknown>()
     for (const pair of node.items) {
       const key = yield* pairKeyRegisteringAnchor(pair.key, walk)
-      setOwnProperty(result, key, yield* nodeToValue(pair.value, walk))
+      R.assignProperty(result, key, yield* nodeToValue(pair.value, walk))
     }
     return result
   })

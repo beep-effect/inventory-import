@@ -21,6 +21,7 @@ import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -124,7 +125,7 @@ vi.mock("@beep/better-auth/Client", () => ({
 
 type PressFailure = Effect.Error<ReturnType<typeof submitForm>>
 
-const onBoxes = (fields: Readonly<Record<string, string>>): Problems => Problems.make({ fields })
+const onBoxes = (fields: R.ReadonlyRecord<string, string>): Problems => Problems.make({ fields })
 
 /** A sign-in form's boxes, each good unless given. */
 const signInTyped = (values: Partial<SignInForm.Encoded>): SignInForm.Encoded =>

@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as R from "effect/Record"
 
 import { headerNumber, headerString, retryAfterMillisFrom } from "../../src/internal/headers.ts"
 
@@ -14,7 +15,7 @@ describe("headers coverage", () => {
 
   const hugeSeconds = ["9007199254741", "9007199254740992", "1e308"]
   const hugeHeaders = A.flatMap(hugeSeconds, (seconds) => [
-    { label: `retry-after ${seconds}`, headers: { "retry-after": seconds } },
+    { label: `retry-after ${seconds}`, headers: R.singleton("retry-after", seconds) },
     { label: `reset ${seconds}`, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": seconds } }
   ])
 

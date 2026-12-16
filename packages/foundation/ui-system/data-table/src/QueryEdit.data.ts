@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import type * as R from "effect/Record"
 
 import type { ConditionKind, ConditionOperator } from "@beep/table-schema/Condition"
 
@@ -23,4 +24,4 @@ export const operatorOrder = {
   Boolean: ["Is", "IsNot"],
   List: ["HasAnyOf", "HasAllOf", "HasNoneOf", "IsNotSet", "IsSet"],
   Fields: ["IsNotSet", "IsSet"]
-} as const satisfies { readonly [K in ConditionKind]: A.NonEmptyReadonlyArray<ConditionOperator> }
+} as const satisfies R.ReadonlyRecord<ConditionKind, A.NonEmptyReadonlyArray<ConditionOperator>>

@@ -6,7 +6,9 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
+import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { GitHubClientShape } from "@beep/github/GitHubClient"
@@ -33,7 +35,7 @@ interface RunFields {
   readonly event?: string
 }
 
-const runReply = (run: RunFields): { readonly [x: string]: unknown } => ({
+const runReply = (run: RunFields): R.ReadonlyRecord<string, unknown> => ({
   path: ".github/workflows/ci.yml",
   workflow_id: 123,
   event: "workflow_dispatch",
@@ -52,7 +54,7 @@ const completed = runReply({ id: 42, status: "completed", conclusion: "success" 
 const isExactCall = (request: Request): boolean => {
   const url = new URL(request.url)
   return (
-    /\/dispatches$/u.test(url.pathname) ||
+    Str.endsWith("/dispatches")(url.pathname) ||
     (/^\/repos\/acme\/widget\/actions\/workflows\/ci\.yml\/runs$/u.test(url.pathname) &&
       /^workflow_dispatch$/u.test(`${url.searchParams.get("event")}`))
   )

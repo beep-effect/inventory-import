@@ -385,7 +385,7 @@ export const toTurtle = (ontology: Terms): string => {
       A.join(
         [
           statement(`<${ontologyIri(ontology)}>`)(["a owl:Ontology"]),
-          ...A.map(R.values(ontology.classes), classStatement),
+          ...R.collect(ontology.classes, (_key, value) => classStatement(value)),
           ...A.flatMap(R.values(ontology.properties), propertyStatements)
         ],
         "\n\n"

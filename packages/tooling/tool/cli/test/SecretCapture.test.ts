@@ -22,6 +22,7 @@ import * as Logger from "effect/Logger"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
@@ -541,7 +542,7 @@ it.effect(
 
 it.effect.each([{ administration: "admin" }, { Administration: "read" }, {}])(
   "refuses a permission GitHub cannot grant before minting or invoking op",
-  Effect.fnUntraced(function* (permissions: Readonly<Record<string, string>>): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* (permissions: R.ReadonlyRecord<string, string>): Effect.fn.Return<void> {
     const run = yield* exercise({
       mint: Effect.die(RepoError.make({ path: "secret capture test", message: "Unexpected GitHub mint" })),
       output: created,

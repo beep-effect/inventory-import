@@ -22,6 +22,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Hex from "effect/encoding/Hex"
@@ -120,7 +121,7 @@ export const wellFormedTextOf = (codePoints: ReadonlyArray<number>) => ({
     Utf16CodeUnit: A.scan(codePoints, 0, (offset, codePoint) => offset + utf16Width(codePoint)),
     UnicodeCodePoint: A.scan(codePoints, 0, Num.increment),
     Utf8Byte: A.scan(codePoints, 0, (offset, codePoint) => offset + utf8Width(codePoint))
-  } satisfies { readonly [Unit in OffsetUnit]: A.NonEmptyReadonlyArray<number> }
+  } satisfies R.ReadonlyRecord<OffsetUnit, A.NonEmptyReadonlyArray<number>>
 })
 
 /**

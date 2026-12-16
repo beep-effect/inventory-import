@@ -380,7 +380,7 @@ describe("GitHubRepository.applySettings reporting", () => {
       replies: [],
       use: Effect.fnUntraced(function* (script): Effect.fn.Return<void, unknown, GitHubRepository | Repo> {
         const repository = yield* GitHubRepository
-        const report = yield* repository.applySettings({ [key]: undefined })
+        const report = yield* repository.applySettings(R.singleton(key, undefined))
         assert.deepStrictEqual(report, AppliedSettings.make({ rest: [], graphql: [] }))
         assert.strictEqual(script.count(), 0)
       })

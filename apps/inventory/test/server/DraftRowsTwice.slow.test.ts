@@ -22,6 +22,7 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
@@ -168,7 +169,7 @@ const importedWith = Effect.fn("test.importedWith")(function* (input: {
   const staged = yield* delivering(upload({ client, table }).pipe(marcus))
   const models = yield* Models
   const member = yield* models.catalogMember
-  const headers = { [actingAsHeader]: "mem_marcus" }
+  const headers = R.singleton(actingAsHeader, "mem_marcus")
   const flags = yield* FlagsText.encodeEffect(RowDecision.fromFlags({ out: true }))
   const leaveOut = (row: number) =>
     member
@@ -253,7 +254,7 @@ const matchedWith = Effect.fn("test.matchedWith")(function* (input: {
   const staged = yield* delivering(upload({ client, table }).pipe(marcus))
   const models = yield* Models
   const member = yield* models.catalogMember
-  const headers = { [actingAsHeader]: "mem_marcus" }
+  const headers = R.singleton(actingAsHeader, "mem_marcus")
   const decide = ({
     row,
     flags,

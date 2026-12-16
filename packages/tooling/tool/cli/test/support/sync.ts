@@ -25,7 +25,7 @@ export interface Cycle {
   readonly written: ReadonlyArray<string>
   readonly after: ReadonlyArray<string>
   readonly again: ReadonlyArray<string>
-  readonly files: Readonly<Record<string, string>>
+  readonly files: R.ReadonlyRecord<string, string>
 }
 
 /** Runs `command` as check, write, check, write in a repository holding `tree`, and reads `files` back. */

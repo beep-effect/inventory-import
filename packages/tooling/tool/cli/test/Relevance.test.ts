@@ -865,11 +865,11 @@ const defaultWeeklyOptions = {
 
 const runWeeklyCase = Effect.fn("RelevanceTest.runWeeklyCase")(function* (input: {
   readonly now: string
-  readonly vars: Readonly<Record<string, string>>
+  readonly vars: R.ReadonlyRecord<string, string>
   readonly runs: ReadonlyArray<WorkflowRun>
   readonly pulls: ReadonlyArray<PullRequestRead>
-  readonly jobsByRun: Readonly<Record<string, ReadonlyArray<WorkflowJob>>>
-  readonly timesByRun: Readonly<Record<string, RunTimes>>
+  readonly jobsByRun: R.ReadonlyRecord<string, ReadonlyArray<WorkflowJob>>
+  readonly timesByRun: R.ReadonlyRecord<string, RunTimes>
   readonly openIssues: ReadonlyArray<OpenIssue>
   readonly options: Partial<typeof defaultWeeklyOptions>
 }): Effect.fn.Return<

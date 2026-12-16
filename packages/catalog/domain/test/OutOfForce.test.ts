@@ -180,9 +180,9 @@ const own: {
   decision: RowDecision.fromFlags(flags)
 }))
 const ownRows: {
-  (madeOn: number): (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => Record<string, OwnMade>
-  (set: Readonly<Record<string, RowDecisionFlags.Encoded>>, madeOn: number): Record<string, OwnMade>
-} = dual(2, (set: Readonly<Record<string, RowDecisionFlags.Encoded>>, madeOn: number): Record<string, OwnMade> =>
+  (madeOn: number): (set: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>) => Record<string, OwnMade>
+  (set: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>, madeOn: number): Record<string, OwnMade>
+} = dual(2, (set: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>, madeOn: number): Record<string, OwnMade> =>
   R.map(set, (flags) => own(madeOn, flags))
 )
 
@@ -208,7 +208,7 @@ const read = (input: {
   readonly table?: StagedTable
   readonly storedItems?: ReadonlyArray<ItemFields>
   readonly columnsAt: ColumnsAt
-  readonly own?: Readonly<Record<string, OwnMade>>
+  readonly own?: R.ReadonlyRecord<string, OwnMade>
   readonly groups?: ReadonlyArray<GroupMade>
 }) => {
   const given = { table: reviewed, storedItems: [], own: {}, groups: [], ...input }
@@ -763,7 +763,7 @@ describe("what one match took back, as the view names it", () => {
     const rows = A.reverse(A.makeBy(205, (index) => `row-${index + 2}`))
     const found = read({
       columnsAt: matchings(reviewed, [[to("uom", "Net cost")]]),
-      own: R.fromEntries(A.map(rows, (row) => [row, own(0, { accepted: ["uom"] })] as const))
+      own: R.fromIterableWith(rows, (row) => [row, own(0, { accepted: ["uom"] })] as const)
     })
     const [only] = takenBackOfMatch({
       revision: 10,
@@ -922,9 +922,9 @@ describe("what a match took back, read from the columns at each matching", () =>
         ): Effect.fn.Return<boolean, StorageUnavailable> {
           const startChoices: ReadonlyArray<MappingChoice> = []
           const startMoves: ReadonlyArray<ColumnMove> = []
-          const startDecisions: SavedDecisions = {}
+          const startDecisions: SavedDecisions = R.empty()
           const startTaken: ReadonlyArray<Taken> = []
-          const startOwn: Readonly<Record<string, OwnMade>> = {}
+          const startOwn: R.ReadonlyRecord<string, OwnMade> = R.empty<string, OwnMade>()
           const initial = {
             today: {
               choices: startChoices,
@@ -978,7 +978,7 @@ describe("what a match took back, read from the columns at each matching", () =>
                   today: {
                     choices: planned.choices,
                     moves: planned.moves,
-                    decisions: { ...today.decisions, ...planned.rewrites },
+                    decisions: R.union(today.decisions, planned.rewrites, (_, next) => next),
                     revision: planned.at,
                     takenBack: [
                       ...today.takenBack,
@@ -995,9 +995,9 @@ describe("what a match took back, read from the columns at each matching", () =>
                 model: {
                   ...model,
                   change,
-                  own: { ...model.own, [rowId]: { change, madeOn: model.matching, decision } }
+                  own: R.set(model.own, rowId, { change, madeOn: model.matching, decision })
                 },
-                today: { ...today, decisions: { ...today.decisions, [rowId]: decision }, revision: today.revision + 1 }
+                today: { ...today, decisions: R.set(today.decisions, rowId, decision), revision: today.revision + 1 }
               }
             })
           )

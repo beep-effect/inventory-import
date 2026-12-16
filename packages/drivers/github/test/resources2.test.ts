@@ -16,6 +16,7 @@ import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Latch from "effect/Latch"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
@@ -1126,7 +1127,7 @@ describe("WorkflowDispatch", () => {
   )
 })
 
-const workflowsBody = (workflows: ReadonlyArray<{ readonly [x: string]: unknown }>): Reply => ({
+const workflowsBody = (workflows: ReadonlyArray<R.ReadonlyRecord<string, unknown>>): Reply => ({
   status: 200,
   body: { total_count: A.length(workflows), workflows }
 })

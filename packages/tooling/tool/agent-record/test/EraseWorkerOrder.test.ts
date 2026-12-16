@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -126,7 +127,7 @@ it.effect(
     const finish = Effect.promise(() =>
       worker.dispatchFetch(`${origin}/erase/${digest}/finish?generation=${published}`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}` }
+        headers: R.singleton("Authorization", `Bearer ${token}`)
       })
     )
     yield* put({ key: "witness/current", text: published, uploaded: older })

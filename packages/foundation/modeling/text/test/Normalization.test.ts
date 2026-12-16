@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -17,7 +18,7 @@ const runs = { arbitrary: fcRuns(300) }
 
 const Nfkc = Str.normalize("NFKC")
 const Dehyphenate = Str.replace(/(?<=\p{L})[-‐](?:\r\n|\n|\r)(?=\p{Ll})/gu, "")
-const oracles: { readonly [Normalization in TextNormalization]: (text: string) => string } = {
+const oracles: R.ReadonlyRecord<TextNormalization, (text: string) => string> = {
   Nfkc,
   Dehyphenate
 }

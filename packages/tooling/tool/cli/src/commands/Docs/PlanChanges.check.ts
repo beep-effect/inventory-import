@@ -411,7 +411,7 @@ const keyOf = (row: Row): string =>
 export const planSteps = (body: {
   readonly text: string
   readonly first: number
-}): Readonly<Record<string, readonly [number, ...ReadonlyArray<number>]>> => {
+}): Readonly<R.ReadonlyRecord.GroupByResult<string, A.NonEmptyReadonlyArray<number>>> => {
   const steps = Iterable.findFirst(
     planTables(body),
     (table) => O.isSome(table.status) && /^(?:#|step)$/i.test(table.heading[0] ?? "")

@@ -10,6 +10,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -270,7 +271,7 @@ const lineAt: {
 })
 
 interface MarkerHit {
-  readonly attributes?: Readonly<Record<string, string>>
+  readonly attributes?: R.ReadonlyRecord<string, string>
   readonly end: number
   readonly key: string
   readonly isBegin: boolean

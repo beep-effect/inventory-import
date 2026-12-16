@@ -96,7 +96,7 @@ const browseUrlOf = (raw: string): O.Option<string> => {
   )
 }
 
-type FieldWire = string | { readonly [k: string]: unknown }
+type FieldWire = string | R.ReadonlyRecord<string, unknown>
 
 const KNOWN_REPOSITORY_KEYS = HashSet.make("type", "url", "directory")
 const KNOWN_BUGS_KEYS = HashSet.make("url", "email")
@@ -131,17 +131,17 @@ class BugsFields extends S.Opaque<BugsFields, { readonly brand: unique symbol }>
 const isStringExpressibleRepository = (repository: Repository): boolean =>
   P.isUndefined(repository.type) &&
   P.isUndefined(repository.directory) &&
-  R.isEmptyRecord(P.isUndefined(repository.rest) ? {} : repository.rest)
+  R.isEmptyReadonlyRecord(P.isUndefined(repository.rest) ? {} : repository.rest)
 
 const isStringExpressibleBugs = (bugs: Bugs): boolean =>
-  P.isUndefined(bugs.email) && R.isEmptyRecord(P.isUndefined(bugs.rest) ? {} : bugs.rest)
+  P.isUndefined(bugs.email) && R.isEmptyReadonlyRecord(P.isUndefined(bugs.rest) ? {} : bugs.rest)
 
 const isFaithfulRepository: {
-  (wire: { readonly [k: string]: unknown }, repository: Repository): boolean
-  (repository: Repository): (wire: { readonly [k: string]: unknown }) => boolean
+  (wire: R.ReadonlyRecord<string, unknown>, repository: Repository): boolean
+  (repository: Repository): (wire: R.ReadonlyRecord<string, unknown>) => boolean
 } = dual(
   2,
-  (wire: { readonly [k: string]: unknown }, repository: Repository): boolean =>
+  (wire: R.ReadonlyRecord<string, unknown>, repository: Repository): boolean =>
     wire.url === repository.url &&
     wire.type === repository.type &&
     wire.directory === repository.directory &&
@@ -149,15 +149,15 @@ const isFaithfulRepository: {
 )
 
 const isFaithfulBugs: {
-  (wire: { readonly [k: string]: unknown }, bugs: Bugs): boolean
-  (bugs: Bugs): (wire: { readonly [k: string]: unknown }) => boolean
+  (wire: R.ReadonlyRecord<string, unknown>, bugs: Bugs): boolean
+  (bugs: Bugs): (wire: R.ReadonlyRecord<string, unknown>) => boolean
 } = dual(
   2,
-  (wire: { readonly [k: string]: unknown }, bugs: Bugs): boolean =>
+  (wire: R.ReadonlyRecord<string, unknown>, bugs: Bugs): boolean =>
     wire.url === bugs.url && wire.email === bugs.email && sameRest(restOf(wire, KNOWN_BUGS_KEYS), bugs.rest)
 )
 
-const serializeRepositoryObject = (repository: Repository): { readonly [k: string]: unknown } => ({
+const serializeRepositoryObject = (repository: Repository): R.ReadonlyRecord<string, unknown> => ({
   ...(P.isNotUndefined(repository.type) ? { type: repository.type } : {}),
   url: repository.url,
   ...(P.isNotUndefined(repository.directory) ? { directory: repository.directory } : {}),
@@ -178,7 +178,7 @@ const encodeRepositoryWire = (input: {
   return serializeRepositoryObject(repository)
 }
 
-const serializeBugsObject = (bugs: Bugs): { readonly [k: string]: unknown } => ({
+const serializeBugsObject = (bugs: Bugs): R.ReadonlyRecord<string, unknown> => ({
   ...(P.isNotUndefined(bugs.url) ? { url: bugs.url } : {}),
   ...(P.isNotUndefined(bugs.email) ? { email: bugs.email } : {}),
   ...bugs.rest
@@ -375,7 +375,7 @@ export class Repository extends S.Class<Repository, { readonly brand: unique sym
                   ...(P.isNotUndefined(fields.type) ? { type: fields.type } : {}),
                   url: fields.url,
                   ...(P.isNotUndefined(fields.directory) ? { directory: fields.directory } : {}),
-                  ...(!R.isEmptyRecord(rest) ? { rest } : {})
+                  ...(!R.isEmptyReadonlyRecord(rest) ? { rest } : {})
                 })
                 MutableRef.set(repository.#wire, input)
                 return repository
@@ -489,7 +489,7 @@ export class Bugs extends S.Class<Bugs, { readonly brand: unique symbol }>($I.id
                 const bugs = Bugs.make({
                   ...(P.isNotUndefined(fields.url) ? { url: fields.url } : {}),
                   ...(P.isNotUndefined(fields.email) ? { email: fields.email } : {}),
-                  ...(!R.isEmptyRecord(rest) ? { rest } : {})
+                  ...(!R.isEmptyReadonlyRecord(rest) ? { rest } : {})
                 })
                 MutableRef.set(bugs.#wire, input)
                 return bugs

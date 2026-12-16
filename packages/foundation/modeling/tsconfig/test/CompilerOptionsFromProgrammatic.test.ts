@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertExitFailure, assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -33,7 +34,7 @@ describe("CompilerOptionsFromProgrammatic", () => {
     it.effect(
       `decodes ${key}: ${numeric} to "${canonical}"`,
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-        const decoded = yield* decode({ [key]: numeric })
+        const decoded = yield* decode(R.singleton(key, numeric))
         assert.strictEqual(decoded[key], canonical)
       })
     )
@@ -43,7 +44,7 @@ describe("CompilerOptionsFromProgrammatic", () => {
     it.effect(
       `decodes alias-carrying ${key}: ${numeric} to the last-row canonical "${canonical}", never the alias`,
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-        const decoded = yield* decode({ [key]: numeric })
+        const decoded = yield* decode(R.singleton(key, numeric))
         assert.strictEqual(decoded[key], canonical)
       })
     )

@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -92,7 +93,7 @@ const records = RecordList.make(journal)
 const base = {
   url: "https://fixture.test/graphql",
   method: "POST",
-  headers: { "Content-Type": "application/json" },
+  headers: R.singleton("Content-Type", "application/json"),
   socket: false,
   apiRequestsLastMinute: 0
 }
@@ -179,7 +180,7 @@ const post = ({
   readonly body: string
   readonly type?: string
 }) => ({
-  changes: { url: "https://fixture.test" + route, headers: { "content-type": type }, body },
+  changes: { url: "https://fixture.test" + route, headers: R.singleton("content-type", type), body },
   policy: calls
 })
 const form = { "content-type": "application/x-www-form-urlencoded" }
@@ -198,7 +199,9 @@ describe("request policy", () => {
     ).toBe(true))
   it("denies multipart uploads", () =>
     expect(
-      Decision.guards.Refuse(run({ changes: { headers: { "content-type": "multipart/form-data" }, body: "fixture" } }))
+      Decision.guards.Refuse(
+        run({ changes: { headers: R.singleton("content-type", "multipart/form-data"), body: "fixture" } })
+      )
     ).toBe(true))
   it("denies a write by GET", () =>
     expect(
@@ -723,7 +726,7 @@ layer(NodeServices.layer)("a read rule that lists the operations it allows", (it
           req: GuardRequest.make({
             ...base,
             url: "http://" + policy.hosts[0] + "/api/model/catalog/member/",
-            headers: { "content-type": "application/x-ndjson" },
+            headers: R.singleton("content-type", "application/x-ndjson"),
             body,
             ...changes
           })

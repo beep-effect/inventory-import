@@ -145,8 +145,8 @@ describe("documentation laws over the workspace", () => {
         ...packages,
         [`${packageA}/.data/docs/doc-blocks.json`]: onePlace(file),
         [`${packageB}/.data/docs/doc-blocks.json`]: emptyFindings,
-        [blocks]: json({ [file]: 1 }),
-        [`${packageA}/${blocks}`]: json({ [file]: 1 })
+        [blocks]: json(R.singleton(file, 1)),
+        [`${packageA}/${blocks}`]: json(R.singleton(file, 1))
       },
       Effect.gen(function* () {
         const result = yield* Effect.result(documentationLedgers(aggregate))
@@ -170,7 +170,7 @@ describe("documentation laws over the workspace", () => {
 
   it.effect("one start extracts every documentation law's findings of its package from one model", () =>
     inTree(
-      { ...packages, [`${packageA}/.data/docs/model.json`]: model },
+      R.set(packages, `${packageA}/.data/docs/model.json`, model),
       Effect.gen(function* () {
         const repo = yield* Repo
         yield* documentationFindings({ list: false })
@@ -215,7 +215,7 @@ describe("documentation laws over the workspace", () => {
 
   it.effect("the workspace check names a compiling package that has no model script", () =>
     inTree(
-      { ...packages, [`${packageB}/package.json`]: json({ name: "two" }) },
+      R.set(packages, `${packageB}/package.json`, json({ name: "two" })),
       Effect.gen(function* () {
         const result = yield* Effect.result(documentationLedgers(aggregate))
         expect(Result.isFailure(result) && RepoError.is(result.failure) && result.failure.message).toBe(
@@ -231,7 +231,7 @@ describe("documentation laws over the workspace", () => {
 
   it.effect("the workspace check names a package whose findings artifact is missing", () =>
     inTree(
-      { ...packages, [`${packageA}/.data/docs/doc-blocks.json`]: json({ files: [], places: [] }) },
+      R.set(packages, `${packageA}/.data/docs/doc-blocks.json`, json({ files: [], places: [] })),
       Effect.gen(function* () {
         const result = yield* Effect.result(documentationLedgers(aggregate))
         expect(Result.isFailure(result) && RepoError.is(result.failure) && result.failure.message).toContain(
@@ -259,24 +259,24 @@ describe("ledger history over tag keys", () => {
   it.effect("a carried forbidden tag keeps its tag kind", () => {
     const old = `${file}#@example`
     const next = `${secondFile}#@author`
-    const carried = { [next]: { places: 1, from: [old] } }
-    const comparison = { path: tags, now: { [next]: 1 }, files: [file, secondFile], keySeparator: "#@" as const }
+    const carried = R.singleton(next, { places: 1, from: [old] })
+    const comparison = { path: tags, now: R.singleton(next, 1), files: [file, secondFile], keySeparator: "#@" as const }
     return inTree(
-      { ...manifests, [`${packageB}/${tags}`]: json(carried) },
+      R.set(manifests, `${packageB}/${tags}`, json(carried)),
       Effect.map(ledgerAgainst(comparison), (found) => {
         expect(found).toContainEqual(expect.stringContaining("same tag"))
-      }).pipe(withGit({ shard: tags, before: json({ [old]: 1 }) }))
+      }).pipe(withGit({ shard: tags, before: json(R.singleton(old, 1)) }))
     )
   })
 
   it.effect("a tag allowance follows a Git rename while keeping its tag kind", () => {
     const old = `${file}#@example`
     const next = `${secondFile}#@example`
-    const comparison = { path: tags, now: { [next]: 1 }, files: [secondFile], keySeparator: "#@" as const }
+    const comparison = { path: tags, now: R.singleton(next, 1), files: [secondFile], keySeparator: "#@" as const }
     return inTree(
-      { ...manifests, [`${packageB}/${tags}`]: json({ [next]: 1 }) },
+      R.set(manifests, `${packageB}/${tags}`, json(R.singleton(next, 1))),
       Effect.map(ledgerAgainst(comparison), (found) => expect(found).toEqual([])).pipe(
-        withGit({ shard: tags, before: json({ [old]: 1 }), renamed: `R100\0${file}\0${secondFile}\0` })
+        withGit({ shard: tags, before: json(R.singleton(old, 1)), renamed: `R100\0${file}\0${secondFile}\0` })
       )
     )
   })

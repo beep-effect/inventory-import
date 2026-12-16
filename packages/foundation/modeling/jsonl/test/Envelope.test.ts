@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -219,7 +220,7 @@ describe("Envelope boundaries", () => {
     it.effect(
       `lazily reports ${kind} serialization as a typed failure`,
       Effect.fnUntraced(function* (): Effect.fn.Return<undefined> {
-        const cycle: Record<string, unknown> = { name: "loop" }
+        const cycle: Record<string, unknown> = R.singleton("name", "loop")
         cycle.self = cycle
         const data = kind === "bigint" ? { n: 1n } : cycle
         const unknownEvents = Tuple.make(JsonlEvent.make("unknown", { data: S.Unknown }))

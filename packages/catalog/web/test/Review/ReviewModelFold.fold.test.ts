@@ -19,6 +19,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -219,7 +220,7 @@ interface TwoScreenResult {
   readonly translation: ReadonlyArray<string>
   readonly answered: boolean
   readonly last: ReadonlyArray<string>
-  readonly folded: Readonly<Record<string, DecisionFlags.Encoded>>
+  readonly folded: R.ReadonlyRecord<string, DecisionFlags.Encoded>
   readonly groups: ReadonlyArray<GroupUnit>
 }
 
@@ -332,7 +333,7 @@ it.effect(
     expect(A.map(run.groups, (group) => ({ change: group.change, undoneAt: group.undoneAt }))).toEqual([
       { change: 1, undoneAt: 3 }
     ])
-    expect(run.folded).toEqual({ "row-14": { accepted: [fieldProposed], edits: { [fieldTyped]: "KG" } } })
+    expect(run.folded).toEqual({ "row-14": { accepted: [fieldProposed], edits: R.singleton(fieldTyped, "KG") } })
     // One shared history has no answer: its undo would write Ana's step over Dana's later decision.
     expect(run.answered).toBe(false)
     expect(run.translation).toEqual([])
@@ -412,7 +413,7 @@ it.effect(
     const refusedIn = yield* readAt(2)
     // After the refusal row-1 still reads through Ana's group, Dana's typed value under it, as before the press.
     expect(flagsOf(fold(refusedIn))).toEqual({
-      "row-1": { accepted: [fieldProposed], edits: { [fieldTyped]: "KG" } },
+      "row-1": { accepted: [fieldProposed], edits: R.singleton(fieldTyped, "KG") },
       "row-2": { accepted: [fieldProposed] }
     })
     expect(flagsOf(fold(refusedIn))).toEqual(flagsOf(fold(groupedIn)))

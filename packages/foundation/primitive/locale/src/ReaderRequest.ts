@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import * as R from "effect/Record"
+
 import { readerTags } from "./LocaleTag.schema.ts"
 
 /**
@@ -37,7 +39,7 @@ export const browserTimeZone = (): string => Intl.DateTimeFormat().resolvedOptio
  *
  * @category constructors
  */
-export const browserZoneHeaders = (preview: boolean): Readonly<Record<string, string>> => ({
+export const browserZoneHeaders = (preview: boolean): R.ReadonlyRecord<string, string> => ({
   [timeZoneHeader]: browserTimeZone(),
-  ...(preview ? { [previewHeader]: readerTags.preview } : {})
+  ...(preview ? R.singleton(previewHeader, readerTags.preview) : {})
 })

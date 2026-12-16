@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -61,7 +62,7 @@ export declare namespace FixtureSetupError {
  *
  * @category constants
  */
-export const isolatedConfigEnv: Readonly<Record<string, string>> = {
+export const isolatedConfigEnv: R.ReadonlyRecord<string, string> = {
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_SYSTEM: "/dev/null"
 }
@@ -71,7 +72,7 @@ export const isolatedConfigEnv: Readonly<Record<string, string>> = {
  *
  * @category layers
  */
-export const fixtureServices = (env: Readonly<Record<string, string>>) =>
+export const fixtureServices = (env: R.ReadonlyRecord<string, string>) =>
   Layer.effect(
     ChildProcessSpawner.ChildProcessSpawner,
     Effect.gen(function* () {
@@ -85,11 +86,11 @@ export const fixtureServices = (env: Readonly<Record<string, string>>) =>
  *
  * @category layers
  */
-export const liveGit = (env: Readonly<Record<string, string>>) =>
+export const liveGit = (env: R.ReadonlyRecord<string, string>) =>
   Git.layer.pipe(Layer.provideMerge(fixtureServices(env)))
 
 /** The locale and prompt pins the service itself runs git under, so a fixture run reads the same words. */
-const fixtureRunEnv: Readonly<Record<string, string>> = { LC_ALL: "C", GIT_TERMINAL_PROMPT: "0" }
+const fixtureRunEnv: R.ReadonlyRecord<string, string> = { LC_ALL: "C", GIT_TERMINAL_PROMPT: "0" }
 
 /** The ceiling a fixture run is collected under: the service's default. */
 const fixtureCeiling = GitOptions.make({}).maxOutputBytes

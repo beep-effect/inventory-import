@@ -41,11 +41,11 @@ interface Case {
   readonly request: FixtureRequest
   readonly sibling: string
   /** Files of the sibling the shell has not, by path or folder prefix, with the reason. */
-  readonly siblingFiles: Readonly<Record<string, string>>
+  readonly siblingFiles: R.ReadonlyRecord<string, string>
   /** Files of the shell the sibling has not, with the reason. */
-  readonly shellFiles: Readonly<Record<string, string>>
+  readonly shellFiles: R.ReadonlyRecord<string, string>
   /** Top-level `package.json` keys, script names and `beep` keys of the sibling the shell has not, with the reason. */
-  readonly siblingKeys: Readonly<Record<string, string>>
+  readonly siblingKeys: R.ReadonlyRecord<string, string>
 }
 
 const cases: ReadonlyArray<Case> = [
@@ -213,9 +213,9 @@ const lawsHere = Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArray<
 
 /** Whether a path is one of `listed`: the path itself, or under a folder named with a trailing slash. */
 const listedIn =
-  (listed: Readonly<Record<string, string>>) =>
+  (listed: R.ReadonlyRecord<string, string>) =>
   (path: string): boolean =>
-    A.some(R.keys(listed), (entry) => (Str.endsWith("/")(entry) ? Str.startsWith(entry)(path) : entry === path))
+    R.some(listed, (_, entry) => (Str.endsWith("/")(entry) ? Str.startsWith(entry)(path) : entry === path))
 
 /**
  * A file of the package's shell: not its source or tests, nor its laws' ledgers (a `<law>.json` of its ledgers folder),
@@ -227,7 +227,7 @@ const isShell = (path: string): boolean =>
 /** The keys of one block of a manifest, each as `<block>.<key>`: none when the block is not there. */
 const blockKeys =
   (block: string) =>
-  (manifest: Readonly<Record<string, unknown>>): ReadonlyArray<string> =>
+  (manifest: R.ReadonlyRecord<string, unknown>): ReadonlyArray<string> =>
     R.get(manifest, block).pipe(
       O.flatMap(O.liftPredicate(S.is(S.Record(S.String, S.Unknown)))),
       O.map(R.keys),
@@ -235,7 +235,7 @@ const blockKeys =
     )
 
 /** A manifest's top-level keys, script names and `beep` keys, as `scripts.<name>` and `beep.<key>`. */
-const keysOf = (manifest: Readonly<Record<string, unknown>>): ReadonlyArray<string> =>
+const keysOf = (manifest: R.ReadonlyRecord<string, unknown>): ReadonlyArray<string> =>
   sorted(A.flatten([R.keys(manifest), blockKeys("scripts")(manifest), blockKeys("beep")(manifest)]))
 
 const Manifest = S.Record(S.String, S.Unknown)
@@ -280,7 +280,7 @@ layer(real)("create-package parity", (it) => {
         // Each named difference is one: it names a file of the one and none of the other.
         expect(
           A.filter(R.keys(each.siblingFiles), (entry) => {
-            const names = listedIn({ [entry]: "" })
+            const names = listedIn(R.singleton(entry, ""))
             return !A.some(siblingFiles, names) || A.some(shellFiles, names)
           })
         ).toStrictEqual([])
@@ -300,9 +300,9 @@ layer(real)("create-package parity", (it) => {
         // A law's script line is the repository CLI's alone: each law its turbo.json declares,
         // named by that rule and not one by one.
         const laws = each.sibling === lawPackageDir ? yield* lawsHere() : A.empty<string>()
-        const siblingKeys = {
+        const siblingKeys: R.ReadonlyRecord<string, string> = {
           ...each.siblingKeys,
-          ...R.fromEntries(A.map(laws, (law) => [`scripts.${law}`, "a law of the check, a task of the CLI alone"]))
+          ...R.fromIterableWith(laws, (law) => [`scripts.${law}`, "a law of the check, a task of the CLI alone"])
         }
         expect(
           A.filter(

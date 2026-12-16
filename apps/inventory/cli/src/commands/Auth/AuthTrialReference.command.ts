@@ -99,7 +99,7 @@ const refusalLanguage = Effect.fn("TrialReference.refusalLanguage")(function* (
       path: "/api/auth/sign-in/email",
       status: 401,
       challenge: true,
-      headers: { "accept-language": language },
+      headers: R.singleton("accept-language", language),
       body: unknownAccount,
       what: `A refused sign-in read in ${language}`
     }).pipe(Effect.flatMap((response) => refusalOf({ response, what: `A refused sign-in read in ${language}` })))

@@ -15,6 +15,7 @@ import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -318,7 +319,7 @@ export const decodeEnrollmentQr = Effect.fnUntraced(
 export const readSecretPaste = (destination: PasswordDestination) =>
   Effect.fnUntraced(
     function* (
-      env: Readonly<Record<string, string>>
+      env: R.ReadonlyRecord<string, string>
     ): Effect.fn.Return<
       Redacted.Redacted<string>,
       RepoError | PlatformError.PlatformError | Cause.TimeoutError | S.SchemaError,
@@ -581,7 +582,7 @@ export const cloudflareSecretProvider = Layer.effect(
           policies: [
             {
               effect: "allow",
-              resources: { [`com.cloudflare.api.account.${request.accountId}`]: "*" },
+              resources: R.singleton(`com.cloudflare.api.account.${request.accountId}`, "*"),
               permission_groups: A.map(request.permissionGroups, (id) => ({ id }))
             }
           ],

@@ -77,7 +77,7 @@ describe("laws workflow-fingerprints", () => {
     "finds nothing when every workflow file matches its fingerprint",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const drifts = yield* inTree(
-        { [`${folder}/ci.yml`]: "name: CI\n" },
+        R.singleton(`${folder}/ci.yml`, "name: CI\n"),
         Effect.gen(function* () {
           const repo = yield* Repo
           const { planned } = yield* plan
@@ -116,7 +116,7 @@ describe("laws workflow-fingerprints", () => {
         "err:   .github/workflows/gone.yml is in the plan and not in the folder: take it out of PrePushWorkflows.data.ts"
       ])
       // The law over a folder that holds none of the planned files: each one missing, and the stranger unplanned.
-      const found = yield* inTree({ [`${folder}/new.yml`]: "name: New\n" }, workflowFingerprints())
+      const found = yield* inTree(R.singleton(`${folder}/new.yml`, "name: New\n"), workflowFingerprints())
       expect(found).toEqual([
         WorkflowFingerprintsFinding.cases.Refused.make({}),
         ...A.map(plannedWorkflows, ({ file }) => WorkflowFingerprintsFinding.cases.Missing.make({ file })),
@@ -132,7 +132,7 @@ describe("laws workflow-fingerprints", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const changed = "name: CI\n# probe\n"
       const { refused, actual, drifts } = yield* inTree(
-        { ...plannedFiles, [`${folder}/ci.yml`]: changed },
+        R.set(plannedFiles, `${folder}/ci.yml`, changed),
         Effect.gen(function* () {
           const repo = yield* Repo
           const actual = yield* repo.sha256(encoder.encode(changed))
@@ -157,6 +157,6 @@ describe("laws workflow-fingerprints", () => {
 })
 
 // Every planned file, each with bytes the plan never saw: the hook and the law read the same tree.
-const plannedFiles = R.fromEntries(A.map(plannedWorkflows, ({ file }) => [`${folder}/${file}`, `name: ${file}\n`]))
+const plannedFiles = R.fromIterableWith(plannedWorkflows, ({ file }) => [`${folder}/${file}`, `name: ${file}\n`])
 
 const ciPlanned = O.getOrThrow(A.findFirst(plannedWorkflows, ({ file }) => file === "ci.yml")).sha256

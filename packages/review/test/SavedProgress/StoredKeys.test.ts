@@ -144,7 +144,7 @@ const testPages = () => {
   return { page, settle }
 }
 const fresh = Effect.sync(() => {
-  browser.items = {}
+  browser.items = R.empty<string, string>()
 })
 
 const dana: ProgressScope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
@@ -384,7 +384,7 @@ describe("the stored text of saved progress", () => {
 
 // Records every name the code asks IndexedDB for. A request answers once its transaction commits.
 const namedFiles = () => {
-  const records: Record<string, unknown> = {}
+  const records: Record<string, unknown> = R.empty<string, unknown>()
   const opened: Array<readonly [string, number]> = []
   const created: Array<string> = []
   const used: Array<string> = []
@@ -466,7 +466,10 @@ describe("the chosen file kept in IndexedDB", () => {
         const loaded = yield* db.run(loadFile(dana))
         expect(loaded).toEqual(O.some(file))
         yield* db.run(dropFile(dana))
-        expect(R.keys(db.records)).toEqual([])
+        expect(
+          R.isEmptyReadonlyRecord(db.records),
+          `Unexpected stored records: ${A.join(R.keys(db.records), ", ")}`
+        ).toBe(true)
         expect(db.opened).toEqual([
           ["saved-progress", 1],
           ["saved-progress", 1],

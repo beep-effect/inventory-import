@@ -519,7 +519,7 @@ describe("header view", () => {
     const headings = A.makeBy(100_000, (index) => `field${index}`)
     const rows = toHeaderRows({ records: [headings, ["first"]] })
     assertSuccess(
-      Result.map(rows, (values) => A.map(values, (row) => [R.keys(row).length, row["field0"], row["field99999"]])),
+      Result.map(rows, (values) => A.map(values, (row) => [R.size(row), row["field0"], row["field99999"]])),
       [[100_000, "first", ""]]
     )
   })
@@ -554,7 +554,7 @@ describe("header view", () => {
     "reads only a row's own properties, so a heading named like an inherited one is an empty cell where it is missing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       // On main each of these died: the second row's inherited `__proto__` or `constructor` was taken as its cell.
-      const proto = yield* S.encodeEffect(codec)([{ ["__proto__"]: "value" }, {}])
+      const proto = yield* S.encodeEffect(codec)([R.singleton("__proto__", "value"), {}])
       expect(proto).toBe('__proto__\r\nvalue\r\n""\r\n')
       const named = yield* S.encodeEffect(codec)([{ constructor: "x", toString: "y" }, {}])
       expect(named).toBe("constructor,toString\r\nx,y\r\n,\r\n")
@@ -564,7 +564,7 @@ describe("header view", () => {
   it.effect(
     "refuses, as a schema error, rows whose headings its own decode would refuse or the table cannot hold, never as a defect",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const refused = (rows: ReadonlyArray<Readonly<Record<string, string>>>) =>
+      const refused = (rows: ReadonlyArray<R.ReadonlyRecord<string, string>>) =>
         S.encodeEffect(codec)(rows).pipe(
           Effect.result,
           Effect.map((result) => Result.mapError(result, () => "refused"))

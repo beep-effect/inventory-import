@@ -7,6 +7,7 @@
 import type * as HashMap from "effect/HashMap"
 import type * as HashSet from "effect/HashSet"
 import * as MutableRef from "effect/MutableRef"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import type { Definition } from "../MarkdownNode.ts"
@@ -556,7 +557,7 @@ export class InlineDialect {
    * The constructs each trigger character tries, in precedence order.
    *
    */
-  readonly byTrigger: Readonly<Record<string, ReadonlyArray<InlineConstruct>>>
+  readonly byTrigger: R.ReadonlyRecord<string, ReadonlyArray<InlineConstruct>>
   /**
    * Passes run over the finished node list, before it is materialized —
    * cmark-gfm's `postprocess` extension hook.
@@ -577,7 +578,7 @@ export class InlineDialect {
   readonly text: InlineConstruct
 
   constructor(
-    byTrigger: Readonly<Record<string, ReadonlyArray<InlineConstruct>>>,
+    byTrigger: R.ReadonlyRecord<string, ReadonlyArray<InlineConstruct>>,
     text: InlineConstruct,
     postprocess: ReadonlyArray<(root: InlineNode) => void>
   ) {

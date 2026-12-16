@@ -5,7 +5,7 @@
  */
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
-import { expect, layer } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -25,6 +25,11 @@ import type { ParseResult } from "oxc-parser"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
+import { idiomHints } from "../src/commands/Hook/EditHook.task.ts"
+import { within } from "../src/commands/Hook/Hook.task.ts"
+import { recordIdiomHints } from "../src/commands/Hook/RecordIdioms.rules.ts"
 import type { IdiomScanner } from "../src/commands/IdiomHook/IdiomHook.rules.ts"
 import { parseIdiomSource } from "../src/commands/IdiomHook/IdiomHook.rules.ts"
 import type { IdiomScanSource } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
@@ -200,6 +205,123 @@ layer(NodeServices.layer.pipe(Layer.provideMerge(Digest.layerWebCrypto)), { time
       assertTrue(O.isSome(output))
       const stored = yield* fs.readFileString(statePath).pipe(Effect.flatMap(StateEntries.decodeEffect))
       expect(stored).toEqual(["d7502500279f0e5b01fd816df84d65b2d5019e2aaf97328130caa7a6da79350f"])
+    })
+  )
+})
+
+// The earlier operation may replace a later resource, as in REC-3801.
+const rawOperations = `import * as A from "effect/Array"
+import type * as Rec from "effect/Record"
+const parse = (resources: Rec.ReadonlyRecord<string, Resource>) =>
+  A.map(Object.entries(resources), ([name, resource]) => parseOperations(name, resource.operations))
+`
+
+// Evaluating either expression first can change what the spread reads (SET-01).
+const dictionaryUpdate = `const update = (rows: Record<string, Row>) =>
+  ({ ...rows, [nextKey()]: nextRow() })
+`
+
+describe("Record edit advice", () => {
+  it("locates eager traversal and explains when to keep the snapshot", () => {
+    const hints = recordIdiomHints({ file: "operations.ts", source: rawOperations })
+    expect(hints).toHaveLength(1)
+    expect(hints[0]).toMatch(/^Line 4  Consider R\.collect/)
+    expect(hints[0]).toContain("reads all values before the first callback")
+    expect(hints[0]).toContain("getters, proxies or callback writes")
+    expect(hints[0]).toContain("key then value")
+  })
+
+  it("recognizes a snapshot through imported Effect namespaces", () => {
+    const source = `import * as Dict from "effect/Record"
+import * as List from "effect/Array"
+const visit = (rows: Dict.ReadonlyRecord<string, Row>) =>
+  List.map(Dict.toEntries(rows), ([key, row]) => inspect(key, row))`
+    expect(recordIdiomHints({ file: "rows.ts", source })).toEqual([expect.stringContaining("R.collect")])
+  })
+
+  it("locates a spread update once and explains the evaluation order", () => {
+    const source = `${dictionaryUpdate}const other = (byId: Record<string, Row>) => ({ ...byId, [id]: row })`
+    const hints = recordIdiomHints({ file: "rows.ts", source })
+    expect(hints).toHaveLength(1)
+    expect(hints[0]).toMatch(/^Line 2  Consider R\.set/)
+    expect(hints[0]).toContain("moving the key and replacement expressions before the copy")
+    expect(hints[0]).toContain("The spread reads the old values first")
+  })
+
+  it("recognizes native map on a snapshot of an explicitly annotated dictionary", () => {
+    const source = `const visit = (byId: Record<string, Row>) =>
+      Object.entries(byId).map(([id, row]) => visitRow(id, row))
+    `
+    expect(recordIdiomHints({ file: "rows.ts", source })).toEqual([expect.stringContaining("R.collect")])
+  })
+
+  it.each([
+    ["untyped spread", "const update = (row: Row) => ({ ...row, [nextKey()]: nextRow() })"],
+    ["a finite key type", 'const update = (row: Record<"id" | "name", string>) => ({ ...row, [key]: value })'],
+    ["a fixed field", 'const update = (rows: Record<string, Row>) => ({ ...rows, ["name"]: row })'],
+    [
+      "unrelated entries",
+      "const f = (rows: Record<string, Row>) => Other.toEntries(rows).map(([id, row]) => inspect(id, row))"
+    ],
+    ["inferred struct entries", "Object.entries({ count: 1 }).map(([key, value]) => inspect(key, value))"],
+    [
+      "an index-reading callback",
+      "const f = (rows: Record<string, Row>) => Object.entries(rows).map(([id, row], i) => inspect(id, row, i))"
+    ],
+    ["a shadowed source", `${dictionaryUpdate}const restrict = (rows: Row) => rows\n`],
+    ["a shadowed Object", `${rawOperations}const custom = ({ Object }: Env) => Object\n`],
+    ["an unrelated Array namespace", Str.replace('"effect/Array"', '"local-array"')(rawOperations)],
+    ["a shadowed Array namespace", `${rawOperations}const custom = (A: unknown) => A\n`],
+    ["a shadowed Record type", `type Record<K, V> = ReadonlyArray<V>\n${dictionaryUpdate}`],
+    ["a shadowed Effect record namespace", `${rawOperations}const custom = (Rec: unknown) => Rec\n`],
+    ["a different Record namespace", Str.replace('"effect/Record"', '"local-record"')(rawOperations)],
+    ["a comment", `/** \n${dictionaryUpdate} */`],
+    ["a string fixture", `const example = \`${dictionaryUpdate}\`\n`],
+    ["an incomplete edit", `${dictionaryUpdate}const broken =`],
+    [
+      "the migrated calls",
+      `import * as R from "effect/Record"
+      const update = (rows: R.ReadonlyRecord<string, Row>) => R.set(rows, nextKey(), nextRow())
+      const visit = (rows: R.ReadonlyRecord<string, Row>) => R.collect(rows, (id, row) => visitRow(id, row))
+      const snapshot = (rows: R.ReadonlyRecord<string, Row>) => R.toEntries(rows)
+    `
+    ],
+    ["a key count", "const count = (rows: Record<string, Row>) => Object.keys(rows).length"],
+    ["a vendored header", `// Vendored from beep-effect abc\n${dictionaryUpdate}`]
+  ])("stays quiet for %s", (_, source) => {
+    expect(recordIdiomHints({ file: "rows.ts", source })).toEqual([])
+  })
+
+  it.each([
+    "packages/foundation/ui-system/ui/src/components/button.tsx",
+    "packages/catalog/generated/rows.ts",
+    "packages/catalog/Generated.data.ts",
+    "packages/catalog/vendor/rows.ts",
+    "packages/catalog/rows.d.ts",
+    "packages/catalog/rows.js"
+  ])("skips %s", (file) => {
+    expect(recordIdiomHints({ file, source: dictionaryUpdate })).toEqual([])
+  })
+})
+
+layer(NodeServices.layer.pipe(Layer.provideMerge(Digest.layerWebCrypto)), { timeout: "30 seconds" })((it) => {
+  it.effect(
+    "includes Record advice in the edit hook output",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | RepoError,
+      NodeServices.NodeServices | Scope.Scope | Digest.Digest
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const edited = yield* sourceFile("Operations.ts", rawOperations)
+      yield* fs.writeFileString(path.join(edited.root, "package.json"), '{"workspaces":["packages/*"]}')
+      const read = idiomHints(edited).pipe(within(Repo.layer({ cwd: edited.root })))
+      const hint = yield* read
+      expect(hint).toContain("Consider R.collect")
+      yield* fs.writeFileString(edited.file, "export const rename = (r: Row) => ({ ...r, name: 'a' })\n")
+      const silence = yield* read
+      expect(silence).toBe("")
     })
   )
 })

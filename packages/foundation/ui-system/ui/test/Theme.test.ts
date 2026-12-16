@@ -1,4 +1,5 @@
 import * as MutableRef from "effect/MutableRef"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -24,7 +25,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 it("follows the device in System and writes the selected Light preference as a bare word", () => {
   const scheme = new DeviceScheme()
-  const stored: Record<string, string> = { theme: "System" }
+  const stored: Record<string, string> = R.singleton("theme", "System")
   vi.stubGlobal("window", {
     matchMedia: () => scheme,
     localStorage: {
@@ -66,7 +67,7 @@ it.each([
 
 // Existing theme choices depend on the storage key and the bare words already saved in the browser.
 it.each(["Light", "Dark", "System"] as const)("stores %s under the key theme as the bare word", (choice) => {
-  const stored: Record<string, string> = {}
+  const stored: Record<string, string> = R.empty<string, string>()
   vi.stubGlobal("window", {
     matchMedia: () => new DeviceScheme(),
     localStorage: {

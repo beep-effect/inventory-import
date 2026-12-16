@@ -37,6 +37,7 @@ import { closeDialog, openMenuDialog, signInOnScreen, signOutAccountMenu } from 
 import {
   decoded,
   failed,
+  hasSessionCookie,
   holds,
   kept,
   launchTrialChromium,
@@ -55,9 +56,6 @@ const JsonRecord = S.Record(S.String, S.Unknown).pipe(
   withJsonText,
   withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
 )
-
-const hasSessionCookie = (cookies: Cookies.Cookies): boolean =>
-  cookies.pipe(Cookies.toRecord, R.keys, A.some(Str.endsWith("session_token")))
 
 /**
  * Derive a distinct preview-deployment origin from a stage origin for cross-origin and RP refusal checks.
@@ -333,7 +331,7 @@ const verifyPreviewAuthRefusals = Effect.fn("AuthTrialPasskey.verifyPreviewAuthR
     method: "POST",
     path: "/api/auth/passkey/verify-authentication",
     status: 403,
-    headers: { origin: input.previewOrigin },
+    headers: R.singleton("origin", input.previewOrigin),
     cookies: authenticating,
     body: { response: previewAssertion },
     what: "Cross-origin passkey authentication"
@@ -418,7 +416,7 @@ const verifyPreviewRegistrationRefusals = Effect.fn("AuthTrialPasskey.verifyPrev
       method: "POST",
       path: "/api/auth/passkey/verify-registration",
       status: 403,
-      headers: { origin: input.previewOrigin },
+      headers: R.singleton("origin", input.previewOrigin),
       cookies: registering,
       body: { response: previewCredential, name: "Preview passkey" },
       what: "Cross-origin passkey registration"

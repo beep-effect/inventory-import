@@ -68,7 +68,7 @@ const nodeName = (term: Endpoint): string => (RelationKind.is.Datatype(term.kind
 const positionFromKey = ({ key, alt, ctrl, meta, shift }: Html.KeyPayload): Message | undefined => {
   if (alt || ctrl || meta || shift) return undefined
 
-  const directions: Readonly<Record<string, { readonly x: number; readonly y: number }>> = {
+  const directions: R.ReadonlyRecord<string, { readonly x: number; readonly y: number }> = {
     ArrowLeft: { x: -40, y: 0 },
     ArrowRight: { x: 40, y: 0 },
     ArrowUp: { x: 0, y: -40 },
@@ -368,6 +368,6 @@ export const graphView: {
 } = dual(2, <Msg>(h: Html.H<Msg>, { term, terms, href }: GraphViewProps) =>
   Graph(h, {
     key: term.id,
-    props: GraphInput.make({ term, terms, links: R.fromEntries(A.map(terms, ({ id }) => [id, href(id)] as const)) })
+    props: GraphInput.make({ term, terms, links: R.fromIterableWith(terms, ({ id }) => [id, href(id)]) })
   })
 )

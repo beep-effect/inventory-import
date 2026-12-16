@@ -7,6 +7,7 @@
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import type * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -182,7 +183,7 @@ export declare namespace JsonLdContext {
   export interface Encoded {
     readonly "@base"?: AbsoluteIRI.Encoded
     readonly "@vocab"?: IRI.Encoded
-    readonly terms: Readonly<Record<string, string | JsonLdTermDefinition.Encoded>>
+    readonly terms: R.ReadonlyRecord<string, string | JsonLdTermDefinition.Encoded>
   }
 }
 
@@ -507,7 +508,7 @@ export declare namespace JsonLdNodeObject {
   export interface Encoded {
     readonly "@id"?: JsonLdNodeIdentifier.Encoded
     readonly "@type"?: ReadonlyArray<IRIReference.Encoded>
-    readonly properties: Readonly<Record<string, ReadonlyArray<JsonLdPropertyValue.Encoded>>>
+    readonly properties: R.ReadonlyRecord<string, ReadonlyArray<JsonLdPropertyValue.Encoded>>
   }
 }
 

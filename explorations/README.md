@@ -40,7 +40,7 @@ An exploration is a question being shaped before anyone builds. Each lives in `e
 
 ## Packets
 
-- [Package manifests](package-manifests/README.md) (parked) covers public module creation, metadata checks, release ownership and agent lookup.
+- [Package manifests](package-manifests/README.md) (graduated) covers [public module creation](../goals/package-manifests/SPEC.md), [metadata enforcement](../goals/manifest-enforcement/SPEC.md) and [agent lookup](../goals/package-lookup/SPEC.md).
 
 Each packet keeps its research and decisions. Graduated packets also record decisions their goals ask for.
 

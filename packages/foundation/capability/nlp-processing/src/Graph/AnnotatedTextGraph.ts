@@ -16,7 +16,9 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Graph from "effect/Graph"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import * as Backend from "../Backend/NLPBackend.ts"
@@ -675,12 +677,12 @@ export const countNodesByType = (graph: AnnotatedTextGraph): Record<string, numb
   graph.pipe(
     toArray,
     A.reduce({ dependency: 0, entity: 0, lemma: 0, pos: 0, relation: 0, text: 0 }, (counts, node) => {
-      if (isTextNode(node)) return { ...counts, text: counts.text + 1 }
-      if (isPOSNode(node)) return { ...counts, pos: counts.pos + 1 }
-      if (isEntityNode(node)) return { ...counts, entity: counts.entity + 1 }
-      if (isLemmaNode(node)) return { ...counts, lemma: counts.lemma + 1 }
-      if (isDependencyNode(node)) return { ...counts, dependency: counts.dependency + 1 }
-      return { ...counts, relation: counts.relation + 1 }
+      if (isTextNode(node)) return R.set(counts, "text", Num.increment(counts.text))
+      if (isPOSNode(node)) return R.set(counts, "pos", Num.increment(counts.pos))
+      if (isEntityNode(node)) return R.set(counts, "entity", Num.increment(counts.entity))
+      if (isLemmaNode(node)) return R.set(counts, "lemma", Num.increment(counts.lemma))
+      if (isDependencyNode(node)) return R.set(counts, "dependency", Num.increment(counts.dependency))
+      return R.set(counts, "relation", Num.increment(counts.relation))
     })
   )
 

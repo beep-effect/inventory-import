@@ -16,6 +16,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -169,7 +170,7 @@ describe("sender-scoped erase transaction", () => {
 })
 
 /** Run `bun run beep agents erase …` in process, with `config` as its environment. */
-const runErase = (input: { readonly args: ReadonlyArray<string>; readonly config: Readonly<Record<string, string>> }) =>
+const runErase = (input: { readonly args: ReadonlyArray<string>; readonly config: R.ReadonlyRecord<string, string> }) =>
   Command.runWith(eraseCommand, { version: "0.0.0" })(input.args).pipe(
     Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(input.config)),
     Effect.result,

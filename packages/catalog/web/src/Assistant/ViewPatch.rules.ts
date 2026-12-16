@@ -135,11 +135,11 @@ export const applyChange = (input: {
     (shown: boolean): (column: string) => { readonly state: ViewState; readonly patch: Patch }
     (column: string, shown: boolean): { readonly state: ViewState; readonly patch: Patch }
   } = dual(2, (column: string, shown: boolean): { readonly state: ViewState; readonly patch: Patch } => ({
-    state: ViewState.make(Struct.assign(state, { visibility: { ...state.visibility, [column]: shown } })),
+    state: ViewState.make(Struct.assign(state, { visibility: R.set(state.visibility, column, shown) })),
     patch: Patch.make({
-      visibility: O.some({
-        [column]: O.match(R.get(state.visibility, column), { onNone: () => true, onSome: (shown) => shown })
-      })
+      visibility: O.some(
+        R.singleton(column, O.match(R.get(state.visibility, column), { onNone: () => true, onSome: (shown) => shown }))
+      )
     })
   }))
   return ViewChange.match(input.change, {

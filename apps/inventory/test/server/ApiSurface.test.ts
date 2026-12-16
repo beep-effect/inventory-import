@@ -81,9 +81,9 @@ const groups: ReadonlyArray<Grouped> = R.values(Api.groups)
 /** What the assembled contract serves, in the list's form. */
 const served = R.fromEntries(
   A.flatMap(groups, (group) =>
-    A.map(
-      R.values(group.endpoints),
-      (endpoint) => [`${group.identifier}.${endpoint.identifier}`, `${endpoint.method} ${endpoint.path}`] as const
+    R.collect(
+      group.endpoints,
+      (_, endpoint) => [`${group.identifier}.${endpoint.identifier}`, `${endpoint.method} ${endpoint.path}`] as const
     )
   )
 )

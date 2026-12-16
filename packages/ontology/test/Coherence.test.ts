@@ -42,12 +42,12 @@ const named = (findings: ReadonlyArray<Finding>) => A.map(findings, (found) => [
 
 /** Every term the vocabulary holds, by its key, with the decision it names: classes, properties, schemes, concepts. */
 const termRatifications = (decoded: Vocabulary): ReadonlyArray<readonly [string, number]> => [
-  ...A.map(R.toEntries(decoded.classes), ([key, term]) => [key, term.ratification.decision] as const),
-  ...A.map(R.toEntries(decoded.objectProperties), ([key, term]) => [key, term.ratification.decision] as const),
-  ...A.map(R.toEntries(decoded.datatypeProperties), ([key, term]) => [key, term.ratification.decision] as const),
+  ...R.collect(decoded.classes, (key, term) => [key, term.ratification.decision] as const),
+  ...R.collect(decoded.objectProperties, (key, term) => [key, term.ratification.decision] as const),
+  ...R.collect(decoded.datatypeProperties, (key, term) => [key, term.ratification.decision] as const),
   ...A.flatMap(R.toEntries(decoded.schemes), ([key, scheme]) => [
     [key, scheme.ratification.decision] as const,
-    ...A.map(R.toEntries(scheme.concepts), ([notation, concept]) => [notation, concept.ratification.decision] as const)
+    ...R.collect(scheme.concepts, (notation, concept) => [notation, concept.ratification.decision] as const)
   ])
 ]
 

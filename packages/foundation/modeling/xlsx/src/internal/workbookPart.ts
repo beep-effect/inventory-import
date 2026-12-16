@@ -211,7 +211,7 @@ const stylesOf = Effect.fnUntraced(function* (input: {
     O.map((of) => children({ of, name: "xf" })),
     O.getOrElse(A.empty),
     A.map((xf) => {
-      const id = Number(xf.attributes["numFmtId"] ?? "0")
+      const id = Number(O.getOrElse(R.get(xf.attributes, "numFmtId"), () => "0"))
       return Number.isInteger(id) && id >= 0 && id <= 65535 ? formatOf(id) : generalStyle
     })
   )

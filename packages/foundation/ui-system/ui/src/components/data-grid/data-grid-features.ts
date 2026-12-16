@@ -2072,10 +2072,10 @@ function getSelectedCells(table: DataGridInstance) {
   if (A.isReadonlyArrayEmpty(bounds)) return []
 
   const rows = table.getRowModel().rows
-  const columnIds: string[] = []
-  for (const [columnId, columnIndex] of R.toEntries(table.getCellSelectionColumnIndexes())) {
-    columnIds[columnIndex] = columnId
-  }
+  const columnIds = R.reduce(table.getCellSelectionColumnIndexes(), A.empty<string>(), (ids, index, id) => {
+    ids[index] = id
+    return ids
+  })
   const dataColumnIds = MutableHashSet.fromIterable(getDataColumnIds(table))
 
   const cells: CellPosition[] = []
@@ -2928,7 +2928,7 @@ function clearRowSelection(table: DataGridInstance) {
 }
 
 function getHasRowSelection(table: DataGridInstance) {
-  return A.isReadonlyArrayNonEmpty(R.keys(table.atoms.rowSelection.get()))
+  return !R.isEmptyReadonlyRecord(table.atoms.rowSelection.get())
 }
 
 function selectAllDataCells(table: DataGridInstance) {

@@ -118,7 +118,7 @@ const shortestSecret = 8
  *
  * @category getters
  */
-export const machineSecretsIn = (environment: Readonly<Record<string, string | undefined>>): ReadonlyArray<string> =>
+export const machineSecretsIn = (environment: R.ReadonlyRecord<string, string | undefined>): ReadonlyArray<string> =>
   A.sort(
     A.dedupe(
       A.flatMap(R.toEntries(environment), ([name, value]) =>

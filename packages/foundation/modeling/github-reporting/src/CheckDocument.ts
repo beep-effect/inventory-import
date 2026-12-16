@@ -202,7 +202,7 @@ const CheckDocumentErrorKind = LiteralKit(["Render", "Read", "Sink"]).pipe(
 
 type CheckDocumentErrorKind = typeof CheckDocumentErrorKind.Type
 
-const KIND_PROSE: Readonly<Record<CheckDocumentErrorKind, string>> = {
+const KIND_PROSE: R.ReadonlyRecord<CheckDocumentErrorKind, string> = {
   Render: "The check document could not be regenerated from the reported state",
   Read: "Reading the check document's current text failed",
   Sink: "Writing the check document failed"
@@ -461,11 +461,11 @@ const compareRunId: {
   )
 )
 
-const stampOf = (meta: Readonly<Record<string, string>>): O.Option<CheckDocumentStamp.Encoded> =>
+const stampOf = (meta: R.ReadonlyRecord<string, string>): O.Option<CheckDocumentStamp.Encoded> =>
   O.map(O.all([R.get(meta, "at"), R.get(meta, "runId")]), ([at, runId]) => ({ at, runId }))
 
 const maxStampOf = (
-  regions: ReadonlyArray<{ readonly meta: Readonly<Record<string, string>> }>
+  regions: ReadonlyArray<{ readonly meta: R.ReadonlyRecord<string, string> }>
 ): O.Option<CheckDocumentStamp.Encoded> =>
   A.reduce(regions, O.none<CheckDocumentStamp.Encoded>(), (best, region) =>
     O.match(stampOf(region.meta), {
@@ -859,7 +859,7 @@ interface ReconcileContext<E> {
   readonly passTimeout: Duration.Input
   readonly sink: NormalizedSink<E>
   readonly staleLoggedRef: Ref.Ref<boolean>
-  readonly stampMeta: O.Option<Readonly<Record<string, string>>>
+  readonly stampMeta: O.Option<R.ReadonlyRecord<string, string>>
   readonly writtenRef: Ref.Ref<string>
 }
 

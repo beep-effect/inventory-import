@@ -223,7 +223,7 @@ export const mappedFields: {
   // Typed for the lookup, as `installRejectionSentences` of `@inventory/client` is: the entry under a tag is given
   // only a failure of that tag, as `Refused` types it, which a lookup by the tag read at run time cannot show the
   // compiler.
-  (error: Tagged, refused: Readonly<Record<string, (error: Tagged) => ReadonlyArray<FieldProblemInput>>>) =>
+  (error: Tagged, refused: R.ReadonlyRecord<string, (error: Tagged) => ReadonlyArray<FieldProblemInput>>) =>
     Match.value(error).pipe(Match.tags(refused), Match.option)
 )
 
@@ -455,7 +455,7 @@ export const fieldCodec =
 /** What the layer writes to a form's error map: a sentence for the form, if any, and one for each box. */
 interface Written {
   readonly form?: unknown
-  readonly fields: Readonly<Record<string, unknown>>
+  readonly fields: R.ReadonlyRecord<string, unknown>
 }
 
 /**

@@ -9,6 +9,7 @@ import type * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -434,7 +435,11 @@ describe("GitHubClient.requestDecoded", () => {
     name: "forwards custom headers",
     replies: [{ status: 200, body: { id: 1, name: "x" } }],
     use: Effect.fnUntraced(function* ({ client, script }: ClientCase): Effect.fn.Return<void, GitHubError> {
-      yield* client.requestDecoded("GET /preview/thing", { headers: { "x-github-api-version": "2026-03-10" } }, Payload)
+      yield* client.requestDecoded(
+        "GET /preview/thing",
+        { headers: R.singleton("x-github-api-version", "2026-03-10") },
+        Payload
+      )
       const [call] = script.calls
       assert.strictEqual(call?.headers["x-github-api-version"], "2026-03-10")
     })
@@ -461,9 +466,9 @@ describe("GitHubClient.graphql", () => {
     name: "takes the document last in the data-last form",
     replies: [{ status: 200, body: { data: { viewer: { login: "octocat" } } } }],
     use: Effect.fnUntraced(function* ({ client }: ClientCase): Effect.fn.Return<void, GitHubGraphQlError> {
-      const result = yield* client.graphql<{ readonly viewer: { readonly login: string } }, Record<string, never>>({})(
-        Viewer
-      )
+      const result = yield* client.graphql<{ readonly viewer: { readonly login: string } }, Record<string, never>>(
+        R.empty<string, never>()
+      )(Viewer)
       assert.strictEqual(result.viewer.login, "octocat")
     })
   })
@@ -510,7 +515,10 @@ describe("GitHubClient.layerFromConfig", () => {
     const script = scriptedFetch([{ status: 200, body: { default_branch: "main" } }])
     const layer = GitHubClient.layerFromConfig({ fetch: script.fetch, retry: "Off" }).pipe(
       Layer.provide(
-        Layer.succeed(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv({ env: { GITHUB_TOKEN: "ghs_cfg" } }))
+        Layer.succeed(
+          ConfigProvider.ConfigProvider,
+          ConfigProvider.fromEnv({ env: R.singleton("GITHUB_TOKEN", "ghs_cfg") })
+        )
       )
     )
     it.layer(layer, { timeout: "30 seconds" })((it) => {
@@ -542,7 +550,10 @@ describe("GitHubClient.layerFromConfig", () => {
     const script = scriptedFetch([{ status: 200, body: {} }])
     const layer = GitHubClient.layerFromConfig({ name: "MY_TOKEN", fetch: script.fetch, retry: "Off" }).pipe(
       Layer.provide(
-        Layer.succeed(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv({ env: { MY_TOKEN: "ghs_named" } }))
+        Layer.succeed(
+          ConfigProvider.ConfigProvider,
+          ConfigProvider.fromEnv({ env: R.singleton("MY_TOKEN", "ghs_named") })
+        )
       )
     )
     it.layer(layer, { timeout: "30 seconds" })((it) => {

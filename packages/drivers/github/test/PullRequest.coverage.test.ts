@@ -8,6 +8,7 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -52,8 +53,8 @@ const page = PageOptions.make({ perPage: 3, maxPages: 1 })
 
 // A request with no parameters left for its body sends none, or an empty one for PATCH and PUT, as octokit does; it
 // reads as the empty object it stands for.
-const bodyOf = (call: Recorded): Effect.Effect<{ readonly [x: string]: unknown }, S.SchemaError> =>
-  P.isUndefined(call.body) || Str.isEmpty(call.body) ? Effect.succeed({}) : sentBody(call)
+const bodyOf = (call: Recorded): Effect.Effect<R.ReadonlyRecord<string, unknown>, S.SchemaError> =>
+  P.isUndefined(call.body) || Str.isEmpty(call.body) ? Effect.succeed(R.empty<string, unknown>()) : sentBody(call)
 
 const textOf = (value: unknown): string => (P.isString(value) ? value : "")
 

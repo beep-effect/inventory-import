@@ -13,6 +13,7 @@ import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
@@ -57,7 +58,7 @@ const openRouterAnswering: {
         }
         return HttpClientResponse.fromWeb(
           request,
-          new Response(body, { status, headers: { "content-type": "application/json" } })
+          new Response(body, { status, headers: R.singleton("content-type", "application/json") })
         )
       })
     )

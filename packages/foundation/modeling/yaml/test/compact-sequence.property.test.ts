@@ -4,6 +4,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -36,16 +37,14 @@ type Item = typeof Item.Type
 type Layout = typeof Layout.Type
 type Trailer = typeof Trailer.Type
 
-const layouts: Readonly<
-  Record<
-    Layout,
-    {
-      readonly itemOpening: string
-      readonly keyColumn: number
-      readonly dashColumn: number
-      readonly outerKeyText: string
-    }
-  >
+const layouts: R.ReadonlyRecord<
+  Layout,
+  {
+    readonly itemOpening: string
+    readonly keyColumn: number
+    readonly dashColumn: number
+    readonly outerKeyText: string
+  }
 > = {
   Root: { itemOpening: "- ", keyColumn: 2, dashColumn: 0, outerKeyText: "" },
   NestedMap: { itemOpening: "p:\n  - ", keyColumn: 4, dashColumn: 2, outerKeyText: "q: 1\n" },

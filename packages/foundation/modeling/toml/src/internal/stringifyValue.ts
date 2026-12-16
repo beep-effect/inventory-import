@@ -85,7 +85,7 @@ const jsTypeName = (value: unknown): string => {
   return P.isString(name) && Str.isNonEmpty(name) ? name : "object"
 }
 
-const STRING_ESCAPES: Readonly<Record<string, string>> = {
+const STRING_ESCAPES: R.ReadonlyRecord<string, string> = {
   "\u0000": "\\u0000",
   "\u0001": "\\u0001",
   "\u0002": "\\u0002",
@@ -225,9 +225,9 @@ const renderInline: {
     guardContainerDepth(depth)
     checkCircular(value, ancestors, path)
     const nextAncestors = [...ancestors, value]
-    const parts = A.map(
-      R.keys(value),
-      (key) => `${renderKey(key)} = ${renderInline(value[key], [...path, key], depth + 1, nextAncestors)}`
+    const parts = R.collect(
+      value,
+      (key, item) => `${renderKey(key)} = ${renderInline(item, [...path, key], depth + 1, nextAncestors)}`
     )
     return A.isReadonlyArrayEmpty(parts) ? "{}" : `{ ${A.join(parts, ", ")} }`
   }
@@ -261,20 +261,17 @@ interface Classified {
 }
 
 const partitionTableLayoutGroups = (table: Record<string, unknown>): Classified => {
-  const pairs: Array<string> = []
-  const tables: Array<string> = []
-  const arrayTables: Array<string> = []
-  for (const key of R.keys(table)) {
-    const value = table[key]
+  const groups = { pairs: A.empty<string>(), tables: A.empty<string>(), arrayTables: A.empty<string>() }
+  return R.reduce(table, groups, (groups, value, key) => {
     if (isPlainObject(value)) {
-      tables.push(key)
+      groups.tables.push(key)
     } else if (A.isArray(value) && A.isReadonlyArrayNonEmpty(value) && A.every(value, isPlainObject)) {
-      arrayTables.push(key)
+      groups.arrayTables.push(key)
     } else {
-      pairs.push(key)
+      groups.pairs.push(key)
     }
-  }
-  return { pairs, tables, arrayTables }
+    return groups
+  })
 }
 
 const pushHeader: {

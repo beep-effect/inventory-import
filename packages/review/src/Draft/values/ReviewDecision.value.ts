@@ -54,7 +54,7 @@ export class ReviewDecision extends S.Opaque<ReviewDecision, { readonly brand: u
     RowPlace.guards.Open(decision.place) &&
     A.isReadonlyArrayEmpty(decision.accepted) &&
     A.isReadonlyArrayEmpty(decision.reverted) &&
-    R.isEmptyRecord(decision.edits)
+    R.isEmptyReadonlyRecord(decision.edits)
 
   /** Whether the person has said anything about the row: proposals and group actions leave such rows alone. */
   static readonly decidedByPerson = (decision: O.Option<ReviewDecision>): boolean =>
@@ -62,7 +62,7 @@ export class ReviewDecision extends S.Opaque<ReviewDecision, { readonly brand: u
 
   /** A keep, leave-out or typed value protects a rival from being left out by another row's keep. */
   static readonly protectsRival = (decision: O.Option<ReviewDecision>): boolean =>
-    O.exists(decision, (d) => isKept(d.place) || isLeftOut(d.place) || !R.isEmptyRecord(d.edits))
+    O.exists(decision, (d) => isKept(d.place) || isLeftOut(d.place) || !R.isEmptyReadonlyRecord(d.edits))
 }
 export declare namespace ReviewDecision {
   /**
