@@ -284,7 +284,7 @@ From the pages in `node_modules/@ui-sdk/react/docs/components/` with no file in 
 | `password-input`, `meter`, `image-cropper`, `file-input`, `segmented-control`, `listbox`, `timeline` | `autocomplete`, `color-picker`, `date-input`, `date-picker`, `number-input`, `preferences`, `rating`, `time-input`, `token-input`, `toolbar`, `tree`, `trigger-menu`, `waterfall` |
 
 ui-sdk ships no QR code, no copy or clipboard component, no countdown and no stepper component. Its clone at
-`/home/worker/YeeBois/references/ui-inspiration/ui-sdk` is one version ahead (beta.25) with the same component
+`~/YeeBois/references/ui-inspiration/ui-sdk` is one version ahead (beta.25) with the same component
 folders.
 
 ## The agent bridge
