@@ -14,6 +14,7 @@ import * as Result from "effect/Result"
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
+import { isPreviewOrigin } from "../src/commands/Journey/ImportSample.command.ts"
 import type { Seen } from "../src/commands/Journey/ImportSample.rules.ts"
 import {
   countOf,
@@ -79,6 +80,47 @@ describe("how import-sample judges the import", () => {
 })
 
 const journey = cliOf(journeyCommand)
+
+describe("preview credentials", () => {
+  const host = "inventory-website-pr-1761-4inr4qpljfrwifio.elpresidank.workers.dev"
+  it("accepts the deployed website origin only", () => {
+    expect(isPreviewOrigin(new URL(`https://${host}`))).toBe(true)
+    for (const url of [
+      `http://${host}`,
+      `https://${host}:8443`,
+      `https://${host}.example.org`,
+      `https://user@${host}`,
+      `https://${host}@example.org`,
+      `https://sub.${host}`,
+      "https://inventory-website-pr-1.elpresidank.workers.dev",
+      "https://inventory-website-staging.elpresidank.workers.dev",
+      "https://inventory-website-pr-1761-4inr4qpljfrwifio.example.workers.dev"
+    ])
+      expect(isPreviewOrigin(new URL(url))).toBe(false)
+  })
+
+  it.effect(
+    "refuses other sites before requesting credentials or a browser",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      for (const name of ["import-sample", "take-back"]) {
+        const ran = yield* ranIn({
+          tree: {},
+          run: journey(["journey", name, "--origin", "https://example.org", "--preview"]).pipe(built(Journey.layer)),
+          tools: noTools,
+          env: {}
+        })
+        expect(ran.result).toEqual(
+          Result.fail(
+            CommandFailed.make({
+              message:
+                "--preview requires the HTTPS origin of an inventory pull request preview on elpresidank.workers.dev"
+            })
+          )
+        )
+      }
+    })
+  )
+})
 
 describe("import-sample, run through its command line", () => {
   it.effect(

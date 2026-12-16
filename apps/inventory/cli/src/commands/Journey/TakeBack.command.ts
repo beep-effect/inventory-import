@@ -114,7 +114,7 @@ const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (i
   const { page, origin, headers, limit } = input
   const id = new URL(page.url()).searchParams.get("import")
   if (P.isNull(id)) return yield* JourneyFailed.make({ message: "the Result step's address names no import" })
-  const got = yield* step(() => page.request.get(`${origin}/api/v1/imports/${id}`, { headers }))
+  const got = yield* step(() => page.request.get(`${origin}/api/v1/imports/${id}`, { headers, maxRedirects: 0 }))
   const view: unknown = yield* step(() => got.json())
   const { press } = yield* S.decodeUnknownEffect(PressSeen)(view).pipe(JourneyFailed.mapError())
   const commandId = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe())
@@ -122,6 +122,7 @@ const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (i
     page.request.post(`${origin}/api/v1/imports/${id}/take-back`, {
       data: { seen: press.seen, commandId },
       headers: { ...headers, origin },
+      maxRedirects: 0,
       timeout: limit
     })
   ).pipe(
