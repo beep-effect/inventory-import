@@ -232,7 +232,7 @@ export const has: {
 /**
  * Split command output into lines and trim each line before matching it.
  *
- * @category getters
+ * @category converting
  */
 export const linesOf = (text: string) => A.map(Str.split("\n")(text), Str.trim)
 
@@ -257,7 +257,7 @@ const OpReference = S.Union([
  * ```ts
  * import { referenceState } from "./InfraSetup.rules.ts"
  *
- * referenceState({ text: "# OPENROUTER_API_KEY=op://<vault>/<item>/<field>", name: "OPENROUTER_API_KEY" }) // => "Missing"
+ * referenceState({ text: "OPENROUTER_API_KEY=op://<vault>/<item>/<field>", name: "OPENROUTER_API_KEY" }) // => "NotAReference"
  * ```
  *
  * @category getters
@@ -323,7 +323,7 @@ export const referenceGiven = (input: {
  * fileSaid(TakenLine.cases.Missing.make({})) // => "packages/infra/env/op.env"
  * ```
  *
- * @category formatting
+ * @category getters
  */
 export const fileSaid: (line: TakenLine) => string = TakenLine.match({
   Missing: () => opEnvFile,
@@ -484,7 +484,7 @@ export const onePasswordFailure = (stderr: string): OnePasswordFailure => {
 /**
  * Where to look when 1Password answered and refused: the reference a run fills, or the vault it lists or writes.
  *
- * @category formatting
+ * @category constants
  */
 export const referencesRefused = `the references in ${localEnvFile} it fills (each names a vault, an item and a field that exist, with no template line left)`
 
@@ -500,7 +500,7 @@ export const diagnoseOp = "Run `op-doctor` and address the failing line before r
  * `onePasswordFailure` reads it. Where op's words settle nothing, both places are named. Nothing about the token or
  * the account is said, since nobody asked Cloudflare anything.
  *
- * @category formatting
+ * @category programs
  */
 export const onePasswordFailed: {
   /**

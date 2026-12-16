@@ -702,7 +702,7 @@ export declare namespace OpenIssue {
  *
  * **Details**
  *
- * One comment on an issue or a pull request: its id and its body.
+ * The body is Markdown. `PagesFromJson` decodes the JSON array of pages that GitHub's slurped pagination returns.
  *
  * @category models
  */

@@ -69,7 +69,7 @@ const catalog = (names: ReadonlyArray<string>): Readonly<Record<string, string>>
  * A new package’s manifest exports only itself. It includes its family’s metadata, the scripts
  * `config-sync` derives for what it holds, the identity kit by `workspace:*` and everything else by `catalog:`.
  *
- * @category getters
+ * @category constructors
  */
 export const manifestOf = (input: { readonly target: PackageTarget; readonly description: string }): PackageJson => {
   const folder = PackageTarget.folderOf(input.target)
@@ -448,7 +448,7 @@ const smokeTest = (target: PackageTarget): PackageFile => {
  * The files of a new package other than its `package.json`, each by its path inside the package's folder, in the
  * order they are written.
  *
- * @category getters
+ * @category constructors
  */
 export const filesOf = ({
   target,

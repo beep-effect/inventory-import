@@ -118,7 +118,7 @@ const byMade: Order.Order<WorkflowRun> = Order.mapInput(DateTime.Order, (run: Wo
  * make, the listing's and one for each run not kept, and fails in words when they would take more than half of what
  * remained before the listing.
  * With a budget it reads the oldest runs not kept that fit in it and leaves the rest, saying so in `plan.left`.
- * Every read from GitHub goes through the cache, so a completed run is kept for the next read.
+ * Jobs already kept come from the cache, and the jobs of the other runs it reads come from GitHub.
  *
  * @category programs
  */

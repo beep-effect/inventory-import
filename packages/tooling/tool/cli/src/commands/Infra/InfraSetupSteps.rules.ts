@@ -305,7 +305,7 @@ export const shown = (call: Pick<Call, "command" | "args">) => A.join([call.comm
 /**
  * The question that names production's account: the one zone of that name that is active, in any account cf sees.
  *
- * @category constructors
+ * @category constants
  */
 export const zoneCall = toolCall({
   command: "cf",
@@ -699,7 +699,7 @@ const cloudflareWithReferences = (input: {
 /**
  * A call under 1Password with the previews' account and token under cf's names.
  *
- * @category converting
+ * @category constructors
  */
 export const asPreviews = (script: string): Call =>
   cloudflareWithReferences({ script, token: previewTokenName, account: previewAccountIdName })
@@ -707,7 +707,7 @@ export const asPreviews = (script: string): Call =>
 /**
  * A call under 1Password with staging's account and token under cf's names.
  *
- * @category programs
+ * @category constructors
  */
 export const asStaging = (script: string): Call =>
   cloudflareWithReferences({ script, token: stagingTokenName, account: stagingAccountIdName })
@@ -718,7 +718,7 @@ export const asStaging = (script: string): Call =>
  * accessed whatever the cause. cf has no command for it, so curl asks, under 1Password like the other calls of that
  * account; the token goes to curl on its input through the shell's own printf, never in an argument.
  *
- * @category constructors
+ * @category constants
  */
 export const subdomainCall = toolCall({
   command: "op",

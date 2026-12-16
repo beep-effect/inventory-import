@@ -440,7 +440,7 @@ const diagnostic = ({ cwd, output }: { readonly cwd: string; readonly output: st
  * A refusal comes from a different exit, a different diagnostic, none to compare, or a step that is not `draftable`:
  * one a draft refused before its turbo run went through the check's runner is refused still.
  *
- * @category programs
+ * @category formatting
  */
 export const draftVerdict = (input: {
   readonly step: PrePushStep
