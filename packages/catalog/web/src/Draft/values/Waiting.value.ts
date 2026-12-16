@@ -5,6 +5,7 @@
  */
 
 import type * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
@@ -38,8 +39,8 @@ export declare namespace Waiting {
    * @category models
    */
   export interface Encoded {
-    readonly rows: Readonly<Record<string, Side.Encoded>>
-    readonly lines: Readonly<Record<string, Line.Encoded>>
+    readonly rows: R.ReadonlyRecord<string, Side.Encoded>
+    readonly lines: R.ReadonlyRecord<string, Line.Encoded>
     readonly confirms: O.Option<number>
     readonly leftOver: O.Option<Named.Encoded>
   }

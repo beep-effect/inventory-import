@@ -34,6 +34,7 @@ import * as O from "effect/Option"
 import * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as Queue from "effect/Queue"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
@@ -597,7 +598,7 @@ test(
     const editor = yield* signInAs(url, O.some("dana@example-works.test"))
     const elena = yield* memberOf(url, admin)
     const dana = yield* memberOf(url, editor)
-    const as = (cookie: string) => ({ headers: { cookie } })
+    const as = (cookie: string) => ({ headers: R.singleton("cookie", cookie) })
 
     // The one list: the second organization's forty and a forty-first, a viewer's suggestions' call, a call for an
     // organization the caller is not in, the first organization's next call, and one with no cookie.
@@ -749,11 +750,11 @@ test(
     const server = yield* CatalogServerApi.clientHttp(`${model}${HostedModel.serverPath("catalog")}`)
     yield* server.BeginUpload(
       { uploadId: importId, rows: 3, pieces: 1 },
-      { headers: { cookie }, consistency: "strong" }
+      { headers: R.singleton("cookie", cookie), consistency: "strong" }
     )
     const receipt = yield* server.StageImport(
       { importId, fileName: "catalog-host.csv", rows: 3, columns },
-      { headers: { cookie }, consistency: "strong" }
+      { headers: R.singleton("cookie", cookie), consistency: "strong" }
     )
 
     const reader = yield* CatalogMemberApi.clientHttp(`${url}/api/model/catalog/member`)
@@ -830,7 +831,7 @@ test(
     const model = yield* modelWorkerUrl
     const cookie = yield* signIn(url)
     const member = yield* memberOf(url, cookie)
-    const withCookie = { headers: { cookie } }
+    const withCookie = { headers: R.singleton("cookie", cookie) }
     const server = yield* UsageServerApi.clientHttp(`${model}${HostedModel.serverPath("usage")}`)
     const reader = yield* UsageMemberApi.clientHttp(`${model}${HostedModel.memberPath("usage")}/${member.id}`)
 
@@ -873,11 +874,11 @@ test(
     const server = yield* CatalogServerApi.clientHttp(`${model}${HostedModel.serverPath("catalog")}`)
     yield* server.BeginUpload(
       { uploadId: importId, rows: 3, pieces: 1 },
-      { headers: { cookie }, consistency: "strong" }
+      { headers: R.singleton("cookie", cookie), consistency: "strong" }
     )
     yield* server.StageImport(
       { importId, fileName: "watch-catalog.csv", rows: 3, columns },
-      { headers: { cookie }, consistency: "strong" }
+      { headers: R.singleton("cookie", cookie), consistency: "strong" }
     )
 
     const sockets = yield* socketsWith({ cookie, origin: url })
@@ -915,7 +916,10 @@ test(
     const cookie = yield* signIn(url)
     const member = yield* memberOf(url, cookie)
     const server = yield* UsageServerApi.clientHttp(`${model}${HostedModel.serverPath("usage")}`)
-    yield* server.TakeCall({ organizationId: member.organizationId, purpose: "View" }, { headers: { cookie } })
+    yield* server.TakeCall(
+      { organizationId: member.organizationId, purpose: "View" },
+      { headers: R.singleton("cookie", cookie) }
+    )
     const sockets = yield* socketsWithCookie(cookie)
     const reader = yield* UsageMemberApi.clientWebSocket(
       `${model}${HostedModel.memberPath("usage")}/${member.id}`

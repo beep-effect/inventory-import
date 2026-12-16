@@ -28,11 +28,11 @@ import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 import { N3TurtleCodecError } from "./N3.errors.ts"
 import { $I } from "./internal/identity.ts"
 
-const emptyPrefixMap = (): Rdf.PrefixMap => ({})
+const emptyPrefixMap = (): Rdf.PrefixMap => R.empty()
 
 const PrefixMapWithEmptyDefault = Rdf.PrefixMap.pipe(
   S.withConstructorDefault(Effect.succeed(emptyPrefixMap())),
-  S.withDecodingDefaultKey(Effect.succeed<Rdf.PrefixMap.Encoded>({}))
+  S.withDecodingDefaultKey(Effect.succeed<Rdf.PrefixMap.Encoded>(R.empty()))
 )
 
 const BoundPrefixLabel = Rdf.PrefixLabel.pipe(

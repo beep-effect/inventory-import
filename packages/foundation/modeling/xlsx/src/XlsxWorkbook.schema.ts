@@ -427,8 +427,9 @@ const datesFitSystem = S.makeFilter<{
 const LAST_FORMAT_ID = 65_535
 
 /** Excel's own id for each built-in code, the lowest where a code has two. */
-const builtinIds: { readonly [code: string]: number } = R.fromEntries(
-  A.map(A.reverse(R.toEntries(builtinFormats)), ([id, code]) => [code, Number(id)] as const)
+const builtinIds: R.ReadonlyRecord<string, number> = R.fromIterableWith(
+  A.reverse(R.toEntries(builtinFormats)),
+  ([id, code]) => [code, Number(id)]
 )
 
 const byRowNumber = Order.mapInput(Order.Number, (row: { readonly number: number }) => row.number)

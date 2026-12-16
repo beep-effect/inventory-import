@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
@@ -191,7 +192,7 @@ export const isBlockCall = (input: {
  *
  * @category constants
  */
-export const classMakers: Readonly<Record<string, { readonly kind: DeclarationKind; readonly record: number }>> = {
+export const classMakers: R.ReadonlyRecord<string, { readonly kind: DeclarationKind; readonly record: number }> = {
   Class: { kind: "Class", record: 1 },
   Error: { kind: "Error", record: 1 },
   ErrorClass: { kind: "Class", record: 1 },

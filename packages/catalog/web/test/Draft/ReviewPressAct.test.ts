@@ -65,7 +65,7 @@ it.effect(
         row: "row-2",
         label: "Label captured at the press",
         notice: O.some(notice),
-        decision: ReviewDecision.make({ edits: { [storedChoice]: "Replace" } })
+        decision: ReviewDecision.make({ edits: R.singleton(storedChoice, "Replace") })
       })
       const queued = yield* queueReviewPress({ ...at, press })
       const kept = yield* QueuedReviewAct.FromJson.encodeEffect(queued)
@@ -94,7 +94,7 @@ it.effect(
       step: "press-1",
       row: "row-2",
       label: "Replace the item",
-      decision: ReviewDecision.make({ edits: { [storedChoice]: "Replace" } })
+      decision: ReviewDecision.make({ edits: R.singleton(storedChoice, "Replace") })
     })
     const queued = yield* queueReviewPress({ ...at, press })
     expect(queued.commandId).toBe(at.commandId)
@@ -162,7 +162,7 @@ it.effect(
         step: Str.repeat(65)("x"),
         row: "row-2",
         label: "Replace the item",
-        decision: ReviewDecision.make({ edits: { [storedChoice]: "Replace" } })
+        decision: ReviewDecision.make({ edits: R.singleton(storedChoice, "Replace") })
       },
       { disableChecks: true }
     )

@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -75,7 +76,7 @@ export const tokenize = (code: string): ReadonlyArray<ReadonlyArray<Token>> =>
   A.map(Str.split("\n")(code), tokenizeLine)
 
 /** The class each kind is drawn with: theme tokens only, no palette colour. */
-export const tokenClass: Readonly<Record<TokenKind, string>> = {
+export const tokenClass: R.ReadonlyRecord<TokenKind, string> = {
   Comment: "text-muted-foreground italic",
   String: "text-brand",
   Keyword: "font-semibold text-foreground",

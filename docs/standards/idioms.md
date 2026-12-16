@@ -149,3 +149,21 @@ lists the installed constructors and codecs. The edit hook advises on arithmetic
 The [temporal trait](../../.agents/traits/temporal-values-stay-canonical.md) covers values whose meaning depends on their callers.
 
 Judged: the reviewer
+
+## ID-5. Count dictionary keys with effect/Record
+
+Use `R.size(ledger)` for the number of own enumerable string keys.
+The typed law `bun run beep laws record-counts` resolves the imported
+operations and the argument in its TypeScript project. It recognizes
+`R.keys(ledger).length`, `A.length(R.keys(ledger))` and
+`pipe(ledger, R.keys, A.length)`, including renamed imports. It leaves
+native Object calls to preferEffectRecord and emptiness tests to ID-1.
+Keep the keys when the caller needs their names. Counting entries can
+invoke getters, so the law leaves that choice to the author.
+
+The edit hook suggests checking read order before replacing an entries
+snapshot with R.collect or a spread update with R.set. Keep a snapshot
+when processing one property can change the next. Keep a spread when
+evaluating the new value before the copy could change an old value.
+
+Check: `bun run beep laws record-counts`

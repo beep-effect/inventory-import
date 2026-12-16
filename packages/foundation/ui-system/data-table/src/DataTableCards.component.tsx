@@ -10,6 +10,7 @@
 
 import * as A from "effect/Array"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 
 import type * as React from "react"
 
@@ -78,7 +79,7 @@ const Lines = (props: { readonly lines: ReadonlyArray<CardLine> }) => (
 )
 
 // The custom properties a style sets, the one way a value worked out on screen reaches a class.
-type StyleVariables = { readonly [variable: `--${string}`]: string }
+type StyleVariables = R.ReadonlyRecord<`--${string}`, string>
 
 // A group's heading, a step in a level: its start padding grows by a rem a level.
 const GroupHeading = (props: { readonly depth: number; readonly children: React.ReactNode }) => {

@@ -37,6 +37,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
@@ -216,19 +217,17 @@ export declare namespace ImportReviewRead {
     readonly place: DraftPlace.Encoded
     readonly press: PressPicture.Encoded
     readonly decisions: ReadonlyArray<DecisionRow.Encoded>
-    readonly own: Readonly<
-      Record<
-        string,
-        {
-          readonly change: Change.Encoded
-          readonly madeOn: number
-          readonly by: string
-          readonly decision: RowDecision.Encoded
-        }
-      >
+    readonly own: R.ReadonlyRecord<
+      string,
+      {
+        readonly change: Change.Encoded
+        readonly madeOn: number
+        readonly by: string
+        readonly decision: RowDecision.Encoded
+      }
     >
-    readonly namesByChange: Readonly<Record<string, string>>
-    readonly undone: Readonly<Record<string, Change.Encoded>>
+    readonly namesByChange: R.ReadonlyRecord<string, string>
+    readonly undone: R.ReadonlyRecord<string, Change.Encoded>
     readonly lastGroup: Change.Encoded
     readonly opening: number
     readonly groups: ReadonlyArray<{

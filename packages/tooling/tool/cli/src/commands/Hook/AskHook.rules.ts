@@ -129,7 +129,7 @@ const questionFault = (question: AskQuestion): O.Option<string> => {
  * The refusal for an AskUserQuestion payload, or none: each question must have exactly one option whose label ends
  * "(Recommended)", and it must be the first. A payload that cannot be read is let through, as every hook does.
  *
- * @category predicates
+ * @category getters
  */
 export const askRefusal = (payload: string): O.Option<string> =>
   O.flatMap(AskPayload.FromJson.decodeUnknownOption(payload), (decoded) => {

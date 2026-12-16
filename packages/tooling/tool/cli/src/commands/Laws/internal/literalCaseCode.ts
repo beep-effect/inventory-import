@@ -94,7 +94,7 @@ const wordsIn = /[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+/g
 const mark = /^\s*literal-case:(.*)$/
 
 /** The escape each character `quoted` writes as one is written with. */
-const escapes: Readonly<Record<string, string>> = { "\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r", "\t": "\\t" }
+const escapes: R.ReadonlyRecord<string, string> = { "\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r", "\t": "\\t" }
 
 /**
  * Whether a word has PascalCase's shape: a capital, then letters and digits. A word `pascalWord` makes has it when it

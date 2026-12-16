@@ -84,7 +84,7 @@ export const plannedItems = (
 export const confirmPlan = (input: {
   readonly draft: ImportId
   readonly review: Review
-  readonly authors: Readonly<Record<string, string>>
+  readonly authors: R.ReadonlyRecord<string, string>
 }): ConfirmPlan => {
   const { review, authors } = input
   const who = (rowId: string): O.Option<DisplayName> => O.flatMap(R.get(authors, rowId), DisplayName.decodeOption)

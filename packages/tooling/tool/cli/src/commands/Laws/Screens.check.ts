@@ -274,7 +274,7 @@ export const screens = Effect.fn("Screens.screens")(function* (): Effect.fn.Retu
   const packagesDir = repo.join(repo.root, "packages")
   const workspaces = A.filter(all, (workspace) => Str.startsWith(`${packagesDir}/`)(workspace.dir))
   const appPackage = yield* repo.json(Manifest)(repo.join(app, "package.json"))
-  const declared = R.keys({ ...appPackage.dependencies, ...appPackage.devDependencies })
+  const declared = R.keys(R.union(appPackage.dependencies, appPackage.devDependencies, (_, next) => next))
   const withScreens = yield* Effect.filter(
     A.filter(workspaces, (workspace) => O.exists(workspace.manifest.name, (name) => A.contains(declared, name))),
     (workspace) =>
@@ -294,16 +294,15 @@ export const screens = Effect.fn("Screens.screens")(function* (): Effect.fn.Retu
   const block = O.fromNullishOr(/const screenPackages = \{([\s\S]*?)\n\}/.exec(viteText))
   const listed = block.pipe(
     O.match({
-      onNone: () => A.empty<readonly [string, string]>(),
+      onNone: () => R.empty<string, string>(),
       onSome: (found) =>
-        A.map(
+        R.fromIterableWith(
           A.fromIterable(
             Str.matchAll(/"([^"]+)":\s*fileURLToPath\(new URL\("([^"]+)", import\.meta\.url\)\)/g)(found[1] ?? "")
           ),
           (match) => [match[1] ?? "", repo.resolve(repo.dirname(vite), match[2] ?? "")] as const
         )
-    }),
-    R.fromEntries
+    })
   )
 
   const missingBlock = O.isNone(block)

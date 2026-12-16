@@ -145,14 +145,9 @@ describe("a notice left for another tab", () => {
         removeItem: (key: string) => {
           delete kept[key]
         },
-        key: (index: number) => {
-          const keys = function* (): IterableIterator<string> {
-            for (const key in kept) yield key
-          }
-          return StorageTwin.key(keys(), index)
-        },
+        key: (index: number) => StorageTwin.key(R.keys(kept), index),
         get length() {
-          return R.keys(kept).length
+          return R.size(kept)
         }
       } satisfies Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">
       const tab: Record<string, string> = { "inventory:tab": "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f" }

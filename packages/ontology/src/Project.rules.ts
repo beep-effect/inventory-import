@@ -131,7 +131,7 @@ export declare namespace Projection {
    */
   export interface Encoded {
     readonly header: readonly [string, string]
-    readonly prefixes: Readonly<Record<string, Iri.Encoded>>
+    readonly prefixes: R.ReadonlyRecord<string, Iri.Encoded>
     readonly sections: ReadonlyArray<ReadonlyArray<Triple.Encoded>>
     readonly predicates: ReadonlyArray<Iri.Encoded>
   }
@@ -163,7 +163,7 @@ export class ProjectContext extends S.Opaque<ProjectContext, { readonly brand: u
   }).pipe($I.annotate("ProjectContext", { description: "Vocabulary and prefix for a projection" }))
 ) {
   /** The registry namespaces and the context's two vocabulary namespaces, by prefix. */
-  static readonly prefixesOf = (context: ProjectContext): Readonly<Record<string, Iri>> => ({
+  static readonly prefixesOf = (context: ProjectContext): R.ReadonlyRecord<string, Iri> => ({
     ...w3,
     gist: context.vocabulary.gist.namespace,
     [context.prefix]: context.vocabulary.namespace
@@ -315,11 +315,11 @@ const liveOrRetired: {
  */
 const owlDeprecationsOf = (vocabulary: Vocabulary): ReadonlyArray<Deprecation> =>
   A.getSomes([
-    ...A.map(R.values(vocabulary.classes), (entry) => entry.deprecation),
-    ...A.map(R.values(vocabulary.objectProperties), (entry) => entry.deprecation),
-    ...A.map(R.values(vocabulary.datatypeProperties), (entry) => entry.deprecation),
+    ...R.collect(vocabulary.classes, (_key, entry) => entry.deprecation),
+    ...R.collect(vocabulary.objectProperties, (_key, entry) => entry.deprecation),
+    ...R.collect(vocabulary.datatypeProperties, (_key, entry) => entry.deprecation),
     ...A.flatMap(R.values(vocabulary.schemes), (scheme) =>
-      A.map(R.values(scheme.concepts), (concept) => concept.deprecation)
+      R.collect(scheme.concepts, (_key, concept) => concept.deprecation)
     )
   ])
 
@@ -572,7 +572,7 @@ const owlFile = (vocabulary: Vocabulary): FileProjection => {
   const datatypeProperties = [
     ...gistAttributes,
     // OWL 2 DL needs an explicit declaration for calendar days outside its built-in datatype map.
-    ...(A.some(R.values(vocabulary.datatypeProperties), (entry) => entry.datatype === "xsd:date")
+    ...(R.some(vocabulary.datatypeProperties, (entry) => entry.datatype === "xsd:date")
       ? [link(term("xsd", "date"), type, term("rdfs", "Datatype"))]
       : []),
     ...A.flatMap(R.toEntries(vocabulary.datatypeProperties), ([key, entry]) => [
@@ -598,7 +598,7 @@ const owlFile = (vocabulary: Vocabulary): FileProjection => {
           text(inv(id), term("skos", "prefLabel"), individual.label, language),
           text(inv(id), term("skos", "definition"), individual.definition, language)
         ]),
-        ...A.map(R.toEntries(catalogAxioms.dimensions), ([unit, dimension]) =>
+        ...R.collect(catalogAxioms.dimensions, (unit, dimension) =>
           link(
             conceptIri(vocabulary, "UnitOfMeasureCodeScheme", unit),
             inv("hasDimension"),

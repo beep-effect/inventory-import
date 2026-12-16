@@ -37,9 +37,7 @@ const dictionary = <V extends S.Top>(input: {
   readonly keys: ReadonlyArray<string>
   readonly value: V
 }): Arbitrary.Arbitrary<Record<string, V["Type"]>> =>
-  Arbitrary.schema(
-    S.Struct(R.fromEntries(A.map(input.keys, (key) => [key, S.optionalKey(input.value)] as const)))
-  ).pipe(
+  Arbitrary.schema(S.Struct(R.fromIterableWith(input.keys, (key) => [key, S.optionalKey(input.value)]))).pipe(
     Arbitrary.map((entries) => {
       assertTrue(S.is(S.Record(S.String, S.toType(input.value)))(entries))
       return Struct.assign({}, entries)

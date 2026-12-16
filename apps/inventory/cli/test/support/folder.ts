@@ -27,7 +27,7 @@ import { App } from "../../src/App.service.ts"
 import { ToolUnstarted } from "../../src/Cli.errors.ts"
 
 /** File contents by path from the app's folder. */
-export type Tree = Readonly<Record<string, string>>
+export type Tree = R.ReadonlyRecord<string, string>
 
 /** What a command run in a folder gave: what it printed on each stream, and how it ended. */
 export interface Ran<A, E> {
@@ -96,7 +96,7 @@ export const ranAgainst = <
 >(input: {
   readonly command: Command.Command<Name, Input, ContextInput, E, Requires>
   readonly words: ReadonlyArray<string>
-  readonly env: Readonly<Record<string, string>>
+  readonly env: R.ReadonlyRecord<string, string>
   readonly fetch: typeof globalThis.fetch
 }) =>
   ranIn({
@@ -121,7 +121,7 @@ export const ranIn = Effect.fnUntraced(function* <E>(input: {
   readonly tree: Tree
   readonly run: Effect.Effect<void, E, App | NodeServices.NodeServices>
   readonly tools?: (root: string) => Effect.Effect<Partial<AppShape>, never, FileSystem.FileSystem | Path.Path>
-  readonly env?: Readonly<Record<string, string>>
+  readonly env?: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<RanIn<E>, never, Scope.Scope> {
   // Fresh, so each run has a console of its own, also when a case runs several.
   const context = yield* NodeServices.layer.pipe(Layer.merge(TestConsole.layer), Layer.fresh, Layer.build)

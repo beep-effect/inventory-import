@@ -342,7 +342,7 @@ const onAll: {
  * @category getters
  */
 export const lineGroups = (input: {
-  readonly lines: Readonly<Record<string, LineShown>>
+  readonly lines: R.ReadonlyRecord<string, LineShown>
   readonly canDecide: boolean
   readonly words: WordsShape
 }): ReadonlyArray<LineGroup> => {
@@ -636,7 +636,7 @@ const rowNumber = (id: string): number => Number(Str.replace(/^row-(\d+).*$/, "$
  *
  * @category converting
  */
-export const inFileOrder = <Kept>(byRow: Readonly<Record<string, Kept>>): ReadonlyArray<readonly [string, Kept]> =>
+export const inFileOrder = <Kept>(byRow: R.ReadonlyRecord<string, Kept>): ReadonlyArray<readonly [string, Kept]> =>
   A.sort(
     R.toEntries(byRow),
     Order.mapInput(Order.Number, ([id]: readonly [string, Kept]) => rowNumber(id))

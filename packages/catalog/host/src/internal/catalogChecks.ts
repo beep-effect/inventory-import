@@ -25,6 +25,6 @@ export const catalogChecks = ({
   columns
 }: {
   readonly table: keyof typeof catalogRows
-  readonly columns: Readonly<Record<string, AnySQLiteColumn>>
+  readonly columns: R.ReadonlyRecord<string, AnySQLiteColumn>
 }) =>
   columnChecks(A.map(encodedRules({ table, columns: R.values(columns), row: catalogRows[table] }), Result.getOrThrow))

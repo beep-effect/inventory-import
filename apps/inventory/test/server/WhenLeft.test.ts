@@ -7,6 +7,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import type * as R from "effect/Record"
 
 import { finishingWrites } from "../../src/server/WhenLeft.rules.ts"
 
@@ -20,7 +21,7 @@ it("marks every endpoint but GET and HEAD to run to its end", () => {
     f: { method: "PATCH" }
   }
   // Read by name, as the handlers of a group are: one the contract does not declare is among them here.
-  const handlers: Readonly<Record<string, string>> = {
+  const handlers: R.ReadonlyRecord<string, string> = {
     a: "a",
     b: "b",
     c: "c",

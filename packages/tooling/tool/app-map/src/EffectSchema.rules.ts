@@ -204,9 +204,9 @@ const printAnyOf = Effect.fnUntraced(function* ({
   return union(A.prepend(rest, first))
 })
 
-const printEnum = Effect.fnUntraced(function* ({ node, keys, walk }: Keywords): Effect.fn.Return<string, ShapeRefused> {
+const printEnum = Effect.fnUntraced(function* ({ node, walk }: Keywords): Effect.fn.Return<string, ShapeRefused> {
   const values = node.enum
-  if (A.some(keys, (key) => key !== "enum" && key !== "type"))
+  if (R.some(node, (_, key) => key !== "enum" && key !== "type"))
     return yield* refused(walk)("enum beside a keyword other than type")
   if (!isList(values) || !A.isReadonlyArrayNonEmpty(values))
     return yield* refused(into(walk)(["enum"]))("an empty enum")

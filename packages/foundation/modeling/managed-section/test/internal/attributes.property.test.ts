@@ -20,7 +20,7 @@ describe("exported schema round trips", () => {
 const pairs = AttributeValue.pipe(S.Array, Arbitrary.schema)
 const stringify = (attributes: Record<string, string>): string =>
   A.join(
-    A.map(R.toEntries(attributes), ([name, value]) => `${name}="${value}"`),
+    R.collect(attributes, (name, value) => `${name}="${value}"`),
     " "
   )
 
@@ -29,7 +29,10 @@ it.effect.prop(
   [pairs],
   ([values]) =>
     Effect.sync(() => {
-      const expected = R.fromEntries(A.map(values, (value, index): readonly [string, string] => [`a${index}`, value]))
+      const expected = R.fromIterableWith(values.entries(), ([index, value]): readonly [string, string] => [
+        `a${index}`,
+        value
+      ])
       const text = stringify(expected)
       if (A.isReadonlyArrayEmpty(values)) {
         assertNone(parseAttributeRun(text))

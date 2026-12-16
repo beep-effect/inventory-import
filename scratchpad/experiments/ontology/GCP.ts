@@ -288,7 +288,7 @@ export const BigQuery = (lake: Pick<DataLake, "dataset">): Layer.Layer<Lake.Engi
       )
       const query: Lake.EngineShape["query"] = Effect.fn(function* (
         sql: string
-      ): Effect.fn.Return<ReadonlyArray<Readonly<Record<string, unknown>>>, StoreError, RuntimeContext> {
+      ): Effect.fn.Return<ReadonlyArray<R.ReadonlyRecord<string, unknown>>, StoreError, RuntimeContext> {
         const response = yield* runQuery({ query: sql, timeoutMs: 120_000 }).pipe(
           Effect.mapError((cause) =>
             StoreError.make({ message: `BigQuery refused${detail(cause.message)}: ${sql}`, cause })
@@ -410,7 +410,7 @@ export const SpannerStore: {
           StoreError.make({ message: `Spanner refused${detail(cause.message)}: ${sql}`, cause })
         const run: Executor["run"] = Effect.fn(function* (
           text: string
-        ): Effect.fn.Return<ReadonlyArray<Readonly<Record<string, unknown>>>, StoreError, RuntimeContext> {
+        ): Effect.fn.Return<ReadonlyArray<R.ReadonlyRecord<string, unknown>>, StoreError, RuntimeContext> {
           const sql = render(text, "spanner")
           if (S.is(SchemaChange)(sql)) {
             yield* updateDdl([sql]).pipe(Effect.mapError(refused(sql)))

@@ -231,9 +231,10 @@ export const publish: {
     const prefix = `urn:li:glossaryTerm:${urnPart(name)}.`
     const group = `urn:li:glossaryNode:${urnPart(name)}`
     const all = A.appendAll(R.values(classes), R.values(properties))
-    const terms = R.fromEntries(
-      A.map(all, (term): readonly [string, string] => [term.name, `${prefix}${urnPart(term.name)}`])
-    )
+    const terms = R.fromIterableWith(all, (term): readonly [string, string] => [
+      term.name,
+      `${prefix}${urnPart(term.name)}`
+    ])
 
     yield* write(
       Aspect.make({

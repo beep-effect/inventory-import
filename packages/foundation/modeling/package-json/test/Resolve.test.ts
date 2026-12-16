@@ -15,7 +15,7 @@ import { WorkspaceResolver } from "@beep/npm-spec/WorkspaceResolver"
 import type { PackageDecodeError } from "@beep/package-json/Package"
 import { Package } from "@beep/package-json/Package"
 
-const workspaceOf = (versions: Readonly<Record<string, string>>): Layer.Layer<WorkspaceResolver> =>
+const workspaceOf = (versions: R.ReadonlyRecord<string, string>): Layer.Layer<WorkspaceResolver> =>
   Layer.sync(WorkspaceResolver, () => {
     const versionOf: WorkspaceResolverShape["versionOf"] = Effect.fn("WorkspaceResolver.versionOf")((name) =>
       Effect.succeed(R.get(versions, name))
@@ -23,7 +23,7 @@ const workspaceOf = (versions: Readonly<Record<string, string>>): Layer.Layer<Wo
     return WorkspaceResolver.of({ versionOf })
   })
 
-const catalogOf = (ranges: Readonly<Record<string, string>>): Layer.Layer<CatalogResolver> =>
+const catalogOf = (ranges: R.ReadonlyRecord<string, string>): Layer.Layer<CatalogResolver> =>
   Layer.sync(CatalogResolver, () => {
     const rangeOf: CatalogResolverShape["rangeOf"] = dual(
       2,
@@ -38,7 +38,7 @@ const catalogOf = (ranges: Readonly<Record<string, string>>): Layer.Layer<Catalo
     return CatalogResolver.of({ rangeOf })
   })
 
-const decodeDeps = (deps: Readonly<Record<string, string>>) =>
+const decodeDeps = (deps: R.ReadonlyRecord<string, string>) =>
   Package.decode({ name: "p", version: "1.0.0", dependencies: deps })
 
 const noopResolvers = Layer.mergeAll(CatalogResolver.noop, WorkspaceResolver.noop)

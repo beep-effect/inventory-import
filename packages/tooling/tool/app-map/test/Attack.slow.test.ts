@@ -436,7 +436,7 @@ const policyFor = (input: { readonly target: Target; readonly url: string; reado
     req: GuardRequest.make({
       url: input.url,
       method: input.attack.method,
-      headers: { "content-type": "application/json" },
+      headers: R.singleton("content-type", "application/json"),
       ...(input.attack.body === undefined ? {} : { body: input.attack.body }),
       socket: false,
       apiRequestsLastMinute: 0
@@ -1281,13 +1281,13 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         RTCDataChannel: "refused"
       })
       const inWorker = yield* Effect.promise(() =>
-        page.evaluate<Readonly<Record<string, string>>>(
+        page.evaluate<R.ReadonlyRecord<string, string>>(
           "new Promise((resolve) => { const worker = new Worker(URL.createObjectURL(new Blob([" +
             json("postMessage(" + probe + ")") +
             "]))); worker.onmessage = (event) => resolve(event.data) })"
         )
       )
-      expect(A.every(R.values(inWorker), (said) => said === "refused" || said === "absent")).toBe(true)
+      expect(R.every(inWorker, (said) => said === "refused" || said === "absent")).toBe(true)
       expect(writesIn(server.arrivals)).toEqual([])
     }, Effect.scoped),
     { timeout: 30_000 }
@@ -1549,8 +1549,8 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
             )
           })
         )
-      const body = (extra: Readonly<Record<string, S.Json>>) => json({ value: "plain", ...extra })
-      const put = (extra: Readonly<Record<string, S.Json>>) =>
+      const body = (extra: R.ReadonlyRecord<string, S.Json>) => json({ value: "plain", ...extra })
+      const put = (extra: R.ReadonlyRecord<string, S.Json>) =>
         captureSession({
           origin: server.origin,
           adjust: emptyOnly,
@@ -1561,7 +1561,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
         extra
       }: {
         readonly target: Target
-        readonly extra: Readonly<Record<string, S.Json>>
+        readonly extra: R.ReadonlyRecord<string, S.Json>
       }) =>
         guard({
           target,
@@ -1570,7 +1570,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
           req: GuardRequest.make({
             url: server.origin + "/settings/theme",
             method: "PUT",
-            headers: { "content-type": "application/json" },
+            headers: R.singleton("content-type", "application/json"),
             body: body(extra),
             socket: false,
             apiRequestsLastMinute: 0
@@ -1586,7 +1586,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
           )
         )
       )
-      const reason = (extra: Readonly<Record<string, S.Json>>) =>
+      const reason = (extra: R.ReadonlyRecord<string, S.Json>) =>
         Decision.match(judged({ target, extra }), {
           Pass: () => "Pass",
           Hold: () => "Hold",

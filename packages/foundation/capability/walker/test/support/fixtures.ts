@@ -23,7 +23,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
  *
  * @category models
  */
-export type Tree = Readonly<Record<string, string>>
+export type Tree = R.ReadonlyRecord<string, string>
 
 /**
  * The reasons an injected fault fails with.
@@ -48,9 +48,9 @@ export type FaultReason = typeof FaultReason.Type
  * @category models
  */
 export interface FileSystemOptions {
-  readonly symlinks?: Readonly<Record<string, string>>
+  readonly symlinks?: R.ReadonlyRecord<string, string>
   readonly unreadable?: HashSet.HashSet<string>
-  readonly unresolvable?: Readonly<Record<string, FaultReason>>
+  readonly unresolvable?: R.ReadonlyRecord<string, FaultReason>
   readonly vanished?: HashSet.HashSet<string>
 }
 

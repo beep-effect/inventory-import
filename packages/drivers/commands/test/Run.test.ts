@@ -6,6 +6,7 @@ import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -768,7 +769,7 @@ describe("Run.extendEnv", () => {
     "the spawner receives the merged env AND extendEnv true",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
       const spawner = ScriptedSpawner.make(() => ({ stdout: "ok", exit: 0 }))
-      const command = ChildProcess.make("tool", ["x"], { env: { FROM_CONSTRUCTION: "a" } }).pipe(
+      const command = ChildProcess.make("tool", ["x"], { env: R.singleton("FROM_CONSTRUCTION", "a") }).pipe(
         Run.extendEnv({ FROM_COMBINATOR: "b" })
       )
       yield* Run.collect(command).pipe(providedBy(spawner.layer))
@@ -779,9 +780,12 @@ describe("Run.extendEnv", () => {
   )
 
   it("combinator values win over construction-time env values", () => {
-    const dataFirstCommand = Run.extendEnv(ChildProcess.make("tool", [], { env: { NODE_ENV: "construction" } }), {
-      NODE_ENV: "combinator"
-    })
+    const dataFirstCommand = Run.extendEnv(
+      ChildProcess.make("tool", [], { env: R.singleton("NODE_ENV", "construction") }),
+      {
+        NODE_ENV: "combinator"
+      }
+    )
     if (!ChildProcess.isStandardCommand(dataFirstCommand)) {
       assert.fail("expected a standard command")
     }
@@ -802,7 +806,7 @@ describe("Run.extendEnv", () => {
 
   it("a pipeline gets the env on BOTH sides, with the pipe's own options preserved", () => {
     const piped = ChildProcess.pipeTo(
-      ChildProcess.make("producer", [], { env: { LEFT_ONLY: "l" } }),
+      ChildProcess.make("producer", [], { env: R.singleton("LEFT_ONLY", "l") }),
       ChildProcess.make("consumer", []),
       { from: "stderr" }
     ).pipe(Run.extendEnv({ SHARED: "s" }))

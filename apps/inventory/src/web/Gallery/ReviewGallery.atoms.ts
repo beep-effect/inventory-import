@@ -140,7 +140,7 @@ export const monthlyRows = Atom.make(monthRows)
  * @category properties
  */
 export const monthRecheck = Atom.make(
-  O.some((asked: { readonly row: ReviewRow; readonly cells: Readonly<Record<string, string>> }) => {
+  O.some((asked: { readonly row: ReviewRow; readonly cells: R.ReadonlyRecord<string, string> }) => {
     const check = MonthCheck.make(
       R.getSomes({
         month: R.get(asked.cells, "month"),

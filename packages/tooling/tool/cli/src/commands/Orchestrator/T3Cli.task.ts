@@ -21,6 +21,7 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -91,7 +92,7 @@ const throughServer = Effect.fn("T3Cli.throughServer")(function* <E>(retry: {
   }
   const [program, entry] = mountedCli(mount.value)
   const answer = yield* repo
-    .run(program, A.prepend(call.args, entry), { stdin: call.stdin, env: { ELECTRON_RUN_AS_NODE: "1" } })
+    .run(program, A.prepend(call.args, entry), { stdin: call.stdin, env: R.singleton("ELECTRON_RUN_AS_NODE", "1") })
     .pipe(Effect.mapError((failure) => call.failed(LookupFailed.reasonLine(failure.message))))
   if (answer.code === 0) return answer.stdout
   return yield* Effect.fail(call.failed(refusal({ args: call.args, code: answer.code, said: saidOf(answer) })))

@@ -37,7 +37,7 @@ export const savedIn = Effect.fn("test.savedIn")(function* (input: {
 }): Effect.fn.Return<number, S.SchemaError, Models | Scope.Scope> {
   const models = yield* Models
   const member = yield* models.catalogMember
-  const headers = { [actingAsHeader]: input.who.id }
+  const headers = R.singleton(actingAsHeader, input.who.id)
   const sent = yield* Effect.forEach(
     R.toEntries(input.set),
     ([row, decision]) =>

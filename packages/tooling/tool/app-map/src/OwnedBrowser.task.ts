@@ -99,7 +99,7 @@ const sessionDisplay = /:(\d{1,5})(?:\.\d{1,3})?$/
 // whatever it cannot decide is refused.
 const proveHidden = Effect.fnUntraced(function* (input: {
   readonly display: XDisplay
-  readonly env: Readonly<Record<string, string | undefined>>
+  readonly env: R.ReadonlyRecord<string, string | undefined>
 }): Effect.fn.Return<void, string, DisplayServer> {
   const { display, env } = input
   const refuse = (reason: string) => Effect.fail(notHiddenDisplay({ value: display.name, reason }))
@@ -113,7 +113,7 @@ const proveHidden = Effect.fnUntraced(function* (input: {
 // Why a display is refused before its server is read: it is :0 or :1, or the session's own DISPLAY.
 const sessionRefusal = (input: {
   readonly display: XDisplay
-  readonly env: Readonly<Record<string, string | undefined>>
+  readonly env: R.ReadonlyRecord<string, string | undefined>
 }): O.Option<string> => {
   const { display, env } = input
   if (display.number <= 1) return O.some("displays :0 and :1 are the ones a desktop session takes first")
@@ -155,9 +155,9 @@ export const launchDisplay = Effect.fn("Map.launchDisplay")(function* (input: {
   readonly headless: boolean
   readonly onScreen: boolean
   readonly hiddenDisplay: O.Option<string>
-  readonly env: Readonly<Record<string, string | undefined>>
+  readonly env: R.ReadonlyRecord<string, string | undefined>
 }): Effect.fn.Return<
-  { readonly env: Readonly<Record<string, string | undefined>>; readonly args: ReadonlyArray<string> },
+  { readonly env: R.ReadonlyRecord<string, string | undefined>; readonly args: ReadonlyArray<string> },
   string,
   DisplayServer
 > {
@@ -167,7 +167,7 @@ export const launchDisplay = Effect.fn("Map.launchDisplay")(function* (input: {
   const display = O.flatMap(input.hiddenDisplay, decodeDisplay)
   if (O.isNone(display)) return yield* Effect.fail(noHiddenDisplay)
   yield* proveHidden({ display: display.value, env: input.env })
-  return { env: { ...env, DISPLAY: display.value.name }, args: ["--ozone-platform=x11"] }
+  return { env: R.set(env, "DISPLAY", display.value.name), args: ["--ozone-platform=x11"] }
 })
 
 /**
@@ -185,7 +185,7 @@ export const launchSettings = Effect.fn("Map.launchSettings")(function* (input: 
   readonly headless: boolean
   readonly onScreen: boolean
 }): Effect.fn.Return<
-  { readonly env: Readonly<Record<string, string | undefined>>; readonly args: ReadonlyArray<string> },
+  { readonly env: R.ReadonlyRecord<string, string | undefined>; readonly args: ReadonlyArray<string> },
   string,
   FileSystem.FileSystem
 > {
@@ -224,8 +224,8 @@ export const displayVariables: ReadonlyArray<string> = ["DISPLAY", "WAYLAND_DISP
 export const inspectorDisplay = Effect.fn("Map.inspectorDisplay")(function* (input: {
   readonly onScreen: boolean
   readonly hiddenDisplay: O.Option<string>
-  readonly env: Readonly<Record<string, string | undefined>>
-}): Effect.fn.Return<Readonly<Record<string, string | undefined>>, string, DisplayServer> {
+  readonly env: R.ReadonlyRecord<string, string | undefined>
+}): Effect.fn.Return<R.ReadonlyRecord<string, string | undefined>, string, DisplayServer> {
   if (input.onScreen) return input.env
   const hidden = yield* launchDisplay({
     headless: false,
@@ -250,14 +250,14 @@ export const inspectorDisplay = Effect.fn("Map.inspectorDisplay")(function* (inp
 export const recordDisplays = Effect.fn("Map.recordDisplays")(function* (input: {
   readonly onScreen: boolean
   readonly hiddenDisplay: O.Option<string>
-  readonly env: Readonly<Record<string, string | undefined>>
+  readonly env: R.ReadonlyRecord<string, string | undefined>
 }): Effect.fn.Return<
   {
     readonly browser: {
-      readonly env: Readonly<Record<string, string | undefined>>
+      readonly env: R.ReadonlyRecord<string, string | undefined>
       readonly args: ReadonlyArray<string>
     }
-    readonly inspector: Readonly<Record<string, string | undefined>>
+    readonly inspector: R.ReadonlyRecord<string, string | undefined>
   },
   string,
   DisplayServer
@@ -360,7 +360,7 @@ const setVariable = (input: {
  */
 export const pinDisplay = Effect.fn("Map.pinDisplay")(function* (input: {
   readonly env: Record<string, string | undefined>
-  readonly to: Readonly<Record<string, string | undefined>>
+  readonly to: R.ReadonlyRecord<string, string | undefined>
 }): Effect.fn.Return<void, never, Scope.Scope> {
   const { env, to } = input
   const before = A.map(displayVariables, (name) => ({ name, value: env[name] }))
@@ -483,7 +483,7 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
   readonly driverEndpoint?: boolean
   /** Launch settings read before this process's display was pinned (`recordDisplays`), in place of reading them now. */
   readonly display?: {
-    readonly env: Readonly<Record<string, string | undefined>>
+    readonly env: R.ReadonlyRecord<string, string | undefined>
     readonly args: ReadonlyArray<string>
   }
 }): Effect.fn.Return<

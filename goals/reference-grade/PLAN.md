@@ -29,7 +29,7 @@ own pull request.
 | 11 | What another project can take: each law and standard sorted as in the kit, offered to beep-effect or this app's own | Fit to purpose | agent | done |
 | 12 | Alchemy, to its ceiling: a command that says whether the newest published release holds every block the code imports, and the way out written in `vendor/alchemy/README.md`; removing the kept files is a later goal that command opens | Dependency risk | agent | done |
 | 13 | The walk, in the headless browser at the reference point, written down here | The person's experience | agent | done [December 15 walk](history/2026-12-15-walk-9b1febab28.md) |
-| 14 | Three trials inside and one outside, each by a fresh agent in a fresh clone, written down here as they went | Approachability | agent | doing [inside trials](history/2026-12-15-inside-trials.md) |
+| 14 | Three trials inside and one outside, each by a fresh agent in a fresh clone, written down here as they went | Approachability | agent | done [inside trials](history/2026-12-15-inside-trials.md) |
 | 16 | Apply the [standing merge decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-merge-through-the-gate-when-green.md) and the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md) throughout the plan, including step 3. | Trunk health | agent for gate merges, GitHub stack deploys and approved repository settings. Benjamin for rule changes and acceptance judgments | done |
 | 15 | The re-rating, by reviewers in sessions of their own; the closing note | all | reviewers, then agent | todo |
 
@@ -477,13 +477,27 @@ active stays open with its owner named.
 | Waits for | What it gives this goal | Where it stands |
 | --- | --- | --- |
 | [alchemy-domain-uptake](../alchemy-domain-uptake/PLAN.md) | The review's acts on the model, so the bridge "D1 wins and it is logged" is gone and nothing at the reference point is half moved | active |
-| [repository-acceptance](../repository-acceptance/PLAN.md) | The two reviewers' journey passing, and the staging import with its take-back. Seven of the 18 lines are two-tab cases; step 9 says which of them that journey and the uptake settle | active |
-| [package-quality-loop](../package-quality-loop/PLAN.md) | `catalog-web`, the app and the root's configs through the loop, before the re-rating reads them | active |
-| [ci-speed](../ci-speed/PLAN.md) and [ci-cache](../ci-cache/PLAN.md) | A run short enough that waiting for it is not what makes a merge go in early | active |
+| [repository-acceptance](../repository-acceptance/PLAN.md#closing-review-december-15) | The two reviewers' journey and the staging import with its take-back | Completion gate passed on December 16 |
+| [package-quality-loop](../package-quality-loop/PLAN.md#the-end-acceptance-on-main) | The package reviews before the re-rating | Completion gate passed on December 16 |
+| [ci-speed](../ci-speed/PLAN.md#closing-note) | The median longest job fell to 380 seconds against a 420-second target | Closed with an exception. Three November 29 pushes failed the full check. |
+| [ci-cache](../ci-cache/PLAN.md#closing-note) | The documents-only run replayed 24 of 28 laws | Closed with two evidence gaps. The cross-team request and replay after a local check remain unverified. |
+| [person-session](../person-session/decisions/2026-12-09-the-operations-session-follows-the-sutton-walk.md) | An operations person tries their own spreadsheet | Parked until the signed-in Sutton walk is recorded |
 
 ## Current blocker
 
-None for steps 2 and 5 to 12. Step 15 cannot close the goal before alchemy-domain-uptake is done.
+At `2743357d84` on December 16, the completion gates for ci-speed and ci-cache still report the
+unchecked criteria above. Their closing notes preserve the limits of the evidence.
+
+The [December 16 scheduled proofs](history/2026-12-16-nightly-proofs.md) reset the streak to zero.
+The following changes landed after that run. The next scheduled run will be the first to test them together.
+
+- [#1982](https://github.com/beep-effect/inventory-import/pull/1982) changed the Access reachability rules and lock.
+- [#1986](https://github.com/beep-effect/inventory-import/pull/1986) moved the three Usage rollover mutations to the closed day. The PR checked a sample. The nightly job runs all 41.
+- [#1987](https://github.com/beep-effect/inventory-import/pull/1987) aligned the Catalog search with Verify's list of unread policies. The search still skips both suggestion policies and `WriteOnConfirm`.
+- [#1989](https://github.com/beep-effect/inventory-import/pull/1989) split Catalog mutations across four jobs and Access mutations across two, and limited the remaining story-only packages to one at a time.
+
+Seven consecutive scheduled passes are still required. Once alchemy-domain-uptake is complete,
+reconcile Step 9 rows 6–11 and 13 against its evidence before starting the independent Step 15 review.
 
 ## Choices made along the way
 

@@ -91,7 +91,7 @@ const OptionalPromptDigest = PromptDigest.pipe(
  *
  * const Activity = S.Struct({ ...ActivityStartFields, ended: S.DateTimeUtcFromMillis })
  *
- * R.keys(Activity.fields).length // => 6
+ * R.size(Activity.fields) // => 6
  * ```
  *
  * @category models

@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -28,11 +29,11 @@ describe("WorkflowCommand", () => {
 
     it("rejects invalid field types, explicit undefined and non-finite coordinates", () => {
       for (const key of ["title", "file"]) {
-        for (const value of [1, null, undefined]) assert.isFalse(isAnnotationProperties({ [key]: value }))
+        for (const value of [1, null, undefined]) assert.isFalse(isAnnotationProperties(R.singleton(key, value)))
       }
       for (const key of ["startLine", "endLine", "startColumn", "endColumn"]) {
         for (const value of ["1", null, undefined, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
-          assert.isFalse(isAnnotationProperties({ [key]: value }))
+          assert.isFalse(isAnnotationProperties(R.singleton(key, value)))
         }
       }
     })

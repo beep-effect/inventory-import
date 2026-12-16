@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { ProposalReading } from "@inventory/catalog-contract/Import/values/Proposal.value"
@@ -66,7 +67,7 @@ const proposal = (parts: Omit<(typeof Proposal)["~type.make.in"], "by">): Propos
  * The kind a form-only fix is filed under, by its field. Only the fields a form-only fix is made on are read; the
  * rest are filed as a date, as every field the others do not name.
  */
-const ruleKinds: Readonly<Record<Field, ProblemKindId>> = {
+const ruleKinds: R.ReadonlyRecord<Field, ProblemKindId> = {
   sku: "Spaces",
   name: "Spaces",
   description: "Date",

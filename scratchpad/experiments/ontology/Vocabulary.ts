@@ -275,6 +275,6 @@ export const make: {
     name,
     namespace: A.headNonEmpty(A.append(A.fromNullishOr(given.namespace), `urn:${name}#`)),
     ...gather(given),
-    readable: R.fromEntries(A.map(A.flatten(A.fromNullishOr(given.readable)), (rule) => [rule.kind.name, rule]))
+    readable: R.fromIterableBy(A.flatten(A.fromNullishOr(given.readable)), (rule) => rule.kind.name)
   })
 )

@@ -876,7 +876,7 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
  *
  * @category constants
  */
-export const kinds: Readonly<Record<string, Kind>> = kindRecords
+export const kinds: R.ReadonlyRecord<string, Kind> = kindRecords
 
 /**
  * The one export key of a kind a package opens, and its target, with the kind's extension: the event's
@@ -991,13 +991,13 @@ export declare namespace SpecifierKind {
  *
  * @category constants
  */
-export const renamed: Readonly<Record<string, string>> = { store: "port", gateway: "port", hooks: "hook" }
+export const renamed: R.ReadonlyRecord<string, string> = { store: "port", gateway: "port", hooks: "hook" }
 
 /**
  * The layer a family's packages are, for a family whose packages are all one layer. A context's package says its own
  * (`beep.layer`), and so do the two of `ui-system`: the review kit takes endings and `ui` is a library.
  */
-const families: Readonly<Record<string, Layer>> = {
+const families: R.ReadonlyRecord<string, Layer> = {
   kernel: "kernel",
   drivers: "driver",
   "web-kit": "client",

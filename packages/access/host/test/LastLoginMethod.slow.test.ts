@@ -13,6 +13,7 @@ import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -71,7 +72,7 @@ const RequestBody = S.fromJsonString(S.Record(S.String, S.String)).pipe(
 
 /** One POST: the route under /api/auth and its JSON body. */
 interface Sent {
-  readonly headers?: Readonly<Record<string, string>>
+  readonly headers?: R.ReadonlyRecord<string, string>
   readonly path: string
   readonly body: Record<string, string>
 }
@@ -164,7 +165,7 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("the last sign-in me
         const answer = yield* browser.post({
           path: "/sign-in/email",
           body: { email: approved.email, password: "a-wrong-long-password" },
-          headers: { "accept-language": language }
+          headers: R.singleton("accept-language", language)
         })
         const body = yield* Effect.tryPromise({ try: () => answer.response.json(), catch: rejectedAuthCall })
         expect(answer.status).toBe(401)

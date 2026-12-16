@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as TestClock from "effect/testing/TestClock"
 
 import { RepoError } from "../src/Cli.errors.ts"
@@ -231,7 +232,7 @@ describe("hook edit's fixing, before it formats", () => {
     "writes a law's fixes and the formatting once, and says so",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const [done, text] = yield* inTree(
-        { [stageFile]: "var a=1\n" },
+        R.singleton(stageFile, "var a=1\n"),
         writtenWith({ oxfmt: spacesTheAssignment, fixes: fixesOf([lets]) })
       )
       expect([sayingOf(done), text]).toEqual([
@@ -285,7 +286,7 @@ describe("hook edit's fixing, before it formats", () => {
     "formats only, counted, after $case",
     Effect.fnUntraced(function* ({ fixes, fixEnd, failed }): Effect.fn.Return<void, RepoError> {
       const [done, text] = yield* inTree(
-        { [stageFile]: "var a=1\n" },
+        R.singleton(stageFile, "var a=1\n"),
         writtenWith({ oxfmt: spacesTheAssignment, fixes })
       )
       expect([sayingOf(done), text]).toEqual([
@@ -299,7 +300,7 @@ describe("hook edit's fixing, before it formats", () => {
     "writes nothing when the file changed on disk while the fixes ran",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const [done, text] = yield* inTree(
-        { [stageFile]: "var a = 1\n" },
+        R.singleton(stageFile, "var a = 1\n"),
         writtenWith({ oxfmt: echoes, fixes: writesTheFileWhileFixing })
       )
       expect([done.written, text, O.isSome(editNotice(done))]).toEqual(["ChangedUnder", "changed\n", false])
@@ -310,7 +311,7 @@ describe("hook edit's fixing, before it formats", () => {
     "leaves a file it cannot read alone, its fixing counted as unreadable",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const [done, text] = yield* inTree(
-        { [stageFile]: "var = ;\n" },
+        R.singleton(stageFile, "var = ;\n"),
         writtenWith({ oxfmt: echoes, fixes: fixesOf([lets]) })
       )
       expect([done.written, done.fixEnd, text]).toEqual(["Kept", "Unreadable", "var = ;\n"])

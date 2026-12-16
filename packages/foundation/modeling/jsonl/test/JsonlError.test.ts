@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -94,7 +95,7 @@ describe("every error message field renders, since a reporter reads it after som
 
 describe("UnserializableData renders a CIRCULAR cause safely", () => {
   const circular = (): unknown => {
-    const node: Record<string, unknown> = { name: "loop" }
+    const node: Record<string, unknown> = R.singleton("name", "loop")
     node.self = node
     return node
   }

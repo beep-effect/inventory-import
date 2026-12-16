@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { Api, Module, Reference } from "./Reference.schema.ts"
@@ -70,13 +71,13 @@ const prose = ({ title, text }: { readonly title: string; readonly text: O.Optio
   A.flatMap(O.toArray(text), (body) => ["", `## ${title}`, "", body])
 
 /** The wording shared by the HTML and Markdown overload headings. */
-export const overloadFormWord: Readonly<Record<Api["overloads"][number]["form"], string>> = {
+export const overloadFormWord: R.ReadonlyRecord<Api["overloads"][number]["form"], string> = {
   DataFirst: "data-first",
   DataLast: "data-last"
 }
 
 /** The stability wording shared by the HTML and Markdown pages. */
-export const stabilityWord: Readonly<Record<Api["tags"]["stability"], string>> = {
+export const stabilityWord: R.ReadonlyRecord<Api["tags"]["stability"], string> = {
   Stable: "stable",
   Experimental: "experimental",
   Unstable: "unstable"

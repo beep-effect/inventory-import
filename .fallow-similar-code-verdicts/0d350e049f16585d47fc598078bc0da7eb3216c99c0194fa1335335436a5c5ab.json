@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0d350e049f16585d47fc598078bc0da7eb3216c99c0194fa1335335436a5c5ab",
+  "review_key": "similar-code:review:v1:b085317554c2a120c9937739f1979db342aa308b2f699f75590a49c1f6c74890",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "changedComparisons judges which rows compare otherwise under the columns they read then; comparisonQuestions builds those rows' questions from the saved decisions and the moves. One produces the questions, the other answers them."
+}

@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
@@ -35,7 +36,7 @@ const headings = ["SKU", "Name", "Category", "Unit", "Cost", "Vendors"]
 
 const reviewOf = (input: {
   readonly headings: ReadonlyArray<string>
-  readonly lines: ReadonlyArray<Readonly<Record<string, string>>>
+  readonly lines: ReadonlyArray<R.ReadonlyRecord<string, string>>
   readonly storedItems: ReadonlyArray<StoredItem>
 }) =>
   review({
@@ -50,7 +51,7 @@ const reviewOf = (input: {
   })
 
 /** An item as Items holds it: the item a file line reads as, stored before this import. */
-const storedAs = (line: Readonly<Record<string, string>>): StoredItem =>
+const storedAs = (line: R.ReadonlyRecord<string, string>): StoredItem =>
   StoredItem.make(
     A.getUnsafe(reviewOf({ headings, lines: [line], storedItems: [] }).rows, 0).item.pipe(
       O.getOrThrow,

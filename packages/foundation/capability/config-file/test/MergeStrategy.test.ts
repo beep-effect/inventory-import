@@ -43,7 +43,7 @@ class NestedPriority extends S.Opaque<NestedPriority, { readonly brand: unique s
   }).pipe($I.annotate("MergeNestedPriority", { description: "A priority with optional local and fallback values." }))
 ) {}
 class SymbolSection extends S.Opaque<SymbolSection, { readonly brand: unique symbol }>()(
-  S.Struct({ [nested]: NestedPriority }).pipe(
+  S.Struct(R.singleton(nested, NestedPriority)).pipe(
     $I.annotate("MergeSymbolSection", { description: "A section keyed by a symbol." })
   )
 ) {}
@@ -92,7 +92,7 @@ describe("MergeStrategy.layeredMerge", () => {
   it.effect(
     "merges compatible cyclic records successfully while keeping priority and inputs intact",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, never> {
-      const higher: Record<string, unknown> = { priority: "higher" }
+      const higher: Record<string, unknown> = R.singleton("priority", "higher")
       const lower: Record<string, unknown> = { priority: "lower", fallback: "base" }
       higher.self = higher
       lower.self = lower
@@ -226,7 +226,7 @@ describe("MergeStrategy.layeredMerge", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, never> {
       const inherited = Symbol("inherited accessor")
       const check = Effect.gen(function* () {
-        const higher: Record<string | symbol, unknown> = { port: 1 }
+        const higher: Record<string | symbol, unknown> = R.singleton("port", 1)
         const lower: Record<string | symbol, unknown> = { [inherited]: "own data", port: 2 }
         const value = yield* MergeStrategy.layeredMerge<Record<PropertyKey, unknown>>().resolve([
           { path: "/a", resolver: "walk", value: higher },
@@ -268,13 +268,13 @@ describe("MergeStrategy.layeredMerge", () => {
         [required]: "higher",
         [higherOnly]: "local",
         port: 1,
-        section: { [nested]: { priority: "higher", local: "local" } }
+        section: R.singleton(nested, { priority: "higher", local: "local" })
       })
       const lower = yield* SymbolDocument.decodeEffect({
         [required]: "lower",
         [lowerOnly]: "base",
         port: 2,
-        section: { [nested]: { priority: "lower", fallback: "base" } }
+        section: R.singleton(nested, { priority: "lower", fallback: "base" })
       })
       const value = yield* MergeStrategy.layeredMerge<SymbolDocument>().resolve([
         { path: "/a", resolver: "walk", value: higher },
@@ -288,7 +288,7 @@ describe("MergeStrategy.layeredMerge", () => {
           [higherOnly]: "local",
           [lowerOnly]: "base",
           port: 1,
-          section: { [nested]: { priority: "higher", local: "local", fallback: "base" } }
+          section: R.singleton(nested, { priority: "higher", local: "local", fallback: "base" })
         })
       )
       assert.deepStrictEqual(
@@ -297,7 +297,7 @@ describe("MergeStrategy.layeredMerge", () => {
           [required]: "higher",
           [higherOnly]: "local",
           port: 1,
-          section: { [nested]: { priority: "higher", local: "local" } }
+          section: R.singleton(nested, { priority: "higher", local: "local" })
         })
       )
       assert.deepStrictEqual(
@@ -306,7 +306,7 @@ describe("MergeStrategy.layeredMerge", () => {
           [required]: "lower",
           [lowerOnly]: "base",
           port: 2,
-          section: { [nested]: { priority: "lower", fallback: "base" } }
+          section: R.singleton(nested, { priority: "lower", fallback: "base" })
         })
       )
     })
@@ -316,7 +316,7 @@ describe("MergeStrategy.layeredMerge", () => {
     "excludes non-enumerable string and symbol keys without reading them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, never> {
       const hidden = Symbol("hidden")
-      const higher: Record<string | symbol, unknown> = { port: 1 }
+      const higher: Record<string | symbol, unknown> = R.singleton("port", 1)
       const lower: Record<string | symbol, unknown> = { port: 2, host: "base" }
       for (const record of [higher, lower]) {
         for (const key of ["hidden", hidden]) {

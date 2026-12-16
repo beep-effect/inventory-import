@@ -8,7 +8,6 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
@@ -20,12 +19,13 @@ const copies = import.meta.glob<string>("../../../../../packages/catalog/web/tes
 })
 
 /** The files of a folder by their names, without the path they were found by. */
-const byName = (files: Readonly<Record<string, string>>): Readonly<Record<string, string>> =>
-  R.fromEntries(A.map(R.toEntries(files), ([path, text]) => [Str.replace(/^.*\//, "")(path), text] as const))
+const byName = (files: R.ReadonlyRecord<string, string>): R.ReadonlyRecord<string, string> =>
+  R.mapKeys(files, Str.replace(/^.*\//, ""))
 
 describe("the sample files", () => {
   it("are the same in the app and in the catalog screens' fixtures", () => {
-    expect(R.keys(byName(served)).length).toBeGreaterThan(0)
-    expect(byName(copies)).toEqual(byName(served))
+    const samples = byName(served)
+    expect(R.isEmptyReadonlyRecord(samples), "Expected the app to serve at least one sample file").toBe(false)
+    expect(byName(copies)).toEqual(samples)
   })
 })

@@ -18,6 +18,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
@@ -252,7 +253,7 @@ declare module "effect/Schema" {
     interface Annotations {
       readonly storedForm?: boolean
       readonly fieldsOnly?: boolean
-      readonly conceptNotations?: Readonly<Record<string, string>>
+      readonly conceptNotations?: R.ReadonlyRecord<string, string>
       readonly term?: string
       readonly path?: LiftPath<string, string, string>
       readonly noTerm?: NoTermRead.Encoded

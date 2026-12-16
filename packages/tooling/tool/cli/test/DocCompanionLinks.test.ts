@@ -11,6 +11,7 @@ import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -227,7 +228,7 @@ describe("companion regression gate", () => {
 
   it.effect("refuses declarations borrowed from the surrounding checkout", () =>
     inGitTree(
-      { ...tree, [reader]: source("outer-only") },
+      R.set(tree, reader, source("outer-only")),
       Effect.gen(function* () {
         const repo = yield* Repo
         yield* repo.write(repo.join(repo.root, "node_modules/outer-only/index.d.ts"), tree[target])

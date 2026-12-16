@@ -223,7 +223,7 @@ describe("SectionDialect review regressions", () => {
         accepted,
         Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(name), identity)
       )
-      const result = SectionDialect.default.render(hashId.section("body", { [name]: "value" }))
+      const result = SectionDialect.default.render(hashId.section("body", R.singleton(name, "value")))
       assert.strictEqual(
         Result.isSuccess(result),
         accepted,

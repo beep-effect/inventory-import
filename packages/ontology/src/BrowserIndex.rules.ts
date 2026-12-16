@@ -68,12 +68,12 @@ const project = (source: Vocabulary): ReadonlyArray<Term.Encoded> => {
     ])
 
   return [
-    ...A.map(R.toEntries(source.classes), ([key, term]): Term.Encoded => ({
+    ...R.collect(source.classes, (key, term): Term.Encoded => ({
       ...localFields({ key, iriKey: key, words: term }),
       kind: "Class",
       relations: classRelations(term)
     })),
-    ...A.map(R.toEntries(source.objectProperties), ([key, term]): Term.Encoded => ({
+    ...R.collect(source.objectProperties, (key, term): Term.Encoded => ({
       ...localFields({ key, iriKey: key, words: term }),
       kind: "ObjectProperty",
       relations: [
@@ -88,14 +88,14 @@ const project = (source: Vocabulary): ReadonlyArray<Term.Encoded> => {
         })
       ]
     })),
-    ...A.map(R.toEntries(source.datatypeProperties), ([key, term]): Term.Encoded => ({
+    ...R.collect(source.datatypeProperties, (key, term): Term.Encoded => ({
       ...localFields({ key, iriKey: key, words: term }),
       kind: "DatatypeProperty",
       relations: [...propertyRelations(term), { kind: "Datatype", target: term.datatype }]
     })),
     ...A.flatMap(R.toEntries(source.schemes), ([schemeKey, scheme]): ReadonlyArray<Term.Encoded> => [
       { ...localFields({ key: schemeKey, iriKey: schemeKey, words: scheme }), kind: "Scheme", relations: [] },
-      ...A.map(R.toEntries(scheme.concepts), ([notation, concept]): Term.Encoded => {
+      ...R.collect(scheme.concepts, (notation, concept): Term.Encoded => {
         const membership: Relation.Encoded<"InScheme"> = { kind: "InScheme", target: local(schemeKey) }
         return {
           ...localFields({ key: notation, iriKey: `${schemeKey}-${notation}`, words: concept }),
@@ -106,7 +106,7 @@ const project = (source: Vocabulary): ReadonlyArray<Term.Encoded> => {
         }
       })
     ]),
-    ...A.map(R.toEntries(source.gist.classes), ([key, term]): Term.Encoded => ({
+    ...R.collect(source.gist.classes, (key, term): Term.Encoded => ({
       ...externalFields(key),
       kind: "Class",
       relations: term.parent.pipe(
@@ -114,7 +114,7 @@ const project = (source: Vocabulary): ReadonlyArray<Term.Encoded> => {
         O.toArray
       )
     })),
-    ...A.map(R.toEntries(source.gist.properties), ([key, term]): Term.Encoded =>
+    ...R.collect(source.gist.properties, (key, term): Term.Encoded =>
       GistProperty.match(term, {
         Object: (): Term.Encoded => ({ ...externalFields(key), kind: "ObjectProperty", relations: [] }),
         Datatype: (): Term.Encoded => ({ ...externalFields(key), kind: "DatatypeProperty", relations: [] })

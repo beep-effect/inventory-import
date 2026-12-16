@@ -20,6 +20,7 @@ import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
@@ -92,7 +93,7 @@ type Ran = {
   /** The import after the reopen. */
   readonly after: ImportState.State
   /** Each warning logged while it ran, with what it named. */
-  readonly warned: ReadonlyArray<{ readonly message: unknown; readonly annotations: Readonly<Record<string, unknown>> }>
+  readonly warned: ReadonlyArray<{ readonly message: unknown; readonly annotations: R.ReadonlyRecord<string, unknown> }>
 }
 
 /**

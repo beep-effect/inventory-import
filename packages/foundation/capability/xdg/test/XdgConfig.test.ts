@@ -39,7 +39,7 @@ const paths = XdgPaths.make({
 
 interface Fixture {
   readonly present: ReadonlyArray<string>
-  readonly files: Readonly<Record<string, string>>
+  readonly files: R.ReadonlyRecord<string, string>
   readonly denied: ReadonlyArray<string>
   readonly platform: XdgPlatform
 }
@@ -49,11 +49,9 @@ const nothing: Fixture = { present: [], files: {}, denied: [], platform: "linux"
 const harness = (fixture: Fixture) => {
   const probed = MutableRef.make<ReadonlyArray<string>>([])
   const fileSystem = MemoryFileSystem.layerWith(
-    R.fromEntries(
-      A.map(
-        A.appendAll(fixture.present, fixture.denied),
-        (target) => [target, A.headNonEmpty(A.append(A.getSomes([R.get(fixture.files, target)]), ""))] as const
-      )
+    R.fromIterableWith(
+      A.appendAll(fixture.present, fixture.denied),
+      (target) => [target, A.headNonEmpty(A.append(A.getSomes([R.get(fixture.files, target)]), ""))] as const
     ),
     {
       faults: (unfaulted) => {
@@ -237,7 +235,7 @@ describe("XdgConfig.savePath", () => {
       const { layer } = harness({
         ...nothing,
         present: ["/srv/ada/.config/myapp/rc.json"],
-        files: { "/srv/ada/.config/myapp/rc.json": `{"port":4242}` }
+        files: R.singleton("/srv/ada/.config/myapp/rc.json", `{"port":4242}`)
       })
       const saved = yield* Effect.gen(function* () {
         const config = yield* AppConfig

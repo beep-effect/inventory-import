@@ -15,6 +15,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -63,7 +64,7 @@ const machine = servers({
 // A headed launch's refusal, or "launched" with the display it would open on.
 const headed = (input: {
   readonly hiddenDisplay: string
-  readonly env?: Readonly<Record<string, string | undefined>>
+  readonly env?: R.ReadonlyRecord<string, string | undefined>
   readonly owners?: DisplayServerShape
 }) =>
   launchDisplay({
@@ -156,7 +157,7 @@ it.effect(
         notHiddenDisplay({ value: ":42", reason: "it is this session's own display (DISPLAY is " + own + ")" })
       )
     }
-    const elsewhere = yield* headed({ hiddenDisplay: ":42", env: { HOME: "/srv/person" } })
+    const elsewhere = yield* headed({ hiddenDisplay: ":42", env: R.singleton("HOME", "/srv/person") })
     expect(elsewhere).toBe("launched on :42")
   })
 )

@@ -67,7 +67,7 @@ export interface Refused {
 export interface BrowserRequest {
   readonly url: string
   readonly method: string
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
   readonly body?: string
 }
 
@@ -85,7 +85,7 @@ export type RequestJudge = (request: BrowserRequest) => Effect.Effect<Decision>
  */
 export interface HeldReply {
   readonly status: number
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
   readonly body: Uint8Array
 }
 
@@ -98,7 +98,7 @@ export interface HeldRequest {
   /** The address as the target asked for it, its fragment included. */
   readonly url: string
   readonly method: string
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
   /** The exact bytes of the body, when the request has one. */
   readonly body: Uint8Array | undefined
   /** The protocol's resource type: Document, XHR, Fetch, EventSource and more. */
@@ -313,7 +313,7 @@ const launchMethods = ["launch", "launchPersistentContext"]
 const ownerOf = (input: { readonly object: object; readonly method: string }): O.Option<object> => {
   let owner: unknown = Object.getPrototypeOf(input.object)
   while (P.isObject(owner)) {
-    if (Object.getOwnPropertyDescriptor(owner, input.method) !== undefined) return O.some(owner)
+    if (R.has(owner, input.method)) return O.some(owner)
     owner = Object.getPrototypeOf(owner)
   }
   return O.none()
@@ -1052,7 +1052,7 @@ const installHold = Effect.fnUntraced(function* (input: {
           method: "Fetch.fulfillRequest",
           params: {
             responseCode: reply.status,
-            responseHeaders: A.map(R.toEntries(reply.headers), ([name, value]) => ({ name, value })),
+            responseHeaders: R.collect(reply.headers, (name, value) => ({ name, value })),
             body: Buffer.from(reply.body).toString("base64")
           }
         }),

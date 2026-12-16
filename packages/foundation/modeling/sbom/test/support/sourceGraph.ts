@@ -31,7 +31,7 @@ const collectSources = (request: {
   })
 }
 
-const sources: Readonly<Record<string, string>> = R.fromEntries(collectSources({ directory: srcRoot, prefix: "" }))
+const sources: R.ReadonlyRecord<string, string> = R.fromEntries(collectSources({ directory: srcRoot, prefix: "" }))
 
 /**
  * Every source module in this package by relative module name (for example `Sbom` or `admission`), sorted.

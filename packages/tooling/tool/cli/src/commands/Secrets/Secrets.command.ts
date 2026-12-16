@@ -8,6 +8,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import type * as Path from "effect/Path"
+import type * as R from "effect/Record"
 import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
@@ -58,7 +59,7 @@ const printReceipt =
  * @category programs
  */
 export const mintGitHub = Effect.fnUntraced(function* (
-  input: Omit<GitHubMint.Encoded, "permissions"> & { readonly permissions?: Readonly<Record<string, string>> }
+  input: Omit<GitHubMint.Encoded, "permissions"> & { readonly permissions?: R.ReadonlyRecord<string, string> }
 ): Effect.fn.Return<void, RepoError, GitHubSecretProvider | SecretVault | Digest.Digest> {
   const request = yield* GitHubMint.decodeUnknownEffect(input).pipe(
     secretFailure({

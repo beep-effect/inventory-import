@@ -287,7 +287,7 @@ const groupInputs = ({
 const writtenTwice = ["row act", "remove"]
 
 /** What each write leaves in both stores beyond their being equal, by the write's label. */
-const afterWrite: Readonly<Record<string, (actual: Effect.Success<ReturnType<typeof snapshot>>) => void>> = {
+const afterWrite: R.ReadonlyRecord<string, (actual: Effect.Success<ReturnType<typeof snapshot>>) => void> = {
   "row act": (actual) => {
     expect(actual.undo).toEqual(O.some(under))
     expect(actual.colleagueUndo).toEqual(O.none())

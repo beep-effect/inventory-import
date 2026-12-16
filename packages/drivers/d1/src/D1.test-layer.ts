@@ -286,11 +286,13 @@ export class D1Test {
     const columns = yield* rowsOf(ColumnInfo)(sql.unsafe(`PRAGMA table_xinfo(${quoted})`))
     const names = A.map(columns, (column) => column.name)
     const keyColumns = yield* rowsOf(ForeignKeyInfo)(sql.unsafe(`PRAGMA foreign_key_list(${quoted})`))
-    const keys = A.map(R.values(A.groupBy(keyColumns, (column) => `${column.id}`)), (parts) =>
-      A.sort(
-        parts,
-        Order.mapInput(Order.Number, (part: ForeignKeyInfo) => part.seq)
-      )
+    const keys = R.collect(
+      A.groupBy(keyColumns, (column) => `${column.id}`),
+      (_, parts) =>
+        A.sort(
+          parts,
+          Order.mapInput(Order.Number, (part: ForeignKeyInfo) => part.seq)
+        )
     )
     const indexes = yield* rowsOf(IndexInfo)(sql.unsafe(`PRAGMA index_list(${quoted})`))
     const made = A.filter(indexes, (index) => index.origin === "c")

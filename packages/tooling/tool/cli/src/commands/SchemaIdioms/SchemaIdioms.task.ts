@@ -119,6 +119,7 @@ const indexDirectory = Effect.fn("SchemaIdioms.indexDirectory")(function* (
  * ```ts
  * import { diffSchemaIndexFiles } from "./SchemaIdioms.task.ts"
  * import * as Effect from "effect/Effect"
+ * import * as R from "effect/Record"
  * import { Repo } from "../../Repo.service.ts"
  * import { inTree } from "../../../test/support/tree.ts"
  * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
@@ -132,7 +133,7 @@ const indexDirectory = Effect.fn("SchemaIdioms.indexDirectory")(function* (
  *   const drift = yield* diffSchemaIndexFiles([page])(repo.root)
  *   return drift[0]?.change
  * })
- * const result = await Effect.runPromise(inTree({ [folder + "/" + page.file]: "# Older" }, task))
+ * const result = await Effect.runPromise(inTree(R.singleton(folder + "/" + page.file, "# Older"), task))
  * result // => "Changed"
  * ```
  *
@@ -141,6 +142,7 @@ const indexDirectory = Effect.fn("SchemaIdioms.indexDirectory")(function* (
  * ```ts
  * import { diffSchemaIndexFiles } from "./SchemaIdioms.task.ts"
  * import * as Effect from "effect/Effect"
+ * import * as R from "effect/Record"
  * import { Repo } from "../../Repo.service.ts"
  * import { inTree } from "../../../test/support/tree.ts"
  * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
@@ -154,7 +156,7 @@ const indexDirectory = Effect.fn("SchemaIdioms.indexDirectory")(function* (
  *   const drift = yield* diffSchemaIndexFiles(repo.root, [page])
  *   return drift[0]?.change
  * })
- * const result = await Effect.runPromise(inTree({ [folder + "/notes.txt"]: "kept" }, task))
+ * const result = await Effect.runPromise(inTree(R.singleton(folder + "/notes.txt", "kept"), task))
  * result // => "Missing"
  * ```
  *
@@ -179,6 +181,7 @@ export const diffSchemaIndexFiles: SchemaIndexStep = overSchemaIndex(diffIdiomIn
  * ```ts
  * import { writeSchemaIndexFiles } from "./SchemaIdioms.task.ts"
  * import * as Effect from "effect/Effect"
+ * import * as R from "effect/Record"
  * import { Repo } from "../../Repo.service.ts"
  * import { inTree } from "../../../test/support/tree.ts"
  * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
@@ -191,7 +194,7 @@ export const diffSchemaIndexFiles: SchemaIndexStep = overSchemaIndex(diffIdiomIn
  *   const repo = yield* Repo
  *   return yield* writeSchemaIndexFiles([page])(repo.root)
  * })
- * const result = await Effect.runPromise(inTree({ [folder + "/" + page.file]: page.content }, task))
+ * const result = await Effect.runPromise(inTree(R.singleton(folder + "/" + page.file, page.content), task))
  * result // => []
  * ```
  *
@@ -244,6 +247,7 @@ export const readSchemaIndexSlice: {
    * ```ts
    * import { readSchemaIndexSlice } from "./SchemaIdioms.task.ts"
    * import * as Effect from "effect/Effect"
+   * import * as R from "effect/Record"
    * import { Repo } from "../../Repo.service.ts"
    * import { inTree } from "../../../test/support/tree.ts"
    * import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
@@ -255,7 +259,7 @@ export const readSchemaIndexSlice: {
    *   const failure = yield* Effect.flip(readSchemaIndexSlice("number")(repo.root))
    *   return failure._tag
    * })
-   * const result = await Effect.runPromise(inTree({ [file + ".bak"]: "# Old" }, task))
+   * const result = await Effect.runPromise(inTree(R.singleton(file + ".bak", "# Old"), task))
    * result // => "RepoError"
    * ```
    */
@@ -270,6 +274,7 @@ export const readSchemaIndexSlice: {
    * ```ts
    * import { readSchemaIndexSlice } from "./SchemaIdioms.task.ts"
    * import * as Effect from "effect/Effect"
+   * import * as R from "effect/Record"
    * import { Repo } from "../../Repo.service.ts"
    * import { inTree } from "../../../test/support/tree.ts"
    * import { SCHEMA_INDEX_DIRECTORY } from "./SchemaIdiomsRender.rules.ts"
@@ -280,7 +285,7 @@ export const readSchemaIndexSlice: {
    *   const repo = yield* Repo
    *   return yield* readSchemaIndexSlice(repo.root, "number")
    * })
-   * const result = await Effect.runPromise(inTree({ [file]: "# Current" }, task))
+   * const result = await Effect.runPromise(inTree(R.singleton(file, "# Current"), task))
    * result // => "# Current"
    * ```
    */

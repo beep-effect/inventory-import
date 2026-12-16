@@ -85,7 +85,7 @@ export const examplesSentence: (finding: ExamplesFinding) => Line = ExamplesFind
 
 /** What one package's sources make: the files wanted, by path from the root, and what was counted or refused. */
 interface Wanted {
-  readonly files: Readonly<Record<string, string>>
+  readonly files: R.ReadonlyRecord<string, string>
   readonly run: number
   readonly checked: number
   readonly broken: number
@@ -230,11 +230,11 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
                   ] as const
                 ]
               : []
-            const moduleFiles = A.flatMap(modules, ({ module, text }) =>
-              Result.isSuccess(text) ? [[module, text.success.text] as const] : []
+            const moduleFiles = R.getSuccesses(
+              R.fromIterableWith(modules, ({ module, text }) => [module, Result.map(text, (source) => source.text)])
             )
             return {
-              files: R.fromEntries(A.appendAll(moduleFiles, tests)),
+              files: R.union(moduleFiles, R.fromEntries(tests), (_, test) => test),
               run: A.length(runs),
               checked: A.length(A.filter(written, (found) => FenceMode.is.Check(found.fence.mode))),
               broken: A.length(fences) - A.length(written),
@@ -249,9 +249,9 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
       const lacking = yield* untestedWhy({ folder, tracked, all })
       if (O.isSome(lacking))
         return [...all.refused, ExamplesFinding.cases.Untested.make({ folder, why: lacking.value })]
-      const files: Readonly<Record<string, string>> = R.isEmptyRecord(all.files)
+      const files: R.ReadonlyRecord<string, string> = R.isEmptyReadonlyRecord(all.files)
         ? A.contains(configured, folder)
-          ? { [repo.join(repo.root, folder, emptyExamplesFile)]: "No doc examples to generate.\n" }
+          ? R.singleton(repo.join(repo.root, folder, emptyExamplesFile), "No doc examples to generate.\n")
           : all.files
         : R.set(all.files, helper, assertionModule)
       const there = yield* repo.files(target)
@@ -279,7 +279,7 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
         { concurrency: 1 }
       )
       // Remove an obsolete output folder when the workspace no longer runs the task.
-      if (run.write && R.isEmptyRecord(files) && (yield* repo.exists(target))) yield* repo.remove(target)
+      if (run.write && R.isEmptyReadonlyRecord(files) && (yield* repo.exists(target))) yield* repo.remove(target)
       return [...all.refused, ...A.flatten(changes), ...A.flatten(extra), ...countedOf(all)]
     }),
     { concurrency: 1 }

@@ -274,8 +274,9 @@ export const graphFindings = (graph: DocumentGraph): ReadonlyArray<GraphFinding>
       ),
       (type) => type
     ),
-    R.toEntries,
-    A.map(([type, named]) => TypeCount.make({ type, documents: A.length(named), declared: DocumentTypeName.is(type) })),
+    R.collect((type, named) =>
+      TypeCount.make({ type, documents: A.length(named), declared: DocumentTypeName.is(type) })
+    ),
     A.sort(
       Order.combine(
         Order.mapInput(Order.flip(Order.Number), (count: TypeCount) => count.documents),

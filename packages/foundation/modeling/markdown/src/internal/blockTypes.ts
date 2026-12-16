@@ -32,6 +32,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -1741,10 +1742,7 @@ export class BlockDialect {
     starts: ReadonlyArray<BlockStart>,
     mayStartBlock?: MayStartBlock
   ) {
-    const table: Partial<Record<BlockType, BlockConstruct>> = {}
-    for (const construct of constructs) {
-      table[construct.type] = construct
-    }
+    const table = R.fromIterableBy(constructs, (construct) => construct.type)
     this.constructs = constructs
     this.starts = starts
     this.mayStartBlock = mayStartBlock

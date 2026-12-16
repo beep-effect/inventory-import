@@ -16,6 +16,7 @@ import * as Formatter from "effect/Formatter"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -44,7 +45,7 @@ import {
   tookBackLines,
   tookBackPassed
 } from "./TakeBack.rules.ts"
-import { prepareSample, recoverySite } from "./TakeBackSample.task.ts"
+import { ownRecovery, prepareSample, recoverySite } from "./TakeBackSample.task.ts"
 
 /** How long the Activity page has to show the take-back's line before the journey says it shows none. */
 const activityLimit = 15_000
@@ -105,7 +106,7 @@ export declare namespace PressSeen {
 const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (input: {
   readonly page: Page
   readonly origin: string
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
   readonly limit: number
 }): Effect.fn.Return<{ readonly cut: boolean; readonly words: string }, StepThrew | JourneyFailed> {
   const { page, origin, headers, limit } = input
@@ -118,7 +119,7 @@ const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (i
   return yield* step(() =>
     page.request.post(`${origin}/api/v1/imports/${id}/take-back`, {
       data: { seen: press.seen, commandId },
-      headers: { ...headers, origin },
+      headers: R.set(headers, "origin", origin),
       maxRedirects: 0,
       timeout: limit
     })
@@ -142,7 +143,7 @@ const cutThenReload = Effect.fn("journey.takeBack.cutThenReload")(function* (inp
   readonly name: string
   readonly page: Page
   readonly origin: string
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<ReadonlyArray<string>, StepThrew | JourneyFailed> {
   const sent = yield* cutOffTakeBack({ ...input, limit: cutOffAfter })
   let read: ReadonlyArray<string> = []
@@ -242,6 +243,7 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   })
   yield* step(() => page.goto(input.origin))
   yield* step(() => page.getByText(sampleFile.firstScreen).first().waitFor({ timeout: stepLimit }))
+  yield* ownRecovery(input.folder)
   yield* mark("Ready to check pending recovery")
   const upload = yield* prepareSample({
     ...recoverySite({ ...input, page, headers, folder }),

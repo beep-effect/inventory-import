@@ -83,6 +83,15 @@ re-derive them here.
 
 A tagged error owns its pure translation from a typed failure and explicit context. Use an operation name such as `CommandFailed.mapRemoveError(path)` when the error class reports several kinds of failure. Reserve `mapError` for an unambiguous translation. The caller owns recovery, retries and service access. [Error translation decision](../../../explorations/ideal-architecture/decisions/2026-12-05-schema-owned-error-translations.md)
 
+### Check a dictionary rewrite against its callers
+
+The journey request already has its origin. `R.set(headers, "origin", origin)`
+expresses the copy and override directly. For `{ ...previous, [key()]: next() }`,
+the spread reads previous values before either call. `R.set(previous, key(), next())`
+runs both calls first. Keep the spread when a getter or either call can
+observe the difference. Compare own keys, missing and present undefined
+values, and the inferred type before choosing a shorter expression.
+
 ## Output discipline
 
 Code first. Then at most three short lines: **what invariant moved into the

@@ -4,6 +4,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { parse } from "yaml"
@@ -40,7 +41,7 @@ const renderKey: {
   return entry.key === "Explicit" ? `? ${uniqueIndexedName}` : uniqueIndexedName
 })
 
-const values: Readonly<Record<Entry["value"], string>> = {
+const values: R.ReadonlyRecord<Entry["value"], string> = {
   None: "",
   Empty: ": ",
   Plain: ": v",
@@ -61,7 +62,7 @@ const renderMap: {
     )}${trailingComma ? "," : ""}}`
 )
 
-const layouts: Readonly<Record<Layout, (map: string) => string>> = {
+const layouts: R.ReadonlyRecord<Layout, (map: string) => string> = {
   Root: (map) => `${map}\n`,
   MapValue: (map) => `k: ${map}\nz: 1\n`,
   SeqItem: (map) => `- ${map}\n- w\n`,

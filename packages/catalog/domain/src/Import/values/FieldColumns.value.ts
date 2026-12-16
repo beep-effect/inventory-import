@@ -10,6 +10,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -169,7 +170,7 @@ export declare namespace FieldColumns {
    *
    * @category models
    */
-  export type Encoded = { readonly [K in Field.Encoded]: FieldColumn.Encoded }
+  export type Encoded = R.ReadonlyRecord<Field.Encoded, FieldColumn.Encoded>
 }
 
 /**

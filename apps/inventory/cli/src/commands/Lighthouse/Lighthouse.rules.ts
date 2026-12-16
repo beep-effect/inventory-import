@@ -151,7 +151,7 @@ export const summaryLines = Effect.fn("lighthouse.summaryLines")(function* (inpu
   )
   const categories = R.values(report.categories)
   const scores = A.join(
-    A.map(categories, (category) => `${category.title} ${hundred(category.score)}`),
+    R.collect(report.categories, (_, category) => `${category.title} ${hundred(category.score)}`),
     ", "
   )
   const below = A.flatMap(categories, (category) =>

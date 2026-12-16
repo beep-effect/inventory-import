@@ -200,14 +200,14 @@ const trimmed = (lines: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.reverse(A.dropWhile(A.reverse(lines), (line) => Str.isEmpty(Str.trim(line))))
 
 /** The entries of `superseded_by:` in a frontmatter, as written; none when it has none or they do not read. */
-const marksOf = (fields: { readonly [key: string]: unknown }): ReadonlyArray<string> =>
+const marksOf = (fields: R.ReadonlyRecord<string, unknown>): ReadonlyArray<string> =>
   Result.match(referencesOf({ fields, key: "superseded_by" }), {
     onFailure: () => A.empty<string>(),
     onSuccess: A.map(entryOf)
   })
 
 /** Whether one of the entries of `superseded_by:` names the whole decision. */
-const markedWhole = (fields: { readonly [key: string]: unknown }): boolean =>
+const markedWhole = (fields: R.ReadonlyRecord<string, unknown>): boolean =>
   Result.match(referencesOf({ fields, key: "superseded_by" }), {
     onFailure: () => false,
     onSuccess: A.some((reference) => O.isNone(reference.part))
@@ -249,7 +249,7 @@ const stands = (input: {
 }
 
 /** Whether `main` holds a decision as answered: its state is `answered`, or `superseded`, which it was first. */
-const isHeld = (fields: { readonly [key: string]: unknown }): boolean =>
+const isHeld = (fields: R.ReadonlyRecord<string, unknown>): boolean =>
   O.exists(stateOf(fields), (state) => DecisionState.is.answered(state) || DecisionState.is.superseded(state))
 
 /** A `confirms:` the branch added to a decision whose copy on main has none. */
@@ -429,22 +429,21 @@ export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function
     )
   )
   const sources = A.groupBy(A.flatten(R.values(matches)), (path) => path)
-  const [moved, removed] = A.partition(R.toEntries(matches), (entry) => {
-    const [, paths] = entry
-    return A.isReadonlyArrayNonEmpty(paths) &&
-      paths.length === 1 &&
-      O.exists(R.get(sources, A.headNonEmpty(paths)), (owners) => owners.length === 1)
-      ? Result.succeed(entry)
-      : Result.fail(entry)
-  })
-  const destinations = HashSet.fromIterable(A.flatMap(moved, ([, paths]) => paths))
+  const [moved, removed] = R.partition(matches, (paths) =>
+    A.isReadonlyArrayNonEmpty(paths) &&
+    paths.length === 1 &&
+    O.exists(R.get(sources, A.headNonEmpty(paths)), (owners) => owners.length === 1)
+      ? Result.succeed(paths)
+      : Result.fail(paths)
+  )
+  const destinations = HashSet.fromIterable(A.flatten(R.values(moved)))
   const fresh = HashSet.difference(
     HashSet.fromIterable(A.filter(files, (file) => !HashSet.has(held, file))),
     destinations
   )
   const findings = A.appendAll(
     A.flatMap(checked, (one) => (isCompared(one) ? one.findings : [])),
-    A.map(removed, ([file, paths]) => FreezeFinding.cases.Removed.make({ file, base, matches: paths }))
+    R.collect(removed, (file, paths) => FreezeFinding.cases.Removed.make({ file, base, matches: paths }))
   )
   return { main: found, files, fresh, frozen: findingsOrHeld({ findings, compared }) }
 })

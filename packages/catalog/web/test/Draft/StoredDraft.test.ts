@@ -82,7 +82,7 @@ describe("the take-backs a member dismissed", () => {
       expect(key).toBe("progress:v1:org_prairie:mem_dana:import%3A00000000-0000-4000-8000-000000000001%3AtakenBack")
       const registry = yield* page()
       registry.set(takeBackDismissalsOf(key), O.some(["4:unitCost:accept"]))
-      expect(browser.kept).toEqual({ [key]: `["4:unitCost:accept"]` })
+      expect(browser.kept).toEqual(R.singleton(key, `["4:unitCost:accept"]`))
     })
   )
 

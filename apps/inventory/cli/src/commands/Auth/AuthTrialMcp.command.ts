@@ -11,6 +11,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -154,7 +155,7 @@ const authorizeAndConsent = Effect.fn("AuthTrialMcp.authorizeAndConsent")(functi
     path: `/api/auth/oauth2/authorize?${params.toString()}`,
     status: 302,
     cookies: input.cookies,
-    headers: { accept: "text/html" },
+    headers: R.singleton("accept", "text/html"),
     what: `${input.what} authorization`
   })
   const location = O.fromUndefinedOr(started.headers["location"])

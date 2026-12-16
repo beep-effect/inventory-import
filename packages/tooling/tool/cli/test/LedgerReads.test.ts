@@ -45,11 +45,11 @@ const rules = ["one", "two"] as const
 /** What a law of the two rules hands its ledger: their names, and the places rule `two` finds in each file now. */
 interface Handed {
   readonly names: typeof rules
-  readonly places: Readonly<Record<string, Readonly<Record<string, number>>>>
+  readonly places: R.ReadonlyRecord<string, R.ReadonlyRecord<string, number>>
 }
 
 /** The two rules, rule `two` finding `two` places in each file. */
-const handing = (two: Readonly<Record<string, number>>): O.Option<Handed> => O.some({ names: rules, places: { two } })
+const handing = (two: R.ReadonlyRecord<string, number>): O.Option<Handed> => O.some({ names: rules, places: { two } })
 const files = {
   "packages/x/package.json": json({ name: "@x/x" }),
   [a]: "export const a = 1\n",
@@ -115,7 +115,7 @@ const onBranch = (at: { readonly main: Tree; readonly after: Tree; readonly rule
   )
 
 const both = json({ reads: rules })
-const risen = { [part]: json({ [a]: 2, [b]: 1 }) }
+const risen = R.singleton(part, json({ [a]: 2, [b]: 1 }))
 const aboveMain = `${a}  is held at 2 in ${part}, above the 1 main holds it to: a number only falls`
 const notOnMain = `${b}  is in ${part} but not on main: a ledger only loses files. Fix the file instead, or, if its places came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }`
 /** a.ts above main's 1 while the ledger rises, rule two finding `extra` places in it. */
@@ -194,11 +194,11 @@ describe("a ledger may rise once, for a rule its law newly reads", () => {
   it.effect(
     "rises once against a main that has no marker, and is refused against one that has it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const main = { [part]: json({ [a]: 1 }) }
-      const once = yield* onBranch({ main, after: { ...risen, [marker]: both }, rules: twoFinds })
+      const main = R.singleton(part, json(R.singleton(a, 1)))
+      const once = yield* onBranch({ main, after: R.set(risen, marker, both), rules: twoFinds })
       expect(once).toEqual([])
       const after = yield* onBranch({
-        main: { ...main, [marker]: both },
+        main: R.set(main, marker, both),
         after: risen,
         rules: twoFinds
       })
@@ -209,7 +209,7 @@ describe("a ledger may rise once, for a rule its law newly reads", () => {
   it.effect(
     "refuses a marker that is not the law's list, and lets nothing rise then",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const main = { [part]: json({ [a]: 1 }) }
+      const main = R.singleton(part, json(R.singleton(a, 1)))
       const none = yield* onBranch({ main, after: risen, rules: twoFinds })
       expect(none).toEqual([
         aboveMain,
@@ -218,7 +218,7 @@ describe("a ledger may rise once, for a rule its law newly reads", () => {
       ])
       const turned = yield* onBranch({
         main,
-        after: { ...risen, [marker]: json({ reads: ["two", "one"] }) },
+        after: R.set(risen, marker, json({ reads: ["two", "one"] })),
         rules: twoFinds
       })
       expect(turned).toContainEqual(aboveMain)
@@ -229,9 +229,9 @@ describe("a ledger may rise once, for a rule its law newly reads", () => {
   it.effect(
     "compares a law that hands no rules as before, whatever marker is there",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const main = { [part]: json({ [a]: 1 }) }
+      const main = R.singleton(part, json(R.singleton(a, 1)))
       const plain = yield* onBranch({ main, after: risen, rules: O.none() })
-      const marked = yield* onBranch({ main, after: { ...risen, [marker]: both }, rules: O.none() })
+      const marked = yield* onBranch({ main, after: R.set(risen, marker, both), rules: O.none() })
       expect(plain).toEqual([aboveMain, notOnMain])
       expect(marked).toEqual(plain)
     })
@@ -242,7 +242,7 @@ describe("a ledger may rise once, for a rule its law newly reads", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const gone = "packages/x/src/gone.ts"
       const nowhere = "packages/x/src/nowhere.ts"
-      const main = { [part]: json({ [a]: 1 }) }
+      const main = R.singleton(part, json(R.singleton(a, 1)))
       const rising = yield* onBranch({
         main,
         after: { [part]: json({ [a]: 2, [gone]: 1, [b]: { places: 3, from: [nowhere] } }), [marker]: both },
@@ -255,14 +255,18 @@ describe("a ledger may rise once, for a rule its law newly reads", () => {
       ])
       // A carried line may hold its sources and the new rule's places in it while the ledger rises, no more, and only
       // its sources after.
-      const split = { [part]: json({ [b]: { places: 3, from: [a] } }) }
-      const lifted = yield* onBranch({ main, after: { ...split, [marker]: both }, rules: handing({ [b]: 2 }) })
+      const split = R.singleton(part, json(R.singleton(b, { places: 3, from: [a] })))
+      const lifted = yield* onBranch({ main, after: R.set(split, marker, both), rules: handing(R.singleton(b, 2)) })
       expect(lifted).toEqual([])
-      const over = yield* onBranch({ main, after: { ...split, [marker]: both }, rules: handing({ [b]: 1 }) })
+      const over = yield* onBranch({ main, after: R.set(split, marker, both), rules: handing(R.singleton(b, 1)) })
       expect(over).toEqual([
         `${b}  is carried from ${a}, which main's ${shard} holds at 1, and the rule its ledger rises once for finds 1 place in them, but the lines that hold them now come to 3 (${b} 3 in ${part}): a split only moves places. Lower those lines to 2 in all, or fix the new places`
       ])
-      const capped = yield* onBranch({ main: { ...main, [marker]: both }, after: split, rules: handing({ [b]: 2 }) })
+      const capped = yield* onBranch({
+        main: R.set(main, marker, both),
+        after: split,
+        rules: handing(R.singleton(b, 2))
+      })
       expect(capped).toEqual([
         `${b}  is carried from ${a}, which main's ${shard} holds at 1, but the lines that hold them now come to 3 (${b} 3 in ${part}): a split only moves places. Lower those lines to 1 in all, or fix the new places`
       ])
@@ -272,13 +276,13 @@ describe("a ledger may rise once, for a rule its law newly reads", () => {
   it.effect(
     "rises by the new rule's places alone: the rules main reads stay capped while it rises",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const main = { [part]: json({ [a]: 1 }) }
-      const after = { ...risen, [marker]: both }
+      const main = R.singleton(part, json(R.singleton(a, 1)))
+      const after = R.set(risen, marker, both)
       // a.ts's new place is not rule two's: its number is held to main's.
-      const oldInA = yield* onBranch({ main, after, rules: handing({ [b]: 1 }) })
+      const oldInA = yield* onBranch({ main, after, rules: handing(R.singleton(b, 1)) })
       expect(oldInA).toEqual([risingAbove(0)])
       // b.ts's place is not rule two's: it may not come in.
-      const oldInB = yield* onBranch({ main, after, rules: handing({ [a]: 1 }) })
+      const oldInB = yield* onBranch({ main, after, rules: handing(R.singleton(a, 1)) })
       expect(oldInB).toEqual([risingNew(0)])
     })
   )
@@ -287,11 +291,11 @@ describe("a ledger may rise once, for a rule its law newly reads", () => {
     "rises against main with no LEDGER_BASE, rises no further against a LEDGER_BASE that holds the marker, and rises on main's push of it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const found = yield* inTree(
-        { ...files, [part]: json({ [a]: 1 }) },
+        R.set(files, part, json(R.singleton(a, 1))),
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* onMain()
-          yield* write({ [part]: json({ [a]: 2 }), [marker]: both })
+          yield* write({ [part]: json(R.singleton(a, 2)), [marker]: both })
           yield* commit("reads rule two")
           // A pull request's check: CI names no LEDGER_BASE for one, so it is compared with main.
           const first = yield* said(twoFinds)
@@ -306,7 +310,7 @@ describe("a ledger may rise once, for a rule its law newly reads", () => {
           const second = yield* said(twoFinds)
           // A commit that keeps the rise the first one made is the ordinary hold against that base, which holds a.ts at 2:
           // it proves no rise code, only that a rise already made is not refused again.
-          yield* write({ [part]: json({ [a]: 2 }), [b]: "export const b = 2\n" })
+          yield* write({ [part]: json(R.singleton(a, 2)), [b]: "export const b = 2\n" })
           yield* commit("keeps the rise")
           const kept = yield* said(twoFinds)
           // Merged into main: main's push compares with its before, which has no marker, and so does its check with no
@@ -333,7 +337,7 @@ describe("a ledger may rise once, for a rule its law newly reads", () => {
           const mergedOwn = yield* said(twoFinds)
           // The next push to main compares with the merge, which has it: the ledger only falls again.
           const merge = yield* head()
-          yield* write({ [part]: json({ [a]: 3 }) })
+          yield* write(R.singleton(part, json(R.singleton(a, 3))))
           vi.stubEnv("LEDGER_BASE", merge)
           const next = yield* said(twoFinds)
           return { first, againstMain, second, kept, merged, mergedOwn, next }
@@ -353,17 +357,17 @@ describe("a ledger may rise once, for a rule its law newly reads", () => {
     "rises on a branch cut from the change before it merges, which git cannot tell from the change: held by review",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const found = yield* inTree(
-        { ...files, [part]: json({ [a]: 1 }) },
+        R.set(files, part, json(R.singleton(a, 1))),
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* onMain()
-          yield* write({ [part]: json({ [a]: 2 }), [marker]: both })
+          yield* write({ [part]: json(R.singleton(a, 2)), [marker]: both })
           yield* commit("reads rule two")
           yield* repo.run("git", ["checkout", "-q", "-b", "stacked"])
           yield* write(risen)
           // Its rise is held to the new rule's places, as the change's own is.
           const newRule = yield* said(twoFinds)
-          const oldRule = yield* said(handing({ [a]: 1 }))
+          const oldRule = yield* said(handing(R.singleton(a, 1)))
           return { newRule, oldRule }
         })
       )

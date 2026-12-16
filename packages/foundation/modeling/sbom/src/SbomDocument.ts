@@ -497,7 +497,7 @@ export declare namespace SbomDocument {
   }
 }
 
-const compact = (value: Readonly<Record<string, unknown>>): Record<string, unknown> => R.filter(value, P.isNotUndefined)
+const compact = (value: R.ReadonlyRecord<string, unknown>): Record<string, unknown> => R.filter(value, P.isNotUndefined)
 
 // Classify licenses through @beep/spdx so CycloneDX receives an expression tuple, catalog id, or fallback name.
 const licensesJson = (licenses: ReadonlyArray<string>): ReadonlyArray<Record<string, unknown>> => {

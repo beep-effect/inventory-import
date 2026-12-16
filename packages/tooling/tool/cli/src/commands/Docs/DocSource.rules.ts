@@ -1362,7 +1362,7 @@ const bySpecificity: Order.Order<ExportMatch> = Order.combine(
 // The entry of an `exports` map that answers a subpath: the exact key, else the most specific `*` pattern, with the
 // text the `*` stands for: Effect's `getPackageExportMatch`.
 const exportEntry =
-  (exports: Readonly<Record<string, unknown>>) =>
+  (exports: R.ReadonlyRecord<string, unknown>) =>
   (subpath: string): O.Option<{ readonly value: unknown; readonly star: O.Option<string> }> =>
     R.get(exports, subpath).pipe(
       O.map((value) => ({ value, star: O.none<string>() })),
@@ -1413,7 +1413,7 @@ const opens =
  */
 export const moduleOf = (input: {
   readonly packageName: string
-  readonly exports: Readonly<Record<string, unknown>>
+  readonly exports: R.ReadonlyRecord<string, unknown>
   readonly underSrc: string
 }): { readonly moduleName: string; readonly exported: boolean } => {
   const bare = Str.replace(/\.tsx?$/, "")(input.underSrc)

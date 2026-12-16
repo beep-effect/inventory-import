@@ -103,7 +103,7 @@ it.effect.prop(
     expect(byHeading).toEqual(columns)
     expect(mixedText).toBe(text)
     // The same value built in another order of fields is the same text.
-    const { sku, ...rest } = columns
+    const [sku, rest] = O.getOrThrow(R.pop(columns, "sku"))
     const backwards = yield* ColumnsText.encodeEffect({ ...rest, sku })
     expect(backwards).toBe(text)
     // Fifteen fields fit the import's `Columns`, and read back.
@@ -117,18 +117,18 @@ it.effect.prop(
         ? NoneOnPurpose.make({})
         : NotMatched.make({})
       : other
-    const changedText = yield* ColumnsText.encodeEffect({ ...columns, [field]: next })
+    const changedText = yield* ColumnsText.encodeEffect(R.set(columns, field, next))
     expect(changedText).not.toBe(text)
     // None on purpose is not no column found, though neither reads a column.
-    const onPurpose = { ...columns, [field]: NoneOnPurpose.make({}) }
-    const notFound = { ...columns, [field]: NotMatched.make({}) }
+    const onPurpose = R.set(columns, field, NoneOnPurpose.make({}))
+    const notFound = R.set(columns, field, NotMatched.make({}))
     const onPurposeText = yield* ColumnsText.encodeEffect(onPurpose)
     const notFoundText = yield* ColumnsText.encodeEffect(notFound)
     expect(onPurposeText).not.toBe(notFoundText)
     expect(columnRead(onPurpose, { field, columnCount: 5 })).toEqual(O.none())
     expect(columnRead(notFound, { field, columnCount: 5 })).toEqual(O.none())
     // A position the file does not have is read as no column.
-    const at = { ...columns, [field]: ColumnAt.make({ index: 5 }) }
+    const at = R.set(columns, field, ColumnAt.make({ index: 5 }))
     expect(columnRead(at, { field, columnCount: 6 })).toEqual(O.some(5))
     expect(columnRead(at, { field, columnCount: 5 })).toEqual(O.none())
 

@@ -1,6 +1,7 @@
 import { assert, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as R from "effect/Record"
 import * as Struct from "effect/Struct"
 
 import { YamlDocument } from "@beep/yaml/YamlDocument"
@@ -25,7 +26,7 @@ const direct: {
         )
       })
     ],
-    YamlLintConfig.make({ rules: { [eofNewline.id]: "error" } })
+    YamlLintConfig.make({ rules: R.singleton(eofNewline.id, "error") })
   )
 )
 
@@ -65,7 +66,7 @@ it.effect("retains the newline fix when recovered scalar text has no nonblank va
           )
         })
       ],
-      YamlLintConfig.make({ rules: { [eofNewline.id]: "error" } })
+      YamlLintConfig.make({ rules: R.singleton(eofNewline.id, "error") })
     )
     assert.strictEqual(diagnostics.length, 1)
     assert.strictEqual(diagnostics[0]?.fix?.content, "\n")

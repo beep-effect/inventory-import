@@ -15,6 +15,7 @@ import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
@@ -129,7 +130,7 @@ describe("asAgent", () => {
     expectTypeOf(both.pipe(asAgent(run))).toEqualTypeOf<Effect.Effect<[AgentRun, Member], never, CurrentActor>>()
   })
 
-  let logged: Readonly<Record<string, unknown>> = {}
+  let logged: R.ReadonlyRecord<string, unknown> = R.empty<string, unknown>()
   const logger = Logger.make((options) => {
     logged = Logger.formatStructured.log(options).annotations
   })

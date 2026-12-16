@@ -9,7 +9,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import type * as Order from "effect/Order"
@@ -226,7 +225,7 @@ export const makeAssessmentArrows = <const Coords extends R.ReadonlyRecord<strin
     )
     if (
       !HashSet.every(gate.requiredCoordinates, (required) => R.has(options.coordinates, required)) ||
-      !A.every(R.values(next), AnyAssessed.is) ||
+      !R.every(next, AnyAssessed.is) ||
       !gate.passes(next)
     ) {
       return UpdateResult.cases.Refused.make({ record })

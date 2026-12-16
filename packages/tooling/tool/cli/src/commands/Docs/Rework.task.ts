@@ -31,7 +31,7 @@ const observationWindow = Duration.days(30)
 interface Window {
   readonly tip: string
   readonly complete: boolean
-  readonly successors: Readonly<Record<string, string>>
+  readonly successors: R.ReadonlyRecord<string, string>
 }
 
 const windowAt = Effect.fn("rework.window")(function* ({
@@ -77,11 +77,9 @@ const blamePath = Effect.fn("rework.blamePath")(function* (input: {
   const { tip, successors } = input.window
   const path = input.path
   const old = yield* git("blame", "--first-parent", "--line-porcelain", merge, "--", path)
-  const owned = R.fromEntries(
-    A.map(
-      A.filter(blameLines(old), (row) => row.commit === merge),
-      (row) => [String(row.line), true] as const
-    )
+  const owned = R.fromIterableWith(
+    A.filter(blameLines(old), (row) => row.commit === merge),
+    (row) => [String(row.line), true] as const
   )
   const last = yield* git("blame", "--reverse", "--first-parent", "--line-porcelain", merge + ".." + tip, "--", path)
   return A.flatMap(blameLines(last), (row) => {
@@ -93,7 +91,7 @@ const blamePath = Effect.fn("rework.blamePath")(function* (input: {
 const rewrites = Effect.fn("rework.rewrites")(function* (input: {
   readonly selected: EnrolledHistory
   readonly window: Window
-}): Effect.fn.Return<{ readonly counts: Readonly<Record<string, number>>; readonly binary: boolean }, RepoError> {
+}): Effect.fn.Return<{ readonly counts: R.ReadonlyRecord<string, number>; readonly binary: boolean }, RepoError> {
   const { git, merge, offset, history } = input.selected
   const parent = history[offset + 1]
   const changes = yield* git(
@@ -126,8 +124,9 @@ const rewrites = Effect.fn("rework.rewrites")(function* (input: {
       )
     }
   )
-  const counts = R.fromEntries(
-    Chunk.map(Chunk.reverse(counted.order), (sha) => [sha, HashMap.getUnsafe(counted.counts, sha)] as const)
+  const counts = counted.order.pipe(
+    Chunk.reverse,
+    R.fromIterableWith((sha: string) => [sha, HashMap.getUnsafe(counted.counts, sha)])
   )
   return { counts, binary }
 })

@@ -8,6 +8,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
+import * as R from "effect/Record"
 
 import { Repo, toolDisplay } from "../src/Repo.service.ts"
 import { inTree } from "./support/tree.ts"
@@ -42,7 +43,7 @@ describe("repository operation call forms", () => {
         const stdin = "repository input\n"
         const cwd = repo.join(repo.root, "tools")
         yield* repo.write(repo.join(cwd, "README.md"), "fixture")
-        const options = { cwd, stdin, env: { REPO_CLI_TEST_VALUE: "from the caller" } }
+        const options = { cwd, stdin, env: R.singleton("REPO_CLI_TEST_VALUE", "from the caller") }
         const args = ["-c", 'printf "%s\\n" "$PWD" "$REPO_CLI_TEST_VALUE"; cat']
         const configured = yield* repo.run("sh", args, options)
         const pipedConfigured = yield* pipe("sh", repo.run(args, options))

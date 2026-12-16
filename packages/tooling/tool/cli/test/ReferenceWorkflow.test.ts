@@ -143,7 +143,7 @@ layer(here)("the reference point's workflow", (it) => {
         { run: "bun install --frozen-lockfile" },
         {
           name: "Move the reference point to the commit CI passed",
-          env: { CHECKED: "${{ github.event.workflow_run.head_sha }}" },
+          env: R.singleton("CHECKED", "${{ github.event.workflow_run.head_sha }}"),
           run: 'bun run beep ci reference "$CHECKED"'
         }
       ])

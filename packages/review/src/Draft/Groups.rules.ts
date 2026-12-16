@@ -211,7 +211,7 @@ export function waitingGroups(input: {
   // Prefix the record keys so integer-like ids also enumerate in the order first seen.
   const groups = A.groupBy(rows, (row): string => `:${row.groupId}`)
   return pipe(
-    A.map(R.values(groups), (group) => {
+    R.collect(groups, (_id, group) => {
       const { groupId, fix } = A.headNonEmpty(group)
       return fixGroupOf([
         groupId,

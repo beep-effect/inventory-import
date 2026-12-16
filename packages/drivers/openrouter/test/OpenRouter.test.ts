@@ -112,7 +112,7 @@ declare namespace LoggedInfo {
   export interface Encoded {
     readonly level: "INFO"
     readonly message: unknown
-    readonly annotations: { readonly [key: string]: unknown }
+    readonly annotations: R.ReadonlyRecord<string, unknown>
   }
 }
 
@@ -591,7 +591,7 @@ describe("over OpenRouter's real client", () => {
     fallbackModels: [ModelId.make("openai/gpt-5.5"), ModelId.make("google/gemini-3.8-flash")],
     apiKey: O.some(Redacted.make(syntheticKey))
   })
-  const json = { status: 200, headers: { "content-type": "application/json" } }
+  const json = { status: 200, headers: R.singleton("content-type", "application/json") }
   const reportedModel = "google/gemini-3.8-flash-2026"
   const encodeCompletion = S.encodeEffect(S.fromJsonString(Generated.SendChatCompletionRequest200))
   const completion: {
@@ -1064,7 +1064,7 @@ describe("the one line a model call ends with", () => {
         () =>
           Response.json(
             { error: { code: 401, message: `could not read "${secret}"` } },
-            { status: 401, headers: { "content-type": "application/json" } }
+            { status: 401, headers: R.singleton("content-type", "application/json") }
           ),
         fast
       ).pipe(Layer.merge(structuredLogs))

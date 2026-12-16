@@ -289,7 +289,7 @@ const applied = ({ code, edits }: { readonly code: string; readonly edits: Reado
 // A number a comment of the parser holds under `key`, or 0.
 const offsetOf =
   (key: "start" | "end") =>
-  (comment: Readonly<Record<string, unknown>>): number => {
+  (comment: R.ReadonlyRecord<string, unknown>): number => {
     const value = comment[key]
     return P.isNumber(value) ? value : 0
   }

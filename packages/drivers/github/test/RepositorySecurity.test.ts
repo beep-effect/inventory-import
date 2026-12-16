@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 
@@ -48,7 +49,7 @@ describe("RepositorySecurity setters", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
         const on = yield* run({
           effect: Effect.flatMap(RepositorySecurity, (s) => toggle.setter(s)(true)),
-          request: { [`PUT /repos/{owner}/{repo}/${toggle.segment}`]: Result.succeed("") }
+          request: R.singleton(`PUT /repos/{owner}/{repo}/${toggle.segment}`, Result.succeed(""))
         })
         assert.isUndefined(on.value)
         assert.strictEqual(on.requested[0]?.route, `PUT /repos/{owner}/{repo}/${toggle.segment}`)
@@ -60,7 +61,7 @@ describe("RepositorySecurity setters", () => {
 
         const off = yield* run({
           effect: Effect.flatMap(RepositorySecurity, (s) => toggle.setter(s)(false)),
-          request: { [`DELETE /repos/{owner}/{repo}/${toggle.segment}`]: Result.succeed("") }
+          request: R.singleton(`DELETE /repos/{owner}/{repo}/${toggle.segment}`, Result.succeed(""))
         })
         assert.isUndefined(off.value)
         assert.strictEqual(off.requested[0]?.route, `DELETE /repos/{owner}/{repo}/${toggle.segment}`)
@@ -150,19 +151,19 @@ describe("RepositorySecurity flag reads", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
         const on = yield* run({
           effect: Effect.flatMap(RepositorySecurity, flag.read),
-          request: { [`GET /repos/{owner}/{repo}/${flag.segment}`]: Result.succeed({ enabled: true }) }
+          request: R.singleton(`GET /repos/{owner}/{repo}/${flag.segment}`, Result.succeed({ enabled: true }))
         })
         assert.isTrue(on.value)
 
         const off = yield* run({
           effect: Effect.flatMap(RepositorySecurity, flag.read),
-          request: { [`GET /repos/{owner}/{repo}/${flag.segment}`]: Result.succeed({ enabled: false }) }
+          request: R.singleton(`GET /repos/{owner}/{repo}/${flag.segment}`, Result.succeed({ enabled: false }))
         })
         assert.isFalse(off.value, "these answer 200 with a payload either way, unlike vulnerability-alerts")
 
         const missing = yield* run({
           effect: Effect.flatMap(RepositorySecurity, flag.read),
-          request: { [`GET /repos/{owner}/{repo}/${flag.segment}`]: Result.succeed({}) }
+          request: R.singleton(`GET /repos/{owner}/{repo}/${flag.segment}`, Result.succeed({}))
         })
         assert.isFalse(missing.value, "a response with no flag at all is not enabled")
       })

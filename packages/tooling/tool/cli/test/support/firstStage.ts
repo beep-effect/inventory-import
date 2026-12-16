@@ -31,5 +31,5 @@ export const firstStageTree = {
   "turbo.json": json({
     tasks: { "//#defaults:check": {}, [`${lawPackage}#doc-ledgers:check`]: {}, check: {}, lint: {}, test: {} }
   }),
-  [`${lawPackageDir}/turbo.json`]: json({ tasks: R.fromEntries(A.map(own, (task) => [task, {}])) })
+  [`${lawPackageDir}/turbo.json`]: json({ tasks: R.fromIterableWith(own, (task) => [task, {}]) })
 }

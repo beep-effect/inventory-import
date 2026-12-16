@@ -5,6 +5,7 @@
  */
 
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -58,7 +59,7 @@ export declare namespace LockfileFormat {
   export type Encoded = "bun" | "npm" | "pnpm" | "yarn"
 }
 
-const FILENAMES: Readonly<Record<LockfileFormat, readonly [primary: string, ...alternates: ReadonlyArray<string>]>> = {
+const FILENAMES: R.ReadonlyRecord<LockfileFormat, readonly [primary: string, ...alternates: ReadonlyArray<string>]> = {
   bun: ["bun.lock", "bun.lockb"],
   npm: ["package-lock.json", "npm-shrinkwrap.json"],
   pnpm: ["pnpm-lock.yaml"],

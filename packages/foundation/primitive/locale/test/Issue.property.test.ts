@@ -36,7 +36,7 @@ it("omits further issues when multibyte paths reach the byte budget before the c
 
 it("returns a safe summary when the first path itself is oversized", () => {
   const key = Str.repeat(129)("x")
-  const result = S.decodeUnknownResult(S.Record(S.String, S.Finite))({ [key]: "private rejected value" })
+  const result = S.decodeUnknownResult(S.Record(S.String, S.Finite))(R.singleton(key, "private rejected value"))
   const { issue } = result.pipe(Result.flip, Result.getOrThrow)
   expect(locatedIssues({ root: issue, slot: "payload" })).toEqual({
     errors: [LocatedIssue.make({ path: ["payload"], issue: Issue.cases.InvalidValue.make({}) })],

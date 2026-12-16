@@ -18,6 +18,7 @@ import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as Queue from "effect/Queue"
+import type * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as Semaphore from "effect/Semaphore"
@@ -438,7 +439,7 @@ const runOxlintDirect = Effect.fn("BoundaryOverrides.runOxlintDirect")(function*
   }
 })
 
-type TraceWriter = (event: Readonly<Record<string, unknown>>) => Effect.Effect<void>
+type TraceWriter = (event: R.ReadonlyRecord<string, unknown>) => Effect.Effect<void>
 
 const makeTraceWriter = Effect.fn("BoundaryOverrides.makeTraceWriter")(function* (): Effect.fn.Return<
   O.Option<TraceWriter>,
@@ -466,14 +467,14 @@ const makeTraceWriter = Effect.fn("BoundaryOverrides.makeTraceWriter")(function*
 
 const writeTraceIfEnabled = (input: {
   readonly traceWriter: O.Option<TraceWriter>
-  readonly event: Readonly<Record<string, unknown>>
+  readonly event: R.ReadonlyRecord<string, unknown>
 }): Effect.Effect<void> =>
   O.match(input.traceWriter, {
     onNone: () => Effect.void,
     onSome: (write) => write(input.event)
   })
 
-const serializeRefreshTrace = (result: BoundaryRefreshResult): Readonly<Record<string, unknown>> =>
+const serializeRefreshTrace = (result: BoundaryRefreshResult): R.ReadonlyRecord<string, unknown> =>
   BoundaryRefreshResult.match(result, {
     IgnoredPath: ({ path }) => ({ event: "RefreshIgnored", path }),
     SkippedUnreadable: ({ path, reason }) => ({ event: "RefreshUnreadable", path, reason }),

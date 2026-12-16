@@ -47,7 +47,7 @@ const planted = (more: Tree) => Effect.map(appMigrations, (tree): Tree => ({ ...
 /** A migration of its own folder, named to sort after every one of the app's. */
 const plant = "migrations/99991231235959_plant/migration.sql"
 
-const dropped = { [plant]: "DROP TABLE verification;" }
+const dropped = R.singleton(plant, "DROP TABLE verification;")
 
 describe("auth schema", () => {
   it.effect(
@@ -82,7 +82,7 @@ describe("auth schema", () => {
   it.effect(
     "names a migration that could not be applied",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const tree = yield* planted({ [plant]: "THIS IS NOT SQL;" })
+      const tree = yield* planted(R.singleton(plant, "THIS IS NOT SQL;"))
       const ran = yield* authSchema({ tree, flags: [] })
       expect(ran.out).toEqual([])
       expect(Result.isFailure(ran.result) && ran.result.failure).toBeInstanceOf(CommandFailed)

@@ -26,7 +26,7 @@ class Completed extends S.Opaque<Completed, { readonly brand: unique symbol }>()
 
 const completed = new WeakSet<object>()
 const completedSources = new WeakMap<
-  Readonly<Record<string, string>>,
+  R.ReadonlyRecord<string, string>,
   { readonly columns: ReadonlyArray<{ readonly id: string }>; readonly cells: Completed }
 >()
 
@@ -133,7 +133,7 @@ export const totalCells: {
    * O.getOrNull(TotalCells.text(complete([{ id: "sku" }]), "supplier")) // => "Acme"
    * ```
    */
-  (source: Readonly<Record<string, string>>): (columns: ReadonlyArray<{ readonly id: string }>) => TotalCells
+  (source: R.ReadonlyRecord<string, string>): (columns: ReadonlyArray<{ readonly id: string }>) => TotalCells
   /**
    * Data-first. Filling a declared column missing from the file.
    *
@@ -147,8 +147,8 @@ export const totalCells: {
    * O.getOrNull(TotalCells.text(row, "unit")) // => ""
    * ```
    */
-  (columns: ReadonlyArray<{ readonly id: string }>, source: Readonly<Record<string, string>>): TotalCells
-} = dual(2, (columns: ReadonlyArray<{ readonly id: string }>, source: Readonly<Record<string, string>>): TotalCells =>
+  (columns: ReadonlyArray<{ readonly id: string }>, source: R.ReadonlyRecord<string, string>): TotalCells
+} = dual(2, (columns: ReadonlyArray<{ readonly id: string }>, source: R.ReadonlyRecord<string, string>): TotalCells =>
   O.match(O.fromUndefinedOr(completedSources.get(source)), {
     onSome: (known) => (known.columns === columns ? known.cells : completeSource(source, columns)),
     onNone: () => completeSource(source, columns)
@@ -156,9 +156,9 @@ export const totalCells: {
 )
 
 const completeSource: {
-  (columns: ReadonlyArray<{ readonly id: string }>): (source: Readonly<Record<string, string>>) => Completed
-  (source: Readonly<Record<string, string>>, columns: ReadonlyArray<{ readonly id: string }>): Completed
-} = dual(2, (source: Readonly<Record<string, string>>, columns: ReadonlyArray<{ readonly id: string }>): Completed => {
+  (columns: ReadonlyArray<{ readonly id: string }>): (source: R.ReadonlyRecord<string, string>) => Completed
+  (source: R.ReadonlyRecord<string, string>, columns: ReadonlyArray<{ readonly id: string }>): Completed
+} = dual(2, (source: R.ReadonlyRecord<string, string>, columns: ReadonlyArray<{ readonly id: string }>): Completed => {
   const cells = Completed.make(source)
   Object.setPrototypeOf(cells, null)
   const missing = Iterable.filterMap(
@@ -167,7 +167,7 @@ const completeSource: {
       R.has<string, string>(cells, id) ? O.none() : O.some([id, ""] as const)
     )
   )
-  Object.assign(cells, R.fromEntries(missing))
+  for (const [key, value] of R.toEntries(R.fromEntries(missing))) R.assignProperty(cells, key, value)
   completed.add(cells)
   completedSources.set(source, { columns, cells })
   return cells

@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -552,7 +553,7 @@ const run: {
       return items
     })
 
-  const parseMember = (obj: Record<string, unknown>): boolean => {
+  const parseMember = (entries: Array<readonly [string, unknown]>): boolean => {
     const key = scanner.getTokenValue()
     scanNext()
     if (currentTokenUnnarrowed() !== "Colon") {
@@ -562,12 +563,7 @@ const run: {
     scanNext()
     const value = parseValue()
     if (O.isSome(value)) {
-      Object.defineProperty(obj, key, {
-        value: value.value,
-        writable: true,
-        enumerable: true,
-        configurable: true
-      })
+      entries.push([key, value.value])
     } else {
       recordThenResyncUntil("ValueExpected", ["CloseBrace", "Comma"])
     }
@@ -576,13 +572,13 @@ const run: {
 
   const parseObject = (): Record<string, unknown> =>
     guardDepth(
-      () => ({}),
+      () => R.empty<string, unknown>(),
       () => {
         scanNext()
-        const obj: Record<string, unknown> = {}
-        parseMembers(() => parseMember(obj))
+        const entries: Array<readonly [string, unknown]> = []
+        parseMembers(() => parseMember(entries))
         closeContainer("CloseBrace", "CloseBraceExpected")
-        return obj
+        return R.fromEntries(entries)
       }
     )
 

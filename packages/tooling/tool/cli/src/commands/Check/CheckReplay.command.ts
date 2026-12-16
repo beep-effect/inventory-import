@@ -12,6 +12,7 @@ import * as Cache from "effect/Cache"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { readPullMerges } from "../../GitAnswer.schema.ts"
@@ -36,7 +37,7 @@ import { allocates, planFor } from "./CiPlan.rules.ts"
 import { lockReach } from "./LockReach.rules.ts"
 import type { TaskSpec } from "./TaskInputs.schema.ts"
 
-const jobPartition: Readonly<Record<ProfileJob, PartitionId>> = {
+const jobPartition: R.ReadonlyRecord<ProfileJob, PartitionId> = {
   rest: "rest-others",
   web: "web",
   slow: "slow-grid",

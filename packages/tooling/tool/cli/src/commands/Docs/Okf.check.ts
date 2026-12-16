@@ -703,7 +703,7 @@ const valueSaid = (value: unknown): string =>
           : "that is not text"
 
 /** A frontmatter key's line, the opening fence's when the reader gave it none. */
-const lineOfKey = (input: { readonly keys: { readonly [key: string]: number }; readonly key: string }): number =>
+const lineOfKey = (input: { readonly keys: R.ReadonlyRecord<string, number>; readonly key: string }): number =>
   O.getOrElse(R.get(input.keys, input.key), () => 1)
 
 /** The refusals of a document's `type`, when it is not reserved: no frontmatter, or a mapping that names no type. */
@@ -733,8 +733,8 @@ const typeFindings = (document: Document): ReadonlyArray<OkfFinding> => {
 /** The refusals of a bundle's root `index.md`'s frontmatter: a concept's key, a version not ours, a value not text. */
 const rootIndexFindings = (input: {
   readonly file: string
-  readonly fields: { readonly [key: string]: unknown }
-  readonly keys: { readonly [key: string]: number }
+  readonly fields: R.ReadonlyRecord<string, unknown>
+  readonly keys: R.ReadonlyRecord<string, number>
 }): ReadonlyArray<OkfFinding> => {
   const { file, fields, keys } = input
   const conceptKeys = A.filterMap(R.keys(keys), (key) => ConceptKey.decodeUnknownResult(key))

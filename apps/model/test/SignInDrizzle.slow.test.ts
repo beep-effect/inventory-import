@@ -1,4 +1,3 @@
-/** The model's Alchemy adapter reads a site-issued session, including an operator's name, until sign-out. */
 import { expect, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import type * as Cause from "effect/Cause"
@@ -10,6 +9,8 @@ import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+/** The model's Alchemy adapter reads a site-issued session, including an operator's name, until sign-out. */
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import type * as Scope from "effect/Scope"
 import * as Cookies from "effect/http/Cookies"
@@ -71,7 +72,7 @@ const postSiteJson = Effect.fnUntraced(function* ({
   readonly siteAuth: BetterAuthShape
   readonly path: string
   readonly payload: unknown
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<Response, BetterAuthError> {
   const body = yield* Effect.orDie(UnknownValue.FromJson.encodeEffect(payload))
   const response = yield* siteAuth.handle(

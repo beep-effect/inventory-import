@@ -104,7 +104,7 @@ export type RepositoryPatchDraft = {
  * @category constructors
  */
 export const repositoryPatch = (draft: RepositoryPatchDraft): RepositoryPatch => {
-  const out: Record<string, unknown> = {}
+  const out = R.empty<string, unknown>()
   for (const [key, value] of R.toEntries<string, unknown>(draft)) {
     if (P.isNotUndefined(value)) out[key] = value
   }
@@ -192,7 +192,7 @@ export const SECURITY_ANALYSIS_STATUS_FIELDS: HashSet.HashSet<string> = HashSet.
  *
  * @category constants
  */
-export const GRAPHQL_ONLY_SETTINGS: Readonly<Record<string, string>> = {
+export const GRAPHQL_ONLY_SETTINGS: R.ReadonlyRecord<string, string> = {
   has_sponsorships: "hasSponsorshipsEnabled",
   has_pull_requests: "hasPullRequestsEnabled",
   has_discussions: "hasDiscussionsEnabled"
@@ -321,13 +321,12 @@ const preparePatch = (patch: Record<string, unknown>): Record<string, unknown> =
     delete out.security_and_analysis
   }
 
-  for (const [strategy, dependents] of R.toEntries(DEPENDENT_MERGE_KEYS)) {
-    if (out[strategy] === false) {
-      for (const dependent of dependents) delete out[dependent]
+  return R.reduce(DEPENDENT_MERGE_KEYS, out, (patch, dependents, strategy) => {
+    if (patch[strategy] === false) {
+      for (const dependent of dependents) delete patch[dependent]
     }
-  }
-
-  return out
+    return patch
+  })
 }
 
 /**
@@ -563,7 +562,7 @@ export class GitHubRepository extends Context.Service<GitHubRepository, GitHubRe
 }
 
 const graphqlFieldOf = (key: string): O.Option<string> =>
-  R.has(GRAPHQL_ONLY_SETTINGS, key) ? O.fromUndefinedOr(GRAPHQL_ONLY_SETTINGS[key]) : O.none()
+  R.get(GRAPHQL_ONLY_SETTINGS, key).pipe(O.filter(P.isNotUndefined))
 
 interface RoutedSettings {
   readonly rest: Record<string, unknown>
@@ -572,8 +571,8 @@ interface RoutedSettings {
 }
 
 const routeSettings = (input: Record<string, unknown>): RoutedSettings => {
-  const rest: Record<string, unknown> = {}
-  const graphql: Record<string, unknown> = {}
+  const rest = R.empty<string, unknown>()
+  const graphql = R.empty<string, unknown>()
   const graphqlKeys: Array<string> = []
   for (const [key, value] of R.toEntries(input)) {
     if (P.isUndefined(value)) continue

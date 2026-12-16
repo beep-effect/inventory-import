@@ -237,7 +237,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
             joinOperator: "and",
             search: "steel bracket"
           }),
-          { headers: { [actingAsHeader]: "mem_marcus" }, atLeast: [] }
+          { headers: R.singleton(actingAsHeader, "mem_marcus"), atLeast: [] }
         )
         expect(lastOf("Items.page")).toMatchObject({
           "items.filters": 1,

@@ -47,7 +47,7 @@ const rows = {
 
 interface Source {
   readonly table: keyof typeof rows
-  readonly columns: Readonly<Record<string, AnySQLiteColumn>>
+  readonly columns: R.ReadonlyRecord<string, AnySQLiteColumn>
 }
 
 /**

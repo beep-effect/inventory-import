@@ -58,7 +58,7 @@ export type SeedEntry = string | Uint8Array | SeedNode
  *
  * @category models
  */
-export type Seed = Readonly<Record<string, SeedEntry>>
+export type Seed = R.ReadonlyRecord<string, SeedEntry>
 
 /**
  * An empty folder, for a seed.

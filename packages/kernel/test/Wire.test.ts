@@ -33,7 +33,7 @@ class Flags extends S.Opaque<Flags, { readonly brand: unique symbol }>()(
       S.Record(S.String, S.String.annotateKey({ description: "The replacement value for one field" })).annotateKey({
         description: "Replacement values keyed by field"
       }),
-      { empty: {}, isEmpty: R.isEmptyRecord }
+      { empty: {}, isEmpty: R.isEmptyReadonlyRecord }
     ),
     out: emptyWhenLeftOut(S.Boolean.annotateKey({ description: "Whether the person left the row out" }), {
       empty: false,

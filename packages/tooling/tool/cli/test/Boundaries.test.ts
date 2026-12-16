@@ -15,8 +15,10 @@ type PkgOptions = { readonly dependencies?: Record<string, string> }
 const pkg: {
   (beep: Record<string, string>, options: PkgOptions): (name: string) => string
   (name: string, beep: Record<string, string>, options: PkgOptions): string
-} = dual(3, (name: string, beep: Record<string, string>, { dependencies = {} }: PkgOptions): string =>
-  json({ name, beep, dependencies })
+} = dual(
+  3,
+  (name: string, beep: Record<string, string>, { dependencies = R.empty<string, string>() }: PkgOptions): string =>
+    json({ name, beep, dependencies })
 )
 
 const base = {
@@ -481,8 +483,8 @@ describe("laws boundaries", () => {
         (
           layer: string,
           {
-            dependencies = {},
-            exports = {}
+            dependencies = R.empty<string, string>(),
+            exports = R.empty<string, string>()
           }: {
             readonly dependencies?: Record<string, string>
             readonly exports?: Record<string, string>
@@ -576,8 +578,8 @@ describe("laws boundaries", () => {
         (
           layer: string,
           {
-            dependencies = {},
-            exports = {}
+            dependencies = R.empty<string, string>(),
+            exports = R.empty<string, string>()
           }: {
             readonly dependencies?: Record<string, string>
             readonly exports?: Record<string, string>
@@ -652,8 +654,8 @@ describe("laws boundaries", () => {
         (
           layer: string,
           {
-            dependencies = {},
-            exports = {}
+            dependencies = R.empty<string, string>(),
+            exports = R.empty<string, string>()
           }: {
             readonly dependencies?: Record<string, string>
             readonly exports?: Record<string, string>
@@ -672,7 +674,7 @@ describe("laws boundaries", () => {
           }),
           "packages/shop/web/package.json": context("web", {
             dependencies: {},
-            exports: R.fromEntries(A.map(opened, (kind) => [`./*.${kind}`, `./src/*.${kind}.ts`] as const))
+            exports: R.fromIterableWith(opened, (kind) => [`./*.${kind}`, `./src/*.${kind}.ts`] as const)
           }),
           "apps/till/package.json": pkg("@x/till", {}, { dependencies: { "@x/shop-web": "workspace:*" } }),
           "apps/till/src/main.ts":
@@ -839,7 +841,7 @@ describe("laws boundaries", () => {
           name: string,
           context: string,
           layer: string,
-          { dependencies = {} }: { readonly dependencies?: Record<string, string> }
+          { dependencies = R.empty<string, string>() }: { readonly dependencies?: Record<string, string> }
         ): string => pkg(name, { family: "context", context, layer }, { dependencies })
       )
       const tree = {
@@ -1071,7 +1073,7 @@ describe("laws boundaries", () => {
       const allowed = yield* inTree(files, checked)
       expect(printed(allowed)).toEqual(["out: check-boundaries OK  3 workspaces"])
       const specifier = "./scratchpad/experiments/idea/Idea.ts"
-      const refused = yield* inTree({ ...files, "consumer.ts": `import "${specifier}"\n` }, checked)
+      const refused = yield* inTree(R.set(files, "consumer.ts", `import "${specifier}"\n`), checked)
       expect(printed(refused)).toEqual([
         "err: check-boundaries FAIL",
         `err:   consumer.ts imports "${specifier}": nothing imports from the scratchpad. An experiment's code graduates into a package first`
@@ -1201,8 +1203,8 @@ describe("laws boundaries", () => {
       (
         context: string,
         {
-          dependencies = {},
-          exports = {}
+          dependencies = R.empty<string, string>(),
+          exports = R.empty<string, string>()
         }: { readonly dependencies?: Record<string, string>; readonly exports?: Record<string, string> }
       ): string =>
         json({ name: `@x/${context}-host`, beep: { family: "context", context, layer: "host" }, dependencies, exports })

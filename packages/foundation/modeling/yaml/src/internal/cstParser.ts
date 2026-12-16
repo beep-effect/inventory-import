@@ -9,6 +9,7 @@ import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -133,7 +134,7 @@ function consumeTrivia(state: ParserState): CstNode[] {
 }
 
 // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-punctuation-leaves-as-whitespace.md
-const leafNodeTypes: Readonly<Record<YamlTokenKind, CstNodeType>> = {
+const leafNodeTypes: R.ReadonlyRecord<YamlTokenKind, CstNodeType> = {
   Whitespace: "Whitespace",
   Newline: "Newline",
   Comment: "Comment",

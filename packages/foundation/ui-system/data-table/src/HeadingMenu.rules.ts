@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import type * as O from "effect/Option"
+import type * as R from "effect/Record"
 
 import { HeadingEntry } from "./values/HeadingEntry.value.ts"
 import { HeadingFacts } from "./values/HeadingFacts.value.ts"
@@ -49,7 +50,7 @@ export const movesWithItsMenu = (facts: HeadingFacts): boolean =>
 export const resizable = (heading: { readonly ofTheView: boolean; readonly facts: O.Option<HeadingFacts> }): boolean =>
   heading.ofTheView
 
-const offered: { readonly [Entry in HeadingEntry]: (facts: HeadingFacts) => boolean } = {
+const offered: R.ReadonlyRecord<HeadingEntry, (facts: HeadingFacts) => boolean> = {
   Sort: sorts,
   Hide: hides,
   Format: (facts) => facts.formats,

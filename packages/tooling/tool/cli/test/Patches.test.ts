@@ -40,7 +40,7 @@ import { applyEach, inTempFolder, readPatches, resolutionsOf } from "../src/comm
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, printed, repoRunLayer } from "./support/tree.ts"
 
-type HeaderOptions = { readonly fields?: Readonly<Record<string, string>> }
+type HeaderOptions = { readonly fields?: R.ReadonlyRecord<string, string> }
 
 const header: {
   (options: HeaderOptions): (appliesTo: string) => string
@@ -83,7 +83,7 @@ const otherDiff: {
 )
 
 /** `left@1.0.0` from a registry, patched to say b, installed patched. */
-const registry = (files: Tree = {}): Tree => ({
+const registry = (files: Tree = R.empty<string, string>()): Tree => ({
   "package.json": json({
     name: "root",
     workspaces: ["packages/*"],
@@ -102,13 +102,13 @@ type KeptOptions = { readonly files?: Tree }
 
 /** `left` kept as `vendor/left-<commit>.tgz`, each made by tar from a folder that says what its commit says. */
 const kept: {
-  (options: KeptOptions): (commits: Readonly<Record<string, string>>) => Tree
-  (commits: Readonly<Record<string, string>>, options: KeptOptions): Tree
-} = dual(2, (commits: Readonly<Record<string, string>>, { files = {} }: KeptOptions): Tree => ({
+  (options: KeptOptions): (commits: R.ReadonlyRecord<string, string>) => Tree
+  (commits: R.ReadonlyRecord<string, string>, options: KeptOptions): Tree
+} = dual(2, (commits: R.ReadonlyRecord<string, string>, { files = R.empty<string, string>() }: KeptOptions): Tree => ({
   "package.json": json({
     name: "root",
     workspaces: ["packages/*"],
-    overrides: { left: "file:vendor/left-aaa.tgz" },
+    overrides: R.singleton("left", "file:vendor/left-aaa.tgz"),
     patchedDependencies: { "left@vendor/left-aaa.tgz": "packages/patches/left.patch" }
   }),
   "bun.lock": '{ "packages": { "left": ["left@vendor/left-aaa.tgz", {}, "sha512-x"] } }\n',
@@ -118,7 +118,7 @@ const kept: {
   "packages/patches/test/left/SaysB.test.ts": "",
   "node_modules/left/index.js": says("b"),
   "vendor/.keep": "",
-  ...R.fromEntries(A.map(R.toEntries(commits), ([commit, what]) => [`stage/${commit}/package/index.js`, says(what)])),
+  ...R.mapEntries(commits, (what, commit) => [`stage/${commit}/package/index.js`, says(what)]),
   ...files
 }))
 
@@ -281,7 +281,7 @@ describe("patches check", () => {
   it.effect(
     "refuses a task that does not wait for what is installed to be read, in the root's turbo.json or a package's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const turbo = (tasks: Readonly<Record<string, unknown>>) =>
+      const turbo = (tasks: R.ReadonlyRecord<string, unknown>) =>
         `{\n  // which task waits for which\n  "tasks": ${json(tasks)}\n}\n`
       const wired = {
         transit: { dependsOn: ["^transit", "@inventory/patches#patches:installed"] },
@@ -422,11 +422,11 @@ describe("patches build", () => {
 })
 
 describe("patches carry", () => {
-  const moved = (files: Tree = {}) => ({
+  const moved = (files: Tree = R.empty<string, string>()) => ({
     "package.json": json({
       name: "root",
       workspaces: ["packages/*"],
-      overrides: { left: "file:vendor/left-bbb.tgz" },
+      overrides: R.singleton("left", "file:vendor/left-bbb.tgz"),
       patchedDependencies: { "left@vendor/left-aaa.tgz": "packages/patches/left.patch" }
     }),
     ...files

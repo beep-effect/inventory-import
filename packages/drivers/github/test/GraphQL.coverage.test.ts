@@ -4,6 +4,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import type { GitHubErrorKind } from "@beep/github/GitHubError"
@@ -140,7 +141,7 @@ describe("GraphQL classification coverage", () => {
     },
     {
       name: "HTTP forbidden with advice",
-      input: { status: 403, headers: { "retry-after": "2" }, message: "limited" },
+      input: { status: 403, headers: R.singleton("retry-after", "2"), message: "limited" },
       kind: "RateLimited",
       reason: "limited",
       retryable: true
@@ -193,14 +194,14 @@ describe("GraphQL classification coverage", () => {
   it("reads response headers when top-level headers are invalid", () => {
     const error = GitHubGraphQlError.fromThrowable(
       "query",
-      { status: 403, headers: null, response: { headers: { "retry-after": "3" } } },
+      { status: 403, headers: null, response: { headers: R.singleton("retry-after", "3") } },
       0
     )
     assert.strictEqual(error.kind, "RateLimited")
     assert.strictEqual(error.retryAfterMillis, 3000)
     const topLevel = GitHubGraphQlError.fromThrowable(
       "query",
-      { status: 403, headers: { "retry-after": "2" }, response: { headers: { "retry-after": "3" } } },
+      { status: 403, headers: R.singleton("retry-after", "2"), response: { headers: R.singleton("retry-after", "3") } },
       0
     )
     assert.strictEqual(topLevel.retryAfterMillis, 2000)
@@ -273,7 +274,7 @@ describe("GraphQL throwable boundary regressions", () => {
       { input: Object.assign([], { status: 404, message: "missing" }), kind: "Transport" },
       { input: { status: 403, headers: Object.assign([], { "retry-after": "2" }) }, kind: "Unauthorized" },
       {
-        input: { status: 403, response: Object.assign([], { headers: { "retry-after": "2" } }) },
+        input: { status: 403, response: Object.assign([], { headers: R.singleton("retry-after", "2") }) },
         kind: "Unauthorized"
       },
       {
@@ -292,7 +293,10 @@ describe("GraphQL throwable boundary regressions", () => {
   })
 
   it("retains ordinary object errors and headers", () => {
-    const original = { errors: [{ message: "limited", type: "RATE_LIMITED" }], headers: { "retry-after": "2" } }
+    const original = {
+      errors: [{ message: "limited", type: "RATE_LIMITED" }],
+      headers: R.singleton("retry-after", "2")
+    }
     const error = GitHubGraphQlError.fromThrowable("objects", original, 0)
     assert.strictEqual(error.kind, "RateLimited")
     assert.strictEqual(error.reason, "limited")

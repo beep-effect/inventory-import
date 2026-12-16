@@ -504,9 +504,9 @@ const reasonLines = (runs: ReadonlyArray<HistoryRun>): ReadonlyArray<string> => 
       ]
     })
   )
-  return A.map(
-    R.toEntries(A.groupBy(reasons, (reason) => reason)),
-    ([reason, each]) => `Not measured, ${reason} (${each.length} ${each.length === 1 ? "run" : "runs"}).`
+  return R.collect(
+    A.groupBy(reasons, (reason) => reason),
+    (reason, each) => `Not measured, ${reason} (${each.length} ${each.length === 1 ? "run" : "runs"}).`
   )
 }
 
@@ -641,7 +641,7 @@ export const historySummary = (runs: ReadonlyArray<HistoryRun>): ReadonlyArray<s
     ended,
     (run) => `${subjectText(run.started)}\u0000${O.getOrElse(run.started.label, () => "-")}`
   )
-  const rows = A.map(R.toEntries(groups), ([key, each]): ReadonlyArray<string> => {
+  const rows = R.collect(groups, (key, each): ReadonlyArray<string> => {
     const [run, label] = Str.split("\u0000")(key)
     const passed = A.filter(each, ({ ended: end }) => RunOutcome.guards.Passed(end.outcome))
     const walls = A.getSomes(A.map(passed, wallOf))

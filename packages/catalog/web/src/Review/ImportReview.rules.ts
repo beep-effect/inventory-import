@@ -160,7 +160,7 @@ const sideNote: {
 )
 
 // The side of the stored item each answer keeps, said on its button.
-const sideOf: Readonly<Record<string, StoredDifferenceSide>> = {
+const sideOf: R.ReadonlyRecord<string, StoredDifferenceSide> = {
   Keep: "stored",
   Replace: "file"
 } satisfies Record<StoredAnswer, StoredDifferenceSide>
@@ -636,9 +636,7 @@ export const toRegionDecisions = (decisions: SavedDecisions): RegionDecisions =>
   R.map(decisions, (decision) => {
     const { stored, ...flags } = RowDecision.toFlags(decision)
     return fromFlags(
-      DecisionFlags.make(
-        stored === "Undecided" ? flags : { ...flags, edits: { ...flags.edits, [storedChoice]: stored } }
-      )
+      DecisionFlags.make(stored === "Undecided" ? flags : { ...flags, edits: R.set(flags.edits, storedChoice, stored) })
     )
   })
 

@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { ChangeHow } from "./values/ImportChange.value.ts"
 
 /**
@@ -21,7 +23,7 @@ import type { ChangeHow } from "./values/ImportChange.value.ts"
  *
  * @category constants
  */
-export const changeHowWords: Readonly<Record<ChangeHow, string>> = {
+export const changeHowWords: R.ReadonlyRecord<ChangeHow, string> = {
   AcceptedProposal: "accepted a proposal",
   Typed: "typed or chose a value",
   AppliedByRule: "applied by a rule"

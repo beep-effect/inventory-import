@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { $I } from "./internal/identity.ts"
@@ -48,7 +49,7 @@ export declare namespace GuardRequest {
   export interface Encoded {
     readonly url: string
     readonly method: string
-    readonly headers: Readonly<Record<string, string>>
+    readonly headers: R.ReadonlyRecord<string, string>
     readonly body?: string
     readonly socket: boolean
     readonly apiRequestsLastMinute: number

@@ -162,7 +162,7 @@ const isTagRead = (value: Node): boolean => {
  * next one, and that one in two of the one after, is looked into once.
  */
 interface Fields {
-  readonly fields: Readonly<Record<string, Held>>
+  readonly fields: R.ReadonlyRecord<string, Held>
   readonly tag: boolean
   readonly sentence: boolean
 }
@@ -212,8 +212,7 @@ const holdsTag = (held: Held): boolean => Held.$is("Tag")(held) || (isFields(hel
 const holdsSentence = (held: Held): boolean => Held.$is("Sentence")(held) || (isFields(held) && held.sentence)
 const fieldsOf = (places: ReadonlyArray<readonly [string, Held]>): Held => {
   const fields = R.fromEntries(places)
-  const held = R.values(fields)
-  return Held.Fields({ fields, tag: A.some(held, holdsTag), sentence: A.some(held, holdsSentence) })
+  return Held.Fields({ fields, tag: R.some(fields, holdsTag), sentence: R.some(fields, holdsSentence) })
 }
 
 /**
@@ -473,7 +472,7 @@ const callCarries = ({ node, env }: Reading): boolean => {
 }
 
 /** Whether a tag flows into a node, by the node's type. */
-const carriesByType: Readonly<Record<string, (reading: Reading) => boolean>> = {
+const carriesByType: R.ReadonlyRecord<string, (reading: Reading) => boolean> = {
   [syntaxNodeTypes.Identifier]: ({ node, env }) => Held.$is("Tag")(heldBy(env, nameOf(node))),
   LogicalExpression: ({ node, env }) => carriesIn(node, "left", env) || carriesIn(node, "right", env),
   BinaryExpression: ({ node, env }) =>
@@ -551,7 +550,7 @@ const namesUnder = ({ node, env, key }: Reading & { readonly key: string }): boo
   O.exists(child(node, key), (inner) => namesTag(inner, env))
 
 /** Whether a node names a tag, by the node's type. */
-const namesByType: Readonly<Record<string, (reading: Reading) => boolean>> = {
+const namesByType: R.ReadonlyRecord<string, (reading: Reading) => boolean> = {
   TemplateLiteral: ({ node, env }) => templateHoldsTag(node, env),
   [syntaxNodeTypes.Identifier]: ({ node, env }) => Held.$is("Sentence")(heldBy(env, nameOf(node))),
   MemberExpression: ({ node, env }) => Held.$is("Sentence")(memberHeld(node, env)),
@@ -665,7 +664,7 @@ const objectHeld = ({ node, env }: Reading): Held => {
 }
 
 /** What a node holds as written, by the node's type. */
-const heldByType: Readonly<Record<string, (reading: Reading) => Held>> = {
+const heldByType: R.ReadonlyRecord<string, (reading: Reading) => Held> = {
   [syntaxNodeTypes.Identifier]: ({ node, env }) => heldBy(env, nameOf(node)),
   MemberExpression: ({ node, env }) => memberHeld(node, env),
   ArrayExpression: arrayHeld,

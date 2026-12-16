@@ -3,6 +3,7 @@ import { assertInstanceOf } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import { dual, identity } from "effect/Function"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -97,7 +98,7 @@ const assertFlowEscapesViaValueAndNodePaths: {
     forceDefaultStyles: boolean,
     value: string
   ): Effect.fn.Return<void, YamlStringifyError | YamlParseError> {
-    for (const input of [[value], { [value]: value }]) {
+    for (const input of [[value], R.singleton(value, value)]) {
       const text = yield* Yaml.stringifyWith(
         input,
         YamlStringifyOptions.make({
@@ -242,7 +243,7 @@ describe("ancestor identity and tagged errors", () => {
     assert.isTrue(Eq.equals(first, second))
   })
   it("rejects object and array cycles while preserving reason, message, name and tag", () => {
-    const object: Record<string, unknown> = {}
+    const object: Record<string, unknown> = R.empty<string, unknown>()
     object.self = object
     const array: unknown[] = []
     array.push(array)

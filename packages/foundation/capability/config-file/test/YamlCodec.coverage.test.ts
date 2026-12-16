@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 
 import { ConfigCodecError } from "@beep/config-file/ConfigCodec"
 import { YamlCodec } from "@beep/config-file/YamlCodec"
@@ -10,7 +11,7 @@ describe("YamlCodec stringify failures", () => {
   it.effect(
     "preserves a circular-reference failure and the offending value structurally",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
-      const circular: Record<string, unknown> = {}
+      const circular: Record<string, unknown> = R.empty<string, unknown>()
       circular.self = circular
       const error = yield* Effect.flip(YamlCodec.stringify(circular))
       assert.isTrue(ConfigCodecError.is(error))

@@ -88,7 +88,7 @@ const owlPath = "generated/inventory.owl.ttl"
 const skosPath = "generated/inventory.skos.ttl"
 const graphPath = "generated/fixtures/CQ-P06.graph.ttl"
 
-const committed: Readonly<Record<string, { readonly kind: FileKind; readonly text: string }>> = {
+const committed: R.ReadonlyRecord<string, { readonly kind: FileKind; readonly text: string }> = {
   [owlPath]: { kind: "Owl", text: committedOwl },
   [skosPath]: { kind: "Skos", text: committedSkos },
   [graphPath]: { kind: "Graph", text: committedGraph }
@@ -1067,7 +1067,7 @@ describe("the projector, for the party slice's constructs", () => {
           )
         )
       )
-      const tags = A.dedupe(A.map(R.values(vocabulary.classes), (entry) => entry.tag))
+      const tags = A.dedupe(R.collect(vocabulary.classes, (_key, entry) => entry.tag))
       const values = A.map(
         [
           ...Projection.triplesOf(owlProjection(context, source)),

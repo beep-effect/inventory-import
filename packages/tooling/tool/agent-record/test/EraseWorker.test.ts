@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -97,7 +98,7 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
         )
       for (const token of [admin, rebuild, fake()]) {
         const reply = yield* Effect.promise(() =>
-          worker.dispatchFetch(`${url}/erase`, { headers: { Authorization: `Bearer ${token}` } })
+          worker.dispatchFetch(`${url}/erase`, { headers: R.singleton("Authorization", `Bearer ${token}`) })
         )
         strictEqual(reply.status, 401)
       }

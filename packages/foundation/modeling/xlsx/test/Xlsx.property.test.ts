@@ -270,7 +270,9 @@ describe("the codecs", () => {
       ])
 
       const heading = Str.repeat(MAX_CELL_CHARS + 1)("x")
-      const failure = yield* recordCodec.encode([{ [heading]: sku }]).pipe(Effect.withTracer(tracer), Effect.exit)
+      const failure = yield* recordCodec
+        .encode([R.singleton(heading, sku)])
+        .pipe(Effect.withTracer(tracer), Effect.exit)
       expect(Exit.isFailure(failure)).toBe(true)
       const span = spans[4]
       assertDefined(span)

@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -46,7 +47,7 @@ const browser = (auth: Pick<ReturnType<typeof betterAuth>, "handler">) => {
   return Effect.fnUntraced(function* (input: {
     readonly path: string
     readonly body: Record<string, string | boolean>
-    readonly headers?: Readonly<Record<string, string>>
+    readonly headers?: R.ReadonlyRecord<string, string>
   }): Effect.fn.Return<Response, S.SchemaError> {
     const body = yield* AuthenticatorFields.FromJson.encodeEffect(input.body)
     const request = new Request(origin + "/api/auth" + input.path, {

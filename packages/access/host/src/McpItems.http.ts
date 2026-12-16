@@ -10,6 +10,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -238,7 +239,7 @@ const answerVerified = Effect.fn("mcp.verified")(function* ({
 }: {
   readonly web: Request
   readonly bearer: NonNullable<BetterAuthShape["mcpBearer"]>
-  readonly claims: Readonly<Record<string, unknown>>
+  readonly claims: R.ReadonlyRecord<string, unknown>
 }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, MemberDirectory | McpItemSource> {
   const decoded = yield* GrantClaims.decodeUnknownEffect(claims).pipe(Effect.option)
   if (O.isNone(decoded)) return json({ error: "invalid_token" }, 401)

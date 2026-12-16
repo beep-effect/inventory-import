@@ -9,6 +9,7 @@ import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as HttpRouter from "effect/http/HttpRouter"
 
@@ -86,7 +87,7 @@ it.effect(
           try: () =>
             handler(
               new Request(`${loopbackIssuer}/.well-known/oauth-authorization-server`, {
-                headers: { origin: loopbackIssuer }
+                headers: R.singleton("origin", loopbackIssuer)
               })
             ),
           catch: rejectedAuthCall
@@ -102,7 +103,8 @@ it.effect(
 
         for (const path of ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"]) {
           const response = yield* Effect.tryPromise({
-            try: () => handler(new Request(`${loopbackIssuer}${path}`, { headers: { origin: loopbackIssuer } })),
+            try: () =>
+              handler(new Request(`${loopbackIssuer}${path}`, { headers: R.singleton("origin", loopbackIssuer) })),
             catch: rejectedAuthCall
           })
           expect(response.status).toBe(200)

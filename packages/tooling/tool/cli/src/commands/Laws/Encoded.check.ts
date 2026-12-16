@@ -301,17 +301,15 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
   const { sourcesFor } = sources
   // What each package exports: a test imports an exported file by the package's name (imports.md, IM-4).
   const workspaces = yield* repo.workspaces
-  const emptyOutputs = R.fromEntries(
-    A.map(
-      A.filter(workspaces, ({ manifest }) => R.has(manifest.scripts, encodedWriteTask[0])),
-      ({ dir, manifest }) =>
-        [
-          repo.relative(dir, repo.root),
-          R.has(manifest.scripts, "test")
-            ? skippedComparison
-            : "/** No written-out Encoded types to compare in this package. */\nexport {}\n"
-        ] as const
-    )
+  const emptyOutputs = R.fromIterableWith(
+    A.filter(workspaces, ({ manifest }) => R.has(manifest.scripts, encodedWriteTask[0])),
+    ({ dir, manifest }) =>
+      [
+        repo.relative(dir, repo.root),
+        R.has(manifest.scripts, "test")
+          ? skippedComparison
+          : "/** No written-out Encoded types to compare in this package. */\nexport {}\n"
+      ] as const
   )
   const owners = A.flatMap(workspaces, (workspace) =>
     asOwner({ dir: repo.relative(workspace.dir, repo.root), manifest: workspace.manifest })
