@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:533b712b3598bbdd90c017927a9a25b6d37b71440c128d8dee7177d87c46ac36",
+  "review_key": "similar-code:review:v1:10380d064e4cb673dca64963cd5fcd4a7a163b29311ef84efe0b6d01238ab823",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The inventory app's unreachable is a responder that fails one request with a fixed description and is the server harness's default for outbound calls; OidcTokenIssuer.test unreachable is a whole HttpClient failing every request with a caller's cause. Same kind of failure, different shapes; a driver's tests do not import the app's harness."
+}

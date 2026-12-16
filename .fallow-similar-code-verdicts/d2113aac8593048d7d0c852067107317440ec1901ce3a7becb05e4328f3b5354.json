@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d2113aac8593048d7d0c852067107317440ec1901ce3a7becb05e4328f3b5354",
+  "review_key": "similar-code:review:v1:41e05dc2e2f1972a432a04e1e0f3aacae4de258021b48d964d763fcb6140b6c8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "BlobStore.githubCache store builds GitHubCacheBlobStore over a DataBlobTransfer with only an environment and fetch; Artifact.test protocol builds the Artifact service on the memory filesystem with Path and a caller spawner. Different services and platforms."
+}

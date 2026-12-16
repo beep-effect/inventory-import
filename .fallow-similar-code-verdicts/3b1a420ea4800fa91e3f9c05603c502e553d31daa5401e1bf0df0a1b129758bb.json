@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3b1a420ea4800fa91e3f9c05603c502e553d31daa5401e1bf0df0a1b129758bb",
+  "review_key": "similar-code:review:v1:cc0fabe9a5db07342143aee458108163b07d18249c8c52a9c5298b4d5980bb1b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "BlobStore.githubCache store builds GitHubCacheBlobStore over a DataBlobTransfer with a caller-built environment layer and no platform; ActionCache.test live builds ActionCache over a FileBlobTransfer, the native platform and an environment made from a record. Different services, transfer ports and platforms."
+}

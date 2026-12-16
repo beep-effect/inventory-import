@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0c1c46f6b4032125703303bad13d5f322a5bbfa768f14b7ea98b9859dd5d123e",
+  "review_key": "similar-code:review:v1:74e221bdd6c3409ef256f7ec44ef7004e8363f6f45652b1f92a054175db6ded8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "bodyField reads a body field of the RPC at a given call index; methodField reads it from the first RPC of a given method, wherever it falls in the call order. They select the call differently."
+}

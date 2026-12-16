@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:271cf90026ec85fb263ff7d94af3e70618fb7c3d08d0b4f2b470250675426b2c",
+  "review_key": "similar-code:review:v1:28f5a0200a2b8753d6482138b9810bec2ce1475d86891293b573470c6e9c31aa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "github-reporting's CheckDocument dies dies with UnstubbedCheckDocumentMemberError naming CheckDocument.makeTest; github-actions' unstubbed is curried on the double's name and dies with its own UnstubbedMemberError. Each package fails its doubles with its own error type, and neither depends on the other."
+}

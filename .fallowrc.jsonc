@@ -152,6 +152,8 @@
       "packages/drivers/firecrawl/tsconfig.test.json",
       "packages/drivers/git/tsconfig.json",
       "packages/drivers/git/tsconfig.test.json",
+      "packages/drivers/github-actions/tsconfig.json",
+      "packages/drivers/github-actions/tsconfig.test.json",
       "packages/drivers/github/tsconfig.json",
       "packages/drivers/github/tsconfig.test.json",
       "packages/drivers/google-workspace/tsconfig.json",

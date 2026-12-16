@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:691a38f81aea2f748803b86326b12bd4bbfa4e762f762e8b853acb45cd544416",
+  "review_key": "similar-code:review:v1:c1206d53a645d95768424620e4671566c00c8e1c1067a029c420df9c7e798127",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "live builds one installer on the native platform; testLayer makes a scoped temporary tool-cache root, exposes it as TestRoot and builds a caller's installer factory over it. A layer versus the harness that takes such layers."
+}

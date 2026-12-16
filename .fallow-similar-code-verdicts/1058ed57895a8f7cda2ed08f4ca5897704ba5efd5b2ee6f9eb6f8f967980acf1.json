@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1058ed57895a8f7cda2ed08f4ca5897704ba5efd5b2ee6f9eb6f8f967980acf1",
+  "review_key": "similar-code:review:v1:e388b016e780713961c84a531cf8ad4842a8681f37f20ffb91b2991ffa5c3809",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "config-file's recordingFs seeds a memory filesystem from the caller and records every makeDirectory call through a fault hook; the github-actions runnerFiles creates a fixed empty /rf directory and records nothing, returning the volume to read written runner files back. Different seeds, and only one records calls."
+}

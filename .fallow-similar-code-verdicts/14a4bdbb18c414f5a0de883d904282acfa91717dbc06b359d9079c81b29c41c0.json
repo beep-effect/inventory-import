@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:14a4bdbb18c414f5a0de883d904282acfa91717dbc06b359d9079c81b29c41c0",
+  "review_key": "similar-code:review:v1:010652f07b615991418baf7875bf250c2dce4da1e004770c99a88fcb7d888e3d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both coverage fixtures stub the backend and a spawner, but Artifact's fakes a zip child that writes the archive and a transfer that can fail or write archive bytes, while ActionCache's seeds a /work tree, fakes tar with a configurable exit code and stderr, and uses a no-op transfer. The handlers, seeded files and failure switches differ for each service."
+}

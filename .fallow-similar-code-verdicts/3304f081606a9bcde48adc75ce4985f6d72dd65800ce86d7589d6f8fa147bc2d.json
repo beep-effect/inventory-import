@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3304f081606a9bcde48adc75ce4985f6d72dd65800ce86d7589d6f8fa147bc2d",
+  "review_key": "similar-code:review:v1:29ba17d5eab640f652edbc8689ecd247b2ea3e68b48675a692a4f41c0f0247b1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PackageManagerInstaller.test live builds the package-manager installer over a real ToolInstaller and an empty Logger, keeping both in the output; ToolInstaller.test live builds only the ToolInstaller. Different services under test."
+}

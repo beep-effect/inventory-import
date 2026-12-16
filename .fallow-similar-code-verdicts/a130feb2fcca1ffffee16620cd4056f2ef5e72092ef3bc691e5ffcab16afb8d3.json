@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a130feb2fcca1ffffee16620cd4056f2ef5e72092ef3bc691e5ffcab16afb8d3",
+  "review_key": "similar-code:review:v1:d50b9a797a29d83bae0312ca4e5b5b5ff930603e04e1d73914c276906fc5a9e8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ToolInstaller.test live runs the installer on the native platform with a caller-supplied fetch and extra environment; liveWithSpawner uses the memory filesystem, a fetch that always fails and a caller-supplied process spawner. They build different platforms for different cases."
+}

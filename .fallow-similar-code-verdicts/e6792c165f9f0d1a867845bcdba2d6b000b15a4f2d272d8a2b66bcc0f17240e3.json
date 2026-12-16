@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e6792c165f9f0d1a867845bcdba2d6b000b15a4f2d272d8a2b66bcc0f17240e3",
+  "review_key": "similar-code:review:v1:ab10e456a4c9fa4436d56b2af76ddc061ac2114139399747cf8832e6eb7bf9d6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ActionState.property defectRoundTrips compares the decoded value and the original in Defect's JSON wire form before checking the re-encode; ActionOutputs.property roundTripsInWireForm only checks the re-encode equals the first encode. The first asserts more, for the defect payloads only ActionState stores."
+}

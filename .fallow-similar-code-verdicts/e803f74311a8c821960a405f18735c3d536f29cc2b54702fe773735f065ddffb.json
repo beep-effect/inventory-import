@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e803f74311a8c821960a405f18735c3d536f29cc2b54702fe773735f065ddffb",
+  "review_key": "similar-code:review:v1:797799a8b789edfb3282f6df7baf0c98ab596e95d6161f2311ea8b6a32a7cd56",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DetachedProcess.coverage respondingWith builds an HttpClient layer answering an empty body with the given status, using an informational-response stand-in for 199; twirp.coverage malformedAnswer returns a bare HttpClient whose body is the unparseable \"{\" with the status patched on. One tests status handling, the other a malformed JSON body."
+}

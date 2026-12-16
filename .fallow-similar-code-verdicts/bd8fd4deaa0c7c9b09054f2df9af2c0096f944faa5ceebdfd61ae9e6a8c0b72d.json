@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bd8fd4deaa0c7c9b09054f2df9af2c0096f944faa5ceebdfd61ae9e6a8c0b72d",
+  "review_key": "similar-code:review:v1:e4cf8901d6c613f963d65ab0a3fa6da5b0964f80e9c75aba6ceed2d805940ee6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The patches test's client routes on method and API path, records each visit in a Ref, hands each reply the visits before it, and fails the test on an unscripted route; PackageManagerInstaller scriptedFetch routes on the whole URL, records only URLs and answers 404 when unscripted. A Cloudflare API fake versus a registry fake, in packages that share no test support."
+}
