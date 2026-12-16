@@ -308,7 +308,7 @@ copied tests included, with no override.
     (`<date>-<slug>.md`) is refused in backticks too. One place a line.
   - No repository path (`comment-paths:check`, `bun run beep laws comment-paths`): a token with a slash that ends in a
     file's extension, starts with `./` or `../`, or starts at a top folder (`apps/`, `packages/`, `docs/`, `goals/`,
-    `src/`, `test/` and their kin). Code is named in backticks or linked with `@see {@link X}`. A web address, a
+    `src/`, `test/` and their kin). Code is named in backticks or linked with `{@link X}` inline or in a purposeful `@see`. A web address, a
     package's name (`@beep/schema`), a module's path (`effect/Array`) and a package's key pattern (`./internal/*`)
     pass. A path into code that is not ours counts as one of ours does (`node_modules/alchemy/src/TelemetryRelay.ts`,
     `effect/reactivity/Atom.ts:2532`): an upstream file moves between versions too, so it becomes the module and the
@@ -342,7 +342,9 @@ copied tests included, with no override.
   has a block. The layout law (`doc-layout`) checks section order and titled examples with a `ts` or
   `ts check` fence. Only `@category`, `@see`, `@default` and `@deprecated` are declaration tags
   (`doc-tags`). A link resolves to a workspace record and
-  each `@see` says why to follow it (`doc-links`). A dual has a shared lead and each overload names and
+  each `@see` says why to follow it (`doc-links`). The workspace check also compares missing
+  [schema and Encoded links](standards/documentation.md) against the merge base. Each new missing
+  direction fails independently. Inline links help readers but cannot satisfy that requirement. A dual has a shared lead and each overload names and
   demonstrates its form (`doc-overloads`), including public static and interface members. Run
   `bun run beep laws doc-blocks`, `doc-layout`, `doc-tags`, `doc-links` or `doc-overloads` under the same
   command. Each package's `doc-findings` task extracts the findings of all seven documentation laws in one start of
