@@ -384,7 +384,8 @@ export const inMemoryAppLimited = <E, R>({
   const models = InMemoryModels.pipe(Layer.provide(access))
   const foundingAccounts = Layer.sync(FoundingAccounts, () => {
     const canFound: FoundingAccountsShape["canFound"] = () => Effect.succeed(false)
-    return FoundingAccounts.of({ canFound })
+    const storedFounding: FoundingAccountsShape["storedFounding"] = () => Effect.succeedNone
+    return FoundingAccounts.of({ canFound, storedFounding })
   })
   return makeRoutes({ development: false, docs, identity: HeaderIdentity, limit }).pipe(
     Layer.provide(foundingAccounts),
