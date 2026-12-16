@@ -117,6 +117,7 @@ const embeddingModelDefault = Effect.succeed<string>(OPENAI_DEFAULT_EMBEDDING_MO
  * // => "gpt-4o-mini"
  * ```
  *
+ * @see {@link OpenAiLanguageModelOptions.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class OpenAiLanguageModelOptions extends S.Opaque<
@@ -144,6 +145,7 @@ export declare namespace OpenAiLanguageModelOptions {
   /**
    * Encoded representation of {@link OpenAiLanguageModelOptions}.
    *
+   * @see {@link OpenAiLanguageModelOptions} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -168,6 +170,7 @@ export declare namespace OpenAiLanguageModelOptions {
  * // => "text-embedding-3-small"
  * ```
  *
+ * @see {@link OpenAiEmbeddingModelOptions.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class OpenAiEmbeddingModelOptions extends S.Opaque<
@@ -199,6 +202,7 @@ export declare namespace OpenAiEmbeddingModelOptions {
   /**
    * Encoded representation of {@link OpenAiEmbeddingModelOptions}.
    *
+   * @see {@link OpenAiEmbeddingModelOptions} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

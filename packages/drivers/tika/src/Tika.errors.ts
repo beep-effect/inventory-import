@@ -25,6 +25,7 @@ import { $I } from "./internal/identity.ts"
  * TikaErrorReason.is.Timeout("Config") // => false
  * ```
  *
+ * @see {@link TikaErrorReason.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const TikaErrorReason = LiteralKit([
@@ -47,6 +48,7 @@ export declare namespace TikaErrorReason {
   /**
    * Encoded representation of {@link TikaErrorReason}.
    *
+   * @see {@link TikaErrorReason} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded =
@@ -72,6 +74,7 @@ export declare namespace TikaErrorReason {
  * TikaErrorOptions.make({ statusCode: S.Natural.make(415) }).statusCode // => 415
  * ```
  *
+ * @see {@link TikaErrorOptions.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class TikaErrorOptions extends S.Opaque<TikaErrorOptions, { readonly brand: unique symbol }>()(
@@ -93,6 +96,7 @@ export declare namespace TikaErrorOptions {
   /**
    * Encoded representation of {@link TikaErrorOptions}.
    *
+   * @see {@link TikaErrorOptions} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -109,6 +113,7 @@ export declare namespace TikaErrorOptions {
  * The cause and status code are each absent unless a sanitized value was available; the error never carries a raw
  * response body or process output.
  *
+ * @see {@link TikaError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class TikaError extends S.TaggedError<TikaError, { readonly brand: unique symbol }>($I.id("TikaError"))(
@@ -199,6 +204,7 @@ export declare namespace TikaError {
   /**
    * Encoded representation of {@link TikaError}.
    *
+   * @see {@link TikaError} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

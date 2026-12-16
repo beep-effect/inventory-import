@@ -27,6 +27,7 @@ import { $I } from "./internal/identity.ts"
  * // => "generate_tool_json"
  * ```
  *
+ * @see {@link RepairError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class RepairError extends S.TaggedError<RepairError, { readonly brand: unique symbol }>($I.id("RepairError"))(
@@ -48,6 +49,7 @@ export declare namespace RepairError {
   /**
    * Encoded representation of {@link RepairError}.
    *
+   * @see {@link RepairError} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

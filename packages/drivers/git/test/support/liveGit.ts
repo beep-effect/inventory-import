@@ -23,6 +23,7 @@ import { runCollected } from "../../src/internal/run.ts"
 /**
  * A real git command that builds a fixture exited unsuccessfully.
  *
+ * @see {@link FixtureSetupError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class FixtureSetupError extends S.TaggedError<FixtureSetupError, { readonly brand: unique symbol }>(
@@ -46,6 +47,7 @@ export declare namespace FixtureSetupError {
   /**
    * {@link FixtureSetupError} as it is encoded.
    *
+   * @see {@link FixtureSetupError} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

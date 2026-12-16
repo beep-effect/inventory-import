@@ -28,6 +28,7 @@ import { $I } from "./internal/identity.ts"
  * ShaclEngineErrorReason.is.ValidationFailed("ValidationFailed") // => true
  * ```
  *
+ * @see {@link ShaclEngineErrorReason.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const ShaclEngineErrorReason = LiteralKit([
@@ -47,6 +48,7 @@ export declare namespace ShaclEngineErrorReason {
   /**
    * Encoded string literal for {@link ShaclEngineErrorReason}.
    *
+   * @see {@link ShaclEngineErrorReason} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded = "ImportFailed" | "AdapterInvariant" | "DatasetLoadFailed" | "ValidationFailed"
@@ -71,6 +73,7 @@ export declare namespace ShaclEngineErrorReason {
  * error.reason // => "ValidationFailed"
  * ```
  *
+ * @see {@link ShaclEngineError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class ShaclEngineError extends S.TaggedError<ShaclEngineError, { readonly brand: unique symbol }>(
@@ -92,6 +95,7 @@ export declare namespace ShaclEngineError {
   /**
    * Wire shape of a {@link ShaclEngineError}.
    *
+   * @see {@link ShaclEngineError} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

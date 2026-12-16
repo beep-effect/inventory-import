@@ -111,6 +111,7 @@ const gitBoolean = (raw: O.Option<string>): O.Option<boolean> =>
  * // => "dirty"
  * ```
  *
+ * @see {@link GitmodulesEntry.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class GitmodulesEntry extends S.Opaque<GitmodulesEntry, { readonly brand: unique symbol }>()(
@@ -155,6 +156,7 @@ export declare namespace GitmodulesEntry {
   /**
    * {@link GitmodulesEntry} as it is encoded.
    *
+   * @see {@link GitmodulesEntry} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -192,6 +194,7 @@ const decodeErrorDetails: {
  * // => "submodule \"docs\" has no path"
  * ```
  *
+ * @see {@link GitmodulesDecodeError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class GitmodulesDecodeError extends S.TaggedError<GitmodulesDecodeError, { readonly brand: unique symbol }>(
@@ -237,6 +240,7 @@ export declare namespace GitmodulesDecodeError {
   /**
    * {@link GitmodulesDecodeError} as it is encoded.
    *
+   * @see {@link GitmodulesDecodeError} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -463,6 +467,7 @@ const submoduleKey: {
  * // => 1
  * ```
  *
+ * @see {@link Gitmodules.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class Gitmodules extends S.Class<Gitmodules, { readonly brand: unique symbol }>($I.id("Gitmodules"))(
@@ -947,6 +952,7 @@ export declare namespace Gitmodules {
   /**
    * {@link Gitmodules} as it is encoded.
    *
+   * @see {@link Gitmodules} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

@@ -89,6 +89,7 @@ const diagnosticCodes = [
  * // => true
  * ```
  *
+ * @see {@link RawDiagnosticCode.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const RawDiagnosticCode = LiteralKit(diagnosticCodes).pipe(
@@ -101,6 +102,7 @@ export declare namespace RawDiagnosticCode {
   /**
    * {@link RawDiagnosticCode} as it is encoded.
    *
+   * @see {@link RawDiagnosticCode} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded =
@@ -128,6 +130,7 @@ const RawOffset = S.Finite.pipe(
  * // => "InvalidKey"
  * ```
  *
+ * @see {@link RawDiagnostic.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class RawDiagnostic extends S.Opaque<RawDiagnostic, { readonly brand: unique symbol }>()(
@@ -143,6 +146,7 @@ export declare namespace RawDiagnostic {
   /**
    * {@link RawDiagnostic} as it is encoded.
    *
+   * @see {@link RawDiagnostic} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -174,6 +178,7 @@ export declare namespace RawDiagnostic {
  * // => -1
  * ```
  *
+ * @see {@link RawEntry.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class RawEntry extends S.Opaque<RawEntry, { readonly brand: unique symbol }>()(
@@ -208,6 +213,7 @@ export declare namespace RawEntry {
   /**
    * {@link RawEntry} as it is encoded.
    *
+   * @see {@link RawEntry} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -235,6 +241,7 @@ export declare namespace RawEntry {
  * // => ["core"]
  * ```
  *
+ * @see {@link RawSection.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class RawSection extends S.Opaque<RawSection, { readonly brand: unique symbol }>()(
@@ -271,6 +278,7 @@ export declare namespace RawSection {
   /**
    * {@link RawSection} as it is encoded.
    *
+   * @see {@link RawSection} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -299,6 +307,7 @@ export declare namespace RawSection {
  * // => 1
  * ```
  *
+ * @see {@link RawParse.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class RawParse extends S.Opaque<RawParse, { readonly brand: unique symbol }>()(
@@ -316,6 +325,7 @@ export declare namespace RawParse {
   /**
    * {@link RawParse} as it is encoded.
    *
+   * @see {@link RawParse} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -1243,6 +1253,7 @@ export const serializeHeader: {
  * // => "XYZ"
  * ```
  *
+ * @see {@link Splice.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class Splice extends S.Opaque<Splice, { readonly brand: unique symbol }>()(
@@ -1259,6 +1270,7 @@ export declare namespace Splice {
   /**
    * {@link Splice} as it is encoded.
    *
+   * @see {@link Splice} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

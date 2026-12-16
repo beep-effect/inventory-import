@@ -178,6 +178,7 @@ const timeoutMillisDefault = PosInt.make(defaultTimeoutMillis)
  * config.timeoutMillis // => 120000
  * ```
  *
+ * @see {@link TikaServerEngineConfig.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class TikaServerEngineConfig extends S.Opaque<TikaServerEngineConfig, { readonly brand: unique symbol }>()(
@@ -222,6 +223,7 @@ export declare namespace TikaServerEngineConfig {
   /**
    * Encoded representation of {@link TikaServerEngineConfig}.
    *
+   * @see {@link TikaServerEngineConfig} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

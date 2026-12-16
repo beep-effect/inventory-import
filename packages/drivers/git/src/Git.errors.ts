@@ -31,6 +31,7 @@ import { $I } from "./internal/identity.ts"
  * // => true
  * ```
  *
+ * @see {@link GitCommandErrorKind.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const GitCommandErrorKind = LiteralKit(["Refused", "Failed", "Truncated"]).pipe(
@@ -46,6 +47,7 @@ export declare namespace GitCommandErrorKind {
   /**
    * {@link GitCommandErrorKind} as it is encoded.
    *
+   * @see {@link GitCommandErrorKind} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded = "Refused" | "Failed" | "Truncated"
@@ -81,6 +83,7 @@ export declare namespace GitCommandErrorKind {
  * // => "git status in /repo failed (exit 1): failure"
  * ```
  *
+ * @see {@link GitCommandError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class GitCommandError extends S.TaggedError<GitCommandError, { readonly brand: unique symbol }>(
@@ -158,6 +161,7 @@ export declare namespace GitCommandError {
   /**
    * {@link GitCommandError} as it is encoded.
    *
+   * @see {@link GitCommandError} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -183,6 +187,7 @@ export declare namespace GitCommandError {
  * // => "not a git repository: /outside"
  * ```
  *
+ * @see {@link NotARepositoryError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class NotARepositoryError extends S.TaggedError<NotARepositoryError, { readonly brand: unique symbol }>(
@@ -231,6 +236,7 @@ export declare namespace NotARepositoryError {
   /**
    * {@link NotARepositoryError} as it is encoded.
    *
+   * @see {@link NotARepositoryError} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -251,6 +257,7 @@ export declare namespace NotARepositoryError {
  * // => "unknown ref 'missing' in /repo"
  * ```
  *
+ * @see {@link UnknownRefError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class UnknownRefError extends S.TaggedError<UnknownRefError, { readonly brand: unique symbol }>(
@@ -302,6 +309,7 @@ export declare namespace UnknownRefError {
   /**
    * {@link UnknownRefError} as it is encoded.
    *
+   * @see {@link UnknownRefError} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -329,6 +337,7 @@ export declare namespace UnknownRefError {
  * // => "push of 'main' rejected as non-fast-forward in /repo"
  * ```
  *
+ * @see {@link NonFastForwardError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class NonFastForwardError extends S.TaggedError<NonFastForwardError, { readonly brand: unique symbol }>(
@@ -388,6 +397,7 @@ export declare namespace NonFastForwardError {
   /**
    * {@link NonFastForwardError} as it is encoded.
    *
+   * @see {@link NonFastForwardError} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -415,6 +425,7 @@ export declare namespace NonFastForwardError {
  * // => "merge conflict in /repo: fix conflicts (or abort) before continuing"
  * ```
  *
+ * @see {@link MergeConflictError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class MergeConflictError extends S.TaggedError<MergeConflictError, { readonly brand: unique symbol }>(
@@ -466,6 +477,7 @@ export declare namespace MergeConflictError {
   /**
    * {@link MergeConflictError} as it is encoded.
    *
+   * @see {@link MergeConflictError} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -492,6 +504,7 @@ export declare namespace MergeConflictError {
  * // => "local changes would be overwritten in /repo: commit or stash them first"
  * ```
  *
+ * @see {@link DirtyWorktreeError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class DirtyWorktreeError extends S.TaggedError<DirtyWorktreeError, { readonly brand: unique symbol }>(
@@ -547,6 +560,7 @@ export declare namespace DirtyWorktreeError {
   /**
    * {@link DirtyWorktreeError} as it is encoded.
    *
+   * @see {@link DirtyWorktreeError} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -572,6 +586,7 @@ export declare namespace DirtyWorktreeError {
  * // => "Git.status needs a stub."
  * ```
  *
+ * @see {@link NotStubbedError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class NotStubbedError extends S.TaggedError<NotStubbedError, { readonly brand: unique symbol }>(
@@ -602,6 +617,7 @@ export declare namespace NotStubbedError {
   /**
    * {@link NotStubbedError} as it is encoded.
    *
+   * @see {@link NotStubbedError} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

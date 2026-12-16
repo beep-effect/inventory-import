@@ -36,6 +36,7 @@ export const commandArgs = (command: ChildProcess.StandardCommand): ReadonlyArra
  * A left-out stream is empty and a left-out exit code is 0. `hang: true` leaves the exit code unresolved, to exercise
  * a per-run timeout.
  *
+ * @see {@link ScriptCompletion.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class ScriptCompletion extends S.Opaque<ScriptCompletion, { readonly brand: unique symbol }>()(
@@ -68,6 +69,7 @@ export declare namespace ScriptCompletion {
   /**
    * {@link ScriptCompletion} as it is encoded: the plain object a script returns.
    *
+   * @see {@link ScriptCompletion} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -81,6 +83,7 @@ export declare namespace ScriptCompletion {
 /**
  * What a script answers one spawned git with: a completed run, or the platform failure the spawn itself fails with.
  *
+ * @see {@link ScriptResult.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const ScriptResult = S.declare(
@@ -99,6 +102,7 @@ export declare namespace ScriptResult {
   /**
    * {@link ScriptResult} as it is encoded: what a script returns.
    *
+   * @see {@link ScriptResult} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded = ScriptCompletion.Encoded | PlatformError.PlatformError

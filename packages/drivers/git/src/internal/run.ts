@@ -33,6 +33,7 @@ const PROBE_MAX_OUTPUT_BYTES = 16 * 1024 * 1024
  * // => "stdout"
  * ```
  *
+ * @see {@link CollectedStream.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const CollectedStream = LiteralKit(["Stdout", "Stderr"]).pipe(
@@ -47,6 +48,7 @@ export declare namespace CollectedStream {
   /**
    * {@link CollectedStream} as it is encoded.
    *
+   * @see {@link CollectedStream} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded = "Stdout" | "Stderr"
@@ -69,6 +71,7 @@ export declare namespace CollectedStream {
  * // => 1024
  * ```
  *
+ * @see {@link OutputTooLarge.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class OutputTooLarge extends S.TaggedError<OutputTooLarge, { readonly brand: unique symbol }>(
@@ -121,6 +124,7 @@ export declare namespace OutputTooLarge {
   /**
    * {@link OutputTooLarge} as it is encoded.
    *
+   * @see {@link OutputTooLarge} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -165,6 +169,7 @@ const collectBounded = (bounded: Bounded): Effect.Effect<string, PlatformError.P
  * // => 0
  * ```
  *
+ * @see {@link Collected.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class Collected extends S.Opaque<Collected, { readonly brand: unique symbol }>()(
@@ -183,6 +188,7 @@ export declare namespace Collected {
   /**
    * {@link Collected} as it is encoded.
    *
+   * @see {@link Collected} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

@@ -33,6 +33,7 @@ const onlyMainContentDefault = Effect.succeed(false)
  * // => false
  * ```
  *
+ * @see {@link FirecrawlScrapeRequest.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class FirecrawlScrapeRequest extends S.Opaque<FirecrawlScrapeRequest, { readonly brand: unique symbol }>()(
@@ -50,6 +51,7 @@ export declare namespace FirecrawlScrapeRequest {
   /**
    * Encoded representation of {@link FirecrawlScrapeRequest}.
    *
+   * @see {@link FirecrawlScrapeRequest} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -61,6 +63,7 @@ export declare namespace FirecrawlScrapeRequest {
 /**
  * Target identity and HTTP status of a scrape.
  *
+ * @see {@link FirecrawlScrapeMetadata.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class FirecrawlScrapeMetadata extends S.Opaque<FirecrawlScrapeMetadata, { readonly brand: unique symbol }>()(
@@ -79,6 +82,7 @@ export declare namespace FirecrawlScrapeMetadata {
   /**
    * Encoded representation of {@link FirecrawlScrapeMetadata}.
    *
+   * @see {@link FirecrawlScrapeMetadata} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -92,6 +96,7 @@ export declare namespace FirecrawlScrapeMetadata {
 /**
  * Markdown, raw HTML and target metadata.
  *
+ * @see {@link FirecrawlScrapedDocument.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class FirecrawlScrapedDocument extends S.Opaque<FirecrawlScrapedDocument, { readonly brand: unique symbol }>()(
@@ -108,6 +113,7 @@ export declare namespace FirecrawlScrapedDocument {
   /**
    * Encoded representation of {@link FirecrawlScrapedDocument}.
    *
+   * @see {@link FirecrawlScrapedDocument} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -150,6 +156,7 @@ declare namespace ScrapeEnvelope {
  *
  * `body` is the answer's exact bytes, kept within the configured bound, so a caller can store what Firecrawl sent.
  *
+ * @see {@link FirecrawlScrapeResult.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class FirecrawlScrapeResult extends S.Opaque<FirecrawlScrapeResult, { readonly brand: unique symbol }>()(
@@ -168,6 +175,7 @@ export declare namespace FirecrawlScrapeResult {
   /**
    * Encoded representation of {@link FirecrawlScrapeResult}.
    *
+   * @see {@link FirecrawlScrapeResult} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

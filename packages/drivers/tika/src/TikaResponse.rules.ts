@@ -40,6 +40,7 @@ const tikaContentKey = "X-TIKA:content"
  * O.isNone(TikaContentText.decodeUnknownOption(42)) // => true
  * ```
  *
+ * @see {@link TikaContentText.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const TikaContentText = S.Trim.pipe(
@@ -55,6 +56,7 @@ export declare namespace TikaContentText {
   /**
    * Encoded representation of {@link TikaContentText}: the text as Tika wrote it.
    *
+   * @see {@link TikaContentText} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded = string

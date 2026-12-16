@@ -29,6 +29,7 @@ import { $I } from "./internal/identity.ts"
  * PosInt.make(4096) // => 4096
  * ```
  *
+ * @see {@link PosInt.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const PosInt = S.Int.check(S.isGreaterThan(0, { expected: "a positive integer" })).pipe(
@@ -41,6 +42,7 @@ export declare namespace PosInt {
   /**
    * Encoded representation of {@link PosInt}.
    *
+   * @see {@link PosInt} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded = number

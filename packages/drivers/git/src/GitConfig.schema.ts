@@ -46,6 +46,7 @@ import { $I } from "./internal/identity.ts"
  * // => true
  * ```
  *
+ * @see {@link GitConfigDiagnosticCode.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const GitConfigDiagnosticCode = LiteralKit([
@@ -67,6 +68,7 @@ export declare namespace GitConfigDiagnosticCode {
   /**
    * {@link GitConfigDiagnosticCode} as it is encoded.
    *
+   * @see {@link GitConfigDiagnosticCode} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded =
@@ -103,6 +105,7 @@ export declare namespace GitConfigDiagnosticCode {
  * // => "InvalidLine"
  * ```
  *
+ * @see {@link GitConfigDiagnostic.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class GitConfigDiagnostic extends S.Opaque<GitConfigDiagnostic, { readonly brand: unique symbol }>()(
@@ -122,6 +125,7 @@ export declare namespace GitConfigDiagnostic {
   /**
    * {@link GitConfigDiagnostic} as it is encoded.
    *
+   * @see {@link GitConfigDiagnostic} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -151,6 +155,7 @@ export declare namespace GitConfigDiagnostic {
  * // => "malformed git-config text"
  * ```
  *
+ * @see {@link GitConfigParseError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class GitConfigParseError extends S.TaggedError<GitConfigParseError, { readonly brand: unique symbol }>(
@@ -194,6 +199,7 @@ export declare namespace GitConfigParseError {
   /**
    * {@link GitConfigParseError} as it is encoded.
    *
+   * @see {@link GitConfigParseError} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -238,6 +244,7 @@ const editErrorDetails: {
  * // => "unset: section [core] does not exist"
  * ```
  *
+ * @see {@link GitConfigEditError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class GitConfigEditError extends S.TaggedError<GitConfigEditError, { readonly brand: unique symbol }>(
@@ -292,6 +299,7 @@ export declare namespace GitConfigEditError {
   /**
    * {@link GitConfigEditError} as it is encoded.
    *
+   * @see {@link GitConfigEditError} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -322,6 +330,7 @@ export declare namespace GitConfigEditError {
  * // => "bare"
  * ```
  *
+ * @see {@link GitConfigEntry.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class GitConfigEntry extends S.Opaque<GitConfigEntry, { readonly brand: unique symbol }>()(
@@ -345,6 +354,7 @@ export declare namespace GitConfigEntry {
   /**
    * {@link GitConfigEntry} as it is encoded.
    *
+   * @see {@link GitConfigEntry} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -367,6 +377,7 @@ export declare namespace GitConfigEntry {
  * // => "origin"
  * ```
  *
+ * @see {@link GitConfigSection.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class GitConfigSection extends S.Opaque<GitConfigSection, { readonly brand: unique symbol }>()(
@@ -389,6 +400,7 @@ export declare namespace GitConfigSection {
   /**
    * {@link GitConfigSection} as it is encoded.
    *
+   * @see {@link GitConfigSection} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -417,6 +429,7 @@ export declare namespace GitConfigSection {
  * // => "gitdir:~/work/"
  * ```
  *
+ * @see {@link GitConfigInclude.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class GitConfigInclude extends S.Opaque<GitConfigInclude, { readonly brand: unique symbol }>()(
@@ -436,6 +449,7 @@ export declare namespace GitConfigInclude {
   /**
    * {@link GitConfigInclude} as it is encoded.
    *
+   * @see {@link GitConfigInclude} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -863,6 +877,7 @@ const removeEntries = (removal: EntryRemoval): Result.Result<GitConfig, GitConfi
  * // => false
  * ```
  *
+ * @see {@link GitConfig.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class GitConfig extends S.Class<GitConfig, { readonly brand: unique symbol }>($I.id("GitConfig"))(
@@ -1028,6 +1043,7 @@ export declare namespace GitConfig {
   /**
    * {@link GitConfig} as it is encoded.
    *
+   * @see {@link GitConfig} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

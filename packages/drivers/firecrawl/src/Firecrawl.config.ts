@@ -113,6 +113,7 @@ const MaxResponseBytes = S.Int.check(S.isGreaterThan(0)).pipe(
  * // => "https://api.firecrawl.dev"
  * ```
  *
+ * @see {@link FirecrawlConfigInput.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class FirecrawlConfigInput extends S.Opaque<FirecrawlConfigInput, { readonly brand: unique symbol }>()(
@@ -136,6 +137,7 @@ export declare namespace FirecrawlConfigInput {
   /**
    * Encoded representation of {@link FirecrawlConfigInput}.
    *
+   * @see {@link FirecrawlConfigInput} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -157,6 +159,7 @@ export declare namespace FirecrawlConfigInput {
  * // => "https://api.firecrawl.dev"
  * ```
  *
+ * @see {@link FirecrawlOptions.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class FirecrawlOptions extends S.Opaque<FirecrawlOptions, { readonly brand: unique symbol }>()(
@@ -176,6 +179,7 @@ export declare namespace FirecrawlOptions {
   /**
    * Encoded representation of {@link FirecrawlOptions}.
    *
+   * @see {@link FirecrawlOptions} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

@@ -178,6 +178,7 @@ export const collectToolParamsJson = <Tools extends Record<string, Tool.Any>, E,
  * // => '{"repairs":[]}'
  * ```
  *
+ * @see {@link AnthropicToolJsonResponse.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class AnthropicToolJsonResponse extends S.Opaque<AnthropicToolJsonResponse, { readonly brand: unique symbol }>()(
@@ -219,6 +220,7 @@ export declare namespace AnthropicToolJsonResponse {
   /**
    * Encoded representation of {@link AnthropicToolJsonResponse}.
    *
+   * @see {@link AnthropicToolJsonResponse} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

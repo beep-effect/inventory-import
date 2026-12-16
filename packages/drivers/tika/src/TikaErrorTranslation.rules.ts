@@ -70,6 +70,7 @@ const unsupportedMediaTypeStatus = S.Natural.make(415)
  * TikaOperationErrorWording.make({}).engineUnavailableMessage // => "The Tika runtime is not available on this host."
  * ```
  *
+ * @see {@link TikaOperationErrorWording.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class TikaOperationErrorWording extends S.Opaque<TikaOperationErrorWording, { readonly brand: unique symbol }>()(
@@ -86,6 +87,7 @@ export declare namespace TikaOperationErrorWording {
   /**
    * Encoded representation of {@link TikaOperationErrorWording}.
    *
+   * @see {@link TikaOperationErrorWording} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

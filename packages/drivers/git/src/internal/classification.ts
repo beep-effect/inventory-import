@@ -55,6 +55,7 @@ import { OutputTooLarge, runCollected, streamName } from "./run.ts"
  * // => "abc\n"
  * ```
  *
+ * @see {@link Classified.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const Classified = S.TaggedUnion({
@@ -88,6 +89,7 @@ export declare namespace Classified {
     /**
      * {@link Classified.Success} as it is encoded.
      *
+     * @see {@link Classified} for the schema that decodes and checks this encoded input.
      * @category models
      */
     export interface Encoded {
@@ -178,6 +180,7 @@ export declare namespace Classified {
  * // => true
  * ```
  *
+ * @see {@link ClassifyKind.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const ClassifyKind = LiteralKit([
@@ -203,6 +206,7 @@ export declare namespace ClassifyKind {
   /**
    * {@link ClassifyKind} as it is encoded.
    *
+   * @see {@link ClassifyKind} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded =

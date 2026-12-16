@@ -61,6 +61,7 @@ const liveWording = TikaOperationErrorWording.make({})
  * config.timeoutMillis // => 120000
  * ```
  *
+ * @see {@link TikaAppEngineConfig.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class TikaAppEngineConfig extends S.Opaque<TikaAppEngineConfig, { readonly brand: unique symbol }>()(
@@ -114,6 +115,7 @@ export declare namespace TikaAppEngineConfig {
   /**
    * Encoded representation of {@link TikaAppEngineConfig}.
    *
+   * @see {@link TikaAppEngineConfig} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

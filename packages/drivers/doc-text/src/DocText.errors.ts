@@ -25,6 +25,7 @@ import { $I } from "./internal/identity.ts"
  * DocTextErrorReason.is.InputLimit("Extraction") // => false
  * ```
  *
+ * @see {@link DocTextErrorReason.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const DocTextErrorReason = LiteralKit([
@@ -44,6 +45,7 @@ export declare namespace DocTextErrorReason {
   /**
    * Encoded representation of {@link DocTextErrorReason}.
    *
+   * @see {@link DocTextErrorReason} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded = "EmptyTextLayer" | "Extraction" | "InputLimit" | "SourceBytesUnavailable"
@@ -60,6 +62,7 @@ export declare namespace DocTextErrorReason {
  * DocTextErrorOptions.make({ cause: "duplicate zip entry" }).cause // => "duplicate zip entry"
  * ```
  *
+ * @see {@link DocTextErrorOptions.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class DocTextErrorOptions extends S.Opaque<DocTextErrorOptions, { readonly brand: unique symbol }>()(
@@ -78,6 +81,7 @@ export declare namespace DocTextErrorOptions {
   /**
    * Encoded representation of {@link DocTextErrorOptions}.
    *
+   * @see {@link DocTextErrorOptions} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -93,6 +97,7 @@ export declare namespace DocTextErrorOptions {
  * The cause is absent unless a sanitized value was available; the error never carries document text or a library's
  * own message.
  *
+ * @see {@link DocTextError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class DocTextError extends S.TaggedError<DocTextError, { readonly brand: unique symbol }>($I.id("DocTextError"))(
@@ -176,6 +181,7 @@ export declare namespace DocTextError {
   /**
    * Encoded representation of {@link DocTextError}.
    *
+   * @see {@link DocTextError} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

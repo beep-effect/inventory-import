@@ -28,6 +28,7 @@ import { $I } from "./internal/identity.ts"
  * OxigraphSparqlErrorReason.is.QueryFailed("QueryFailed") // => true
  * ```
  *
+ * @see {@link OxigraphSparqlErrorReason.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const OxigraphSparqlErrorReason = LiteralKit([
@@ -48,6 +49,7 @@ export declare namespace OxigraphSparqlErrorReason {
   /**
    * Encoded string literal for {@link OxigraphSparqlErrorReason}.
    *
+   * @see {@link OxigraphSparqlErrorReason} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded = "ImportFailed" | "AdapterInvariant" | "DatasetLoadFailed" | "QueryFailed" | "UnsupportedResult"
@@ -69,6 +71,7 @@ export declare namespace OxigraphSparqlErrorReason {
  * error.reason // => "QueryFailed"
  * ```
  *
+ * @see {@link OxigraphSparqlError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class OxigraphSparqlError extends S.TaggedError<OxigraphSparqlError, { readonly brand: unique symbol }>(
@@ -90,6 +93,7 @@ export declare namespace OxigraphSparqlError {
   /**
    * Wire shape of a {@link OxigraphSparqlError}.
    *
+   * @see {@link OxigraphSparqlError} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

@@ -147,6 +147,7 @@ const TokenPriceUsd = S.Finite.check(S.isGreaterThanOrEqualTo(0))
  * // => 75
  * ```
  *
+ * @see {@link AnthropicApproximatePrice.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class AnthropicApproximatePrice extends S.Opaque<AnthropicApproximatePrice, { readonly brand: unique symbol }>()(
@@ -173,6 +174,7 @@ export declare namespace AnthropicApproximatePrice {
   /**
    * Encoded representation of {@link AnthropicApproximatePrice}.
    *
+   * @see {@link AnthropicApproximatePrice} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -223,6 +225,7 @@ const modelDefault = Effect.succeed<string>(ANTHROPIC_DEFAULT_MODEL)
  * // => "claude-opus-4-6"
  * ```
  *
+ * @see {@link AnthropicLanguageModelOptions.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class AnthropicLanguageModelOptions extends S.Opaque<
@@ -261,6 +264,7 @@ export declare namespace AnthropicLanguageModelOptions {
   /**
    * Encoded representation of {@link AnthropicLanguageModelOptions}.
    *
+   * @see {@link AnthropicLanguageModelOptions} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

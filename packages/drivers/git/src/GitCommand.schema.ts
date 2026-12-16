@@ -45,6 +45,7 @@ const StandardCommandSchema = S.declare(
  * // => ["remote", "add", "origin", "https://<redacted>@example.com/r.git"]
  * ```
  *
+ * @see {@link GitInvocation.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class GitInvocation extends S.Opaque<GitInvocation, { readonly brand: unique symbol }>()(
@@ -66,6 +67,7 @@ export declare namespace GitInvocation {
   /**
    * {@link GitInvocation} as it is encoded.
    *
+   * @see {@link GitInvocation} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -91,6 +93,7 @@ export declare namespace GitInvocation {
  * // => true
  * ```
  *
+ * @see {@link CurrentBranchMode.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 // literal-case: the git flags the two modes run, `--abbrev-ref` and `--show-current`
@@ -104,6 +107,7 @@ export declare namespace CurrentBranchMode {
   /**
    * {@link CurrentBranchMode} as it is encoded.
    *
+   * @see {@link CurrentBranchMode} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded = "abbrev-ref" | "show-current"
@@ -121,6 +125,7 @@ export declare namespace CurrentBranchMode {
  * // => true
  * ```
  *
+ * @see {@link GitConfigScope.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 // literal-case: git's `--local`, `--global`, `--system` and `--worktree` flags, spelled as git spells them
@@ -134,6 +139,7 @@ export declare namespace GitConfigScope {
   /**
    * {@link GitConfigScope} as it is encoded.
    *
+   * @see {@link GitConfigScope} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded = "local" | "global" | "system" | "worktree"
@@ -151,6 +157,7 @@ export declare namespace GitConfigScope {
  * // => true
  * ```
  *
+ * @see {@link StatusUntrackedFiles.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 // literal-case: the values of git's `--untracked-files=` option
@@ -164,6 +171,7 @@ export declare namespace StatusUntrackedFiles {
   /**
    * {@link StatusUntrackedFiles} as it is encoded.
    *
+   * @see {@link StatusUntrackedFiles} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded = "all" | "normal" | "no"
@@ -181,6 +189,7 @@ export declare namespace StatusUntrackedFiles {
  * // => true
  * ```
  *
+ * @see {@link StatusIgnoreSubmodules.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 // literal-case: the values of git's `--ignore-submodules=` option
@@ -196,6 +205,7 @@ export declare namespace StatusIgnoreSubmodules {
   /**
    * {@link StatusIgnoreSubmodules} as it is encoded.
    *
+   * @see {@link StatusIgnoreSubmodules} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded = "none" | "untracked" | "dirty" | "all"
@@ -213,6 +223,7 @@ export declare namespace StatusIgnoreSubmodules {
  * // => true
  * ```
  *
+ * @see {@link GitResetMode.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 // literal-case: git's `--soft`, `--mixed` and `--hard` flags, spelled as git spells them
@@ -226,6 +237,7 @@ export declare namespace GitResetMode {
   /**
    * {@link GitResetMode} as it is encoded.
    *
+   * @see {@link GitResetMode} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded = "soft" | "mixed" | "hard"
@@ -455,6 +467,7 @@ export interface GitNameStatusOptions {
  * // => false
  * ```
  *
+ * @see {@link LogOptions.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class LogOptions extends S.Opaque<LogOptions, { readonly brand: unique symbol }>()(
@@ -530,6 +543,7 @@ export declare namespace LogOptions {
   /**
    * {@link LogOptions} as it is encoded.
    *
+   * @see {@link LogOptions} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -572,6 +586,7 @@ export declare namespace LogOptions {
  * // => false
  * ```
  *
+ * @see {@link DiffPatchOptions.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class DiffPatchOptions extends S.Opaque<DiffPatchOptions, { readonly brand: unique symbol }>()(
@@ -614,6 +629,7 @@ export declare namespace DiffPatchOptions {
   /**
    * {@link DiffPatchOptions} as it is encoded.
    *
+   * @see {@link DiffPatchOptions} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

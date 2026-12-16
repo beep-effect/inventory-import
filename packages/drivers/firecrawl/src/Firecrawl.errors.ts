@@ -30,6 +30,7 @@ import { $I } from "./internal/identity.ts"
  * // => true
  * ```
  *
+ * @see {@link FirecrawlErrorReason.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const FirecrawlErrorReason = LiteralKit([
@@ -54,6 +55,7 @@ export declare namespace FirecrawlErrorReason {
   /**
    * Encoded string literal for {@link FirecrawlErrorReason}.
    *
+   * @see {@link FirecrawlErrorReason} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded =
@@ -87,6 +89,7 @@ export declare namespace FirecrawlErrorReason {
  * // => true
  * ```
  *
+ * @see {@link FirecrawlError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class FirecrawlError extends S.TaggedError<FirecrawlError, { readonly brand: unique symbol }>(
@@ -110,6 +113,7 @@ export declare namespace FirecrawlError {
   /**
    * Encoded representation of {@link FirecrawlError}.
    *
+   * @see {@link FirecrawlError} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

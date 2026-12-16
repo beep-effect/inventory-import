@@ -36,6 +36,7 @@ const TreeObjectType = LiteralKit(["blob", "tree", "commit"]).pipe(
  * // => "src/index.ts"
  * ```
  *
+ * @see {@link LsTreeEntry.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class LsTreeEntry extends S.Opaque<LsTreeEntry, { readonly brand: unique symbol }>()(
@@ -53,6 +54,7 @@ export declare namespace LsTreeEntry {
   /**
    * {@link LsTreeEntry} as it is encoded.
    *
+   * @see {@link LsTreeEntry} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -80,6 +82,7 @@ export declare namespace LsTreeEntry {
  * // => true
  * ```
  *
+ * @see {@link NameStatusCode.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const NameStatusCode = LiteralKit([
@@ -104,6 +107,7 @@ export declare namespace NameStatusCode {
   /**
    * {@link NameStatusCode} as it is encoded.
    *
+   * @see {@link NameStatusCode} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded =
@@ -137,6 +141,7 @@ export declare namespace NameStatusCode {
  * // => "old.ts"
  * ```
  *
+ * @see {@link NameStatusEntry.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class NameStatusEntry extends S.Opaque<NameStatusEntry, { readonly brand: unique symbol }>()(
@@ -161,6 +166,7 @@ export declare namespace NameStatusEntry {
   /**
    * {@link NameStatusEntry} as it is encoded.
    *
+   * @see {@link NameStatusEntry} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -191,6 +197,7 @@ export declare namespace NameStatusEntry {
  * // => true
  * ```
  *
+ * @see {@link CommitInfo.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class CommitInfo extends S.Opaque<CommitInfo, { readonly brand: unique symbol }>()(
@@ -216,6 +223,7 @@ export declare namespace CommitInfo {
   /**
    * {@link CommitInfo} as it is encoded.
    *
+   * @see {@link CommitInfo} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -267,6 +275,7 @@ export declare namespace CommitInfo {
  * // => "2026-01-01T00:00:00.000Z"
  * ```
  *
+ * @see {@link CommitLogEntry.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class CommitLogEntry extends S.Opaque<CommitLogEntry, { readonly brand: unique symbol }>()(
@@ -338,6 +347,7 @@ export declare namespace CommitLogEntry {
   /**
    * {@link CommitLogEntry} as it is encoded.
    *
+   * @see {@link CommitLogEntry} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -373,6 +383,7 @@ type PorcelainCode = typeof PorcelainCode.Type
  * // => true
  * ```
  *
+ * @see {@link RenameRendering.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const RenameRendering = LiteralKit(["New", "Arrow"]).pipe(
@@ -388,6 +399,7 @@ export declare namespace RenameRendering {
   /**
    * {@link RenameRendering} as it is encoded.
    *
+   * @see {@link RenameRendering} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded = "New" | "Arrow"
@@ -413,6 +425,7 @@ export declare namespace RenameRendering {
  * // => "Arrow"
  * ```
  *
+ * @see {@link StatusRenderOptions.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class StatusRenderOptions extends S.Opaque<StatusRenderOptions, { readonly brand: unique symbol }>()(
@@ -445,6 +458,7 @@ export declare namespace StatusRenderOptions {
   /**
    * {@link StatusRenderOptions} as it is encoded: the plain options object the status renderers accept.
    *
+   * @see {@link StatusRenderOptions} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -468,6 +482,7 @@ const wantsArrow = (options: StatusRenderOptions.Encoded): boolean =>
  * // => "R  new.ts"
  * ```
  *
+ * @see {@link StatusEntry.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class StatusEntry extends S.Class<StatusEntry, { readonly brand: unique symbol }>($I.id("StatusEntry"))(
@@ -591,6 +606,7 @@ export declare namespace StatusEntry {
   /**
    * {@link StatusEntry} as it is encoded.
    *
+   * @see {@link StatusEntry} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -618,6 +634,7 @@ export declare namespace StatusEntry {
  * // => true
  * ```
  *
+ * @see {@link SubmoduleState.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const SubmoduleState = LiteralKit(["Current", "Uninitialized", "OutOfSync", "Conflict"]).pipe(
@@ -632,6 +649,7 @@ export declare namespace SubmoduleState {
   /**
    * {@link SubmoduleState} as it is encoded.
    *
+   * @see {@link SubmoduleState} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded = "Current" | "Uninitialized" | "OutOfSync" | "Conflict"
@@ -653,6 +671,7 @@ export declare namespace SubmoduleState {
  * // => "Uninitialized"
  * ```
  *
+ * @see {@link SubmoduleStatusEntry.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class SubmoduleStatusEntry extends S.Opaque<SubmoduleStatusEntry, { readonly brand: unique symbol }>()(
@@ -672,6 +691,7 @@ export declare namespace SubmoduleStatusEntry {
   /**
    * {@link SubmoduleStatusEntry} as it is encoded.
    *
+   * @see {@link SubmoduleStatusEntry} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -727,6 +747,7 @@ const isNearMiss: {
  * // => "v1"
  * ```
  *
+ * @see {@link LsRemoteEntry.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class LsRemoteEntry extends S.Opaque<LsRemoteEntry, { readonly brand: unique symbol }>()(
@@ -809,6 +830,7 @@ export declare namespace LsRemoteEntry {
   /**
    * {@link LsRemoteEntry} as it is encoded.
    *
+   * @see {@link LsRemoteEntry} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -829,6 +851,7 @@ export declare namespace LsRemoteEntry {
  * // => "stash@{0}"
  * ```
  *
+ * @see {@link StashEntry.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class StashEntry extends S.Opaque<StashEntry, { readonly brand: unique symbol }>()(
@@ -847,6 +870,7 @@ export declare namespace StashEntry {
   /**
    * {@link StashEntry} as it is encoded.
    *
+   * @see {@link StashEntry} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -868,6 +892,7 @@ export declare namespace StashEntry {
  * // => true
  * ```
  *
+ * @see {@link BranchEntry.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class BranchEntry extends S.Opaque<BranchEntry, { readonly brand: unique symbol }>()(
@@ -888,6 +913,7 @@ export declare namespace BranchEntry {
   /**
    * {@link BranchEntry} as it is encoded.
    *
+   * @see {@link BranchEntry} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -920,6 +946,7 @@ const RefObjectType = LiteralKit(["commit", "tag", "tree", "blob"]).pipe(
  * // => "tag"
  * ```
  *
+ * @see {@link RefEntry.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class RefEntry extends S.Opaque<RefEntry, { readonly brand: unique symbol }>()(
@@ -934,6 +961,7 @@ export declare namespace RefEntry {
   /**
    * {@link RefEntry} as it is encoded.
    *
+   * @see {@link RefEntry} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -962,6 +990,7 @@ export declare namespace RefEntry {
  * // => 40
  * ```
  *
+ * @see {@link NoteEntry.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class NoteEntry extends S.Opaque<NoteEntry, { readonly brand: unique symbol }>()(
@@ -975,6 +1004,7 @@ export declare namespace NoteEntry {
   /**
    * {@link NoteEntry} as it is encoded.
    *
+   * @see {@link NoteEntry} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -1003,6 +1033,7 @@ export declare namespace NoteEntry {
  * // => true
  * ```
  *
+ * @see {@link NoteWrite.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class NoteWrite extends S.Opaque<NoteWrite, { readonly brand: unique symbol }>()(
@@ -1016,6 +1047,7 @@ export declare namespace NoteWrite {
   /**
    * {@link NoteWrite} as it is encoded.
    *
+   * @see {@link NoteWrite} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -1042,6 +1074,7 @@ export declare namespace NoteWrite {
  * // => false
  * ```
  *
+ * @see {@link GitIdentEmail.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const GitIdentEmail = S.String.check(
@@ -1061,6 +1094,7 @@ export declare namespace GitIdentEmail {
   /**
    * {@link GitIdentEmail} as it is encoded.
    *
+   * @see {@link GitIdentEmail} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded = string
@@ -1084,6 +1118,7 @@ export declare namespace GitIdentEmail {
  * // => 0
  * ```
  *
+ * @see {@link NotesCommit.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class NotesCommit extends S.Opaque<NotesCommit, { readonly brand: unique symbol }>()(
@@ -1101,6 +1136,7 @@ export declare namespace NotesCommit {
   /**
    * {@link NotesCommit} as it is encoded.
    *
+   * @see {@link NotesCommit} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -1128,6 +1164,7 @@ export declare namespace NotesCommit {
  * // => ""
  * ```
  *
+ * @see {@link ConfigListEntry.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class ConfigListEntry extends S.Opaque<ConfigListEntry, { readonly brand: unique symbol }>()(
@@ -1141,6 +1178,7 @@ export declare namespace ConfigListEntry {
   /**
    * {@link ConfigListEntry} as it is encoded.
    *
+   * @see {@link ConfigListEntry} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -1166,6 +1204,7 @@ export declare namespace ConfigListEntry {
  * // => true
  * ```
  *
+ * @see {@link WorktreeEntry.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class WorktreeEntry extends S.Opaque<WorktreeEntry, { readonly brand: unique symbol }>()(
@@ -1192,6 +1231,7 @@ export declare namespace WorktreeEntry {
   /**
    * {@link WorktreeEntry} as it is encoded.
    *
+   * @see {@link WorktreeEntry} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -1222,6 +1262,7 @@ export declare namespace WorktreeEntry {
  * // => 2
  * ```
  *
+ * @see {@link LsFilesEntry.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class LsFilesEntry extends S.Opaque<LsFilesEntry, { readonly brand: unique symbol }>()(
@@ -1243,6 +1284,7 @@ export declare namespace LsFilesEntry {
   /**
    * {@link LsFilesEntry} as it is encoded.
    *
+   * @see {@link LsFilesEntry} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {
@@ -1282,6 +1324,7 @@ export declare namespace LsFilesEntry {
  * // => "goals/INDEX.md"
  * ```
  *
+ * @see {@link MergeTreeResult.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const MergeTreeResult = S.TaggedUnion({
@@ -1321,6 +1364,7 @@ export declare namespace MergeTreeResult {
     /**
      * {@link MergeTreeResult.Clean} as it is encoded.
      *
+     * @see {@link MergeTreeResult} for the schema that decodes and checks this encoded input.
      * @category models
      */
     export interface Encoded {
@@ -1393,6 +1437,7 @@ const DEFAULT_TIMEOUT = Duration.seconds(30)
  * // => 5
  * ```
  *
+ * @see {@link GitOptions.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export class GitOptions extends S.Opaque<GitOptions, { readonly brand: unique symbol }>()(
@@ -1416,6 +1461,7 @@ export declare namespace GitOptions {
   /**
    * {@link GitOptions} as it is encoded.
    *
+   * @see {@link GitOptions} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export interface Encoded {

@@ -309,6 +309,7 @@ const rejectCombination: {
  * // => "0123abcd"
  * ```
  *
+ * @see {@link UpdateRefChange.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const UpdateRefChange = S.TaggedUnion({
@@ -339,6 +340,7 @@ export declare namespace UpdateRefChange {
     /**
      * {@link UpdateRefChange.Create} as it is encoded.
      *
+     * @see {@link UpdateRefChange} for the schema that decodes and checks this encoded input.
      * @category models
      */
     export interface Encoded {
