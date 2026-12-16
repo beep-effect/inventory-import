@@ -34,7 +34,7 @@ import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 import { actor as signedIn } from "../Session/Session.atoms.ts"
 import { AddPersonDialog } from "./AddPerson.component.tsx"
 import { GroupsPanel } from "./Groups.component.tsx"
-import { people, remove, setRole } from "./People.atoms.ts"
+import { people, peoplePage, peopleWritePath, refreshAfterAdd, remove, setRole } from "./People.atoms.ts"
 import { adminPeopleBinding, peopleBinding } from "./PeopleTable.atoms.ts"
 import { peopleTable } from "./PeopleTable.data.ts"
 
@@ -43,13 +43,16 @@ import { peopleTable } from "./PeopleTable.data.ts"
  * @category constructors
  */
 export function PeoplePage() {
+  useAtomMount(peoplePage)
   const who = useAtomValue(signedIn)
   const admin = O.exists(who, (member) => hasRole(member.role, "admin"))
   const list = useAtomValue(people)
   const askAgain = useAtomRefresh(people)
+  const canAdd = admin && O.isSome(useAtomValue(peopleWritePath))
   // The two writes the list's cells make are mounted while the page is, so one under way is not let go.
   useAtomMount(setRole)
   useAtomMount(remove)
+  useAtomMount(refreshAfterAdd)
   const binding = admin ? adminPeopleBinding : peopleBinding
   const data = AsyncResult.value(list)
   const error = AsyncResult.isFailure(list) && !list.waiting ? failureOf(list.cause) : O.none()
@@ -69,7 +72,7 @@ export function PeoplePage() {
             })
           )}
         </PageHeaderContent>
-        {admin ? (
+        {canAdd ? (
           <PageHeaderActions>
             <AddPersonDialog />
           </PageHeaderActions>

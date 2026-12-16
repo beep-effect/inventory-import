@@ -9,7 +9,10 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+
+import * as Command from "@alchemy.run/domain/Command"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -29,12 +32,17 @@ import { Person } from "./Person.value.ts"
  * Nothing is to be done again: sending the same change again changes nothing. A list that caught up and no longer
  * holds the member is never this answer.
  *
- * @see {@link ListBehind.Encoded} for the JSON body a client reads
+ * @see {@link ListBehind.Encoded} for the JSON body a client reads.
  * @category models
  */
 export class ListBehind extends S.TaggedClass<ListBehind, { readonly brand: unique symbol }>($I.id("ListBehind"))(
   "ListBehind",
   {
+    commits: S.Array(Command.Commit).pipe(
+      S.annotateKey({ description: "The model commits the next People read must include" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     person: Person.pipe(S.annotateKey({ description: "The member as the record knows them after the act" })),
     reason: Sentence.pipe(
       S.annotateKey({ description: "What was recorded, and that the list will show it in a moment, in words" })
@@ -55,11 +63,12 @@ export declare namespace ListBehind {
   /**
    * The JSON body of a recorded change whose list has not caught up yet.
    *
-   * @see {@link ListBehind} for the answer it decodes to
+   * @see {@link ListBehind} for the answer it decodes to.
    * @category models
    */
   export interface Encoded {
     readonly _tag: "ListBehind"
+    readonly commits?: ReadonlyArray<Command.Commit>
     readonly person: Person.Encoded
     readonly reason: Sentence.Encoded
   }

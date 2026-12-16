@@ -230,7 +230,7 @@ export function PeopleTableRemoveCell({ person, actor, onRemove }: PeopleTableRe
  */
 export type PeopleTableRemoveProps = { readonly memberId: MemberId }
 
-/** The Remove column's cell, which only an admin's table has.
+/** The Remove column's cell. Its registry supplies a confirmation only when the selected writer can address the row.
  *
  * @category constructors
  */

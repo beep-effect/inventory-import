@@ -9,27 +9,39 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as Latch from "effect/Latch"
 import * as O from "effect/Option"
+import * as Stream from "effect/Stream"
 import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import type * as Command from "@alchemy.run/domain/Command"
+
 import { ChangeRole } from "@inventory/access-contract/People/People.payload"
+import { PeopleWritePath } from "@inventory/access-contract/People/PeopleWritePath.read"
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
-import { outlivesThePage } from "@inventory/client/Api.runtime"
-import { ofMember } from "@inventory/client/Member.atoms"
-import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
+import { removedBeforeTheList, roleChangedBeforeTheList } from "@inventory/access-domain/People/ListBehind.rules"
+import { missingPersonError, sayMemberActRefusal } from "@inventory/access-domain/People/MemberAct.rules"
+import * as ChangeRoleCommand from "@inventory/access-domain/People/commands/ChangeRole.command"
+import * as RemoveMember from "@inventory/access-domain/People/commands/RemoveMember.command"
+import { apiRuntime, invalidate, outlivesThePage } from "@inventory/client/Api.runtime"
+import { keptOfMember, member, memberKey, ofMember } from "@inventory/client/Member.atoms"
+import { notSentElsewhere } from "@inventory/client/Member.runtime"
 import { optimisticWrite, shown } from "@inventory/client/Optimistic.atoms"
 import { optimisticChange } from "@inventory/client/Optimistic.rules"
 import type { MemberId } from "@inventory/kernel/Ids"
+import type { Member } from "@inventory/kernel/Member"
+import { sameMemberKey } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
+import type { Sentence } from "@inventory/kernel/Text"
 import { toast } from "@inventory/ui/components/toast"
 
 import { accessKeys } from "../Access.data.ts"
-import type { AccessApiClient, AccessClient } from "../Access.runtime.ts"
 import { accessApi } from "../Access.runtime.ts"
+import { modelPeople, modelRemove, modelRole, readThrough, recoverySchedule, sendModelPress } from "./People.runtime.ts"
 import { PersonRow } from "./values/PersonRow.value.ts"
 import { RoleChange } from "./values/RoleChange.value.ts"
 
@@ -38,12 +50,111 @@ import { RoleChange } from "./values/RoleChange.value.ts"
  *
  * @category constants
  */
-export const people = shown(
-  accessApi.query((api) => api.people.list(), { keep: "Unwatched", reactivityKeys: O.some(accessKeys.people) })
+const storedPeople = accessApi.query((api) => api.people.list(), {
+  keep: "Unwatched",
+  reactivityKeys: O.some(accessKeys.people)
+})
+
+/** The authoritative writer read, scoped to the page's member.
+ *
+ * @category constants
+ */
+const writePath = accessApi.query((api) => api.people.writePath(), {
+  keep: "Unwatched",
+  reactivityKeys: O.none()
+})
+
+const currentPath = (result: AsyncResult.AsyncResult<PeopleWritePath, unknown>): O.Option<PeopleWritePath> =>
+  AsyncResult.isSuccess(result) && !result.waiting ? O.some(result.value) : O.none()
+
+/** Whether the page currently has a writer selection.
+ *
+ * @category constants
+ */
+export const peopleWritePath = Atom.map(writePath, currentPath)
+
+const rosterRefresh = (includeModel: boolean) =>
+  Atom.readable((get) => {
+    if (O.isSome(get.self<boolean>())) {
+      O.match(get.once(peopleWritePath), {
+        onNone: () => get.refresh(writePath),
+        onSome: (path) =>
+          PeopleWritePath.match(path, {
+            Stored: () => get.refresh(storedPeople),
+            Model: () => {
+              if (includeModel) get.refresh(modelPeople)
+            }
+          })
+      })
+    }
+    return true
+  })
+
+const reloadRoster = rosterRefresh(true)
+const reloadStoredRoster = rosterRefresh(false)
+
+const roster = Atom.readable(
+  (get): AsyncResult.AsyncResult<ReadonlyArray<Person>, unknown> => {
+    get(reloadRoster)
+    get(reloadStoredRoster)
+    const selection = get(writePath)
+    if (AsyncResult.isFailure(selection)) return AsyncResult.failure(selection.cause)
+    return O.match(currentPath(selection), {
+      onNone: () => AsyncResult.initial(true),
+      onSome: (path) => (PeopleWritePath.guards.Model(path) ? get(modelPeople) : get(storedPeople))
+    })
+  },
+  (refresh) => refresh(reloadRoster)
 )
 
+/** The selected roster with outstanding changes drawn over it.
+ *
+ * @category constants
+ */
+export const people = shown(roster)
+
+// The model write installs the roster it read through its receipt before settling. Compatibility writes use the
+// optimistic helper's ordinary refresh at settlement.
+const settlingPeople = Struct.assign(people, {
+  source: Atom.readable(
+    (get) => get(roster),
+    (refresh) => refresh(reloadStoredRoster)
+  )
+})
+
+/** The page owns the retry lifetime. Leaving People ends outstanding list recovery.
+ *
+ * @category constants
+ */
+export const peoplePage = Atom.readable((get) => {
+  const closed = Latch.makeUnsafe()
+  const selection = get.once(writePath)
+  if (!selection.waiting && !AsyncResult.isInitial(selection)) get.refresh(writePath)
+  get.addFinalizer(() => {
+    closed.openUnsafe()
+  })
+  return closed.await
+}).pipe(Atom.setIdleTTL(0))
+
+const pageOfPress = (registry: AtomRegistry.AtomRegistry) => {
+  const pressed = registry.get(memberKey)
+  const here = () => sameMemberKey(registry.get(memberKey), pressed)
+  return {
+    registry,
+    here,
+    untilLeft: Effect.raceFirst(
+      registry.get(peoplePage),
+      AtomRegistry.toStream(registry, memberKey).pipe(
+        Stream.filter(() => !here()),
+        Stream.runHead,
+        Effect.asVoid
+      )
+    )
+  }
+}
+
 /** The people whose role is on its way to the server: their row shows the new role, and waits for it. */
-const savingRoles = Atom.make(HashSet.empty<MemberId>())
+const savingRoles = keptOfMember(() => HashSet.empty<MemberId>())
 
 /**
  * A change the server recorded before its list showed it: said as news, with no failure title, in the server's
@@ -56,8 +167,109 @@ const sayListBehind: {
   if (ListBehind.is(answer)) toast.info(answer.reason)
 })
 
-/** What sending a role change can fail with: whatever the client's `setRole` fails with. */
-type RoleChangeFailure = Effect.Error<ReturnType<AccessApiClient["people"]["setRole"]>> | NotSentElsewhere
+const selectWrite = <A, E, R, B, F, Q>(act: {
+  readonly stored: Effect.Effect<A, E, R>
+  readonly model: (actor: Member) => Effect.Effect<B, F, Q>
+}): Effect.Effect<A | B, E | F | ReturnType<typeof notSentElsewhere>, R | Q | AtomRegistry.AtomRegistry> =>
+  Effect.flatMap(AtomRegistry.AtomRegistry, (registry) =>
+    O.match(registry.get(peopleWritePath), {
+      onNone: () => Effect.fail(notSentElsewhere()),
+      onSome: (path): Effect.Effect<A | B, E | F | ReturnType<typeof notSentElsewhere>, R | Q> =>
+        PeopleWritePath.guards.Stored(path)
+          ? act.stored
+          : O.match(registry.get(member), {
+              onNone: () => Effect.fail(notSentElsewhere()),
+              onSome: act.model
+            })
+    })
+  )
+
+const afterCommit = (change: {
+  readonly commits: ReadonlyArray<Command.Commit>
+  readonly reason: Sentence
+  readonly page: ReturnType<typeof pageOfPress>
+}) => {
+  if (!change.page.here()) return Effect.void
+  const read = readThrough(change.commits)
+  return Effect.raceFirst(
+    change.page.untilLeft,
+    read.pipe(
+      Effect.catch(() =>
+        Effect.sync(() => toast.info(change.reason)).pipe(
+          Effect.andThen(Effect.sleep("1 second")),
+          Effect.andThen(read.pipe(Effect.retry(recoverySchedule)))
+        )
+      ),
+      Effect.tap((list) =>
+        Effect.sync(() => {
+          if (change.page.here()) change.page.registry.set(modelPeople, list)
+        })
+      ),
+      Effect.asVoid
+    )
+  )
+}
+
+const changeOnModel = (change: { readonly input: RoleChange; readonly actor: Member }) =>
+  Effect.flatMap(AtomRegistry.AtomRegistry, (registry) => {
+    const { input, actor } = change
+    const page = pageOfPress(registry)
+    return sendModelPress({
+      registry,
+      atom: modelRole(),
+      input: ChangeRoleCommand.Command.make({
+        organizationId: actor.organizationId,
+        by: actor.id,
+        memberId: input.person.memberId,
+        role: input.role
+      })
+    }).pipe(
+      sayMemberActRefusal({ actor, person: input.person }),
+      Effect.flatMap(({ commits }) =>
+        afterCommit({
+          commits,
+          page,
+          reason: roleChangedBeforeTheList({ name: input.person.name, role: input.role })
+        })
+      )
+    )
+  })
+
+const removeOnModel = (change: { readonly person: Person; readonly actor: Member }) =>
+  Effect.flatMap(AtomRegistry.AtomRegistry, (registry) => {
+    const { person, actor } = change
+    const page = pageOfPress(registry)
+    return O.match(person.userId, {
+      onNone: () => Effect.fail(missingPersonError()),
+      onSome: (userId) =>
+        sendModelPress({
+          registry,
+          atom: modelRemove(),
+          input: RemoveMember.Command.make({
+            organizationId: actor.organizationId,
+            by: actor.id,
+            memberId: person.memberId,
+            userId
+          })
+        }).pipe(
+          sayMemberActRefusal({ actor, person }),
+          Effect.flatMap(({ commits }) => afterCommit({ commits, page, reason: removedBeforeTheList(person.name) }))
+        )
+    })
+  })
+
+const saveRole = (input: RoleChange) =>
+  selectWrite({
+    stored: accessApi.send((api) =>
+      outlivesThePage(
+        api.people.setRole({
+          params: { memberId: input.person.memberId },
+          payload: ChangeRole.make({ role: input.role })
+        })
+      )
+    ),
+    model: (actor) => changeOnModel({ input, actor })
+  })
 
 /**
  * A role change, shown at once and put back, with the reason, if the server refuses (the last admin of an
@@ -65,15 +277,22 @@ type RoleChangeFailure = Effect.Error<ReturnType<AccessApiClient["people"]["setR
  */
 const sendRoleChange = Effect.fn("PeopleScreen.setRole")(function* (
   input: RoleChange
-): Effect.fn.Return<Person | ListBehind, RoleChangeFailure, AtomRegistry.AtomRegistry | AccessClient> {
+): Effect.fn.Return<
+  Effect.Success<ReturnType<typeof saveRole>>,
+  Effect.Error<ReturnType<typeof saveRole>>,
+  Effect.Services<ReturnType<typeof saveRole>>
+> {
   const registry = yield* AtomRegistry.AtomRegistry
+  const pressed = registry.get(memberKey)
   const memberId = input.person.memberId
   registry.update(savingRoles, HashSet.add(memberId))
-  return yield* accessApi
-    .send((api) =>
-      outlivesThePage(api.people.setRole({ params: { memberId }, payload: ChangeRole.make({ role: input.role }) }))
+  return yield* saveRole(input).pipe(
+    Effect.ensuring(
+      Effect.sync(() => {
+        if (sameMemberKey(pressed, registry.get(memberKey))) registry.update(savingRoles, HashSet.remove(memberId))
+      })
     )
-    .pipe(Effect.ensuring(Effect.sync(() => registry.update(savingRoles, HashSet.remove(memberId)))))
+  )
 })
 
 /**
@@ -84,7 +303,7 @@ const sendRoleChange = Effect.fn("PeopleScreen.setRole")(function* (
 export const setRole = optimisticWrite({
   send: sendRoleChange,
   changes: [
-    optimisticChange(people, (list: ReadonlyArray<Person>, input: RoleChange) =>
+    optimisticChange(settlingPeople, (list: ReadonlyArray<Person>, input: RoleChange) =>
       A.map(list, (entry) =>
         entry.memberId === input.person.memberId ? Person.make(Struct.assign(entry, { role: input.role })) : entry
       )
@@ -103,9 +322,12 @@ export const setRole = optimisticWrite({
  */
 export const remove = optimisticWrite({
   send: (person: Person) =>
-    accessApi.send((api) => outlivesThePage(api.people.remove({ params: { memberId: person.memberId } }))),
+    selectWrite({
+      stored: accessApi.send((api) => outlivesThePage(api.people.remove({ params: { memberId: person.memberId } }))),
+      model: (actor) => removeOnModel({ person, actor })
+    }),
   changes: [
-    optimisticChange(people, (list: ReadonlyArray<Person>, person: Person) =>
+    optimisticChange(settlingPeople, (list: ReadonlyArray<Person>, person: Person) =>
       A.filter(list, (entry) => entry.memberId !== person.memberId)
     )
   ],
@@ -120,8 +342,70 @@ export const remove = optimisticWrite({
  */
 export const changeRole =
   (registry: AtomRegistry.AtomRegistry) =>
-  (person: Person, role: Role): void =>
+  ({ person, role }: { readonly person: Person; readonly role: Role }): void =>
     registry.set(setRole, RoleChange.make({ person, role }))
+
+const recoverOldAdd = (answer: ListBehind): Effect.Effect<void, never, AtomRegistry.AtomRegistry> =>
+  AtomRegistry.AtomRegistry.pipe(
+    Effect.flatMap((registry) =>
+      Effect.sync(() => registry.refresh(roster)).pipe(
+        Effect.andThen(AtomRegistry.getResult(registry, roster, { suspendOnWaiting: true })),
+        Effect.map(A.some((person: Person) => person.memberId === answer.person.memberId)),
+        Effect.catch(() => Effect.succeed(false)),
+        Effect.flatMap((visible) =>
+          visible
+            ? Effect.void
+            : Effect.sleep("1 second").pipe(Effect.andThen(Effect.suspend(() => recoverOldAdd(answer))))
+        )
+      )
+    )
+  )
+
+/** Refresh Add's selected list and recover a committed 202 while People stays open.
+ *
+ * @category programs
+ */
+export const refreshAfterAdd = apiRuntime.fn<O.Option<ListBehind>>()(
+  (behind) =>
+    Effect.flatMap(AtomRegistry.AtomRegistry, (registry) => {
+      const pressed = registry.get(memberKey)
+      const refresh = Effect.sync(() => {
+        if (!sameMemberKey(pressed, registry.get(memberKey))) return
+        registry.refresh(roster)
+        invalidate(accessKeys.activity)
+      })
+      return O.match(behind, {
+        onNone: () => refresh,
+        onSome: (answer) =>
+          Effect.raceFirst(
+            O.match(answer.commits, {
+              onNone: () => recoverOldAdd(answer),
+              onSome: (commits) =>
+                readThrough(commits).pipe(
+                  Effect.retry(recoverySchedule),
+                  Effect.tap((list) =>
+                    Effect.sync(() => {
+                      if (!sameMemberKey(pressed, registry.get(memberKey))) return
+                      if (O.exists(registry.get(peopleWritePath), PeopleWritePath.guards.Model))
+                        registry.set(modelPeople, list)
+                      else registry.refresh(roster)
+                    })
+                  ),
+                  Effect.asVoid
+                )
+            }).pipe(
+              Effect.andThen(
+                Effect.sync(() => {
+                  if (sameMemberKey(pressed, registry.get(memberKey))) invalidate(accessKeys.activity)
+                })
+              )
+            ),
+            pageOfPress(registry).untilLeft
+          )
+      })
+    }),
+  { concurrent: true }
+)
 
 /**
  * The list's rows: each says whether its role is on its way to the server. Carried in the row itself: the table

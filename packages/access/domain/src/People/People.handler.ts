@@ -20,15 +20,16 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
+import * as Query from "@alchemy.run/domain/Query"
 import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
-import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
+import type { Forbidden } from "@inventory/kernel/AccessError"
 import { Activity, withActingOperator } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
@@ -41,8 +42,14 @@ import { refuseOperator } from "../internal/operatorRefusal.ts"
 import type { Said } from "../internal/peopleAudit.ts"
 import { PeopleChange, saidOf } from "../internal/peopleAudit.ts"
 import { alreadyMember, noAccount, removedMeanwhile } from "./AddPerson.rules.ts"
-import { lastAdminSentence, personNotFoundSentence } from "./LastAdmin.rules.ts"
 import { addedBeforeTheList, removedBeforeTheList, roleChangedBeforeTheList } from "./ListBehind.rules.ts"
+import {
+  lastAdminError,
+  missingPersonError,
+  notPermittedNow,
+  operatorRefused,
+  sayMemberActRefusal
+} from "./MemberAct.rules.ts"
 import type { MemberCommandsShape } from "./MemberCommands.port.ts"
 import { MemberCommands } from "./MemberCommands.port.ts"
 import * as Membership from "./Membership.rejection.ts"
@@ -59,10 +66,10 @@ import { RoleWrite } from "./values/RoleWrite.value.ts"
 
 // A write refused for leaving the organization with no admin, named for the person and the organization.
 const leavesNoAdmin = (input: { readonly person: string; readonly organization: string }) =>
-  Effect.fail(LastAdmin.make({ reason: lastAdminSentence(input) }))
+  Effect.fail(lastAdminError(input))
 
 // A write refused for a person no longer in the organization.
-const missingPerson = () => Effect.fail(PersonNotFound.make({ reason: personNotFoundSentence }))
+const missingPerson = () => Effect.fail(missingPersonError())
 
 /**
  * The access model's people acts when it holds the actor's organization as founded; none, and the act takes today's
@@ -89,45 +96,6 @@ const modelActsFor: {
   })
 )
 
-/** The refusals the access model shares across a change of role and a removal, read by their tag. */
-const MemberActRefusal = S.Union([
-  Membership.NotPermitted,
-  Membership.OperatorNotPermitted,
-  Membership.PersonNotFound,
-  Membership.LastAdmin
-]).pipe(
-  S.toTaggedUnion("_tag"),
-  withStatics((schema) => ({ is: S.is(schema) }))
-)
-
-/**
- * A sender the record no longer holds as an admin, in the record's words: the role they hold now, or that they are no
- * longer a member. The session said admin, so today's words would name a role they no longer have.
- */
-const notPermittedNow: {
-  (actor: Member): (refusal: Membership.NotPermitted) => Effect.Effect<never, Forbidden>
-  (refusal: Membership.NotPermitted, actor: Member): Effect.Effect<never, Forbidden>
-} = dual(2, (refusal: Membership.NotPermitted, actor: Member): Effect.Effect<never, Forbidden> =>
-  Effect.fail(
-    Forbidden.make({
-      detail: O.match(Role.decodeUnknownOption(refusal.held), {
-        onNone: () => AccessReason.cases.LeftNow.make({ organization: actor.organizationName }),
-        onSome: (held) => AccessReason.cases.RoleNow.make({ held, organization: actor.organizationName })
-      }),
-      required: refusal.required
-    })
-  )
-)
-
-/** An operator refused by the model, in today's words for it. */
-const operatorRefused = (actor: Member): Effect.Effect<never, Forbidden> =>
-  Effect.fail(
-    Forbidden.make({
-      detail: AccessReason.cases.OperatorMembership.make({ organization: actor.organizationName }),
-      required: "admin"
-    })
-  )
-
 /**
  * A refusal the model's record makes that the site's own reads ruled out (an organization not founded after `founded`
  * said it was, a minted id another account holds): the records not agreeing, said as the records not reached.
@@ -137,30 +105,6 @@ const recordsDisagree = (step: string): Effect.Effect<never, StorageUnavailable>
     Effect.annotateLogs("app.step", step),
     Effect.andThen(Effect.fail(StorageUnavailable.make({ during: "Write" })))
   )
-
-/** A change of role or a removal the model refused, in today's words, or the record's for the sender's own role. */
-const memberActRefused: {
-  (scope: {
-    readonly actor: Member
-    readonly person: Person
-  }): (refusal: ChangeRoleCommand.Refusal) => Effect.Effect<never, Forbidden | PersonNotFound | LastAdmin>
-  (
-    refusal: ChangeRoleCommand.Refusal,
-    scope: { readonly actor: Member; readonly person: Person }
-  ): Effect.Effect<never, Forbidden | PersonNotFound | LastAdmin>
-} = dual(
-  2,
-  (
-    refusal: ChangeRoleCommand.Refusal,
-    scope: { readonly actor: Member; readonly person: Person }
-  ): Effect.Effect<never, Forbidden | PersonNotFound | LastAdmin> =>
-    MemberActRefusal.match(refusal, {
-      NotPermitted: notPermittedNow(scope.actor),
-      OperatorNotPermitted: () => operatorRefused(scope.actor),
-      PersonNotFound: missingPerson,
-      LastAdmin: () => leavesNoAdmin({ person: scope.person.name, organization: scope.actor.organizationName })
-    })
-)
 
 /**
  * The list read at the commits a people act left, or none when it did not show them within the model's ten seconds:
@@ -185,7 +129,7 @@ const listedAfterAct = (act: {
   readonly sent: ReturnType<MemberCommandsShape["changeRole"]>
 }): Effect.Effect<O.Option<ReadonlyArray<Person>>, Forbidden | PersonNotFound | LastAdmin | StorageUnavailable> =>
   act.sent.pipe(
-    Effect.catchIf(MemberActRefusal.is, memberActRefused({ actor: act.actor, person: act.person })),
+    sayMemberActRefusal({ actor: act.actor, person: act.person }),
     Effect.flatMap((commits) => act.model.people(commits).pipe(listedAfter))
   )
 
@@ -270,6 +214,7 @@ const addOnModel = Effect.fnUntraced(function* (add: {
   // The list did not catch up: the member as the add recorded them, whose joining time only the list will show.
   if (O.isNone(listed)) {
     return ListBehind.make({
+      commits: O.some(Query.receiptsOf(joined.success.commits)),
       person: Person.make({
         memberId: joined.success.member,
         userId: O.some(add.account.userId),
@@ -384,7 +329,7 @@ const personNamed: {
     scope: Parameters<PeopleStoreShape["find"]>[0]
   ): Effect.fn.Return<Person, PersonNotFound | StorageUnavailable> {
     const found = yield* store.find(scope)
-    if (O.isNone(found)) return yield* PersonNotFound.make({ reason: personNotFoundSentence })
+    if (O.isNone(found)) return yield* missingPerson()
     return found.value
   })
 )

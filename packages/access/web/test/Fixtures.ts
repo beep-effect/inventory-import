@@ -7,6 +7,7 @@ import type * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { ActivityApi, IdentityApi, PeopleApi } from "@inventory/access-contract/Access.contract"
+import type { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessClient } from "@inventory/access-web/Access.runtime"
 import { provideApi } from "@inventory/client/Api.runtime"
 
@@ -25,10 +26,12 @@ const accessGroups = HttpApi.make("access").add(IdentityApi).add(PeopleApi).add(
 /** The real typed access client on a test's network, mounted in a scoped registry. */
 export const accessRegistry = ({
   network,
-  initialValues
+  initialValues,
+  model = Layer.empty
 }: {
   readonly network: HttpClient.HttpClient
   readonly initialValues: ReadonlyArray<readonly [Atom.Atom<unknown>, unknown]>
+  readonly model?: Layer.Layer<typeof AccessMemberApi.Client.Identifier>
 }) =>
   makeRegistry({
     initialValues: [
@@ -36,6 +39,7 @@ export const accessRegistry = ({
       HttpApiClient.make(accessGroups, { baseUrl: "http://localhost" }).pipe(
         Layer.effect(AccessClient),
         Layer.provide(Layer.succeed(HttpClient.HttpClient)(network)),
+        Layer.merge(model),
         provideApi
       )
     ]

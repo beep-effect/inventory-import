@@ -28,7 +28,7 @@ import { browserTelemetry } from "@/Telemetry/Telemetry.layer"
 import { Api } from "../../api/v1/Api.contract.ts"
 import { apiPrefix } from "../../api/v1/Version.data.ts"
 import { $I } from "../../internal/identity.ts"
-import { CatalogClientLive, UsageClientLive, catalogLiveReads } from "./Models.runtime.ts"
+import { AccessMemberClientLive, CatalogClientLive, UsageClientLive, catalogLiveReads } from "./Models.runtime.ts"
 import { ofThisPage } from "./OfThisPage.rules.ts"
 
 /**
@@ -103,6 +103,7 @@ export const appRuntime = ManagedRuntime.make(
     ).pipe(Layer.provideMerge(ApiClient.layer)),
     UsageClientLive,
     CatalogClientLive,
+    AccessMemberClientLive,
     devToolsLayer
   ).pipe(Layer.provideMerge(browserTelemetry))
 )

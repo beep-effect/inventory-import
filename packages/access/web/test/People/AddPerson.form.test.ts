@@ -36,13 +36,15 @@ import { vi } from "vitest"
 
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { AddPerson, AddPersonOutcome } from "@inventory/access-contract/People/People.payload"
+import { PeopleWritePath } from "@inventory/access-contract/People/PeopleWritePath.read"
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
+import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import { emailRefused } from "@inventory/access-web/Access/AuthWords.data"
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
-import { addOpen, people } from "@inventory/access-web/People/People.atoms"
+import { addOpen, people, peoplePage, refreshAfterAdd } from "@inventory/access-web/People/People.atoms"
 import { notSentElsewhere } from "@inventory/client/Member.runtime"
 import { sayError } from "@inventory/client/SayError.rules"
 import { installFailureReporting } from "@inventory/client/SayError.runtime"
@@ -53,7 +55,7 @@ import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, MemberId, OrganizationId, TraceId, UserId, referenceHeader } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
-import { DisplayName } from "@inventory/kernel/Text"
+import { DisplayName, Sentence } from "@inventory/kernel/Text"
 
 import type { AddPersonForm } from "../../src/People/AddPerson.form.ts"
 import { addPersonForm, emailMissing, roleRefused } from "../../src/People/AddPerson.form.ts"
@@ -348,61 +350,68 @@ interface Opened {
 }
 
 /** The form as `opened` holds it, with a held write and lists that change on refresh. */
-const answering = Effect.fn("AddPersonTest.answering")(function* (
-  answer: Effect.Effect<Response>
-): Effect.fn.Return<Opened, never, Scope.Scope> {
-  const sent: Array<O.Option<AddPerson>> = []
-  const routes: Array<string> = []
-  const addArrived = yield* Deferred.make<void>()
-  const readsRefreshed = yield* Deferred.make<void>()
-  const refreshed: Array<string> = []
-  const peopleBody = yield* Person.Collection.JsonValue.encodeEffect([sam]).pipe(Effect.orDie)
-  const activityBody = yield* S.encodeEffect(S.toCodecJson(AuditTrail))([addedSam]).pipe(Effect.orDie)
-  const network = HttpClient.make(
-    Effect.fnUntraced(function* (
-      request: HttpClientRequest.HttpClientRequest,
-      url: URL
-    ): Effect.fn.Return<HttpClientResponse.HttpClientResponse> {
-      const route = `${request.method} ${url.pathname}`
-      routes.push(route)
-      if (request.method === "GET") {
-        if (A.filter(routes, (seen) => seen === route).length === 2) {
-          refreshed.push(route)
-          if (refreshed.length === 2) yield* Deferred.succeed(readsRefreshed, undefined)
-          return HttpClientResponse.fromWeb(
-            request,
-            Response.json(url.pathname === "/api/v1/people" ? peopleBody : activityBody)
-          )
+const answeringAs = (writer: PeopleWritePath) =>
+  Effect.fn("AddPersonTest.answering")(function* (
+    answer: Effect.Effect<Response>
+  ): Effect.fn.Return<Opened, never, Scope.Scope> {
+    const sent: Array<O.Option<AddPerson>> = []
+    const routes: Array<string> = []
+    const addArrived = yield* Deferred.make<void>()
+    const readsRefreshed = yield* Deferred.make<void>()
+    const refreshed: Array<string> = []
+    const peopleBody = yield* Person.Collection.JsonValue.encodeEffect([sam]).pipe(Effect.orDie)
+    const activityBody = yield* S.encodeEffect(S.toCodecJson(AuditTrail))([addedSam]).pipe(Effect.orDie)
+    const network = HttpClient.make(
+      Effect.fnUntraced(function* (
+        request: HttpClientRequest.HttpClientRequest,
+        url: URL
+      ): Effect.fn.Return<HttpClientResponse.HttpClientResponse> {
+        const route = `${request.method} ${url.pathname}`
+        routes.push(route)
+        if (url.pathname === "/api/v1/people/write-path") {
+          return HttpClientResponse.fromWeb(request, Response.json(writer))
         }
-        return HttpClientResponse.fromWeb(request, Response.json([]))
-      }
-      sent.push(payloadOf(request))
-      yield* Deferred.succeed(addArrived, undefined)
-      const response = yield* answer
-      return HttpClientResponse.fromWeb(request, response)
-    })
-  )
-  const registry = yield* accessRegistry({ network, initialValues: [] })
-  yield* AtomRegistry.mount(registry, addOpen)
-  registry.set(addOpen, true)
-  const api = makeForm(registry)
-  yield* AtomRegistry.mount(registry, form.submitOf(api))
-  yield* mount(api.mount)
-  yield* mount(() => new FieldApi({ form: api, name: "email" }).mount())
-  yield* mount(() => new FieldApi({ form: api, name: "role" }).mount())
-  // Where the dialog draws the form, as the boxes are drawn: Email, then Role. Node has no document, so its first
-  // marked box is the first of the two TanStack holds a problem for, and focusing it is written down.
-  const focused: Array<string> = []
-  drawnIn(api, () =>
-    O.map(
-      A.findFirst(["email", "role"] as const, (name) =>
-        O.exists(O.fromUndefinedOr(api.getFieldMeta(name)), (meta) => A.isReadonlyArrayNonEmpty(meta.errors))
-      ),
-      (name) => ({ focus: () => focused.push(name) })
+        if (request.method === "GET") {
+          if (A.filter(routes, (seen) => seen === route).length === 2) {
+            refreshed.push(route)
+            if (refreshed.length === 2) yield* Deferred.succeed(readsRefreshed, undefined)
+            return HttpClientResponse.fromWeb(
+              request,
+              Response.json(url.pathname === "/api/v1/people" ? peopleBody : activityBody)
+            )
+          }
+          return HttpClientResponse.fromWeb(request, Response.json([]))
+        }
+        sent.push(payloadOf(request))
+        yield* Deferred.succeed(addArrived, undefined)
+        const response = yield* answer
+        return HttpClientResponse.fromWeb(request, response)
+      })
     )
-  )
-  return { api, registry, sent, focused, routes, addArrived, readsRefreshed }
-})
+    const registry = yield* accessRegistry({ network, initialValues: [] })
+    yield* AtomRegistry.mount(registry, addOpen)
+    yield* AtomRegistry.mount(registry, refreshAfterAdd)
+    registry.set(addOpen, true)
+    const api = makeForm(registry)
+    yield* AtomRegistry.mount(registry, form.submitOf(api))
+    yield* mount(api.mount)
+    yield* mount(() => new FieldApi({ form: api, name: "email" }).mount())
+    yield* mount(() => new FieldApi({ form: api, name: "role" }).mount())
+    // Where the dialog draws the form, as the boxes are drawn: Email, then Role. Node has no document, so its first
+    // marked box is the first of the two TanStack holds a problem for, and focusing it is written down.
+    const focused: Array<string> = []
+    drawnIn(api, () =>
+      O.map(
+        A.findFirst(["email", "role"] as const, (name) =>
+          O.exists(O.fromUndefinedOr(api.getFieldMeta(name)), (meta) => A.isReadonlyArrayNonEmpty(meta.errors))
+        ),
+        (name) => ({ focus: () => focused.push(name) })
+      )
+    )
+    return { api, registry, sent, focused, routes, addArrived, readsRefreshed }
+  })
+
+const answering = answeringAs(PeopleWritePath.cases.Stored.make({}))
 
 /** Presses Add on what was typed, and waits for the answer. */
 const saved = Effect.fn("saved")(function* (opened: Opened): Effect.fn.Return<Opened, PressFailure> {
@@ -412,6 +421,27 @@ const saved = Effect.fn("saved")(function* (opened: Opened): Effect.fn.Return<Op
 })
 
 describe("Save, through the people endpoint", () => {
+  it.effect.each([PeopleWritePath.cases.Stored.make({}), PeopleWritePath.cases.Model.make({})])(
+    "uses the site POST and shows the Add 202 notice for either writer",
+    Effect.fnUntraced(function* (
+      writer: PeopleWritePath
+    ): Effect.fn.Return<void, PressFailure | S.SchemaError, Scope.Scope> {
+      toastStub.info.mockClear()
+      const behind = ListBehind.make({
+        person: sam,
+        reason: Sentence.make("Sam Okafor was added. The list will show the change in a moment.")
+      })
+      const body = yield* ListBehind.JsonValue.encodeEffect(behind)
+      const opened = yield* answeringAs(writer)(Effect.succeed(Response.json(body, { status: 202 })))
+      yield* AtomRegistry.mount(opened.registry, peoplePage)
+      opened.api.setFieldValue("email", "sam@example.test")
+      yield* saved(opened)
+      expect(A.filter(opened.routes, (route) => route.startsWith("POST "))).toEqual(["POST /api/v1/people"])
+      expect(toastStub.info).toHaveBeenCalledExactlyOnceWith(behind.reason)
+      expect(opened.registry.get(addOpen)).toBe(false)
+    })
+  )
+
   it.effect(
     "marks a bad email on Save and sends nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
