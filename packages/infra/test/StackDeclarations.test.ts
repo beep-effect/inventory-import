@@ -1194,7 +1194,7 @@ layer(
     env: {
       PREVIEW_ACCESS: previewEmailList,
       PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
-      GITHUB_HEAD_REF: "fix/purchasing-guest-choice"
+      GITHUB_HEAD_REF: "feat/qualification-sidebar"
     }
   })
 )("purchasing preview", (it) => {

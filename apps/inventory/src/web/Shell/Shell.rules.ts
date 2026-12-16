@@ -22,12 +22,21 @@ import { appPages, purchasingPages } from "./Pages.data.ts"
  * @category converting
  */
 export const qualificationAddress = (hash: string) => {
-  const parts = Str.split(hash, "/")
-  const found = A.findFirst(purchasingPages, (entry) => entry.hash === parts[0])
-  const page = O.isSome(found) ? found.value : purchasingPages[1]
-  const request = A.get(parts, 1).pipe(O.filter((id) => /^RQ-104[2-5]$/u.test(id)))
-  const selected = O.isSome(found) && O.isSome(request) ? request.value : "RQ-1042"
-  return { page, selected }
+  const [name] = Str.split(hash, "/")
+  return O.match(
+    A.findFirst(purchasingPages, (entry) => entry.hash === name),
+    {
+      onNone: () => ({ page: purchasingPages[1], selected: "RQ-1042" }),
+      onSome: (page) => {
+        // Only Knowledge and the Decision log can point at a specific receipt.
+        const complete = Str.match(hash, /^#[a-z]+\/(RQ-104[2-5])$/u).pipe(
+          O.orElse(() => Str.match(hash, /^#(?:log|knowledge)\/(RQ-104[2-5])\/[a-f0-9]{64}$/u)),
+          O.flatMap(A.get(1))
+        )
+        return { page, selected: O.match(complete, { onNone: () => "RQ-1042", onSome: (id) => id }) }
+      }
+    }
+  )
 }
 
 /**

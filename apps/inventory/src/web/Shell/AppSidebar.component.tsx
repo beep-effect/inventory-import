@@ -67,7 +67,7 @@ import { purchasingPages } from "./Pages.data.ts"
 import { qualificationView, signInSaid, signOutSaid, switchSaid } from "./Shell.atoms.ts"
 import { languageNames, themes } from "./Shell.data.ts"
 import { addressInAnother, offeredPages } from "./Shell.rules.ts"
-import type { AppPath } from "./values/AppPath.value.ts"
+import { AppPath } from "./values/AppPath.value.ts"
 import { Initials } from "./values/Initials.value.ts"
 
 /**
@@ -402,7 +402,7 @@ function SupplierQualification(props: AppSidebarProps) {
   const view = useAtomValue(qualificationView)
   const { isMobile, setOpenMobile } = useSidebar()
   if (!available) return null
-  const inside = props.current === "/qualification"
+  const inside = AppPath.is["/qualification"](props.current)
   const close = () => setOpenMobile(false)
   return (
     <SidebarGroup>
