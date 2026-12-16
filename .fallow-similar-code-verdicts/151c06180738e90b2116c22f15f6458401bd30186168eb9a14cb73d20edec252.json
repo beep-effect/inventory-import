@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:151c06180738e90b2116c22f15f6458401bd30186168eb9a14cb73d20edec252",
+  "review_key": "similar-code:review:v1:3da3656686fb3c1894cff25a79a9337489ff3bb2d733d9238793c294debe56a4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inMemoryAppLimited (test support) composes the routes on in-memory twins, a header identity and a founding roster that refuses; makeApp composes them on D1, the Worker's identity, auth and sessions. Both end in makeRoutes, and the layers each provides are the difference a test needs."
+}
