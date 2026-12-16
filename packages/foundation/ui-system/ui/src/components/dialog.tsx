@@ -17,7 +17,8 @@ import { popupParts } from "@inventory/ui/components/PopupParts.data"
 import { Button } from "@inventory/ui/components/button"
 
 // ui-sdk's Dialog: the content is shown in the browser's top layer with `showModal`-like behaviour, in place in the
-// tree (no portal), centred by the popover box itself (`inset: 0; margin: auto`), so no fixed position or translate.
+// tree (no portal), centred by `inset-0 m-auto h-fit` on the content (ui-sdk resets the popover to `inset: auto; margin: 0`, and its
+// own stylesheet is not loaded), so no translate.
 // Each part writes its own `data-slot` (`dialog-content`, `dialog-backdrop`, ...); `className` is a string here.
 
 const Dialog = nativeParts.Dialog.bind({ Dialog: DialogPart })

@@ -29,7 +29,7 @@ export const popupParts = {
     MotionReduce: "motion-reduce:transition-none"
   }),
   AlertDialogContent: kitPart("AlertDialogContent")({
-    Base: "group/alert-dialog-content grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-lg border bg-background p-6 text-foreground shadow-lg outline-none transition-[opacity,scale] duration-200 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 data-[size=sm]:max-w-xs motion-reduce:transition-none data-[size=default]:sm:max-w-lg"
+    Base: "group/alert-dialog-content inset-0 m-auto grid h-fit max-h-[calc(100%-2rem)] w-full max-w-[calc(100%-2rem)] overflow-y-auto gap-4 rounded-lg border bg-background p-6 text-foreground shadow-lg outline-none transition-[opacity,scale] duration-200 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 data-[size=sm]:max-w-xs motion-reduce:transition-none data-[size=default]:sm:max-w-lg"
   }),
   AlertDialogDescription: kitPart("AlertDialogDescription")({ Base: "text-sm text-muted-foreground" }),
   AlertDialogFooter: kitPart("AlertDialogFooter")({
@@ -66,7 +66,7 @@ export const popupParts = {
     MotionReduce: "motion-reduce:transition-none"
   }),
   DialogContent: kitPart("DialogContent")({
-    Base: "grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-lg border bg-popover p-6 text-popover-foreground shadow-lg outline-none transition-[opacity,scale] duration-200 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none sm:max-w-lg"
+    Base: "inset-0 m-auto grid h-fit max-h-[calc(100%-2rem)] w-full max-w-[calc(100%-2rem)] overflow-y-auto gap-4 rounded-lg border bg-popover p-6 text-popover-foreground shadow-lg outline-none transition-[opacity,scale] duration-200 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none sm:max-w-lg"
   }),
   DialogDescription: kitPart("DialogDescription")({ Base: "text-sm text-muted-foreground" }),
   DialogFooter: kitPart("DialogFooter")({ Base: "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" }),
