@@ -444,6 +444,21 @@ const changeStored = Effect.fnUntraced(function* ({
   })
 })
 
+/** The acting admin, their store and the person the address names: where every write to one person begins. */
+const adminOver = Effect.fnUntraced(function* (
+  member: MemberId
+): Effect.fn.Return<
+  { readonly actor: Member; readonly store: PeopleStoreShape; readonly before: Person },
+  Forbidden | PersonNotFound | StorageUnavailable,
+  CurrentActor | PeopleStore
+> {
+  yield* refuseOperator()
+  const actor = yield* requireRole("admin")
+  const store = yield* PeopleStore
+  const before = yield* personNamed(store, { organization: actor.organizationId, member })
+  return { actor, store, before }
+})
+
 /**
  * Changes a stored role as the current admin, using the ordinary People write and its last-admin guard.
  *
@@ -460,10 +475,7 @@ export const changeStoredRole = Effect.fnUntraced(function* ({
   Forbidden | PersonNotFound | LastAdmin | StorageUnavailable,
   CurrentActor | PeopleStore | SecureRandom.SecureRandom
 > {
-  yield* refuseOperator()
-  const actor = yield* requireRole("admin")
-  const store = yield* PeopleStore
-  const before = yield* personNamed(store, { organization: actor.organizationId, member })
+  const { actor, store, before } = yield* adminOver(member)
   return yield* changeStored({ actor, store, before, to: role })
 })
 
@@ -506,10 +518,7 @@ export const removeStoredPerson = Effect.fnUntraced(function* (
   Forbidden | PersonNotFound | LastAdmin | StorageUnavailable,
   CurrentActor | PeopleStore | SecureRandom.SecureRandom
 > {
-  yield* refuseOperator()
-  const actor = yield* requireRole("admin")
-  const store = yield* PeopleStore
-  const before = yield* personNamed(store, { organization: actor.organizationId, member })
+  const { actor, store, before } = yield* adminOver(member)
   return yield* removeStored({ actor, store, member, before })
 })
 
@@ -528,10 +537,7 @@ export const removePerson = Effect.fnUntraced(function* (
   Forbidden | PersonNotFound | LastAdmin | StorageUnavailable,
   CurrentActor | PeopleStore | SecureRandom.SecureRandom
 > {
-  yield* refuseOperator()
-  const actor = yield* requireRole("admin")
-  const store = yield* PeopleStore
-  const before = yield* personNamed(store, { organization: actor.organizationId, member })
+  const { actor, store, before } = yield* adminOver(member)
   const model = yield* modelActsFor(actor, store)
   if (O.isNone(model)) return yield* removeStored({ actor, store, member, before })
   // The account the member signs in with, so the model releases it with the membership.

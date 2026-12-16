@@ -51,7 +51,7 @@ export function HeldDirectoryChangesPanel() {
                 <time dateTime={DateTime.formatIso(change.arrivedAt)} className="text-muted-foreground">
                   {DateTime.formatIsoDate(change.arrivedAt)}
                 </time>
-                <StatusPill tone="warning">{directoryChangeWords.pending}</StatusPill>
+                <StatusPill tone="Warning">{directoryChangeWords.pending}</StatusPill>
                 <div className="ml-auto flex gap-2">
                   <Button size="sm" variant="ghost" disabled={saving} onClick={() => dismiss(change.key)}>
                     Dismiss

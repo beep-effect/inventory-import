@@ -29,7 +29,7 @@ export interface HeldDirectoryChangesShape {
   /** Keep an assertion pending. Replaying the same directory revision holds it only once. */
   readonly hold: (change: HeldDirectoryChange) => Effect.Effect<void, StorageUnavailable>
   /** Read pending changes for the current admin's organization. */
-  readonly list: () => Effect.Effect<ReadonlyArray<HeldDirectoryChange>, Forbidden | StorageUnavailable, CurrentActor>
+  readonly list: Effect.Effect<ReadonlyArray<HeldDirectoryChange>, Forbidden | StorageUnavailable, CurrentActor>
   /** Apply the change as the current admin through the organization’s People writer, then mark it confirmed. */
   readonly confirm: (
     key: HeldDirectoryKey

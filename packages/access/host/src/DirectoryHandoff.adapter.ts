@@ -10,7 +10,6 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
-import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -42,6 +41,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 import { holdDirectoryChange, lockedDirectoryLink, supersedeDirectoryChanges } from "./HeldDirectoryChanges.adapter.ts"
+import type { StoredMember } from "./internal/authRead.ts"
 import { AuthModels, findAuthRow } from "./internal/authRead.ts"
 import { readRefused } from "./internal/storage.ts"
 
@@ -220,6 +220,34 @@ export const directoryPlugins = (credential: Redacted.Redacted<string>): AuthPlu
 }
 
 /**
+ * The change a directory link's new revision asks of today's member, if any: a return, a removal or the viewer role.
+ */
+const directoryChangeOf = Effect.fnUntraced(function* ({
+  row,
+  current,
+  common
+}: {
+  readonly row: Link
+  readonly current: O.Option<StoredMember>
+  readonly common: Parameters<typeof HeldDirectoryChange.cases.Deactivation.make>[0]
+}): Effect.fn.Return<O.Option<HeldDirectoryChange>, never, SecureRandom.SecureRandom> {
+  if (row.active && O.isNone(current)) {
+    const random = yield* SecureRandom.SecureRandom
+    return O.some(
+      HeldDirectoryChange.cases.Reactivation.make({
+        ...common,
+        newMemberId: MemberId.make(yield* random.uuidV4()),
+        role: row.desiredRole === "viewer" ? O.some("viewer") : O.none()
+      })
+    )
+  }
+  if (!row.active && O.isSome(current)) return O.some(HeldDirectoryChange.cases.Deactivation.make(common))
+  const asksViewer =
+    row.active && row.desiredRole === "viewer" && O.exists(current, (member) => member.role !== "viewer")
+  return asksViewer ? O.some(HeldDirectoryChange.cases.ViewerGrant.make({ ...common, role: "viewer" })) : O.none()
+})
+
+/**
  * Capture the directory assertion against the roster the admin will act on. Only the linked account's current
  * membership can be removed or changed. A reactivation reserves a new ID for the same account.
  *
@@ -231,67 +259,57 @@ export const captureDirectoryIntent = Effect.fn("Access.captureDirectoryIntent")
   readonly organizationId: OrganizationId
 }): Effect.fn.Return<void, StorageUnavailable, BetterAuth | SecureRandom.SecureRandom> {
   const { adapter } = yield* BetterAuth
-  const random = yield* SecureRandom.SecureRandom
-  yield* lockedDirectoryLink(input, (client, row) =>
-    Effect.gen(function* () {
-      if (row.applied === row.revision) return
-      const current = yield* findAuthRow({
-        adapter,
-        spec: AuthModels.member,
-        where: [
-          { field: "organizationId", value: row.organizationId },
-          { field: "userId", value: row.userId },
-          { field: "removedAt", value: null }
-        ]
-      }).pipe(readRefused("Directory.currentMember"))
-      const account = yield* findAuthRow({
-        adapter,
-        spec: AuthModels.user,
-        where: [{ field: "id", value: row.userId }]
-      }).pipe(readRefused("Directory.boundAccount"))
-      if (O.isNone(account)) return yield* StorageUnavailable.make({ during: "Read" })
-      const common = {
-        key: HeldDirectoryKey.make({ linkId: row.id, revision: row.revision }),
-        organizationId: input.organizationId,
-        memberId: MemberId.make(O.match(current, { onSome: (member) => member.id, onNone: () => row.memberId })),
-        userId: UserId.make(row.userId),
-        name: DisplayName.make(
-          O.match(current, {
-            onSome: (member) => O.getOrElse(member.name, () => account.value.name),
-            onNone: () => account.value.name
-          })
-        ),
-        arrivedAt: yield* DateTime.now
-      }
-      if (row.active && O.isNone(current)) {
-        const newMemberId = MemberId.make(yield* random.uuidV4())
-        yield* holdDirectoryChange(
-          client,
-          HeldDirectoryChange.cases.Reactivation.make({
-            ...common,
-            newMemberId,
-            role: row.desiredRole === "viewer" ? O.some("viewer") : O.none()
-          })
-        )
-      } else if (!row.active && O.isSome(current)) {
-        yield* holdDirectoryChange(client, HeldDirectoryChange.cases.Deactivation.make(common))
-      } else if (
-        row.active &&
-        row.desiredRole === "viewer" &&
-        O.exists(current, (member) => member.role !== "viewer")
-      ) {
-        yield* holdDirectoryChange(client, HeldDirectoryChange.cases.ViewerGrant.make({ ...common, role: "viewer" }))
-      } else {
-        yield* supersedeDirectoryChanges(client, input.organizationId, common.key)
-      }
-      yield* Effect.tryPromise({
-        try: () =>
-          client.query('UPDATE "directoryLink" SET applied=revision WHERE "organizationId"=$1 AND id=$2', [
-            input.organizationId,
-            row.id
-          ]),
-        catch: () => StorageUnavailable.make({ during: "Write" })
+  yield* lockedDirectoryLink({
+    ...input,
+    use: ({ client, link: row }) =>
+      Effect.gen(function* () {
+        if (row.applied === row.revision) return
+        const current = yield* findAuthRow({
+          adapter,
+          spec: AuthModels.member,
+          where: [
+            { field: "organizationId", value: row.organizationId },
+            { field: "userId", value: row.userId },
+            { field: "removedAt", value: null }
+          ]
+        }).pipe(readRefused("Directory.currentMember"))
+        const account = yield* findAuthRow({
+          adapter,
+          spec: AuthModels.user,
+          where: [{ field: "id", value: row.userId }]
+        }).pipe(readRefused("Directory.boundAccount"))
+        if (O.isNone(account)) return yield* StorageUnavailable.make({ during: "Read" })
+        const common = {
+          key: HeldDirectoryKey.make({ linkId: row.id, revision: row.revision }),
+          organizationId: input.organizationId,
+          memberId: MemberId.make(
+            current.pipe(
+              O.map((member) => member.id),
+              O.getOrElse(() => row.memberId)
+            )
+          ),
+          userId: UserId.make(row.userId),
+          name: DisplayName.make(
+            current.pipe(
+              O.flatMap((member) => member.name),
+              O.getOrElse(() => account.value.name)
+            )
+          ),
+          arrivedAt: yield* DateTime.now
+        }
+        const change = yield* directoryChangeOf({ row, current, common })
+        yield* O.match(change, {
+          onSome: (held) => holdDirectoryChange({ client, change: held }),
+          onNone: () => supersedeDirectoryChanges({ client, organizationId: input.organizationId, key: common.key })
+        })
+        yield* Effect.tryPromise({
+          try: () =>
+            client.query('UPDATE "directoryLink" SET applied=revision WHERE "organizationId"=$1 AND id=$2', [
+              input.organizationId,
+              row.id
+            ]),
+          catch: () => StorageUnavailable.make({ during: "Write" })
+        })
       })
-    })
-  )
+  })
 })

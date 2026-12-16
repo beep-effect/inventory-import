@@ -37,6 +37,21 @@ const headerLine = (input: {
     O.map(({ actor, data }) => `${actor.organizationName} · ${data.length} ${data.length === 1 ? "person" : "people"}`)
   )
 
+/** What the header's line is read from: the signed-in member, the list once read, and its read's failure. */
+interface PeopleCountProps {
+  readonly who: O.Option<{ readonly organizationName: string }>
+  readonly data: O.Option<ReadonlyArray<unknown>>
+  readonly error: O.Option<unknown>
+}
+
+/** The organization and how many people it has; still loading unless the read failed, which the page says below. */
+function PeopleCount({ who, data, error }: PeopleCountProps) {
+  return O.match(headerLine({ who, data }), {
+    onSome: (line) => <PageHeaderLine>{line}</PageHeaderLine>,
+    onNone: () => O.match(error, { onSome: () => null, onNone: () => <PageHeaderLine loading /> })
+  })
+}
+
 /** Who is in the organization and with what role. An admin adds people, changes roles and removes members here.
  *
  * @category constructors
@@ -59,11 +74,7 @@ export function PeoplePage() {
       <PageHeader>
         <PageHeaderContent>
           <PageHeaderTitle>People</PageHeaderTitle>
-          {O.match(headerLine({ who, data }), {
-            onSome: (line) => <PageHeaderLine>{line}</PageHeaderLine>,
-            // Still loading unless the read failed, which the page says below.
-            onNone: () => O.match(error, { onSome: () => null, onNone: () => <PageHeaderLine loading /> })
-          })}
+          <PeopleCount who={who} data={data} error={error} />
         </PageHeaderContent>
         {canAdd ? (
           <PageHeaderActions>

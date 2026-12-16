@@ -150,7 +150,7 @@ export const peopleEndpoints = Effect.gen(function* () {
   })
   const held = yield* Effect.serviceOption(HeldDirectoryChanges)
   const directoryChanges = () =>
-    O.match(held, { onNone: () => requireRole("admin").pipe(Effect.as([])), onSome: (service) => service.list() })
+    O.match(held, { onNone: () => requireRole("admin").pipe(Effect.as([])), onSome: (service) => service.list })
   const confirmDirectoryChange = ({ payload }: { readonly payload: HeldDirectoryKey }) =>
     O.match(held, {
       onNone: () => requireRole("admin").pipe(Effect.asVoid),

@@ -77,10 +77,12 @@ const decodeChange = (payload: string) =>
  *
  * @category programs
  */
-export const lockedDirectoryLink = <A, E, R>(
-  input: { readonly pool: Pool; readonly organizationId: OrganizationId; readonly bindingId: string },
-  use: (client: PoolClient, row: Link) => Effect.Effect<A, E, R>
-): Effect.Effect<O.Option<A>, E | StorageUnavailable, R> =>
+export const lockedDirectoryLink = <A, E, R>(input: {
+  readonly pool: Pool
+  readonly organizationId: OrganizationId
+  readonly bindingId: string
+  readonly use: (locked: { readonly client: PoolClient; readonly link: Link }) => Effect.Effect<A, E, R>
+}): Effect.Effect<O.Option<A>, E | StorageUnavailable, R> =>
   Effect.scoped(
     Effect.acquireRelease(Effect.tryPromise({ try: () => input.pool.connect(), catch: readFailed }), (client) =>
       Effect.sync(() => client.release())
@@ -98,8 +100,11 @@ export const lockedDirectoryLink = <A, E, R>(
                   ]),
                 catch: readFailed
               })
-              const row = A.head(found.rows)
-              const result = yield* Effect.transposeOption(O.map(row, (link) => use(client, link)))
+              const result = yield* found.rows.pipe(
+                A.head,
+                O.map((link) => input.use({ client, link })),
+                Effect.transposeOption
+              )
               yield* Effect.tryPromise({ try: () => client.query("COMMIT"), catch: writeFailed })
               return result
             }),
@@ -110,25 +115,51 @@ export const lockedDirectoryLink = <A, E, R>(
     )
   )
 
+/** Move one link's held reviews to a state: those older than a key's revision, or the key's own. */
+const moveHeld = ({
+  client,
+  organizationId,
+  key,
+  state,
+  older
+}: {
+  readonly client: PoolClient
+  readonly organizationId: OrganizationId
+  readonly key: HeldDirectoryKey
+  readonly state: typeof HeldDirectoryState.Type
+  /** Whether to move the revisions older than the key's, not the key's own. */
+  readonly older: boolean
+}) =>
+  Effect.tryPromise({
+    try: () =>
+      client.query(
+        `UPDATE "heldDirectoryChange" SET state=$4 WHERE "organizationId"=$1 AND "linkId"=$2 AND revision${older ? "<" : "="}$3 AND state=$5`,
+        [organizationId, key.linkId, key.revision, state, HeldDirectoryState.Enum.Held]
+      ),
+    catch: writeFailed
+  }).pipe(Effect.asVoid)
+
 /** Close older reviews when the directory supersedes their assertion, under the same link lock.
  *
  * @category programs
  */
-export const supersedeDirectoryChanges = (client: PoolClient, organizationId: OrganizationId, key: HeldDirectoryKey) =>
-  Effect.tryPromise({
-    try: () =>
-      client.query(
-        'UPDATE "heldDirectoryChange" SET state=$4 WHERE "organizationId"=$1 AND "linkId"=$2 AND revision<$3 AND state=$5',
-        [organizationId, key.linkId, key.revision, HeldDirectoryState.Enum.Superseded, HeldDirectoryState.Enum.Held]
-      ),
-    catch: writeFailed
-  }).pipe(Effect.asVoid)
+export const supersedeDirectoryChanges = (input: {
+  readonly client: PoolClient
+  readonly organizationId: OrganizationId
+  readonly key: HeldDirectoryKey
+}) => moveHeld({ ...input, state: HeldDirectoryState.Enum.Superseded, older: true })
 
 /** Capture a revision once under the directory link's lock, including across retries of the SCIM response.
  *
  * @category programs
  */
-export const holdDirectoryChange = (client: PoolClient, change: HeldDirectoryChange) =>
+export const holdDirectoryChange = ({
+  client,
+  change
+}: {
+  readonly client: PoolClient
+  readonly change: HeldDirectoryChange
+}) =>
   S.encodeEffect(storedChange)(change).pipe(
     Effect.catch(() => Effect.die(badPayload())),
     Effect.flatMap((payload) =>
@@ -142,7 +173,7 @@ export const holdDirectoryChange = (client: PoolClient, change: HeldDirectoryCha
         catch: writeFailed
       })
     ),
-    Effect.andThen(supersedeDirectoryChanges(client, change.organizationId, change.key))
+    Effect.andThen(supersedeDirectoryChanges({ client, organizationId: change.organizationId, key: change.key }))
   )
 
 const refused = (reason: string) => DirectoryChangeRefused.make({ reason: Sentence.make(reason) })
@@ -251,26 +282,6 @@ const pending = Effect.fn("HeldDirectoryChanges.pending")(function* ({
   return O.some(row.value.payload)
 })
 
-const settle = ({
-  client,
-  organizationId,
-  key,
-  state
-}: {
-  readonly client: PoolClient
-  readonly organizationId: OrganizationId
-  readonly key: HeldDirectoryKey
-  readonly state: typeof HeldDirectoryState.Enum.Confirmed | typeof HeldDirectoryState.Enum.Dismissed
-}) =>
-  Effect.tryPromise({
-    try: () =>
-      client.query(
-        'UPDATE "heldDirectoryChange" SET state=$4 WHERE "organizationId"=$1 AND "linkId"=$2 AND revision=$3 AND state=$5',
-        [organizationId, key.linkId, key.revision, state, HeldDirectoryState.Enum.Held]
-      ),
-    catch: writeFailed
-  }).pipe(Effect.asVoid)
-
 /** Hold and review directory assertions in the trial PostgreSQL database.
  *
  * @category layers
@@ -281,52 +292,57 @@ export const heldDirectoryChanges = (connection: Effect.Effect<Pool, never, Scop
     HeldDirectoryChanges.of({
       hold: (change) =>
         Effect.scoped(
-          Effect.flatMap(connection, (pool) =>
-            lockedDirectoryLink(
-              { pool, organizationId: change.organizationId, bindingId: change.key.linkId },
-              (client, link) =>
-                link.revision === change.key.revision ? holdDirectoryChange(client, change) : Effect.void
+          connection.pipe(
+            Effect.flatMap((pool) =>
+              lockedDirectoryLink({
+                pool,
+                organizationId: change.organizationId,
+                bindingId: change.key.linkId,
+                use: ({ client, link }) =>
+                  link.revision === change.key.revision ? holdDirectoryChange({ client, change }) : Effect.void
+              })
             )
           )
         ).pipe(Effect.asVoid),
-      list: () =>
-        Effect.scoped(
-          Effect.gen(function* () {
-            const actor = yield* requireRole("admin")
-            const pool = yield* connection
-            const rows = yield* Effect.tryPromise({
-              try: () =>
-                pool.query<{ readonly payload: string }>(
-                  'SELECT payload FROM "heldDirectoryChange" WHERE "organizationId"=$1 AND state=$2 ORDER BY "linkId",revision',
-                  [actor.organizationId, HeldDirectoryState.Enum.Held]
-                ),
-              catch: readFailed
-            })
-            return yield* Effect.forEach(rows.rows, ({ payload }) => decodeChange(payload))
+      list: Effect.scoped(
+        Effect.gen(function* () {
+          const actor = yield* requireRole("admin")
+          const pool = yield* connection
+          const rows = yield* Effect.tryPromise({
+            try: () =>
+              pool.query<{ readonly payload: string }>(
+                'SELECT payload FROM "heldDirectoryChange" WHERE "organizationId"=$1 AND state=$2 ORDER BY "linkId",revision',
+                [actor.organizationId, HeldDirectoryState.Enum.Held]
+              ),
+            catch: readFailed
           })
-        ),
+          return yield* Effect.forEach(rows.rows, ({ payload }) => decodeChange(payload), { concurrency: 1 })
+        })
+      ),
       confirm: (key) =>
         Effect.scoped(
           Effect.gen(function* () {
             const actor = yield* requireRole("admin")
             const pool = yield* connection
-            const receipt = yield* lockedDirectoryLink(
-              { pool, organizationId: actor.organizationId, bindingId: key.linkId },
-              (client, link) =>
+            const receipt = yield* lockedDirectoryLink({
+              pool,
+              organizationId: actor.organizationId,
+              bindingId: key.linkId,
+              use: ({ client, link }) =>
                 Effect.gen(function* () {
                   const scope = { client, link, organizationId: actor.organizationId, key }
                   const payload = yield* pending(scope)
                   if (O.isNone(payload)) return O.none()
                   const change = yield* decodeChange(payload.value)
                   const commits = yield* apply({ change, actor })
-                  yield* settle({ ...scope, state: HeldDirectoryState.Enum.Confirmed })
+                  yield* moveHeld({ ...scope, state: HeldDirectoryState.Enum.Confirmed, older: false })
                   return commits
                 })
-            )
+            })
             // Wait outside the link lock so other reviews can proceed. A committed command still settles if the
             // roster read is behind or the admin removed their own membership.
             const model = yield* MemberCommands
-            yield* O.match(O.flatten(receipt), {
+            yield* O.match(receipt.pipe(O.flatten), {
               onNone: () => Effect.void,
               onSome: (commits) => model.people(commits).pipe(Effect.asVoid, Effect.ignore)
             })
@@ -337,16 +353,19 @@ export const heldDirectoryChanges = (connection: Effect.Effect<Pool, never, Scop
           Effect.gen(function* () {
             const actor = yield* requireRole("admin")
             const pool = yield* connection
-            yield* lockedDirectoryLink(
-              { pool, organizationId: actor.organizationId, bindingId: key.linkId },
-              (client, link) =>
+            yield* lockedDirectoryLink({
+              pool,
+              organizationId: actor.organizationId,
+              bindingId: key.linkId,
+              use: ({ client, link }) =>
                 Effect.gen(function* () {
                   const scope = { client, link, organizationId: actor.organizationId, key }
-                  if (O.isSome(yield* pending(scope))) {
-                    yield* settle({ ...scope, state: HeldDirectoryState.Enum.Dismissed })
+                  const held = yield* pending(scope)
+                  if (O.isSome(held)) {
+                    yield* moveHeld({ ...scope, state: HeldDirectoryState.Enum.Dismissed, older: false })
                   }
                 })
-            )
+            })
           })
         )
     } satisfies HeldDirectoryChangesShape)

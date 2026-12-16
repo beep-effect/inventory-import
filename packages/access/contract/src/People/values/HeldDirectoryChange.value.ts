@@ -48,7 +48,7 @@ export declare namespace HeldDirectoryKey {
   }
 }
 
-const key = HeldDirectoryKey.pipe(S.annotateKey({ description: "The directory change an admin can act on" }))
+const key = HeldDirectoryKey.annotateKey({ description: "The directory change an admin can act on" })
 const viewer = S.Literal("viewer")
 
 class Deactivation extends S.Opaque<Deactivation, { readonly brand: unique symbol }>()(
@@ -92,25 +92,39 @@ export const HeldDirectoryChange = kind
 export type HeldDirectoryChange = typeof HeldDirectoryChange.Type
 
 export declare namespace HeldDirectoryChange {
-  interface Fields {
-    readonly key: HeldDirectoryKey.Encoded
-    readonly organizationId: OrganizationId.Encoded
-    readonly memberId: MemberId.Encoded
-    readonly userId: UserId.Encoded
-    readonly name: DisplayName.Encoded
-    readonly arrivedAt: Instant.Encoded
-  }
-
   /** The held directory change on the wire and in storage.
    *
    * @category models
    */
   export type Encoded =
-    | (Fields & { readonly kind: "Deactivation" })
-    | (Fields & {
+    | {
+        readonly kind: "Deactivation"
+        readonly key: HeldDirectoryKey.Encoded
+        readonly organizationId: OrganizationId.Encoded
+        readonly memberId: MemberId.Encoded
+        readonly userId: UserId.Encoded
+        readonly name: DisplayName.Encoded
+        readonly arrivedAt: Instant.Encoded
+      }
+    | {
         readonly kind: "Reactivation"
+        readonly key: HeldDirectoryKey.Encoded
+        readonly organizationId: OrganizationId.Encoded
+        readonly memberId: MemberId.Encoded
+        readonly userId: UserId.Encoded
+        readonly name: DisplayName.Encoded
+        readonly arrivedAt: Instant.Encoded
         readonly role: "viewer" | null
         readonly newMemberId: MemberId.Encoded
-      })
-    | (Fields & { readonly kind: "ViewerGrant"; readonly role: "viewer" })
+      }
+    | {
+        readonly kind: "ViewerGrant"
+        readonly key: HeldDirectoryKey.Encoded
+        readonly organizationId: OrganizationId.Encoded
+        readonly memberId: MemberId.Encoded
+        readonly userId: UserId.Encoded
+        readonly name: DisplayName.Encoded
+        readonly arrivedAt: Instant.Encoded
+        readonly role: "viewer"
+      }
 }

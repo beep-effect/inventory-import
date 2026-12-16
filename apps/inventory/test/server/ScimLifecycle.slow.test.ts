@@ -466,7 +466,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
             Effect.provideService(PeopleStore, store),
             Effect.provideService(SecureRandom.SecureRandom, random)
           )
-        const heldAtEnd = yield* asAdmin(review.list()).pipe(Effect.orDie)
+        const heldAtEnd = yield* asAdmin(review.list).pipe(Effect.orDie)
         const recorded = A.findLast(heldAtEnd, HeldDirectoryChange.guards.Deactivation)
         assert.isTrue(O.isSome(recorded))
         if (O.isNone(recorded)) return
