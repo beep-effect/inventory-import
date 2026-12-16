@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7fcc116e6c0e8b13d6259616a1e0a4266066ff3f12e0cdf693d9f29aaf9df4b6",
+  "review_key": "similar-code:review:v1:213235491942ea9a1db4d1c49b229a5c4a6284926d7207be5308b96c0d0758eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "markerChecks builds the column checks of accessProjectionMarker from AccessProjectionMarkerRow; activityChecks builds those of activity from ActivityStorageRow. Both are one call of the shared columnChecks and encodedRules with their own table name and row schema; what repeats is that one call, and each table file imports its own."
+}

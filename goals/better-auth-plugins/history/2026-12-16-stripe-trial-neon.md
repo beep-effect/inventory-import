@@ -15,7 +15,7 @@ At 03:45:40 the [stage job](https://github.com/beep-effect/inventory-import/acti
 reported a PostgreSQL connection timeout while migrating `AuthTrialBranch`. The Neon project advertised port
 5432. The AWS fleet's outbound TCP rules cover ports 443, 80 and 53. The run stopped before roster preparation
 and Checkout. Step 18 still needs the cross-organization refusals, card-free Checkout, signed delivery and
-duplicate-event readback.
+duplicate-event readback. For the retry, [only the stage job will run on GitHub-hosted Ubuntu](../decisions/2026-12-16-only-the-trial-stage-runs-on-github-hosted-ubuntu.md).
 
 ## Cleanup of the partial deployment
 

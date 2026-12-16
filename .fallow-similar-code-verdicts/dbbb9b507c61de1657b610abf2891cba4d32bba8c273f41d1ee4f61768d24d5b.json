@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dbbb9b507c61de1657b610abf2891cba4d32bba8c273f41d1ee4f61768d24d5b",
+  "review_key": "similar-code:review:v1:b35ec1e62438975462487364f272cca5fa2971db81e722d6a8307a9459fc8367",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isPreviewOrigin limits preview credentials to HTTPS inventory Worker origins with a PR number and deployment suffix. The capture transport check permits arbitrary HTTPS hosts and loopback HTTP before applying separate host rules. Substituting it would broaden credential access."
+}
