@@ -31,10 +31,10 @@ A passing suite on one adapter says nothing about another until the same cases r
 The evidence reader and completion gate are in place. A passing job can still be stale on a later
 revision. Check [both reports](history/2026-12-16-main-receipts.md) again at closeout.
 
-On December 16 at `11b5d91ab9`, `bun run beep agents loop-settle beep-effect/inventory-import`
-found zero labelled proposals. Rework, reverts and red main each had zero judged and zero unknown
-outcomes. There is no rate to estimate. The [weekly run](../agent-loop/history/2026-12-15-weekly-rework-budget.md)
-needs a qualifying pattern before it can propose a change. Never create a proposal just to close this goal.
+The [December 16 rates](history/2026-12-16-live-rates.md) cover 69 of 2,180 first-parent commits.
+The [settlement reader](history/2026-12-15-settlement.md) still found zero labelled proposals.
+The [weekly run](../agent-loop/history/2026-12-15-weekly-rework-budget.md) needs a qualifying pattern
+before it can propose a change. Never create a proposal just to close this goal.
 
 The [diagnostic baseline](history/2026-12-15-diagnostics.md#first-coverage-week) depends on the
 December 17 back-pressure reading and ceiling decision. The two comparison weeks each need a stable
