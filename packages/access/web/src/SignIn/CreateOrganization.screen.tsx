@@ -18,6 +18,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@inventory/ui/compone
 import { Input } from "@inventory/ui/components/input"
 import { Spinner } from "@inventory/ui/components/spinner"
 
+import { organizationOnboardingWords } from "../Access/AuthWords.data.ts"
 import { createOrganization, organizationName } from "./SignIn.atoms.ts"
 import { refusalOf, reloadOffered } from "./SignIn.rules.ts"
 
@@ -86,11 +87,35 @@ export function CreateOrganization(props: CreateOrganizationProps) {
                 </Button>
               )}
               <Button type="button" variant="ghost" onClick={props.onSignOut}>
-                Sign out
+                {organizationOnboardingWords.signOut}
               </Button>
             </Field>
           </FieldGroup>
         </form>
+      </CardContent>
+    </Card>
+  )
+}
+
+type WaitForOrganizationProps = Pick<CreateOrganizationProps, "onSignOut">
+
+/**
+ * Show what happens next when the signed-in account needs its first membership.
+ *
+ * @category constructors
+ */
+export function WaitForOrganization({ onSignOut }: WaitForOrganizationProps) {
+  return (
+    <Card className="mx-auto w-full max-w-sm">
+      <CardHeader>
+        <CardTitle>
+          <h1 className="text-xl font-semibold tracking-tight">{organizationOnboardingWords.waiting}</h1>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <Button type="button" variant="ghost" onClick={onSignOut}>
+          {organizationOnboardingWords.signOut}
+        </Button>
       </CardContent>
     </Card>
   )

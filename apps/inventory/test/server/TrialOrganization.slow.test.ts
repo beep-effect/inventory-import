@@ -550,6 +550,13 @@ layer(Layer.fresh(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.la
         yield* assertPeopleRoundtrip({ site, cookie, source })
         yield* assertNonCreatingStagingRoutes({ site, cookie })
         yield* assertClosedStagingRoutes({ site, cookie })
+        const response = yield* callSite({ site, cookie, method: "GET", path: "/api/v1/identity/session" })
+        expect(response.status).toBe(200)
+        const features = yield* decodeBody({
+          response,
+          schema: S.Struct({ features: S.Struct({ canCreateOrganization: S.Boolean }) })
+        })
+        expect(features.features.canCreateOrganization).toBe(false)
       })
     )
   }

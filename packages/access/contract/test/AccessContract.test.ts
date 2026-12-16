@@ -154,6 +154,7 @@ describe("every schema generates only valid values", () => {
 
 const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
 const featuresWire = { testAccounts: null, pwnedPasswordCheck: false }
+const selfServiceWire = { canCreateOrganization: true }
 
 describe("the wire", () => {
   it.effect(
@@ -163,7 +164,7 @@ describe("the wire", () => {
       const wire = yield* SessionState.encodeEffect(state)
       expect(wire).toEqual({
         status: "SignedOut",
-        features: { testAccounts: null, pwnedPasswordCheck: false, signUp: "Closed" }
+        features: { ...featuresWire, ...selfServiceWire, signUp: "Closed" }
       })
       assertNone(actorOfSession(state))
     })
@@ -222,7 +223,7 @@ describe("the session cases", () => {
   const signedInWire = {
     email: "dana@example.test",
     organizations: [{ id: "org_prairie", name: "Example Works" }],
-    features: { ...featuresWire, signUp: "Closed" }
+    features: { ...featuresWire, ...selfServiceWire, signUp: "Closed" }
   } satisfies Omit<NoOrganization.Encoded, "status">
 
   it("keeps the session discriminants in vocabulary order", () => {
@@ -263,7 +264,7 @@ describe("the session cases", () => {
       })
       const wire = {
         status: "SignedOut",
-        features: { testAccounts: null, pwnedPasswordCheck: true, signUp: "Open" }
+        features: { ...featuresWire, ...selfServiceWire, pwnedPasswordCheck: true, signUp: "Open" }
       } satisfies SignedOut.Encoded
       yield* new TestSchema.Asserts(SessionState).decoding().succeedEffect(wire, state)
       yield* encoding.succeedEffect(state, wire)
@@ -279,7 +280,7 @@ describe("the session cases", () => {
       })
       const wire = {
         status: "SignedOut",
-        features: { ...featuresWire, testAccounts: offer, signUp: "Closed" }
+        features: { ...featuresWire, ...selfServiceWire, testAccounts: offer, signUp: "Closed" }
       } satisfies SignedOut.Encoded
       yield* new TestSchema.Asserts(SessionState).decoding().succeedEffect(wire, state)
       yield* encoding.succeedEffect(state, wire)
@@ -298,6 +299,18 @@ describe("the sign-up offer", () => {
     decoding.succeedEffect({ ...featuresWire, signUp }, SignInFeatures.make(Struct.assign(features, { signUp })))
   )
 })
+
+it.effect(
+  "defaults old session features to self-service and preserves an explicit closure",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const codec = new TestSchema.Asserts(SignInFeatures)
+    const closed = SignInFeatures.make(Struct.assign(features, { canCreateOrganization: false }))
+    const wire = { ...featuresWire, canCreateOrganization: false, signUp: "Closed" } satisfies SignInFeatures.Encoded
+    yield* codec.decoding().succeedEffect(featuresWire, features)
+    yield* codec.decoding().succeedEffect(wire, closed)
+    yield* codec.encoding().succeedEffect(closed, wire)
+  })
+)
 
 it("keeps the access contract identity on the decoded account email", () => {
   expect(S.resolveAnnotations(AccountEmail)?.identifier).toBe("@inventory/access-contract/AccountEmail")

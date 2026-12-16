@@ -105,6 +105,7 @@ export const trialSite = ({
   const access: typeof AccessLive = (build) =>
     accessServices({
       ...build,
+      postgresAuth: true,
       passkey: true,
       authenticator: true,
       emailCode: O.isSome(delivery),

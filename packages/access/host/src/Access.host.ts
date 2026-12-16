@@ -37,6 +37,7 @@ export const AccessAdaptersD1 = Layer.mergeAll(
  */
 export const accessServices = (build: {
   readonly production: boolean
+  readonly postgresAuth?: boolean
   readonly passkey?: boolean
   readonly authenticator?: boolean
   readonly emailCode?: boolean
@@ -51,11 +52,5 @@ export const accessServices = (build: {
  *
  * @category layers
  */
-export const AccessLive = (build: {
-  readonly production: boolean
-  readonly passkey?: boolean
-  readonly authenticator?: boolean
-  readonly emailCode?: boolean
-  readonly sso?: boolean
-  readonly widgetSiteKey?: string | undefined
-}) => accessServices(build).pipe(Layer.provideMerge(AccessAdaptersD1))
+export const AccessLive = (build: Parameters<typeof accessServices>[0]) =>
+  accessServices(build).pipe(Layer.provideMerge(AccessAdaptersD1))

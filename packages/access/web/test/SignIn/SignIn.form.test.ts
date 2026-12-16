@@ -60,7 +60,7 @@ import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.val
 import { reportFormPress, submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import { emailRefused } from "@inventory/access-web/Access/AuthWords.data"
 import { withPageContext } from "@inventory/access-web/Access/PageContext.runtime"
-import { CreateOrganization } from "@inventory/access-web/SignIn/CreateOrganization.screen"
+import { CreateOrganization, WaitForOrganization } from "@inventory/access-web/SignIn/CreateOrganization.screen"
 import { organizationSlugCodecs, slugFor } from "@inventory/access-web/SignIn/OrganizationSlug.browser"
 import { createOrganization } from "@inventory/access-web/SignIn/SignIn.atoms"
 import { readerSignInForms } from "@inventory/access-web/SignIn/SignIn.atoms"
@@ -146,6 +146,26 @@ describe("the forms open from their blanks", () => {
     expect(signInForm.blank({})).toEqual({ email: "", password: "" })
     expect(signUpForm.blank({})).toEqual({ name: "", email: "", password: "", organization: "" })
   })
+})
+
+it.effect(
+  "makes only the account and refreshes identity on an operator-led stage",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const opened = yield* page({})
+    const form = opened.forms.accountSignUpForm
+    expect(form.blank({})).toEqual({ name: "", email: "", password: "" })
+    const values = form.blank({ name: " Rosa Lindqvist ", email: "rosa@example.test", password: "a long new password" })
+    yield* form.run(values).pipe(Effect.provideService(AtomRegistry.AtomRegistry, opened.registry), Effect.orDie)
+    expect(A.map(opened.asked, (entry) => entry.call)).toEqual(["SignUp"])
+    expect(opened.signedIn.times).toBe(1)
+  })
+)
+
+it("shows the membership waiting sentence and sign-out action", () => {
+  const screen = ReactDOMServer.renderToStaticMarkup(React.createElement(WaitForOrganization, { onSignOut: vi.fn() }))
+  expect(screen).toContain(">An operator or an admin adds you to an organization</h1>")
+  expect(screen).toContain(">Sign out</button>")
+  expect(screen).not.toContain("Create organization")
 })
 
 /**

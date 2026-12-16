@@ -1046,13 +1046,16 @@ for (const stage of ["pr-42", "staging"] as const) {
       "binds the one operator list to both Workers",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Effect.Error<typeof inventoryForStage>,
+        RenderError,
         Effect.Services<typeof inventoryForStage> | Alchemy.Stack
       > {
         yield* inventoryForStage
         const stack = yield* Alchemy.Stack
         expect(Redacted.isRedacted(websiteEnv(stack).AUTH_OPERATOR_EMAILS)).toBe(true)
         expect(Redacted.isRedacted(modelEnv(stack).AUTH_OPERATOR_EMAILS)).toBe(true)
+        const siteOperators = yield* readSecret(websiteEnv(stack).AUTH_OPERATOR_EMAILS)
+        const modelOperators = yield* readSecret(modelEnv(stack).AUTH_OPERATOR_EMAILS)
+        expect([siteOperators, modelOperators]).toEqual(["operator@example.test", "operator@example.test"])
       })
     )
   })
@@ -1116,45 +1119,49 @@ layer(declarationLayer({ stage: "auth-integration", env: {} }))("unconfigured au
   )
 })
 
-layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: modelKeyValue, SIGN_UP: signUpList } }))(
-  "production inventory",
-  (it) => {
-    it.effect(
-      "declares no seeds and answers only on its custom hostname, with its key and sign-up list",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        RenderError,
-        Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
-      > {
-        const result = yield* inventoryForStage
-        const stack = yield* Alchemy.Stack
-        expect(resourceProps(stack, "Database")).toMatchObject({ importFiles: [] })
-        expect(stack.resources).not.toHaveProperty("Documentation")
-        expect(websiteEnv(stack)).not.toHaveProperty("APP_HISTORY")
-        expect(resourceProps(stack, "Website")).toMatchObject({
-          workersDev: false,
-          domain: { name: "inventory.beep-effect.com", zoneName: "beep-effect.com" }
-        })
-        expect(resourceProps(stack, "HttpsRedirect")).toMatchObject({
-          target: "http://inventory.beep-effect.com/*",
-          actions: [{ id: "always_use_https" }]
-        })
-        const env = websiteEnv(stack)
-        const modelKey = yield* readSecret(env.OPENROUTER_API_KEY)
-        expect(modelKey).toBe(modelKeyValue)
-        const signUp = yield* readSecret(env.SIGN_UP)
-        expect(signUp).toBe(signUpList)
-        expect(env).not.toHaveProperty("TEST_ACCOUNT_PASSWORD")
-        expect(result).toMatchObject({
-          model: "a model answers",
-          signUp: "the named emails",
-          testAccountPassword: "none: this stage has no test account",
-          opens: "for anyone; sign-in is the lock"
-        })
+layer(
+  declarationLayer({
+    stage: "prod",
+    env: { OPENROUTER_API_KEY: modelKeyValue, SIGN_UP: signUpList, SEED_OPERATOR_EMAIL: "operator@example.test" }
+  })
+)("production inventory", (it) => {
+  it.effect(
+    "declares no seeds and answers only on its custom hostname, with its key and sign-up list",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RenderError,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
+    > {
+      const result = yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      expect(resourceProps(stack, "Database")).toMatchObject({ importFiles: [] })
+      expect(stack.resources).not.toHaveProperty("Documentation")
+      expect(websiteEnv(stack)).not.toHaveProperty("APP_HISTORY")
+      expect(resourceProps(stack, "Website")).toMatchObject({
+        workersDev: false,
+        domain: { name: "inventory.beep-effect.com", zoneName: "beep-effect.com" }
       })
-    )
-  }
-)
+      expect(resourceProps(stack, "HttpsRedirect")).toMatchObject({
+        target: "http://inventory.beep-effect.com/*",
+        actions: [{ id: "always_use_https" }]
+      })
+      const env = websiteEnv(stack)
+      expect(env).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
+      expect(modelEnv(stack)).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
+      const modelKey = yield* readSecret(env.OPENROUTER_API_KEY)
+      expect(modelKey).toBe(modelKeyValue)
+      const signUp = yield* readSecret(env.SIGN_UP)
+      expect(signUp).toBe(signUpList)
+      expect(env).not.toHaveProperty("TEST_ACCOUNT_PASSWORD")
+      expect(result).toMatchObject({
+        model: "a model answers",
+        signUp: "the named emails",
+        testAccountPassword: "none: this stage has no test account",
+        opens: "for anyone; sign-in is the lock"
+      })
+    })
+  )
+})
 
 layer(declarationLayer({ stage: "prod", env: R.singleton("DEPLOY_WITHOUT_MODEL_KEY", "true") }))(
   "production inventory without a model key, on purpose",
