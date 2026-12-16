@@ -22,3 +22,12 @@ The proof treats `matchesRulingDigest` and `validatedProposalDigest` as pure fun
 presence and key identity. The digest vectors and the command stories check actual fingerprinting,
 including a ruling for a different submission of the same claim. The initial lock records the eight
 transition expressions from source. Hosted Verify checks those expressions against the model.
+
+On `f7eef82ba4`, [test 54](https://github.com/beep-effect/inventory-import/actions/runs/49827056260/job/153530728047)
+timed out after 50 minutes. Verify runs command induction before searching sequences. To limit branching
+in both runs, the solver treats seven more functions as pure. They select the current claim, check
+correction dates and refutation targets, match probe targets, detect duplicate and contradictory
+rechecks, and compare fresh probes with submitted ones. The command stories exercise those calculations.
+The clearance rule still requires a single probe with both a holding answer and a matching target.
+The solver checks that relationship for arbitrary consistent results of the helpers. It does not prove
+the helpers' implementations. Only the clearance expression changed in the lock. Search depth stays at three.

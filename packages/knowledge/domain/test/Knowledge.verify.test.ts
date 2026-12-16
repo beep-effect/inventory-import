@@ -17,7 +17,18 @@ import * as Verify from "@alchemy.run/domain/Verify"
 import { Knowledge } from "@inventory/knowledge-domain/Knowledge.model"
 import { KnowledgeMember } from "@inventory/knowledge-domain/KnowledgeMember.api"
 import { KnowledgeServer } from "@inventory/knowledge-domain/KnowledgeServer.api"
+import {
+  canRefute,
+  currentClaim,
+  startsTooEarly,
+  targetsBlocker
+} from "@inventory/knowledge-domain/WorkItem/Correction.rules"
 import { matchesRulingDigest, validatedProposalDigest } from "@inventory/knowledge-domain/WorkItem/Digest.rules"
+import { probesStillHold } from "@inventory/knowledge-domain/WorkItem/commands/AcceptProposal.command"
+import {
+  alreadyChallenged,
+  challengesCurrent
+} from "@inventory/knowledge-domain/WorkItem/commands/SubmitProposal.command"
 
 layer(NodeServices.layer)("Knowledge", (it) => {
   it.effect(
@@ -35,7 +46,17 @@ layer(NodeServices.layer)("Knowledge", (it) => {
       expect(present, "Knowledge.lock.json must be committed").toBe(true)
       const report = yield* Verify.report(Knowledge, {
         apis: [KnowledgeServer, KnowledgeMember],
-        opaque: [matchesRulingDigest, validatedProposalDigest],
+        opaque: [
+          matchesRulingDigest,
+          validatedProposalDigest,
+          canRefute,
+          currentClaim,
+          startsTooEarly,
+          targetsBlocker,
+          alreadyChallenged,
+          challengesCurrent,
+          probesStillHold
+        ],
         source: new URL("../src/Knowledge.model.ts", import.meta.url),
         depth: 3,
         require: {
@@ -62,7 +83,17 @@ layer(NodeServices.layer)("Knowledge", (it) => {
         "an external system answers what its schema allows, and nothing else",
         "middleware lets every caller in: who sends a command is anyone its request context allows",
         "what a projection writes, and what a stream or a query gives, is not checked: only what a projection is given",
-        ...Prove.pure(["matchesRulingDigest", "validatedProposalDigest"])
+        ...Prove.pure([
+          "matchesRulingDigest",
+          "validatedProposalDigest",
+          "canRefute",
+          "currentClaim",
+          "startsTooEarly",
+          "targetsBlocker",
+          "alreadyChallenged",
+          "challengesCurrent",
+          "probesStillHold"
+        ])
       ])
     }),
     3_000_000

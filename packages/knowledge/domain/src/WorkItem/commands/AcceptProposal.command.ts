@@ -72,6 +72,15 @@ const matchingClaims = (proposal: Proposal) => (candidate: Proposal) =>
   Eq.equals(candidate.reason, proposal.reason)
 
 /**
+ * Require exactly the submitted probe definitions, each with a fresh holding answer.
+ *
+ * @category predicates
+ */
+export const probesStillHold = (submitted: Proposal["probes"], fresh: Command["probes"]) =>
+  A.every(fresh, (p) => p.answer === "Holds" && A.some(submitted, (original) => Eq.equals(p.probe, original.probe))) &&
+  A.every(submitted, (p) => A.some(fresh, (q) => Eq.equals(p.probe, q.probe)))
+
+/**
  * Publish the reviewed claim only when the fresh probes still hold.
  *
  * @category combinators
@@ -90,14 +99,7 @@ export const decide = Effect.fn("WorkItem.AcceptProposal")(function* ({
   CurrentActor
 > {
   const { keyId, proposal } = yield* review({ state, cmd, commandId: ctx.commandId })
-  if (
-    A.some(
-      cmd.probes,
-      (p) => p.answer !== "Holds" || !A.some(proposal.probes, (original) => Eq.equals(p.probe, original.probe))
-    ) ||
-    !A.every(proposal.probes, (p) => A.some(cmd.probes, (q) => Eq.equals(p.probe, q.probe)))
-  )
-    return yield* Rejection.ProbeDoesNotHold.make({})
+  if (!probesStillHold(proposal.probes, cmd.probes)) return yield* Rejection.ProbeDoesNotHold.make({})
   const version = Version.make({
     ...Struct.pick(proposal, ["proposalId", "state", "reason", "validFrom", "correction", "support", "proposer"]),
     probes: cmd.probes,

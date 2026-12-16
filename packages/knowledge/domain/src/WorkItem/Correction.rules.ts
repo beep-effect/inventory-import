@@ -7,10 +7,14 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
 import * as Order from "effect/Order"
 
+import { BlockerState } from "@inventory/knowledge-contract/values/BlockerState.value"
 import { Correction } from "@inventory/knowledge-contract/values/Correction.value"
+import type { Probe } from "@inventory/knowledge-contract/values/Probe.value"
 
+import { matchesDependency } from "./Dependency.rules.ts"
 import type { Published } from "./WorkItem.state.ts"
 
 type Recorded = Published["versions"][number]
@@ -37,3 +41,37 @@ export const unrefuted = (versions: ReadonlyArray<Recorded>) => {
   const targets = HashSet.fromIterable(A.map(A.filter(corrections, Correction.guards.Refuted), (c) => c.refutes))
   return A.filter(versions, (v) => !HashSet.has(targets, v.revision))
 }
+
+/**
+ * Resolve the current dependency once per published history, including histories with no live claims.
+ *
+ * @category getters
+ */
+export const currentClaim = (versions: Published["versions"]) =>
+  A.match(unrefuted(versions), { onEmpty: () => O.none<Recorded>(), onNonEmpty: (live) => O.some(latestClaim(live)) })
+
+/**
+ * A probe must address the current blocker when one exists.
+ *
+ * @category predicates
+ */
+export const targetsBlocker = (current: O.Option<Recorded>, probe: Probe) =>
+  O.isNone(current)
+  || current.value.state !== BlockerState.Enum.Blocked
+  || matchesDependency(current.value.reason)(probe)
+
+/**
+ * A change must start after the current claim.
+ *
+ * @category predicates
+ */
+export const startsTooEarly = (current: O.Option<Recorded>, start: DateTime.Utc) =>
+  O.exists(current, (v) => DateTime.isLessThanOrEqualTo(start, v.validFrom))
+
+/**
+ * Only a live revision may be refuted.
+ *
+ * @category predicates
+ */
+export const canRefute = (versions: Published["versions"], revision: Recorded["revision"]) =>
+  A.some(unrefuted(versions), (v) => v.revision === revision)

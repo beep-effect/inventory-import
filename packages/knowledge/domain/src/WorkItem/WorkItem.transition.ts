@@ -15,8 +15,7 @@ import { BlockerState } from "@inventory/knowledge-contract/values/BlockerState.
 import { Correction } from "@inventory/knowledge-contract/values/Correction.value"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
-import { latestClaim, unrefuted } from "./Correction.rules.ts"
-import { matchesDependency } from "./Dependency.rules.ts"
+import { currentClaim, targetsBlocker } from "./Correction.rules.ts"
 import { WorkItemState } from "./WorkItem.state.ts"
 import type * as Accept from "./commands/AcceptProposal.command.ts"
 import type * as Reject from "./commands/RejectProposal.command.ts"
@@ -126,15 +125,8 @@ const forAgentSubmissions =
  */
 export const AnAgentsClearedCarriesItsProbe: Rule = forAgentSubmissions((claim, before) => {
   if (claim.state !== BlockerState.Enum.Cleared) return true
-  if (!A.some(claim.probes, (p) => p.answer === "Holds")) return false
-  if (!WorkItemState.guards.Published(before)) return true
-  const live = unrefuted(before.versions)
-  if (!A.isReadonlyArrayNonEmpty(live)) return true
-  const current = latestClaim(live)
-  return (
-    current.state !== BlockerState.Enum.Blocked
-    || A.some(claim.probes, (p) => p.answer === "Holds" && matchesDependency(current.reason)(p.probe))
-  )
+  const current = WorkItemState.guards.Published(before) ? currentClaim(before.versions) : O.none()
+  return A.some(claim.probes, (p) => p.answer === "Holds" && targetsBlocker(current, p.probe))
 })
 
 /**

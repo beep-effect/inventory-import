@@ -25,7 +25,7 @@ import type { Actor } from "../../Actor/Actor.context.ts"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { $I } from "../../internal/identity.ts"
-import { latestClaim, unrefuted } from "../Correction.rules.ts"
+import { canRefute, currentClaim, startsTooEarly, targetsBlocker } from "../Correction.rules.ts"
 import { matchesDependency } from "../Dependency.rules.ts"
 import { validatedProposalDigest } from "../Digest.rules.ts"
 import { mayPropose } from "../Separation.rules.ts"
@@ -107,16 +107,11 @@ const checkCorrection = Effect.fn("WorkItem.checkCorrection")(function* ({
     return O.none()
   }
   if (O.isNone(cmd.correction)) return yield* Rejection.CorrectionMissing.make({})
-  const live = unrefuted(state.versions)
-  const current: CurrentClaim = A.match(live, {
-    onEmpty: () => O.none(),
-    onNonEmpty: (versions) => O.some(latestClaim(versions))
-  })
+  const current = currentClaim(state.versions)
   const change = cmd.correction.value
   if (Correction.guards.Changed(change)) {
-    if (O.exists(current, (v) => DateTime.isLessThanOrEqualTo(cmd.validFrom, v.validFrom)))
-      return yield* Rejection.StartsTooEarly.make({})
-  } else if (!A.some(live, (v) => v.revision === change.refutes)) return yield* Rejection.RefutesUnknownVersion.make({})
+    if (startsTooEarly(current, cmd.validFrom)) return yield* Rejection.StartsTooEarly.make({})
+  } else if (!canRefute(state.versions, change.refutes)) return yield* Rejection.RefutesUnknownVersion.make({})
   return current
 })
 
@@ -135,10 +130,7 @@ const checkProbes = Effect.fn("WorkItem.checkProbes")(function* ({
   if (
     cmd.state === BlockerState.Enum.Cleared &&
     A.isReadonlyArrayNonEmpty(cmd.probes) &&
-    O.exists(
-      current,
-      (v) => v.state === BlockerState.Enum.Blocked && !A.some(cmd.probes, (p) => matchesDependency(v.reason)(p.probe))
-    )
+    !A.some(cmd.probes, (p) => targetsBlocker(current, p.probe))
   )
     return yield* Rejection.ProbeNotForThisBlocker.make({})
   if (A.some(cmd.probes, (p) => p.answer !== "Holds")) return yield* Rejection.ProbeDoesNotHold.make({})
@@ -165,6 +157,26 @@ const challengesClaim = (cmd: Command) => (who: Proposer.Recheck) => (v: Publish
 }
 
 /**
+ * A recheck must contradict the exact claim still in force.
+ *
+ * @category predicates
+ */
+export const challengesCurrent = (current: CurrentClaim, cmd: Command, who: Proposer.Recheck) =>
+  O.exists(current, challengesClaim(cmd)(who))
+
+/**
+ * Remember a recheck even after the reviewer settles its proposal.
+ *
+ * @category predicates
+ */
+export const alreadyChallenged = (challenges: WorkItemState["challenges"], who: Proposer.Recheck) =>
+  A.some(
+    challenges,
+    (c) =>
+      c.against === who.against && Eq.equals(c.result.probe, who.result.probe) && c.result.answer === who.result.answer
+  )
+
+/**
  * Check authority, history and evidence before recording the submitted claim.
  *
  * @category combinators
@@ -184,17 +196,8 @@ export const decide = Effect.fn("WorkItem.SubmitProposal")(function* ({
   yield* checkProbes({ cmd, current })
   const who = cmd.proposer
   if (Proposer.guards.Recheck(who)) {
-    if (
-      A.some(
-        state.challenges,
-        (c) =>
-          c.against === who.against &&
-          Eq.equals(c.result.probe, who.result.probe) &&
-          c.result.answer === who.result.answer
-      )
-    )
-      return yield* Rejection.AlreadyChallenged.make({})
-    if (!O.exists(current, challengesClaim(cmd)(who))) return yield* Rejection.ProbeNotForThisBlocker.make({})
+    if (alreadyChallenged(state.challenges, who)) return yield* Rejection.AlreadyChallenged.make({})
+    if (!challengesCurrent(current, cmd, who)) return yield* Rejection.ProbeNotForThisBlocker.make({})
   }
   const digest = validatedProposalDigest(cmd)
   const proposal = Proposal.make({
