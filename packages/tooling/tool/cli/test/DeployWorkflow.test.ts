@@ -175,6 +175,10 @@ cat "$RUNNER_TEMP/plan.txt"
 exit "$said"
 `
 const planGuard = 'bun run beep infra plan-check "$RUNNER_TEMP/plan.txt"'
+// The preview's people, seeded after its deploy from the deployment's own public outputs.
+const seedThePreview = `ALCHEMY_LOG_LEVEL=error bunx --no-install alchemy state read "inventory/$STAGE/output" > "$RUNNER_TEMP/seed-output.json"
+bun run beep app seed --stage "$STAGE" --deployment-file "$RUNNER_TEMP/seed-output.json"
+`
 const requireStagingCutover = `if [ "$STAGING_DEPLOY_ENABLED" != true ]; then
   echo "::error::Staging is disabled. Verify the isolated staging cutover before setting STAGING_DEPLOY_ENABLED=true in the staging environment."
   exit 1
@@ -276,8 +280,12 @@ layer(here)("the deploy workflow", (it) => {
         preview: [
           "secrets.CLOUDFLARE_API_TOKEN",
           "secrets.PREVIEW_ACCESS",
+          "secrets.PREVIEW_AGENT_CLIENT_ID",
+          "secrets.PREVIEW_AGENT_CLIENT_SECRET",
           "secrets.PREVIEW_AGENT_TOKEN_ID",
           "secrets.PREVIEW_TEST_ACCOUNT_PASSWORD",
+          "secrets.SEED_OPERATOR_EMAIL",
+          "secrets.SEED_OPERATOR_PASSWORD",
           "vars.CLOUDFLARE_ACCOUNT_ID"
         ],
         cleanup: ["secrets.CLOUDFLARE_API_TOKEN", "vars.CLOUDFLARE_ACCOUNT_ID"],
@@ -332,7 +340,8 @@ layer(here)("the deploy workflow", (it) => {
           "(The plan holds this job's work)",
           "(Show the plan)",
           "(Stop a plan that loses the database)",
-          "(Deploy the preview)"
+          "(Deploy the preview)",
+          "(Seed the preview's people)"
         ],
         cleanup: ["(Refuse any stage but a preview)", install, "(Destroy the preview)"],
         staging: [
@@ -562,7 +571,15 @@ layer(here)("the deploy workflow", (it) => {
           }),
           runs("Show the plan", showThePlan('"$STAGE"'), {}),
           runs("Stop a plan that loses the database", planGuard, {}),
-          runs("Deploy the preview", 'bunx alchemy deploy --stage "$STAGE" --yes', {})
+          runs("Deploy the preview", 'bunx alchemy deploy --stage "$STAGE" --yes', {}),
+          // The seed reads the operator's password and the Access pair in its own step, and nothing else does.
+          runs("Seed the preview's people", seedThePreview, {
+            told: {
+              SEED_OPERATOR_PASSWORD: "${{ secrets.SEED_OPERATOR_PASSWORD }}",
+              PREVIEW_AGENT_CLIENT_ID: "${{ secrets.PREVIEW_AGENT_CLIENT_ID }}",
+              PREVIEW_AGENT_CLIENT_SECRET: "${{ secrets.PREVIEW_AGENT_CLIENT_SECRET }}"
+            }
+          })
         ],
         cleanup: [
           runs("Refuse any stage but a preview", refusePreviewOnly, {}),
@@ -625,11 +642,12 @@ layer(here)("the deploy workflow", (it) => {
         ]
       })
       // The only places the files name the deploy tool are those four commands and the three plans before a
-      // deploy: fleet-deploy.yml holds five, fleet-ci.yml the preview's two, and no script holds another.
+      // deploy: fleet-deploy.yml holds five, fleet-ci.yml the preview's two and the read of its outputs for the seed, and
+      // no script holds another.
       const source = yield* text("fleet-deploy.yml")
       expect(A.length(Str.split("alchemy")(source)) - 1).toBe(5)
       const ci = yield* text("fleet-ci.yml")
-      expect(A.length(Str.split("alchemy")(ci)) - 1).toBe(2)
+      expect(A.length(Str.split("alchemy")(ci)) - 1).toBe(3)
       // Each job's own variables, by name and by what is written for each: nothing is added to a job unseen.
       const account = {
         CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}",
@@ -648,6 +666,7 @@ layer(here)("the deploy workflow", (it) => {
           ...password,
           PREVIEW_ACCESS: "${{ secrets.PREVIEW_ACCESS }}",
           PREVIEW_AGENT_TOKEN_ID: "${{ secrets.PREVIEW_AGENT_TOKEN_ID }}",
+          SEED_OPERATOR_EMAIL: "${{ secrets.SEED_OPERATOR_EMAIL }}",
           ...stage
         },
         cleanup: { ...account, ...stage },

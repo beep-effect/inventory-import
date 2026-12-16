@@ -7,6 +7,7 @@
 import { expect, it } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -167,7 +168,7 @@ const scenario = (calls: ReadonlyArray<Call>) => {
     Effect.flatMap((operator) => seedPeople({ site: { origin, access }, operator, adminPassword })),
     Effect.provideService(HttpClient.HttpClient, client),
     Effect.andThen(TestConsole.logLines),
-    Effect.provide(TestConsole.layer),
+    Effect.provideServiceEffect(Console.Console, TestConsole.make),
     Effect.ensuring(Effect.sync(() => expect(pending).toHaveLength(0)))
   )
 }
