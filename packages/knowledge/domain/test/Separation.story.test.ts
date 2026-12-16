@@ -14,15 +14,15 @@ it.effect(
   "42. role caps, organization and the acting member constrain each command",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* openStory
-    for (const actor of ["viewer", "viewerAgent"] as const) {
+    for (const actor of ["Viewer", "ViewerAgent"] as const) {
       expect((yield* send({ ...submit, actor })).result).toBe("NotPermitted")
     }
     yield* send(submit)
     for (const decision of [accept, reject, withdraw]) {
-      for (const actor of ["adminAgent", "editorAgent", "editor", "otherOrganization"] as const) {
+      for (const actor of ["AdminAgent", "EditorAgent", "Editor", "OtherOrganization"] as const) {
         expect((yield* send({ ...decision, actor, ruler: actor })).result).toBe("NotPermitted")
       }
-      expect((yield* send({ ...decision, ruler: "otherAdmin" })).result).toBe("NotPermitted")
+      expect((yield* send({ ...decision, ruler: "OtherAdmin" })).result).toBe("NotPermitted")
     }
   })
 )

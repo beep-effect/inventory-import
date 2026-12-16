@@ -193,7 +193,7 @@ it.effect(
     yield* agent({ ...repair, probe: "Holds" })
     expect((yield* agent({ ...approve, probe: "Holds" })).head).toBe(2)
     const person = yield* withPublication
-    yield* person({ ...repair, actor: "benjamin" })
+    yield* person({ ...repair, actor: "Benjamin" })
     const outcome = yield* person(approve)
     expect(outcome).toMatchObject({ head: 2, selfAccepted: true })
   })
@@ -203,7 +203,7 @@ it.effect(
   "37. a human clearance without probes records self-acceptance",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* withPublication
-    yield* send({ ...clear, actor: "benjamin" })
+    yield* send({ ...clear, actor: "Benjamin" })
     const outcome = yield* send(approve)
     expect(outcome).toMatchObject({ versions: ["Blocked", "Cleared"], selfAccepted: true })
   })
@@ -243,7 +243,7 @@ it.effect(
     const committed = yield* send(accept)
     expect(committed.head).toBe(1)
     expect((yield* send(accept)).receipt).toEqual(committed.receipt)
-    expect((yield* send({ ...accept, ruler: "otherAdmin" })).result).toBe("CommandIdReused")
+    expect((yield* send({ ...accept, ruler: "OtherAdmin" })).result).toBe("CommandIdReused")
   })
 )
 

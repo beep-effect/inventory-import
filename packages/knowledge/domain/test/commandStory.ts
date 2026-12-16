@@ -46,14 +46,14 @@ import { Ruler } from "@inventory/knowledge-domain/WorkItem/values/Ruler.value"
 import { Signed } from "@inventory/knowledge-domain/WorkItem/values/Signed.value"
 
 const Identity = LiteralKit([
-  "adminAgent",
-  "editorAgent",
-  "viewerAgent",
-  "viewer",
-  "editor",
-  "benjamin",
-  "otherAdmin",
-  "otherOrganization"
+  "AdminAgent",
+  "EditorAgent",
+  "ViewerAgent",
+  "Viewer",
+  "Editor",
+  "Benjamin",
+  "OtherAdmin",
+  "OtherOrganization"
 ])
 type Identity = typeof Identity.Type
 const Action = LiteralKit(["SubmitProposal", "AcceptProposal", "RejectProposal", "WithdrawPublication"])
@@ -95,10 +95,10 @@ export const submit = {
   action: "SubmitProposal",
   now: 18,
   openedAt: 12,
-  ruler: "benjamin",
+  ruler: "Benjamin",
   id: "submit",
   head: 0,
-  actor: "editorAgent",
+  actor: "EditorAgent",
   proposalId: "p1",
   state: "Blocked",
   start: 10
@@ -109,7 +109,7 @@ export const accept = {
   now: 19,
   id: "accept",
   head: 0,
-  actor: "benjamin",
+  actor: "Benjamin",
   proposalId: "p1"
 } as const
 export const reject = { ...accept, action: "RejectProposal", id: "reject" } as const
@@ -132,20 +132,20 @@ const item = WorkItemRef.make("goals/t-17#1")
 const otherItem = WorkItemRef.make("goals/t-17#2")
 const unknownDigest = Digest.make(Str.repeat("0", 64))
 const memberRole = (name: Identity) => {
-  if (name === "viewer") return "viewer"
-  if (name === "editor" || name === "editorAgent") return "editor"
+  if (name === "Viewer") return "viewer"
+  if (name === "Editor" || name === "EditorAgent") return "editor"
   return "admin"
 }
 const identity = (name: Identity) =>
   Actor.make({
-    organizationId: name === "otherOrganization" ? other : organizationId,
+    organizationId: name === "OtherOrganization" ? other : organizationId,
     memberId: MemberId.make(name),
     role: memberRole(name),
     agent: Str.endsWith(name, "Agent")
       ? O.some(
           AgentRun.make({
             agent: "Assistant",
-            maxRole: name === "viewerAgent" ? "viewer" : name === "adminAgent" ? "admin" : "editor"
+            maxRole: name === "ViewerAgent" ? "viewer" : name === "AdminAgent" ? "admin" : "editor"
           })
         )
       : O.none()
