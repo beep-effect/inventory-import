@@ -47,14 +47,14 @@ export const successorGeneration = (record: RoleRecord): Generation => record.ge
 /**
  * The register row's name of the successor that is to claim a generation.
  *
- * @category getters
+ * @category constructors
  */
 export const successorUnit = (generation: Generation): RegisterUnitId => `orchestrator-successor-${generation}`
 
 /**
  * What a successor row owns, which marks it as the successor that is to claim a generation.
  *
- * @category getters
+ * @category formatting
  */
 export const successorOwns = (generation: Generation): RegisterText =>
   `orchestrator successor for generation ${generation}`

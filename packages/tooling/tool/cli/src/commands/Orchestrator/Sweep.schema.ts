@@ -29,7 +29,8 @@ import { RouteFinding } from "./Route.schema.ts"
  *
  * **Details**
  *
- * `Conflicting` when GitHub says its head conflicts with its base; `RedIntroduced` when a latest run on its head is
+ * `Incomplete` when its head's runs or the review threads could not be read; `Conflicting` when GitHub says its head
+ * conflicts with its base; `RedIntroduced` when a latest run on its head is
  * red on a job that is not red on `main`'s last push run (or whose jobs were not read); `RedInherited` when every red
  * job is also red on `main`; `Running` while a latest run has not finished; `Cancelled` when a latest run was
  * cancelled (a "Not held" job of a cancelled hold run among them) and nothing is red; `NoRuns` when no run was made
@@ -444,7 +445,7 @@ export declare namespace SweepSource {
  *
  * `registerSaid` holds what the role's store said when its record could not be read; the stale units are then none,
  * and each row's owner comes from its footer alone. `unreadRuns` counts the red runs whose jobs were not read, since
- * a sweep reads at most a few runs' jobs.
+ * a read can fail and a sweep reads at most a few runs' jobs.
  *
  * @category models
  */

@@ -102,7 +102,7 @@ const inScan = (code: string): ReadonlyArray<Statement<ThrowForm>> =>
  * findings // => [{ line: 1, form: "Throw", inExample: false }]
  * ```
  *
- * @category converting
+ * @category getters
  */
 export const readThrow = (input: { readonly file: string; readonly source: string }): StatementsRead<ThrowForm> =>
   readStatements({ ...input, find: { inTree, inScan } })

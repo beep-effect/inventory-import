@@ -100,7 +100,7 @@ const step: {
 /**
  * A shell command as its simple commands, each as its words with the quotes taken off.
  *
- * @category getters
+ * @category converting
  */
 export const simpleCommands = (command: string): ReadonlyArray<Words> =>
   endCommand(A.reduce(A.fromIterable(command), started, step)).commands

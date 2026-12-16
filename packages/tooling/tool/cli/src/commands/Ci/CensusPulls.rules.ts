@@ -21,6 +21,7 @@ import * as S from "effect/Schema"
 
 import { alignedRows, groupedCount } from "../../internal/reportFormatting.ts"
 import { isDocument } from "../Check/CheckProfile.schema.ts"
+import { bareJobName } from "../Check/CiPartition.schema.ts"
 import { endedAs, percentile, requiredNames, secondText, secondsCell } from "./Census.rules.ts"
 import type { CensusSpan, RunRead, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
 import { CiEvent } from "./Census.schema.ts"
@@ -163,7 +164,7 @@ export const bothGates = (read: RunRead): O.Option<{ readonly time: Duration.Dur
       A.map(requiredNames, (name) =>
         A.findFirst(
           read.jobs,
-          (job) => job.name === name && !endedAs({ conclusion: read.run.conclusion, as: ["cancelled"] })
+          (job) => bareJobName(job.name) === name && !endedAs({ conclusion: read.run.conclusion, as: ["cancelled"] })
         ).pipe(
           O.filter((job) => endedAs({ conclusion: job.conclusion, as: ["success", "failure"] })),
           O.flatMap((job) =>
