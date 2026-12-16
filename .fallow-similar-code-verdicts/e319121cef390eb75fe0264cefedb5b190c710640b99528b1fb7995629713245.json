@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e319121cef390eb75fe0264cefedb5b190c710640b99528b1fb7995629713245",
+  "review_key": "similar-code:review:v1:2f75c4d2b96afe14e1b3ce85cac0feb2fae488c6aef9593ff9bb0e6f5014344c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both make an HttpClient that answers from a function instead of the network. siteClient turns the request into a web Request and sends it through the app test's own site handler; fakeHttpClientLayer is the QuickBooks driver's test layer over a handler that takes the client request itself. An app test cannot import a driver's test layer, and the request each handler takes differs."
+}
