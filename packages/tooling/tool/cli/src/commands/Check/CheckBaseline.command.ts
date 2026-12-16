@@ -15,6 +15,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Argument from "effect/cli/Argument"
@@ -241,7 +242,7 @@ const spawnLaunch = Effect.map(
         .spawn(
           ChildProcess.make("bun", child.words, {
             cwd: child.cwd,
-            env: { [labelVariable]: child.label },
+            env: R.singleton(labelVariable, child.label),
             extendEnv: true,
             stdin: "inherit",
             stdout: "inherit",

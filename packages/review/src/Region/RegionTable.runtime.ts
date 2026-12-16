@@ -100,7 +100,7 @@ export interface RegionTable {
   /** The rows in the order the table shows them: sorted, searched and filtered by the table itself. */
   readonly ordered: Atom.Atom<ReadonlyArray<RowView>>
   /** The table's hidden and shown columns: `false` is off, `true` is one the person turned on, absent is untouched. */
-  readonly visibility: Atom.Atom<Readonly<Record<string, boolean>>>
+  readonly visibility: Atom.Atom<R.ReadonlyRecord<string, boolean>>
   /**
    * The lines the table draws. "Needs you" shows the kind picked on the work list: its heading (what its rows need,
    * and its bulk answers), each group of identical fixes above its rows, then the rows settled one at a time.
@@ -326,7 +326,7 @@ export const makeRegionTable: {
     if (core().options.data !== data) return AtomContext.previous<ReadonlyArray<RowView>>(get, A.empty)
     return A.map(table.getPrePaginatedRowModel().rows, (row) => row.original)
   })
-  const visibility = Atom.readable((get): Readonly<Record<string, boolean>> => {
+  const visibility = Atom.readable((get): R.ReadonlyRecord<string, boolean> => {
     const subscription = table.atoms.columnVisibility.subscribe((next) => get.setSelf(next))
     get.addFinalizer(() => subscription.unsubscribe())
     return table.atoms.columnVisibility.get()

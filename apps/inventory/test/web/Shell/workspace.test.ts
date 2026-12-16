@@ -117,7 +117,7 @@ describe("the workspace", () => {
     "says what became of the member's unsaved decisions above every page, and nothing when there is nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       for (const [at, name] of R.toEntries(pages)) {
-        const t = yield* load(at, { [noticesKey]: removed })
+        const t = yield* load(at, R.singleton(noticesKey, removed))
         const html = yield* t.drawn
         expect([
           Str.includes(name)(html),

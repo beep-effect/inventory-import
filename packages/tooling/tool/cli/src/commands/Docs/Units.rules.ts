@@ -43,7 +43,7 @@ const stepAddresses = (input: PacketDocument & { readonly source: string }): Rea
   const { packet, doc, source } = input
   const lines = Str.split(source, "\n")
   const cells = HashMap.fromIterable(A.map(statusCells(source), (one) => [one.line, one.cell] as const))
-  return A.map(R.toEntries(doc.steps), ([number, [line]]) => ({
+  return R.collect(doc.steps, (number, [line]) => ({
     id: packet + "#" + number,
     kind: "Step",
     parent: O.some(packet),
@@ -96,7 +96,7 @@ const addresses = (input: {
 export const unitIndex = (input: {
   readonly repository: UnitOfWork["repository"]
   readonly kinds: UnitKinds
-  readonly sources: Readonly<Record<string, string>>
+  readonly sources: R.ReadonlyRecord<string, string>
 }) => {
   const { repository, kinds, sources } = input
   const paths = R.keys(sources)
@@ -141,8 +141,8 @@ export const unitIndex = (input: {
  * @category getters
  */
 export const touchedUnits = (input: {
-  readonly before: Readonly<Record<string, Entry>>
-  readonly after: Readonly<Record<string, Entry>>
+  readonly before: R.ReadonlyRecord<string, Entry>
+  readonly after: R.ReadonlyRecord<string, Entry>
   readonly paths: ReadonlyArray<string>
 }) => {
   const packets = A.filterMap(

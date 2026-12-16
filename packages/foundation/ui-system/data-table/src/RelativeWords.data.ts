@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { RelativeRange } from "@beep/table-schema/RelativeRange"
 
 /**
@@ -11,7 +13,7 @@ import type { RelativeRange } from "@beep/table-schema/RelativeRange"
  *
  * @category constants
  */
-export const relativeWords: { readonly ranges: { readonly [K in RelativeRange]: string }; readonly group: string } = {
+export const relativeWords: { readonly ranges: R.ReadonlyRecord<RelativeRange, string>; readonly group: string } = {
   ranges: {
     Last7Days: "Last 7 days",
     Last30Days: "Last 30 days",

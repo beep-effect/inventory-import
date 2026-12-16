@@ -20,6 +20,7 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -278,7 +279,7 @@ const actOf: {
 })
 
 /** The model on a memory host of its own, and a client of each Api for each of the three. */
-const hosted: Effect.Effect<Readonly<Record<Who, Clients>>, never, Scope.Scope> = Effect.gen(function* () {
+const hosted: Effect.Effect<R.ReadonlyRecord<Who, Clients>, never, Scope.Scope> = Effect.gen(function* () {
   const model = yield* Layer.build(Catalog.layer(CatalogHandlersAnyone).pipe(Layer.provide(InMemory.make().layer)))
   const clientsAs = Effect.fnUntraced(function* (
     session: Layer.Layer<Session>

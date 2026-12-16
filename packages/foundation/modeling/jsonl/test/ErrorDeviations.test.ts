@@ -10,7 +10,6 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as Struct from "effect/Struct"
 
 import {
   InvalidData,
@@ -61,7 +60,7 @@ describe("D23: UnknownEvent.known and InvalidData.event are required, as upstrea
 
   it("UnknownEvent decoding requires known", () => {
     const encoded = UnknownEvent.encodeResult(UnknownEvent.make({ line: slice, event: "ghost", known: [] }))
-    Result.flatMap(encoded, (whole) => UnknownEvent.decodeUnknownResult(Struct.omit(whole, ["known"]))).pipe(
+    Result.flatMap(encoded, (whole) => UnknownEvent.decodeUnknownResult(R.remove(whole, "known"))).pipe(
       Result.isFailure,
       assertTrue
     )
@@ -75,7 +74,7 @@ describe("D23: UnknownEvent.known and InvalidData.event are required, as upstrea
     [LineSlice, S.String],
     ([line, event]) => {
       const encoded = UnknownEvent.encodeResult(UnknownEvent.make({ line, event, known: [event] }))
-      Result.flatMap(encoded, (whole) => UnknownEvent.decodeUnknownResult(Struct.omit(whole, ["known"]))).pipe(
+      Result.flatMap(encoded, (whole) => UnknownEvent.decodeUnknownResult(R.remove(whole, "known"))).pipe(
         Result.isFailure,
         assertTrue
       )
@@ -91,7 +90,7 @@ describe("D23: UnknownEvent.known and InvalidData.event are required, as upstrea
     const encoded = InvalidData.encodeResult(
       InvalidData.make({ line: slice, event: O.none(), error: decodedSchemaError })
     )
-    Result.flatMap(encoded, (whole) => InvalidData.decodeUnknownResult(Struct.omit(whole, ["event"]))).pipe(
+    Result.flatMap(encoded, (whole) => InvalidData.decodeUnknownResult(R.remove(whole, "event"))).pipe(
       Result.isFailure,
       assertTrue
     )

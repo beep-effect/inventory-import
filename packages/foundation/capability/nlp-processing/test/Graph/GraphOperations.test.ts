@@ -419,7 +419,7 @@ describe("GraphExecutor", () => {
 
 describe("Catalog", () => {
   it("names every standard step by a distinct operation term", () => {
-    const names = A.map(R.values(Catalog.StandardOperations), (step) => step.operation.name)
+    const names = R.collect(Catalog.StandardOperations, (_key, step) => step.operation.name)
     expect(HashSet.size(HashSet.fromIterable(names))).toBe(A.length(names))
     expect(A.every(names, S.is(TermIri))).toBe(true)
   })

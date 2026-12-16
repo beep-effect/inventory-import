@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import { dual, flow } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -67,7 +68,7 @@ export const allowedMetrics = {
   Timestamp: instantMetrics,
   Array: distinctCounts,
   Struct: distinctCounts
-} as const satisfies { readonly [Kind in PropertyTypeKind]: ReadonlyArray<PropertyMetricKind> }
+} as const satisfies R.ReadonlyRecord<PropertyTypeKind, ReadonlyArray<PropertyMetricKind>>
 
 /**
  * The metrics a tag allows, as a type: read from {@link allowedMetrics}.
@@ -128,7 +129,7 @@ export const allowedGroupings = {
   Timestamp: exactOnly,
   Array: noGroupings,
   Struct: noGroupings
-} as const satisfies { readonly [Kind in PropertyTypeKind]: ReadonlyArray<GroupByKind> }
+} as const satisfies R.ReadonlyRecord<PropertyTypeKind, ReadonlyArray<GroupByKind>>
 
 /**
  * The groupings a tag allows, as a type: read from {@link allowedGroupings}.
@@ -215,7 +216,7 @@ export declare namespace MetricResultKind {
  *
  * @category constants
  */
-export const metricResultKind: { readonly [Metric in AggregationKind]: MetricResultKind } = {
+export const metricResultKind: R.ReadonlyRecord<AggregationKind, MetricResultKind> = {
   Count: "Integer",
   Sum: "Numeric",
   Avg: "Numeric",
@@ -391,7 +392,7 @@ export declare namespace AggregationViolation {
 // Checking a request against an object type
 // -----------------------------------------------------------------------------
 
-type PropertyTable = Readonly<Record<PropertyApiName, PropertyDefinition>>
+type PropertyTable = R.ReadonlyRecord<PropertyApiName, PropertyDefinition>
 
 // An array is aggregated and grouped by its elements, so the tag that decides is the innermost element's.
 const decidingKind = (type: PropertyType): PropertyTypeKind =>

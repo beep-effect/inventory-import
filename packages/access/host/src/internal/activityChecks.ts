@@ -37,7 +37,7 @@ class ActivityStorageRow extends S.Opaque<ActivityStorageRow, { readonly brand: 
  *
  * @category getters
  */
-export const activityChecks = (columns: Readonly<Record<string, AnySQLiteColumn>>) =>
+export const activityChecks = (columns: R.ReadonlyRecord<string, AnySQLiteColumn>) =>
   columnChecks(
     A.map(encodedRules({ table: "activity", columns: R.values(columns), row: ActivityStorageRow }), Result.getOrThrow)
   )

@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Base64Url from "effect/encoding/Base64Url"
@@ -229,7 +230,7 @@ it.effect(
     expect(store["passkey"]).toEqual([])
 
     const authOpts = yield* Effect.tryPromise({
-      try: () => app(new Request(new URL(optionsPath, origin), { headers: { origin: origin.origin } })),
+      try: () => app(new Request(new URL(optionsPath, origin), { headers: R.singleton("origin", origin.origin) })),
       catch: rejectedAuthCall
     })
     expect(authOpts.status).toBe(200)

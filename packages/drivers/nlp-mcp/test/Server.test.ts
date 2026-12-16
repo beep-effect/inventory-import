@@ -39,7 +39,7 @@ describe("nlp-mcp tool surface", () => {
     const names = A.map(NlpTools, (tool) => tool.name)
     strictEqual(A.length(names), 25)
     strictEqual(A.length(A.dedupe(names)), A.length(names))
-    strictEqual(A.length(R.keys(NlpToolkit.tools)), 25)
+    strictEqual(R.size(NlpToolkit.tools), 25)
     assertTrue(A.contains(names, "Tokenize"))
   })
 

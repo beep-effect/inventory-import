@@ -414,16 +414,14 @@ const buildPath: {
   }
 )
 
-const pathThroughFirstCoveringChild: Readonly<
-  Record<
-    "object" | "array",
-    (
-      children: ReadonlyArray<JsoncNode>,
-      offset: number,
-      currentPath: ReadonlyArray<JsoncSegment>,
-      depth: number
-    ) => O.Option<JsoncPath>
-  >
+const pathThroughFirstCoveringChild: R.ReadonlyRecord<
+  "object" | "array",
+  (
+    children: ReadonlyArray<JsoncNode>,
+    offset: number,
+    currentPath: ReadonlyArray<JsoncSegment>,
+    depth: number
+  ) => O.Option<JsoncPath>
 > = {
   object: (children, offset, currentPath, depth) =>
     O.match(
@@ -457,18 +455,11 @@ const propertyEntry = (prop: JsoncNode): O.Option<readonly [JsoncSegment, JsoncN
 const objectOf: {
   (props: ReadonlyArray<JsoncNode>, depth: number): Record<string, unknown>
   (depth: number): (props: ReadonlyArray<JsoncNode>) => Record<string, unknown>
-} = dual(2, (props: ReadonlyArray<JsoncNode>, depth: number): Record<string, unknown> => {
-  const obj = R.empty<string, unknown>()
-  for (const [key, valueNode] of A.getSomes(A.map(props, propertyEntry))) {
-    Object.defineProperty(obj, `${key}`, {
-      value: evaluateNode(valueNode, depth + 1),
-      writable: true,
-      enumerable: true,
-      configurable: true
-    })
-  }
-  return obj
-})
+} = dual(2, (props: ReadonlyArray<JsoncNode>, depth: number): Record<string, unknown> =>
+  R.fromEntries(
+    A.map(A.getSomes(A.map(props, propertyEntry)), ([key, valueNode]) => [`${key}`, evaluateNode(valueNode, depth + 1)])
+  )
+)
 
 const evaluateNode: {
   (node: JsoncNode, depth: number): unknown

@@ -94,18 +94,16 @@ export const inventoryAuthDocument: {
     ...document,
     components: {
       ...components,
-      securitySchemes: {
-        [sessionCookieScheme]: {
-          type: "apiKey",
-          in: "cookie",
-          name: cookie,
-          description:
-            "The session cookie Better Auth sets when you sign in (HttpOnly, SameSite=Lax). The browser sends it by " +
-            "itself; nothing in a header or a payload can choose who a request acts as."
-        }
-      }
+      securitySchemes: R.singleton(sessionCookieScheme, {
+        type: "apiKey",
+        in: "cookie",
+        name: cookie,
+        description:
+          "The session cookie Better Auth sets when you sign in (HttpOnly, SameSite=Lax). The browser sends it by " +
+          "itself; nothing in a header or a payload can choose who a request acts as."
+      })
     },
-    security: [{ [sessionCookieScheme]: [] }, {}],
+    security: [R.singleton(sessionCookieScheme, []), {}],
     paths
   }
 })

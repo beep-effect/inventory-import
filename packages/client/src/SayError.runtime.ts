@@ -13,6 +13,7 @@ import type * as Cause from "effect/Cause"
 import { constVoid, dual } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import type { WordsShape } from "@beep/locale/Words"
@@ -50,7 +51,7 @@ export const installFailureReporting = (next: FailureReporting): void => {
  */
 export const installedReporting = (): FailureReporting => reporting
 
-type TroubleSentences = Readonly<Record<string, string>>
+type TroubleSentences = R.ReadonlyRecord<string, string>
 let troubles: (reader: WordsShape) => TroubleSentences = () => ({})
 
 /**
@@ -145,7 +146,7 @@ export const installRejectionSentences: {
 } = dual(
   2,
   // Typed for the lookup: the entry under a tag is given only a refusal of that tag, as `RefusalSentences` types it.
-  (rejections: S.Schema<Refusal>, words: Readonly<Record<string, (rejection: Refusal) => RefusalWords>>): void => {
+  (rejections: S.Schema<Refusal>, words: R.ReadonlyRecord<string, (rejection: Refusal) => RefusalWords>): void => {
     const isOne = S.is(rejections)
     const sayOne = (error: unknown): O.Option<RefusalWords> =>
       isOne(error) ? O.some(Match.valueTags(error, words)) : O.none()

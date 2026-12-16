@@ -34,7 +34,7 @@ import { saidOf, stateOf } from "./Supersession.rules.ts"
 
 /** One key's value decoded by its schema: none when the key is absent, the schema's words when it is not its shape. */
 const readKey = <T>(input: {
-  readonly fields: { readonly [key: string]: unknown }
+  readonly fields: R.ReadonlyRecord<string, unknown>
   readonly key: ChoiceKey
   readonly schema: S.Decoder<T>
 }): Result.Result<O.Option<T>, string> =>
@@ -49,9 +49,9 @@ const readKey = <T>(input: {
  *
  * @category getters
  */
-export const choiceOf = (fields: {
-  readonly [key: string]: unknown
-}): { readonly choice: Choice; readonly unread: ReadonlyArray<{ readonly key: ChoiceKey; readonly said: string }> } => {
+export const choiceOf = (
+  fields: R.ReadonlyRecord<string, unknown>
+): { readonly choice: Choice; readonly unread: ReadonlyArray<{ readonly key: ChoiceKey; readonly said: string }> } => {
   const chose = readKey({ fields, key: ChoiceKey.Enum.chose, schema: WhoChose })
   const asked = readKey({ fields, key: ChoiceKey.Enum.asked, schema: HowAsked })
   const options = readKey({ fields, key: ChoiceKey.Enum.options, schema: OfferedOptions })
@@ -125,8 +125,8 @@ const mismatchedOf = (input: {
  */
 export const choiceFindings = (input: {
   readonly file: string
-  readonly fields: { readonly [key: string]: unknown }
-  readonly keys: { readonly [key: string]: number }
+  readonly fields: R.ReadonlyRecord<string, unknown>
+  readonly keys: R.ReadonlyRecord<string, number>
   readonly fresh: boolean
 }): ReadonlyArray<ChoiceFinding> => {
   const { file, fields, keys, fresh } = input

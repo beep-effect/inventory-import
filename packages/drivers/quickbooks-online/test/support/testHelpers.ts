@@ -7,11 +7,12 @@
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import type * as R from "effect/Record"
 import * as Stream from "effect/Stream"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
-const buildJsonHeaders = (extra?: Readonly<Record<string, string>>): Headers => {
+const buildJsonHeaders = (extra?: R.ReadonlyRecord<string, string>): Headers => {
   const headers = new Headers(extra)
   if (!headers.has("content-type")) {
     headers.set("content-type", "application/json")
@@ -24,7 +25,7 @@ const buildJsonHeaders = (extra?: Readonly<Record<string, string>>): Headers => 
  */
 export const jsonResponse = Effect.fnUntraced(function* (input: {
   readonly body: unknown
-  readonly headers?: Readonly<Record<string, string>>
+  readonly headers?: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<Response> {
   const text = yield* UnknownValue.FromJson.encodeEffect(input.body).pipe(Effect.orElseSucceed(() => "{}"))
   return new Response(text, { status: 200, headers: buildJsonHeaders(input.headers) })
@@ -36,7 +37,7 @@ export const jsonResponse = Effect.fnUntraced(function* (input: {
 export const jsonStatusResponse = Effect.fnUntraced(function* (input: {
   readonly body: unknown
   readonly status: number
-  readonly headers?: Readonly<Record<string, string>>
+  readonly headers?: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<Response> {
   const text = yield* UnknownValue.FromJson.encodeEffect(input.body).pipe(Effect.orElseSucceed(() => "{}"))
   return new Response(text, { status: input.status, headers: buildJsonHeaders(input.headers) })

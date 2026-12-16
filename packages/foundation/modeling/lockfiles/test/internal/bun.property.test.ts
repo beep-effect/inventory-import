@@ -8,6 +8,7 @@ import { assert, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { BunExtension } from "@beep/lockfiles/BunExtension"
@@ -35,7 +36,7 @@ it.effect.prop(
       workspaces: {},
       packages: { effect: [`effect@${sample.version}`, "", {}] },
       trustedDependencies: sample.names,
-      overrides: { effect: sample.version }
+      overrides: R.singleton("effect", sample.version)
     })
     const parsed = yield* parseBun(text)
     const reread = yield* UnknownValue.FromJson.decodeEffect(text)
@@ -49,7 +50,7 @@ it.effect.prop(
     assert.strictEqual(parsed.packages[0]?.instanceId, "effect")
     assert.deepStrictEqual(
       parsed.extension,
-      BunExtension.make({ trustedDependencies: sample.names, overrides: { effect: sample.version } })
+      BunExtension.make({ trustedDependencies: sample.names, overrides: R.singleton("effect", sample.version) })
     )
   }),
   defaultRuns

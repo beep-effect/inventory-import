@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
@@ -32,6 +33,6 @@ export declare namespace Flight {
    */
   export interface Encoded {
     readonly id: number
-    readonly rows: Readonly<Record<string, Side.Encoded>>
+    readonly rows: R.ReadonlyRecord<string, Side.Encoded>
   }
 }

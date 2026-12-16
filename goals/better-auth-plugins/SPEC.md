@@ -82,7 +82,7 @@ Every row of the capture has one owner, one outcome a person or a caller can obs
 | --- | --- | --- | --- | --- |
 | Better Auth OpenAPI | app server | The bundled Scalar page offers "Inventory API" and "Authentication" | Browser: each source selected and one harmless request sent to its own base; production keeps the page closed | Open |
 | Test Utils | access-host test construction | Tests build users and sessions through the plugin | The build refuses the plugin in a Worker bundle | The test construction and production build check passed in CI. [Build and marker evidence](history/2026-12-05-composition-reference-and-sign-in-checks.md) |
-| Stripe | usage, access-host, infra | An organization subscribes in Stripe's test mode | Hosted: checkout, a signed webhook, the duplicate ignored, another organization refused | Waiting for test secret key in beep-dev-secrets. [Decision](decisions/2026-12-14-stripe-proof-waits-for-test-key-in-beep-dev-secrets.md) |
+| Stripe | usage, access-host, infra | An organization subscribes in Stripe's test mode | Hosted: checkout, a signed webhook, the duplicate ignored, another organization refused | [Checkout opened](history/2026-12-16-stripe-checkout-frame.md). Submission and signed delivery remain open. |
 | Dub | access-host, infra | The agreed event reaches Dub with the agreed fields | Hosted: one test event and its payload read back | Closed on slow-test credit; live Dub conversion API requires Business plan. [Decision](decisions/2026-12-14-credit-dub-slow-test-for-step-19.md), [receipt](history/2026-12-14-dub-slow-test-credit.md) |
 
 ## Non-goals

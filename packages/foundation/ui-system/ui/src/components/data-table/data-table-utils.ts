@@ -5,6 +5,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -1039,12 +1040,10 @@ export const getColumnPinningStyle: {
 export function getColumnSizingStyle<TData extends RowData>(
   table: Table<DataTableFeatures, TData>
 ): React.CSSProperties {
-  const style: Record<string, string> = {
-    minWidth: `${table.getTotalSize()}px`
-  }
+  const style: Record<string, string> = R.singleton("minWidth", `${table.getTotalSize()}px`)
 
   for (const header of table.getFlatHeaders()) {
-    style[getColumnVar(header.column.id, "size")] = `${header.getSize()}px`
+    R.assignProperty(style, getColumnVar(header.column.id, "size"), `${header.getSize()}px`)
   }
 
   for (const { column } of table.getLeafHeaders()) {
@@ -1052,7 +1051,7 @@ export function getColumnSizingStyle<TData extends RowData>(
     if (isPinned === false) continue
 
     const offset = isPinned === "start" ? column.getStart("start") : column.getAfter("end")
-    style[getColumnVar(column.id, "offset")] = `${offset}px`
+    R.assignProperty(style, getColumnVar(column.id, "offset"), `${offset}px`)
   }
 
   return style

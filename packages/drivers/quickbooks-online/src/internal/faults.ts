@@ -34,7 +34,7 @@ import {
  *
  * @category converting
  */
-export const asRecord = (value: unknown): O.Option<Readonly<Record<string, unknown>>> =>
+export const asRecord = (value: unknown): O.Option<R.ReadonlyRecord<string, unknown>> =>
   P.isObject(value) ? O.some(value) : O.none()
 
 /**
@@ -48,7 +48,7 @@ export const trimText = (raw: string): string => {
 }
 
 const readStringField = (input: {
-  readonly record: Readonly<Record<string, unknown>>
+  readonly record: R.ReadonlyRecord<string, unknown>
   readonly keys: ReadonlyArray<string>
 }): O.Option<string> =>
   A.findFirst(input.keys, (key) => {
@@ -69,7 +69,7 @@ const decodeFaultItem = (raw: unknown): O.Option<QuickBooksFaultItem> =>
     })
   )
 
-const extractFaultArray = (faultObj: Readonly<Record<string, unknown>>): ReadonlyArray<QuickBooksFaultItem> => {
+const extractFaultArray = (faultObj: R.ReadonlyRecord<string, unknown>): ReadonlyArray<QuickBooksFaultItem> => {
   const rawErrors = O.orElse(R.get(faultObj, "Error"), () => R.get(faultObj, "error"))
   if (O.isNone(rawErrors)) return []
   if (A.isArray(rawErrors.value)) {

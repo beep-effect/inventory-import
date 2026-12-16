@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import type { ComparatorOperator } from "../ComparatorOperator.schema.ts"
@@ -205,8 +206,9 @@ const writtenComparator: {
 
 const lowestPrereleaseOfCore = (v: VersionParts): VersionParts => sv(v.major, v.minor, v.patch, [0])
 
-const wildcardExpansions: Readonly<
-  Record<ComparatorOperator, (floor: VersionParts, ceiling: VersionParts) => ReadonlyArray<ComparatorParts>>
+const wildcardExpansions: R.ReadonlyRecord<
+  ComparatorOperator,
+  (floor: VersionParts, ceiling: VersionParts) => ReadonlyArray<ComparatorParts>
 > = {
   "=": (floor, ceiling) => [comp(">=", floor), comp("<", lowestPrereleaseOfCore(ceiling))],
   ">": (_floor, ceiling) => [comp(">=", ceiling)],

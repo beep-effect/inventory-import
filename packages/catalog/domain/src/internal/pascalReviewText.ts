@@ -12,8 +12,8 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
-const choices: Readonly<Record<string, string>> = { keep: "Keep", replace: "Replace" }
-const patches: Readonly<Record<string, string>> = {
+const choices: R.ReadonlyRecord<string, string> = { keep: "Keep", replace: "Replace" }
+const patches: R.ReadonlyRecord<string, string> = {
   accept: "Accept",
   edit: "Edit",
   leaveOut: "LeaveOut",
@@ -22,7 +22,7 @@ const patches: Readonly<Record<string, string>> = {
   revert: "Revert",
   stored: "Stored"
 }
-const columns: Readonly<Record<string, string>> = {
+const columns: R.ReadonlyRecord<string, string> = {
   column: "Column",
   noneOnPurpose: "NoneOnPurpose",
   notMatched: "NotMatched"
@@ -31,7 +31,7 @@ const columns: Readonly<Record<string, string>> = {
 /** Replace a stored literal at a known property, preserving every other value on the object. */
 const wordAt = (input: {
   readonly key: string
-  readonly words: Readonly<Record<string, string>>
+  readonly words: R.ReadonlyRecord<string, string>
   readonly value: unknown
 }): unknown => {
   const { key, words, value } = input
@@ -39,7 +39,7 @@ const wordAt = (input: {
   const word = value[key]
   if (typeof word !== "string") return value
   const next = R.get(words, word)
-  return O.match(next, { onNone: () => value, onSome: (word) => ({ ...value, [key]: word }) })
+  return O.match(next, { onNone: () => value, onSome: (word) => R.set(value, key, word) })
 }
 
 const changeText =

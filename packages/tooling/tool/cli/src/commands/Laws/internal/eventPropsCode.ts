@@ -397,7 +397,7 @@ const judgeIn = (input: { readonly declared: ReadonlyArray<Declared>; readonly a
   type ReadType = (input: { readonly type: Node; readonly steps: number }) => Verdict
 
   // Each reader follows the node's own syntax. Only an alias, wrapper or member lookup consumes a step.
-  const typeReaders: Readonly<Record<string, ReadType>> = {
+  const typeReaders: R.ReadonlyRecord<string, ReadType> = {
     TSFunctionType: () => "Function",
     TSParenthesizedType: ({ type, steps }) =>
       O.match(child(type, "typeAnnotation"), { onNone: () => "Unread", onSome: (inner) => judge(inner, steps) }),

@@ -231,9 +231,9 @@ export function TableAssistant(props: TableAssistantProps) {
 
   // Added to the conversation as it stands when the answer lands, not as it stood when the question was asked.
   const record: {
-    (visibility: O.Option<Readonly<Record<string, boolean>>>): (entry: NewEntry) => void
-    (entry: NewEntry, visibility: O.Option<Readonly<Record<string, boolean>>>): void
-  } = dual(2, (entry: NewEntry, visibility: O.Option<Readonly<Record<string, boolean>>>): void => {
+    (visibility: O.Option<R.ReadonlyRecord<string, boolean>>): (entry: NewEntry) => void
+    (entry: NewEntry, visibility: O.Option<R.ReadonlyRecord<string, boolean>>): void
+  } = dual(2, (entry: NewEntry, visibility: O.Option<R.ReadonlyRecord<string, boolean>>): void => {
     const now = registry.get(conversationAtom)
     registry.set(
       conversationAtom,

@@ -121,12 +121,10 @@ const wellFormedProposalFactJson = (value: S.Json): S.Json => {
 }
 
 const wellFormedProposalFactObject = (fact: S.JsonObject): S.JsonObject =>
-  R.fromEntries(
-    A.map(proposalFactObjectEntries(fact), ([key, child]) => [
-      wellFormedProposalFactText(key),
-      wellFormedProposalFactJson(child)
-    ])
-  )
+  R.fromIterableWith(proposalFactObjectEntries(fact), ([key, child]) => [
+    wellFormedProposalFactText(key),
+    wellFormedProposalFactJson(child)
+  ])
 
 const proposalFactChildren = (node: {
   readonly value: S.Json
@@ -505,7 +503,7 @@ export const makeBeliefVersionRef = <
  *   vocabulary: makeContradictionVocabulary({ identity }),
  *   ids: { evidence: S.String.pipe(S.brand("EvidenceId")) }
  * })
- * R.keys(ContradictionMatchBasisSchema.fields).length // => 6
+ * R.size(ContradictionMatchBasisSchema.fields) // => 6
  * ```
  *
  * @category constructors

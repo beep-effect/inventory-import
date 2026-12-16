@@ -127,7 +127,7 @@ export const unitsAt = Effect.fn("units.at")(function* (
     "explorations"
   ).pipe(Effect.map(Str.split("\0")))
   const units = A.sort(
-    A.map(R.values(after), (entry) => entry.unit),
+    R.collect(after, (_, entry) => entry.unit),
     Order.mapInput(Order.String, (unit: UnitOfWork) => unit.id)
   )
   return UnitSnapshot.make({

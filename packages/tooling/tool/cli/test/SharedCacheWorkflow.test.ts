@@ -422,7 +422,7 @@ layer(here)("the shared cache in ci.yml", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const { jobs } = yield* ciWorkflow()
       const others = R.filter(jobs, (_, name) => !A.contains(shared, name) && !A.contains(readOnlyShared, name))
-      expect(R.keys(others).length).toBeGreaterThan(0)
+      expect(R.size(others)).toBeGreaterThan(0)
       for (const [name, job] of R.toEntries(others)) {
         // The preview deploys in its own environment, whose secrets are the preview account's, never the cache's.
         expect(job.environment, name).toEqual(name === "preview" ? "preview" : undefined)

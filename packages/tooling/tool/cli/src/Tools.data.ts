@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import * as R from "effect/Record"
+
 import { ToolRun } from "./Tool.schema.ts"
 
 /**
@@ -70,9 +72,9 @@ export const tools = {
     tool: "alchemy",
     args: ["dev", "packages/infra/src/InventoryDev.stack.ts"],
     folder: ".",
-    env: { ALCHEMY_TELEMETRY_DISABLED: "1" }
+    env: R.singleton("ALCHEMY_TELEMETRY_DISABLED", "1")
   }),
   /** `scratch serve`: the scratchpad's own Vite server, from the scratchpad. */
   scratchLint: ToolRun.make({ tool: "oxlint", args: ["--quiet", "scratchpad"], folder: ".", env: {} }),
   scratchServe: ToolRun.make({ tool: "bun", args: ["run", "serve"], folder: "scratchpad", env: {} })
-} satisfies Readonly<Record<string, ToolRun>>
+} satisfies R.ReadonlyRecord<string, ToolRun>

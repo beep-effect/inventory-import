@@ -197,11 +197,9 @@ const root = {
   ]),
   // The ledgers the bans read, empty: this repository's name files the temporary one does not hold, and a new package
   // inherits no place in any of them.
-  ...R.fromEntries(
-    A.map(
-      ["assertions", "dual", "readonly", "scripts", "unsafe-asserts"],
-      (ledger) => [`packages/tooling/tool/cli/ledgers/${ledger}.json`, "{}\n"] as const
-    )
+  ...R.fromIterableWith(
+    ["assertions", "dual", "readonly", "scripts", "unsafe-asserts"],
+    (ledger) => [`packages/tooling/tool/cli/ledgers/${ledger}.json`, "{}\n"] as const
   )
 }
 
@@ -288,7 +286,9 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
   const bun: {
     (cwd: string): (args: ReadonlyArray<string>) => Effect.Effect<ToolAnswer, RepoError>
     (args: ReadonlyArray<string>, cwd: string): Effect.Effect<ToolAnswer, RepoError>
-  } = dual(2, (args: ReadonlyArray<string>, cwd: string) => repo.run("bun", args, { cwd, env: { LEDGER_BASE: "" } }))
+  } = dual(2, (args: ReadonlyArray<string>, cwd: string) =>
+    repo.run("bun", args, { cwd, env: R.singleton("LEDGER_BASE", "") })
+  )
   const lawFailures = yield* Effect.forEach(
     laws,
     (law) =>

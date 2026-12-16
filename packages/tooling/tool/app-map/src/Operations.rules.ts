@@ -107,7 +107,7 @@ const capturedEnvelopes = ({ target, har }: { readonly target: Target; readonly 
 }
 
 const literal = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g
-const escapes: Readonly<Record<string, string>> = { n: "\n", t: "\t", r: "\r" }
+const escapes: R.ReadonlyRecord<string, string> = { n: "\n", t: "\t", r: "\r" }
 const pieces = /\\(.)|[^\\]+/gs
 const unescaped = (piece: RegExpMatchArray): string => {
   const char = piece[1]

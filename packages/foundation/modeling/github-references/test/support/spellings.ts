@@ -5,9 +5,11 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { ListKeyword } from "@beep/github-references/ClosingList"
 
-const capitals: Readonly<Record<ListKeyword, string>> = {
+const capitals: R.ReadonlyRecord<ListKeyword, string> = {
   close: "CLOSE",
   closes: "CLOSES",
   closed: "CLOSED",
@@ -22,7 +24,7 @@ const capitals: Readonly<Record<ListKeyword, string>> = {
   references: "REFERENCES"
 }
 
-const capitalFirst: Readonly<Record<ListKeyword, string>> = {
+const capitalFirst: R.ReadonlyRecord<ListKeyword, string> = {
   close: "Close",
   closes: "Closes",
   closed: "Closed",

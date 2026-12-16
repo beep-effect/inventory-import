@@ -227,7 +227,7 @@ const options = {
 const fixtures = (input: {
   readonly root: string
   readonly path: Path.Path
-  readonly shell?: Readonly<Record<string, string>> | undefined
+  readonly shell?: R.ReadonlyRecord<string, string> | undefined
 }) =>
   Layer.mergeAll(
     Layer.mock(Repo)({
@@ -256,8 +256,8 @@ const fixtures = (input: {
   )
 
 type RunOptions = Partial<typeof options> & {
-  readonly shell?: Readonly<Record<string, string>>
-  readonly dotenv?: Readonly<Record<string, string>>
+  readonly shell?: R.ReadonlyRecord<string, string>
+  readonly dotenv?: R.ReadonlyRecord<string, string>
   readonly beforeDump?: (home: string) => Effect.Effect<void, PlatformError>
   readonly afterDump?: (home: string) => Effect.Effect<void, PlatformError>
   readonly withFileSystem?: (fs: FileSystem.FileSystem) => FileSystem.FileSystem
@@ -472,7 +472,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     }): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       for (const legacyStaging of [false, true]) {
         const w = world()
-        const result = yield* run(w, { legacyStaging, shell: { [name]: value } })
+        const result = yield* run(w, { legacyStaging, shell: R.singleton(name, value) })
         assertSome(
           result.stopped,
           `Supply ${name} as a Cloudflare account ID through the selected credential provider. Nothing was exported.`
@@ -498,7 +498,7 @@ layer(NodeServices.layer)("a dump of a stage's database", (it) => {
     }): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
       for (const legacyStaging of [false, true]) {
         const w = world()
-        const result = yield* run(w, { legacyStaging, shell: { [name]: value } })
+        const result = yield* run(w, { legacyStaging, shell: R.singleton(name, value) })
         assertSome(
           result.stopped,
           "Set PREVIEW_CLOUDFLARE_ACCOUNT_ID, STAGING_CLOUDFLARE_ACCOUNT_ID and PRODUCTION_CLOUDFLARE_ACCOUNT_ID to three different Cloudflare accounts. Nothing was exported."

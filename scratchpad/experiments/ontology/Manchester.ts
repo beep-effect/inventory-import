@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -26,7 +27,7 @@ import type {
 import { OneOf, isChain, isDatatype, isNamedClass, isProperty, termOf, toClass } from "./Expression.ts"
 import { JsonText } from "./internal/text.ts"
 
-const facetSymbol: Readonly<Record<FacetName, string>> = {
+const facetSymbol: R.ReadonlyRecord<FacetName, string> = {
   minInclusive: ">=",
   minExclusive: ">",
   maxInclusive: "<=",

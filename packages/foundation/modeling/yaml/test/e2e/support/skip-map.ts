@@ -10,8 +10,9 @@
  * quarantined with an explicit reason rather than deleted.
  */
 
+import * as R from "effect/Record"
 /** Tests to skip entirely — not applicable to this implementation. */
-export const SKIP: Record<string, string> = {}
+export const SKIP: Record<string, string> = R.empty<string, string>()
 
 /**
  * Tests to skip specific assertions for.
@@ -19,4 +20,4 @@ export const SKIP: Record<string, string> = {}
  * - "output" — skip out.yaml canonical output comparison
  * - "roundtrip" — skip stringify roundtrip comparison
  */
-export const SKIP_ASSERTIONS: Record<string, string[]> = {}
+export const SKIP_ASSERTIONS: Record<string, string[]> = R.empty<string, string[]>()

@@ -25,6 +25,7 @@ import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -293,7 +294,7 @@ const folderOf = (path: string): string => A.join(A.dropRight(Str.split("/")(pat
 export interface NamedPackage {
   readonly name: string
   readonly dir: string
-  readonly exports: Readonly<Record<string, unknown>>
+  readonly exports: R.ReadonlyRecord<string, unknown>
 }
 
 /**

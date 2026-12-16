@@ -18,6 +18,7 @@
 import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -110,7 +111,7 @@ export const LeftoverTarget = S.TaggedUnion({
     )
   },
   Worktree: { path: S.String.pipe(S.annotateKey({ description: "The worktree's folder, absolute" })) },
-  Files: { paths: S.Array(S.String).pipe(S.annotateKey({ description: "The files, absolute" })) },
+  Files: R.singleton("paths", S.Array(S.String).pipe(S.annotateKey({ description: "The files, absolute" }))),
   Folder: {
     worktree: S.String.pipe(S.annotateKey({ description: "The worktree the folder is in, absolute" })),
     path: S.String.pipe(S.annotateKey({ description: "The folder, absolute" }))

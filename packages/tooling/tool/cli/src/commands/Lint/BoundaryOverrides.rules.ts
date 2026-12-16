@@ -11,6 +11,7 @@ import * as Bytes from "effect/Bytes"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -317,13 +318,13 @@ const decodeTriggerPayload = S.decodeUnknownOption(LspTriggerPayload)
 const decodeSavedParams = S.decodeUnknownOption(LspSavedParams)
 const decodeWatchedParams = S.decodeUnknownOption(LspWatchedParams)
 
-const readSavedUris = (params: Readonly<Record<string, unknown>>): ReadonlyArray<string> =>
+const readSavedUris = (params: R.ReadonlyRecord<string, unknown>): ReadonlyArray<string> =>
   decodeSavedParams(params).pipe(
     O.map((saved) => A.of(saved.textDocument.uri)),
     O.getOrElse(A.empty<string>)
   )
 
-const readWatchedUris = (params: Readonly<Record<string, unknown>>): ReadonlyArray<string> =>
+const readWatchedUris = (params: R.ReadonlyRecord<string, unknown>): ReadonlyArray<string> =>
   decodeWatchedParams(params).pipe(
     O.map((watched) => A.map(watched.changes, (change) => change.uri)),
     O.getOrElse(A.empty<string>)
@@ -397,7 +398,7 @@ export const summarizeServerLspFrame = (
   frame: Uint8Array
 ): O.Option<{
   readonly kind: "ServerInfo" | "PublishDiagnostics"
-  readonly detail: Readonly<Record<string, unknown>>
+  readonly detail: R.ReadonlyRecord<string, unknown>
 }> => {
   const parsed = decodeLspFrameJson(frame)
   if (O.isNone(parsed)) return O.none()

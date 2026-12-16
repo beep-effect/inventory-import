@@ -63,7 +63,7 @@ export const standings = (report: Prove.DecisionReport): ReadonlyArray<string> =
  * decision in which it can fail: "nobody clears another person's decision" says nothing of a decision that records
  * `RowDecided`, which always leaves a decision there, and it is not asked of one.
  */
-export const ruleOfWhoMayChange: Readonly<Record<string, ReadonlyArray<string>>> = {
+export const ruleOfWhoMayChange: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
   RowDecided: ["OnlyItsOwnOrganizationChangesTheRow", "AViewerChangesNoRow"],
   StepUndone: ["NobodyClearsAnotherPersonsDecision", "OnlyItsOwnOrganizationChangesTheRow", "AViewerChangesNoRow"],
   GroupDecided: ["OnlyItsOwnOrganizationChangesTheGroup", "AViewerChangesNoGroup"],
@@ -76,16 +76,14 @@ export const ruleOfWhoMayChange: Readonly<Record<string, ReadonlyArray<string>>>
  */
 export interface RecordingDecision {
   readonly command: { readonly events: ReadonlyArray<{ readonly tag: string }> }
-  readonly reads: Readonly<
-    Record<
-      string,
-      {
-        readonly definition: {
-          readonly commands: ReadonlyArray<unknown>
-          readonly events: ReadonlyArray<{ readonly tag: string }>
-        }
+  readonly reads: R.ReadonlyRecord<
+    string,
+    {
+      readonly definition: {
+        readonly commands: ReadonlyArray<unknown>
+        readonly events: ReadonlyArray<{ readonly tag: string }>
       }
-    >
+    }
   >
 }
 

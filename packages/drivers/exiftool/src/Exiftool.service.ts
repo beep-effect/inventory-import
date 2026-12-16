@@ -137,14 +137,13 @@ export interface ExiftoolShape {
 /** The value of a tag in a `-j -G1` record, under its bare name or under any `<group>:<tag>` key. */
 const tagAt =
   (tagName: string) =>
-  (raw: Readonly<Record<string, unknown>>): O.Option<unknown> =>
+  (raw: R.ReadonlyRecord<string, unknown>): O.Option<unknown> =>
     pipe(
       R.get(raw, tagName),
       O.orElse(() =>
-        pipe(
-          R.toEntries(raw),
-          A.findFirst(([key]) => Str.endsWith(`:${tagName}`)(key)),
-          O.map(([, value]) => value)
+        O.map(
+          R.findFirst(raw, (_, key) => Str.endsWith(`:${tagName}`)(key)),
+          ([, value]) => value
         )
       )
     )
@@ -152,23 +151,23 @@ const tagAt =
 /** The text of a tag in a `-j -G1` record. */
 const textTag =
   (tagName: string) =>
-  (raw: Readonly<Record<string, unknown>>): O.Option<string> =>
+  (raw: R.ReadonlyRecord<string, unknown>): O.Option<string> =>
     O.flatMap(tagAt(tagName)(raw), textOf)
 
 /** The finite number of a tag in a `-j -G1` record, written as a JSON number or as text. */
 const numberTag =
   (tagName: string) =>
-  (raw: Readonly<Record<string, unknown>>): O.Option<number> =>
+  (raw: R.ReadonlyRecord<string, unknown>): O.Option<number> =>
     O.flatMap(tagAt(tagName)(raw), finiteNumberOf)
 
 /** The orientation of a `-j -G1` record: its words without `-n`, its number with it. */
-const orientationOf = (raw: Readonly<Record<string, unknown>>): O.Option<number | string> =>
+const orientationOf = (raw: R.ReadonlyRecord<string, unknown>): O.Option<number | string> =>
   O.flatMap(tagAt("Orientation")(raw), (value): O.Option<number | string> =>
     P.isString(value) ? O.some(value) : finiteNumberOf(value)
   )
 
 /** The common fields of one raw exiftool record, with the record itself kept whole. */
-const metadataFromRaw = (raw: Readonly<Record<string, unknown>>): ExifMetadata =>
+const metadataFromRaw = (raw: R.ReadonlyRecord<string, unknown>): ExifMetadata =>
   ExifMetadata.make({
     createDate: textTag("CreateDate")(raw),
     dateTimeOriginal: textTag("DateTimeOriginal")(raw),
@@ -491,7 +490,7 @@ const makeService = Effect.fn("Exiftool.make")(function* (
       )
     )
     const raw = A.match(records, {
-      onEmpty: (): Readonly<Record<string, unknown>> => ({}),
+      onEmpty: (): R.ReadonlyRecord<string, unknown> => R.empty(),
       onNonEmpty: A.headNonEmpty
     })
 

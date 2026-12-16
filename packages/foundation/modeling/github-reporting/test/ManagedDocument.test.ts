@@ -15,7 +15,7 @@ import { ManagedDocument, ManagedDocumentError, ManagedDocumentSource } from "@b
 const NS = "savvy-web"
 const KEY = "release-validation"
 
-type RegionEntry = readonly [key: string, content: string, meta?: Readonly<Record<string, string>>]
+type RegionEntry = readonly [key: string, content: string, meta?: R.ReadonlyRecord<string, string>]
 
 const fresh = (): ManagedDocument => Result.getOrThrow(ManagedDocument.parseResult({ namespace: NS, key: KEY }))
 
@@ -224,7 +224,7 @@ describe("ManagedDocument", () => {
 
     it("the marker line is markerLine, not the engine-owned Error line property", () => {
       const located = ManagedDocumentError.make({ kind: "OrphanedEnd", markerLine: 2 })
-      const fields: Readonly<Record<string, unknown>> = Struct.assign({}, located)
+      const fields: R.ReadonlyRecord<string, unknown> = Struct.assign({}, located)
       assert.include(R.keys(fields), "markerLine")
       assert.notInclude(
         R.keys(fields),

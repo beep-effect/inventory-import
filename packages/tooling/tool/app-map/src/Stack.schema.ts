@@ -8,6 +8,7 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as CliError from "effect/cli/CliError"
@@ -33,7 +34,7 @@ const patterns = (description: string) =>
 const named = (description: string) =>
   S.Record(S.String, Patterns).pipe(
     S.annotateKey({ description }),
-    S.withDecodingDefaultTypeKey(Effect.succeed<{ readonly [name: string]: ReadonlyArray<string> }>({}))
+    S.withDecodingDefaultTypeKey(Effect.succeed(R.empty<string, ReadonlyArray<string>>()))
   )
 
 /**
@@ -156,7 +157,7 @@ export class LibrarySignature extends S.Opaque<LibrarySignature, { readonly bran
       filecontentreplace: patterns("Search and replacement pairs that give the version"),
       hashes: S.Record(S.String, S.String).pipe(
         S.annotateKey({ description: "Versions by the SHA-1 of a whole file" }),
-        S.withDecodingDefaultTypeKey(Effect.succeed<{ readonly [hash: string]: string }>({}))
+        S.withDecodingDefaultTypeKey(Effect.succeed(R.empty<string, string>()))
       )
     }).pipe(S.annotateKey({ description: "Ways to recognise the library" })),
     vulnerabilities: S.Array(SignatureVulnerability).pipe(

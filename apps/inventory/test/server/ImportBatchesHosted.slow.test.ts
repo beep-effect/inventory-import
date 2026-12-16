@@ -17,6 +17,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import type { SchemaError } from "effect/Schema"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -101,7 +102,10 @@ const countsOf = Effect.fn("test.countsOf")(function* (
   const models = yield* Models
   const member = yield* models.catalogMember
   return yield* member
-    .ImportResultCounts({ importId: input.importId }, { headers: { [actingAsHeader]: input.memberId }, atLeast: [] })
+    .ImportResultCounts(
+      { importId: input.importId },
+      { headers: R.singleton(actingAsHeader, input.memberId), atLeast: [] }
+    )
     .pipe(Effect.catchIf((error) => !ImportNotFound.is(error), Effect.die))
 })
 
@@ -130,7 +134,7 @@ const rowsOf = Effect.fn("test.rowsOf")(function* (
   return yield* member
     .ImportOutcomes(
       { importId: input.importId },
-      { headers: { [actingAsHeader]: input.memberId }, atLeast: [], take: 500 }
+      { headers: R.singleton(actingAsHeader, input.memberId), atLeast: [], take: 500 }
     )
     .pipe(Effect.catchIf((error) => !ImportNotFound.is(error), Effect.die))
 })

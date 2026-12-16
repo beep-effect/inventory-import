@@ -7,6 +7,7 @@
 
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as Command from "effect/cli/Command"
 
 import { App } from "../../App.service.ts"
@@ -29,7 +30,7 @@ const preview = Effect.gen(function* () {
     .attach({
       command: vite,
       args: ["preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
-      env: { INVENTORY_PREVIEW_ORIGIN: origin }
+      env: R.singleton("INVENTORY_PREVIEW_ORIGIN", origin)
     })
     .pipe(Effect.raceFirst(stack.exited.pipe(Effect.flatMap((code) => ToolExited.make({ tool: "alchemy", code })))))
   if (code !== 0) return yield* ToolExited.make({ tool: "vite preview", code })

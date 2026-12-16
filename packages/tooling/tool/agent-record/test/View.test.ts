@@ -16,6 +16,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -65,7 +66,7 @@ const ask = (input: {
   readonly page: Ref.Ref<O.Option<string>>
   readonly method: "GET" | "POST"
   readonly path: string
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
   readonly body?: string
 }) =>
   viewerRoute({ host: viewerHost, token: viewerToken, page: input.page }).pipe(
@@ -120,7 +121,12 @@ it.effect(
     expect(keptHtml).toBe(html)
     const root = yield* ask({ page, method: "GET", path: "/", headers: local })
     expect(root.status).toBe(404)
-    const foreign = yield* ask({ page, method: "GET", path: pagePath, headers: { host: "elsewhere.invalid" } })
+    const foreign = yield* ask({
+      page,
+      method: "GET",
+      path: pagePath,
+      headers: R.singleton("host", "elsewhere.invalid")
+    })
     expect(foreign.status).toBe(404)
   })
 )

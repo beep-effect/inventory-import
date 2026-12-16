@@ -245,7 +245,7 @@ describe("a stored item's boxes against formOf", () => {
         Effect.fnUntraced(function* (item): Effect.fn.Return<unknown, S.SchemaError> {
           const boxes = yield* boxesOf(item)
           // The aisle label box came after the fingerprint: it is left out of it and asserted on its own below.
-          return A.sort(R.toEntries(Struct.omit(boxes, ["aisleLabel"])), byField)
+          return A.sort(R.toEntries(R.remove(boxes, "aisleLabel")), byField)
         }),
         { concurrency: 1 }
       )

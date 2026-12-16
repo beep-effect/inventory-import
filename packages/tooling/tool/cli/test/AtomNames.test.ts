@@ -68,7 +68,7 @@ const keyed = (count: number) =>
 // git answers "every file git would commit", and the ledger is compared with main: main holds what `inTree` wrote,
 // and `after` is the branch's change.
 const inRepository = Effect.fn("inRepository")(function* (
-  after: Tree = {}
+  after: Tree = R.empty<string, string>()
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   const here = (path: string) => repo.join(repo.root, path)
@@ -269,13 +269,13 @@ describe("laws atom-names, over a repository", () => {
   it.effect(
     "refuses a new misnamed export in UI packages and experiments",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const said = yield* inTree(workspaces, inRepository({ [file]: keyed(1) }))
+      const said = yield* inTree(workspaces, inRepository(R.singleton(file, keyed(1))))
       expect(said).toEqual([refused, keyedWords("rows0")(`${file}:5`)])
       const app = "apps/shop/src/web/Shop.atoms.ts"
-      const fromApp = yield* inTree(workspaces, inRepository({ [app]: keyed(1) }))
+      const fromApp = yield* inTree(workspaces, inRepository(R.singleton(app, keyed(1))))
       expect(fromApp).toEqual([refused, keyedWords("rows0")(`${app}:5`)])
       const scratch = "scratchpad/experiments/probe/Rows.atoms.ts"
-      const fromScratch = yield* inTree(workspaces, inRepository({ [scratch]: keyed(1) }))
+      const fromScratch = yield* inTree(workspaces, inRepository(R.singleton(scratch, keyed(1))))
       expect(fromScratch).toEqual([refused, keyedWords("rows0")(`${scratch}:5`)])
       const misnamed = `${imports}export const rowsAtom = Atom.make(1)\n`
       const notRead = yield* inTree(
@@ -301,7 +301,7 @@ describe("laws atom-names, over a repository", () => {
   it.effect(
     "says where it could not read a file, and holds it to no number",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const said = yield* inTree(workspaces, inRepository({ [file]: "export const = 1\n" }))
+      const said = yield* inTree(workspaces, inRepository(R.singleton(file, "export const = 1\n")))
       expect(said[0]).toBe(`err: atom-names:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`)
       expect(said[1]).toMatch(new RegExp(`^err: ${file}:1  the file could not be parsed`))
     })
@@ -310,30 +310,30 @@ describe("laws atom-names, over a repository", () => {
   it.effect(
     "holds a listed file at its number, refuses an unlisted one, and lets the ledger only fall",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const held = { ...workspaces, [ledgerPart]: json({ [file]: 2 }), [file]: keyed(2) }
+      const held = { ...workspaces, [ledgerPart]: json(R.singleton(file, 2)), [file]: keyed(2) }
       const kept = yield* inTree(held, inRepository())
       expect(kept).toEqual([
         `out: atom-names:check OK  no new misnamed export in an atoms file: ${atomNamesLedger} still lists 1 file that holds one, each at its number (${notRead})`
       ])
-      const more = yield* inTree(held, inRepository({ [file]: keyed(3) }))
+      const more = yield* inTree(held, inRepository(R.singleton(file, keyed(3))))
       expect(more).toContain(
         `err: ${file}  breaks the rule in 3 places, more than the 2 ${atomNamesLedger} holds it to: a listed file may only lose places. Fix the new ones`
       )
-      const fewer = yield* inTree(held, inRepository({ [file]: keyed(1) }))
+      const fewer = yield* inTree(held, inRepository(R.singleton(file, keyed(1))))
       expect(fewer).toContain(
         `err: ${file}  breaks the rule in 1 places, fewer than the 2 ${atomNamesLedger} holds it to: lower its number to 1`
       )
-      const none = yield* inTree(held, inRepository({ [file]: keyed(0) }))
+      const none = yield* inTree(held, inRepository(R.singleton(file, keyed(0))))
       expect(none).toContain(
         `err: ${file}  is listed in ${atomNamesLedger} but breaks the rule no more: take its line off`
       )
       // A listed file that stops parsing says only that: never "lower its number", which would read it as clean.
-      const broken = yield* inTree(held, inRepository({ [file]: "export const = 1\n" }))
+      const broken = yield* inTree(held, inRepository(R.singleton(file, "export const = 1\n")))
       expect(broken).toEqual([
         `err: atom-names:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`,
         expect.stringMatching(new RegExp(`^err: ${file}:1  the file could not be parsed`))
       ])
-      const raised = yield* inTree(held, inRepository({ [ledgerPart]: json({ [file]: 3 }), [file]: keyed(3) }))
+      const raised = yield* inTree(held, inRepository({ [ledgerPart]: json(R.singleton(file, 3)), [file]: keyed(3) }))
       expect(raised).toContain(
         `err: ${file}  is held at 3 in ${ledgerPart}, above the 2 main holds it to: a number only falls`
       )
@@ -352,7 +352,7 @@ describe("laws atom-names, over a repository", () => {
   it.effect(
     "lets a listed file's line follow a git mv",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const held = { ...workspaces, [ledgerPart]: json({ [file]: 2 }), [file]: keyed(2) }
+      const held = { ...workspaces, [ledgerPart]: json(R.singleton(file, 2)), [file]: keyed(2) }
       const moved = "packages/catalog/web/src/Rows/Rows.atoms.ts"
       const followed = yield* inTree(
         held,
@@ -361,7 +361,7 @@ describe("laws atom-names, over a repository", () => {
           yield* onMain()
           yield* repo.run("mkdir", ["-p", repo.join(repo.root, "packages/catalog/web/src/Rows")])
           yield* repo.run("git", ["mv", file, moved])
-          yield* repo.write(repo.join(repo.root, ledgerPart), json({ [moved]: 2 }))
+          yield* repo.write(repo.join(repo.root, ledgerPart), json(R.singleton(moved, 2)))
           const found = yield* atomNames()
           return printed(render(AtomNamesFinding.atomNamesSentence)(found))
         })

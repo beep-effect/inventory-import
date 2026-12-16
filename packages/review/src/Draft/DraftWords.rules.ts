@@ -145,8 +145,8 @@ export const importSummaryFor =
     const tally = A.reduce(views, { Accepted: 0, Kept: 0, Edited: 0, Auto: 0, Plain: 0 }, (counts, view) => {
       if (!RowView.guards.Ready(view)) return counts
       return O.match(view.decided, {
-        onNone: () => ({ ...counts, Plain: counts.Plain + 1 }),
-        onSome: (kind) => ({ ...counts, [kind]: counts[kind] + 1 })
+        onNone: () => R.set(counts, "Plain", counts.Plain + 1),
+        onSome: (kind) => R.set(counts, kind, counts[kind] + 1)
       })
     })
     return A.filter(

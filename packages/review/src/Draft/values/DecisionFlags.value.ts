@@ -25,7 +25,7 @@ const isSet = (value: boolean): boolean => value
 
 const hasColumns = A.isReadonlyArrayNonEmpty
 
-const hasEdits = (edits: ReviewDecision.Encoded["edits"]): boolean => !R.isEmptyRecord(edits)
+const hasEdits = (edits: ReviewDecision.Encoded["edits"]): boolean => !R.isEmptyReadonlyRecord(edits)
 
 const storedFlag = (description: string) =>
   S.Boolean.pipe(

@@ -156,9 +156,9 @@ const failure = ReviewFailure.cases
  * it is not read (not judged, not counted against the draft's revision). Worked out once per request.
  */
 const madeOnRead = (request: {
-  readonly madeOn: Readonly<Record<string, number>>
+  readonly madeOn: R.ReadonlyRecord<string, number>
   readonly set: SavedDecisions
-}): Readonly<Record<string, number>> => R.filter(request.madeOn, (_revision, rowId) => R.has(request.set, rowId))
+}): R.ReadonlyRecord<string, number> => R.intersection(request.madeOn, request.set, (revision) => revision)
 
 /** What a match asks the file's review: the columns as matched, their moves, and the rows to compare. */
 type Asked = {
@@ -168,7 +168,7 @@ type Asked = {
 }
 
 /** What a confirm is judged on: the revision each row was decided at, and the decisions it sets. */
-type JudgedRequest = { readonly madeOn: Readonly<Record<string, number>>; readonly set: SavedDecisions }
+type JudgedRequest = { readonly madeOn: R.ReadonlyRecord<string, number>; readonly set: SavedDecisions }
 
 /** A request's decisions as judged: what may be applied, what was taken back, and what was read. */
 type Judged = {
@@ -188,7 +188,7 @@ type ServerReview = {
   readonly createdIds: ReadonlyArray<RowId>
   readonly decisions: SavedDecisions
   readonly saved: SavedDecisions
-  readonly authors: Readonly<Record<string, string>>
+  readonly authors: R.ReadonlyRecord<string, string>
   readonly current: Review
 }
 
@@ -207,11 +207,9 @@ const rowsWith =
 /** A review's rows by the five outcome words, as a span says them: they add up to `import.rows`. */
 const rowCounts = (counts: Review["counts"]): SpanAttributes => ({
   "import.rows": counts.rows,
-  ...R.fromEntries(
-    A.map(
-      ReviewOutcome.literals,
-      (outcome) => [`import.rows.${outcomeWord(outcome)}`, rowsWith(counts)(outcome)] as const
-    )
+  ...R.fromIterableWith(
+    ReviewOutcome.literals,
+    (outcome) => [`import.rows.${outcomeWord(outcome)}`, rowsWith(counts)(outcome)] as const
   )
 })
 
@@ -265,9 +263,9 @@ const currentReference: Effect.Effect<O.Option<TraceId>> = Effect.currentParentS
  * the draft's.
  */
 const latestNamed: {
-  (also: number): (madeOn: Readonly<Record<string, number>>) => number
-  (madeOn: Readonly<Record<string, number>>, also: number): number
-} = dual(2, (madeOn: Readonly<Record<string, number>>, also: number): number =>
+  (also: number): (madeOn: R.ReadonlyRecord<string, number>) => number
+  (madeOn: R.ReadonlyRecord<string, number>, also: number): number
+} = dual(2, (madeOn: R.ReadonlyRecord<string, number>, also: number): number =>
   R.reduce(madeOn, also, (latest, revision) => Math.max(latest, revision))
 )
 
@@ -301,11 +299,35 @@ const withUnsaved: {
       (_: unknown, id: string): boolean
     } = dual(2, (_: unknown, id: string): boolean => !A.contains(unsaved.delta.clear, id))
     return StoredDecisions.make({
-      decisions: R.filter({ ...stored.decisions, ...unsaved.delta.set }, cleared),
-      authors: R.filter({ ...stored.authors, ...R.map(changed, () => unsaved.author) }, cleared),
-      deciders: R.filter({ ...stored.deciders, ...R.map(changed, () => unsaved.authorId) }, cleared),
+      decisions: R.filter(
+        R.union(stored.decisions, unsaved.delta.set, (_, next) => next),
+        cleared
+      ),
+      authors: R.filter(
+        R.union(
+          stored.authors,
+          R.map(changed, () => unsaved.author),
+          (_, next) => next
+        ),
+        cleared
+      ),
+      deciders: R.filter(
+        R.union(
+          stored.deciders,
+          R.map(changed, () => unsaved.authorId),
+          (_, next) => next
+        ),
+        cleared
+      ),
       savedAt: R.filter(stored.savedAt, cleared),
-      lastSavedBy: R.filter({ ...stored.lastSavedBy, ...R.map(unsaved.delta.set, () => unsaved.authorId) }, cleared),
+      lastSavedBy: R.filter(
+        R.union(
+          stored.lastSavedBy,
+          R.map(unsaved.delta.set, () => unsaved.authorId),
+          (_, next) => next
+        ),
+        cleared
+      ),
       lastSavedOn: R.filter(stored.lastSavedOn, cleared),
       saves: stored.saves
     })
@@ -1369,7 +1391,7 @@ export const importsEndpoints = Effect.gen(function* () {
     // A confirm carries no decisions of its own: each is saved first, so the catalog's model plans the confirm from the
     // same decisions D1 writes. One that carries some is refused before anything is sent or written.
     // decision: 2026-12-15-a-confirm-carrying-choices-is-refused
-    if (A.isReadonlyArrayNonEmpty(R.keys(payload.set)) || A.isReadonlyArrayNonEmpty(payload.clear)) {
+    if (!R.isEmptyReadonlyRecord(payload.set) || A.isReadonlyArrayNonEmpty(payload.clear)) {
       return yield* DecisionsInConfirm.make({ detail: failure.DecisionsInConfirm.make({}) })
     }
     const stamp = stampFor((yield* ReaderLocale).reader.tag)

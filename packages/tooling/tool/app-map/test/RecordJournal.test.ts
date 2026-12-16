@@ -16,6 +16,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -98,7 +99,7 @@ const create = <A, E, R>(input: {
       req: GuardRequest.make({
         url: "https://fixture.test/items",
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: R.singleton("content-type", "application/json"),
         body: JsonValue.FromJson.encodeResult({ name }).pipe(
           // A name containing a prefix and a UUID always encodes.
           Result.getOrElse(() => "")
@@ -286,7 +287,7 @@ layer(NodeServices.layer)("RecordJournal", (it) => {
                 req: GuardRequest.make({
                   url: "https://fixture.test/items/" + id,
                   method: "DELETE",
-                  headers: { "content-type": "application/json" },
+                  headers: R.singleton("content-type", "application/json"),
                   body: Result.getOrThrow(JsonValue.FromJson.encodeResult({ seen: receipt.version })),
                   socket: false,
                   apiRequestsLastMinute: 0

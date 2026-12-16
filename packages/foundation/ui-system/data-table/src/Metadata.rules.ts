@@ -275,14 +275,14 @@ export class Metadata<Row> {
   /** The computations applied to the table's rows, in the order they were added. */
   readonly derived: ReadonlyArray<DerivedProperty>
   /** The decoded representation of fields whose held shape is declared. */
-  readonly held: Readonly<Record<PropertyApiName, HeldField>>
+  readonly held: R.ReadonlyRecord<PropertyApiName, HeldField>
   private constructor(
     objectType: ObjectType,
     properties: { readonly [K in ColumnName<Row>]: Property<Row, K> },
     ordered: ReadonlyArray<PropertyReader<Row, unknown>>,
     valueTypes: ValueTypes,
     derived: ReadonlyArray<DerivedProperty>,
-    held: Readonly<Record<PropertyApiName, HeldField>>
+    held: R.ReadonlyRecord<PropertyApiName, HeldField>
   ) {
     this.objectType = objectType
     this.properties = properties
@@ -306,13 +306,13 @@ export class Metadata<Row> {
     (
       valueTypes: ValueTypes,
       derived: ReadonlyArray<DerivedProperty>,
-      held: Readonly<Record<PropertyApiName, HeldField>>
+      held: R.ReadonlyRecord<PropertyApiName, HeldField>
     ): <Row>(objectType: ObjectType) => Metadata<Row>
     <Row>(
       objectType: ObjectType,
       valueTypes: ValueTypes,
       derived: ReadonlyArray<DerivedProperty>,
-      held: Readonly<Record<PropertyApiName, HeldField>>
+      held: R.ReadonlyRecord<PropertyApiName, HeldField>
     ): Metadata<Row>
   } = dual(
     4,
@@ -320,7 +320,7 @@ export class Metadata<Row> {
       objectType: ObjectType,
       valueTypes: ValueTypes,
       derived: ReadonlyArray<DerivedProperty>,
-      held: Readonly<Record<PropertyApiName, HeldField>>
+      held: R.ReadonlyRecord<PropertyApiName, HeldField>
     ): Metadata<Row> => {
       const read = readingOf(valueTypes)
       const ordered = A.map(R.toEntries(objectType.properties), ([name, definition]): PropertyReader<Row, unknown> => {
@@ -331,7 +331,7 @@ export class Metadata<Row> {
           O.match(reading, { onNone: () => get(row), onSome: (readValue) => O.map(get(row), readValue) })
         return { name, definition, get, value, reads: O.isSome(reading) }
       })
-      const properties = R.fromEntries(A.map(ordered, (reader) => [reader.name, reader] as const))
+      const properties = R.fromIterableBy(ordered, (reader) => reader.name)
       return new Metadata<Row>(
         objectType,
         unsafeAssert<Metadata<Row>["properties"]>(
@@ -486,28 +486,24 @@ export class Metadata<Row> {
         displayName: defaultLabel(spec.apiName),
         primaryKey: PropertyApiName.make(spec.primaryKey),
         titleProperty: PropertyApiName.make(spec.titleProperty),
-        properties: R.fromEntries(
-          A.map(
-            R.toEntries(spec.properties),
-            ([name, property]) =>
-              [
-                PropertyApiName.make(name),
-                PropertyDefinition.make({
-                  dataType: scalarPropertyType(property.dataType),
-                  presence: property.presence
-                })
-              ] as const
-          )
+        properties: R.fromIterableWith(
+          R.toEntries(spec.properties),
+          ([name, property]) =>
+            [
+              PropertyApiName.make(name),
+              PropertyDefinition.make({
+                dataType: scalarPropertyType(property.dataType),
+                presence: property.presence
+              })
+            ] as const
         )
       }),
       ValueTypes.empty,
       [],
-      R.fromEntries(
-        A.map(
-          R.toEntries(spec.properties),
-          ([name, property]) =>
-            [PropertyApiName.make(name), property.presence === "Required" ? "Plain" : "Option"] as const
-        )
+      R.fromIterableWith(
+        R.toEntries(spec.properties),
+        ([name, property]) =>
+          [PropertyApiName.make(name), property.presence === "Required" ? "Plain" : "Option"] as const
       )
     )
   }
@@ -600,15 +596,13 @@ export class Metadata<Row> {
           ? unknown
           : { readonly nameTaken: Extract<keyof Properties, ColumnName<Row>> })
     ): Metadata<Row & RowOf<Properties>> => {
-      const added = R.fromEntries(
-        A.map(
-          R.toEntries(derived.properties),
-          ([name, property]) =>
-            [
-              PropertyApiName.make(name),
-              PropertyDefinition.make({ dataType: scalarPropertyType(property.dataType), presence: property.presence })
-            ] as const
-        )
+      const added = R.fromIterableWith(
+        R.toEntries(derived.properties),
+        ([name, property]) =>
+          [
+            PropertyApiName.make(name),
+            PropertyDefinition.make({ dataType: scalarPropertyType(property.dataType), presence: property.presence })
+          ] as const
       )
       return Metadata.unsafeOf<Row & RowOf<Properties>>(
         ObjectType.make(
@@ -685,8 +679,8 @@ export class Metadata<Row> {
         return Result.fail(refused)
       }
       const fields = A.getSuccesses(results)
-      const properties = R.fromEntries(A.map(fields, ([name, definition]) => [name, definition] as const))
-      const held = R.fromEntries(A.map(fields, ([name, , representation]) => [name, representation] as const))
+      const properties = R.fromIterableWith(fields, ([name, definition]) => [name, definition] as const)
+      const held = R.fromIterableWith(fields, ([name, , representation]) => [name, representation] as const)
       // The row's name from its schema's identifier; a schema with none names its row "Row".
       const identified = O.fromUndefinedOr(SchemaAST.resolveIdentifier(ast)).pipe(O.flatMap(decodeObjectName))
       return pipe(

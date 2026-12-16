@@ -25,7 +25,7 @@ import { conversationKey } from "./Conversation.rules.ts"
 import { Conversation } from "./values/Conversation.value.ts"
 import { ConversationFromV1 } from "./values/ConversationFromV1.value.ts"
 
-const changes: Readonly<Record<string, string>> = {
+const changes: R.ReadonlyRecord<string, string> = {
   sort: "Sort",
   filter: "Filter",
   search: "Search",
@@ -33,17 +33,17 @@ const changes: Readonly<Record<string, string>> = {
   hide: "Hide",
   clear: "Clear"
 }
-const directions: Readonly<Record<string, string>> = { asc: "Asc", desc: "Desc" }
-const parts: Readonly<Record<string, string>> = {
+const directions: R.ReadonlyRecord<string, string> = { asc: "Asc", desc: "Desc" }
+const parts: R.ReadonlyRecord<string, string> = {
   everything: "Everything",
   filters: "Filters",
   sorting: "Sorting",
   search: "Search",
   columns: "Columns"
 }
-const outcomes: Readonly<Record<string, string>> = { applied: "Applied", refused: "Refused", failed: "Failed" }
+const outcomes: R.ReadonlyRecord<string, string> = { applied: "Applied", refused: "Refused", failed: "Failed" }
 const word =
-  (words: Readonly<Record<string, string>>) =>
+  (words: R.ReadonlyRecord<string, string>) =>
   (value: unknown): unknown => {
     if (!Str.isString(value)) return value
     const found = R.get(words, value)
@@ -195,7 +195,7 @@ export const keptVisibility: {
    * keptVisibility(O.some(scope))("items") // => O.some({})
    * ```
    */
-  (scope: O.Option<Omit<ProgressScope, "screen">>): (table: string) => O.Option<Readonly<Record<string, boolean>>>
+  (scope: O.Option<Omit<ProgressScope, "screen">>): (table: string) => O.Option<R.ReadonlyRecord<string, boolean>>
   /**
    * Data-first. Ignoring stored visibility before sign-in.
    *
@@ -208,9 +208,9 @@ export const keptVisibility: {
    * O.isNone(keptVisibility("items", O.none())) // => true
    * ```
    */
-  (table: string, scope: O.Option<Omit<ProgressScope, "screen">>): O.Option<Readonly<Record<string, boolean>>>
+  (table: string, scope: O.Option<Omit<ProgressScope, "screen">>): O.Option<R.ReadonlyRecord<string, boolean>>
 } = dual(
   2,
-  (table: string, scope: O.Option<Omit<ProgressScope, "screen">>): O.Option<Readonly<Record<string, boolean>>> =>
+  (table: string, scope: O.Option<Omit<ProgressScope, "screen">>): O.Option<R.ReadonlyRecord<string, boolean>> =>
     O.map(scope, (scope) => readConversation(conversationKey(scope, table)).visibility)
 )

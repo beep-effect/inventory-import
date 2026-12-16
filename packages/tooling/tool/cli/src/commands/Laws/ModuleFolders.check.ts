@@ -274,7 +274,7 @@ export const moduleFolders = Effect.fn("ModuleFolders.moduleFolders")(function* 
     }),
     { concurrency: 1 }
   )
-  const byDir = R.fromEntries(A.map(declared, (one) => [one.dir, one] as const))
+  const byDir = R.fromIterableBy(declared, (one) => one.dir)
   const ui = yield* uiPackages()
   const modular = A.filter(ui, hasModuleFolders)
   const modularDirs = A.map(modular, (ui) => ui.dir)

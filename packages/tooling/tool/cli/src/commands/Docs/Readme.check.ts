@@ -28,7 +28,10 @@ const rootSections = ["Run it", "Find your workspace", "Verify a change", "Help 
 const localSections = ["Use", "Boundaries", "Verify", "Related docs"]
 
 const publicKeys = (manifest: Manifest) =>
-  A.filter(R.keys(manifest.exports), (key) => key !== "./package.json" && manifest.exports[key] != null)
+  A.map(
+    A.filter(R.toEntries(manifest.exports), ([key, target]) => key !== "./package.json" && target != null),
+    ([key]) => key
+  )
 
 const targetOf = (input: { readonly manifest: Manifest; readonly path: string }) => {
   const { manifest, path } = input
@@ -189,10 +192,9 @@ const checkPackageExample = ({
   readonly report: Page["report"]
 }) => {
   const name = O.getOrElse(manifest.name, () => "")
-  const binaries = R.keys(manifest.bin)
-  const invocation = A.some(binaries, (bin) => A.contains(Str.split(/[\s`]+/)(use), bin))
+  const invocation = R.some(manifest.bin, (_, bin) => A.contains(Str.split(/[\s`]+/)(use), bin))
   const example = A.some(A.fromIterable(Str.matchAll(imports)(use)), ([, path = ""]) => belongsTo(path)(name))
-  if (A.isReadonlyArrayNonEmpty(binaries) || A.isReadonlyArrayNonEmpty(publicKeys(manifest))) {
+  if (!R.isEmptyReadonlyRecord(manifest.bin) || A.isReadonlyArrayNonEmpty(publicKeys(manifest))) {
     if (!invocation && !example) report("show a public import or binary invocation in Use")
   } else if (!/no public API/i.test(use) || !/\bbun run test\b/.test(use))
     report("state there is no public API and show bun run test in Use")

@@ -162,7 +162,7 @@ const asSheetJs = (cell: XlsxWorkbook["sheets"][number]["rows"][number]["cells"]
   )
 }
 
-const errorNumbers: { readonly [code in XlsxErrorCode]: number } = {
+const errorNumbers: R.ReadonlyRecord<XlsxErrorCode, number> = {
   "#NULL!": 0,
   "#DIV/0!": 7,
   "#VALUE!": 15,

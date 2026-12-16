@@ -461,7 +461,7 @@ export const sharesByVerdict = (input: {
 /**
  * The sum of some causes.
  *
- * @category getters
+ * @category combinators
  */
 export const addCauses = (all: ReadonlyArray<Causes>): Causes =>
   Causes.make({

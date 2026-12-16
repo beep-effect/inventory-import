@@ -25,8 +25,8 @@ interface Before {
 
 /** Each row's own decision after the undo, and the names recorded at each press. */
 interface After {
-  readonly own: Readonly<Record<string, { readonly change: number; readonly by: string }>>
-  readonly namesByChange: Readonly<Record<string, string>>
+  readonly own: R.ReadonlyRecord<string, { readonly change: number; readonly by: string }>
+  readonly namesByChange: R.ReadonlyRecord<string, string>
 }
 
 /**

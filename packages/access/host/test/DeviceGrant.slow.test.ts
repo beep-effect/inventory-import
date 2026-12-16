@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -268,7 +269,7 @@ const claim = Effect.fn("claim")(function* (sent: {
   return yield* send(
     sent.browser,
     new Request(`${issuer}/api/auth/device?user_code=${encodeURIComponent(sent.userCode)}`, {
-      headers: { origin: issuer }
+      headers: R.singleton("origin", issuer)
     })
   )
 })
@@ -337,7 +338,7 @@ const updateStored = Effect.fn("updateStored")(function* (change: {
   readonly auth: OpenedAuth
   readonly model: string
   readonly where: { readonly field: string; readonly value: string }
-  readonly update: Readonly<Record<string, unknown>>
+  readonly update: R.ReadonlyRecord<string, unknown>
 }): Effect.fn.Return<void, AuthCallFailed> {
   const context = yield* Effect.tryPromise({ try: () => change.auth.$context, catch: rejectedAuthCall })
   yield* Effect.tryPromise({
@@ -455,7 +456,7 @@ layer(ports)("Device authorization", (it) => {
       expect(listed).toEqual([prairie])
       const given = yield* send(
         member,
-        new Request(`${issuer}/api/auth/oauth2/get-consents`, { headers: { origin: issuer } })
+        new Request(`${issuer}/api/auth/oauth2/get-consents`, { headers: R.singleton("origin", issuer) })
       )
       const consents = yield* readJson(S.NonEmptyArray(StoredConsent))(given)
       const removed = yield* post(member, { path: "/oauth2/delete-consent", body: { id: consents[0].id } })

@@ -293,7 +293,12 @@ export const queuePressOnReview = (input: {
     Row: ({ row, decision }) => {
       const own = R.get(read.own, row)
       const instances = ReviewFold.Instances.make({
-        own: R.getSomes({ [row]: O.map(own, ({ change, decision }) => ReviewFold.Own.make({ change, decision })) }),
+        own: R.getSomes(
+          R.singleton(
+            row,
+            O.map(own, ({ change, decision }) => ReviewFold.Own.make({ change, decision }))
+          )
+        ),
         groups: A.map(read.groups, ({ change, parts }) => ReviewFold.GroupUnit.make({ change, parts, undoneAt: 0 }))
       })
       const covered = ReviewFold.coveredIn(instances, row)

@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -122,7 +123,7 @@ const updateTable = ({
 }: {
   readonly rows: MemoryDB
   readonly table: string
-  readonly update: (row: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>
+  readonly update: (row: R.ReadonlyRecord<string, unknown>) => R.ReadonlyRecord<string, unknown>
 }): void => {
   const found = rows[table]
   assertDefined(found)
@@ -393,7 +394,8 @@ layer(cryptoLayer)("AgentAuth", (it) => {
         Effect.sync(() => HttpRouter.toWebHandler(makeMounted(AuthStore.Enum.Postgres), { disableLogger: true })),
         Effect.fnUntraced(function* ({ handler }): Effect.fn.Return<void, AuthCallFailed> {
           const response = yield* Effect.tryPromise({
-            try: () => handler(new Request(`${issuer}${agentConfigurationPath}`, { headers: { origin: issuer } })),
+            try: () =>
+              handler(new Request(`${issuer}${agentConfigurationPath}`, { headers: R.singleton("origin", issuer) })),
             catch: rejectedAuthCall
           })
           expect(response.status).toBe(200)
@@ -410,7 +412,8 @@ layer(cryptoLayer)("AgentAuth", (it) => {
         Effect.sync(() => HttpRouter.toWebHandler(makeMounted(AuthStore.Enum.D1), { disableLogger: true })),
         Effect.fnUntraced(function* ({ handler }): Effect.fn.Return<void, AuthCallFailed> {
           const response = yield* Effect.tryPromise({
-            try: () => handler(new Request(`${issuer}${agentConfigurationPath}`, { headers: { origin: issuer } })),
+            try: () =>
+              handler(new Request(`${issuer}${agentConfigurationPath}`, { headers: R.singleton("origin", issuer) })),
             catch: rejectedAuthCall
           })
           expect(response.status).toBe(404)

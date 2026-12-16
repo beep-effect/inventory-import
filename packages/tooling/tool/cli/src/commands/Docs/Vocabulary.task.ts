@@ -15,7 +15,7 @@ import { Repo } from "../../Repo.service.ts"
 import { forwardTargets } from "../Forward/Forward.data.ts"
 
 const definitions = Effect.fn("Vocabulary.definitions")(function* (): Effect.fn.Return<
-  Readonly<Record<string, string>>,
+  R.ReadonlyRecord<string, string>,
   RepoError,
   Repo
 > {

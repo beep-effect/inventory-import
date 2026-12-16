@@ -223,7 +223,7 @@ const make = Effect.gen(function* () {
         }),
       { concurrency: 1 }
     )
-    const imports = R.fromEntries(A.flatMap(modules, (mod: Readonly<Record<string, unknown>>) => R.toEntries(mod)))
+    const imports = R.fromEntries(A.flatMap(modules, (mod: R.ReadonlyRecord<string, unknown>) => R.toEntries(mod)))
     const problem = A.findFirst(A.filter(R.values(imports), isTable), (table) => tableProblem(getTableConfig(table)))
     if (O.isSome(problem)) return yield* fail(problem.value)
     const kit = yield* kitSdk
@@ -238,7 +238,7 @@ const make = Effect.gen(function* () {
     return imports
   })
 
-  const snapshotOf = (imports: Readonly<Record<string, unknown>>) =>
+  const snapshotOf = (imports: R.ReadonlyRecord<string, unknown>) =>
     Effect.tryPromise({
       try: () => import("drizzle-kit/payload/sqlite"),
       catch: CommandFailed.fromOperationError("Load the snapshot generator")
@@ -345,7 +345,7 @@ const make = Effect.gen(function* () {
     if (O.isNone(latest) || HashSet.size(leaves) !== 1)
       return yield* fail("Resolve the migration snapshot history to one latest snapshot.")
     const stored = latest.value
-    const key = (e: Readonly<Record<string, unknown>>) => Formatter.format([e.table ?? e.name, e.entityType, e.name])
+    const key = (e: R.ReadonlyRecord<string, unknown>) => Formatter.format([e.table ?? e.name, e.entityType, e.name])
     const previous = MutableHashMap.fromIterable(A.map(stored.ddl, (e) => [key(e), e] as const))
     if (MutableHashMap.size(previous) !== stored.ddl.length)
       return yield* fail(

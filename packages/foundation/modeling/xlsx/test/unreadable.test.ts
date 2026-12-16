@@ -13,6 +13,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -424,7 +425,7 @@ describe("the records codec refuses what a read could not give back", () => {
       const bolt = XlsxText.make({ text: "Bolt" })
       const emptyHeading = yield* failureOf(codec.encode([{ "": bolt }]))
       const noHeading = yield* failureOf(codec.encode([{}]))
-      const longHeading = yield* failureOf(codec.encode([{ [Str.repeat(32_768)("h")]: bolt }]))
+      const longHeading = yield* failureOf(codec.encode([R.singleton(Str.repeat(32_768)("h"), bolt)]))
       expect(emptyHeading).toBeInstanceOf(S.SchemaError)
       expect(noHeading).toBeInstanceOf(S.SchemaError)
       expect(longHeading).toBeInstanceOf(S.SchemaError)

@@ -14,6 +14,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -70,7 +71,7 @@ layer(NodeServices.layer)("recording handoff", (it) => {
             Effect.map((request) => {
               if (request.url === "/signin")
                 return HttpServerResponse.text("Sign-in complete", {
-                  headers: { "set-cookie": sessionCookie + "; Path=/; Max-Age=600; SameSite=Strict; HttpOnly" }
+                  headers: R.singleton("set-cookie", sessionCookie + "; Path=/; Max-Age=600; SameSite=Strict; HttpOnly")
                 })
               if (request.url === "/catalog") return HttpServerResponse.text("Catalog recording")
               const signedIn = !revoked && Str.includes(request.headers.cookie ?? "", sessionCookie)

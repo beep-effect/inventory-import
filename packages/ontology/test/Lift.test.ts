@@ -34,6 +34,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -350,8 +351,9 @@ describe("the lift", () => {
       const id = "test-call"
       const subject = data(organization, "ModelCall", id)
       const purposes = ["View", "Check", "Suggest"] as const
-      const notations = { View: "view", Check: "check", Suggest: "suggest" } satisfies Readonly<
-        Record<(typeof purposes)[number], string>
+      const notations = { View: "view", Check: "check", Suggest: "suggest" } satisfies R.ReadonlyRecord<
+        (typeof purposes)[number],
+        string
       >
       const purposeSchema = S.Literals(purposes).annotate({
         ...aboutScheme("inv:ModelCallPurposeScheme"),
@@ -473,7 +475,7 @@ describe("the lift", () => {
       const member = data(value.organizationId, "Member", value.id)
       const triples = yield* lift(context, schema, record)
       expect(triples).toContainEqual(literal(member, inv("name"), encoded.name, xsd("string")))
-      const { name: _removed, ...datatypeProperties } = context.vocabulary.datatypeProperties
+      const datatypeProperties = R.remove(context.vocabulary.datatypeProperties, "name")
       const vocabulary = Vocabulary.make(Struct.assign(context.vocabulary, { datatypeProperties }))
       const refused = yield* Effect.result(
         lift(LiftContext.make(Struct.assign(context, { vocabulary })), schema, record)
@@ -623,14 +625,14 @@ describe("the lift's literals", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | readonly Triple[] | LiftRefused> {
       const { head } = yield* entryNames
       const action = Symbol("action")
-      const marked = { [action]: S.String.pipe(S.annotateKey(aboutProperty("inv:action"))) }
-      const refusal = yield* Effect.flip(liftEntry(marked, { [action]: "Imported items" }))
+      const marked = R.singleton(action, S.String.pipe(S.annotateKey(aboutProperty("inv:action"))))
+      const refusal = yield* Effect.flip(liftEntry(marked, R.singleton(action, "Imported items")))
       expect([refusal.field, refusal.reason]).toEqual([
         O.some("Symbol(action)"),
         "the field's key is a symbol, which names no property of the graph: give it a string key"
       ])
-      const screen = { [action]: S.String.pipe(S.annotateKey(noTerm("Screen"))) }
-      const lifted = yield* liftEntry(screen, { [action]: "Imported items" })
+      const screen = R.singleton(action, S.String.pipe(S.annotateKey(noTerm("Screen"))))
+      const lifted = yield* liftEntry(screen, R.singleton(action, "Imported items"))
       expect(linesOf(lifted)).toStrictEqual(linesOf(head))
     })
   )
@@ -1064,7 +1066,7 @@ const storingNoId = Effect.fn("storingNoId")(function* (
   const copy = yield* Vocabulary.decodeEffect(
     {
       ...kernelTerms,
-      classes: { ...kernelTerms.classes, [local]: { ...kernelTerms.classes[local], storesId: false } }
+      classes: R.set(kernelTerms.classes, local, { ...kernelTerms.classes[local], storesId: false })
     },
     { onExcessProperty: "error", errors: "all" }
   )

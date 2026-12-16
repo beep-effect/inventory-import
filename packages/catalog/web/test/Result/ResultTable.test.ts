@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 
 import * as React from "react"
@@ -100,7 +101,7 @@ describe("where a row stands in the result's table", () => {
       Already: "bg-secondary text-secondary-foreground",
       NotImported: "bg-danger text-danger-foreground",
       TakenBack: "border border-input bg-transparent text-foreground"
-    } satisfies Readonly<Record<OutcomeKind, string>>
+    } satisfies R.ReadonlyRecord<OutcomeKind, string>
     A.forEach(pills, ([outcome]) => {
       const html = markup(React.createElement(ResultTableOutcome, { outcome }))
       expect(html).toContain(tokens[outcome])

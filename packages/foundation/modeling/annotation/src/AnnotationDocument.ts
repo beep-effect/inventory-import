@@ -200,7 +200,7 @@ const referencesResolveCheck = (kinds: KindRegistry) =>
  * @category constructors
  */
 export const makeAnnotationDocument = <const Kinds extends KindRegistry & ClosedKindRegistry<Kinds>>(kinds: Kinds) => {
-  const cases: ReadonlyArray<Kinds[keyof Kinds & string]["case"]> = A.map(R.values(kinds), (kind) => kind.case)
+  const cases: ReadonlyArray<Kinds[keyof Kinds & string]["case"]> = R.collect(kinds, (_key, kind) => kind.case)
   const Annotation = S.Union(cases)
   return {
     Annotation,

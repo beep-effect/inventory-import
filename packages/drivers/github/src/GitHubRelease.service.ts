@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import * as O from "@beep/utils/Option"
@@ -643,7 +644,7 @@ const make = (client: GitHubClientShape): GitHubReleaseShape => {
           ...O.getSomesStruct({ label: O.fromUndefinedOr(asset.label) }),
           data: asset.data,
           baseUrl: UPLOADS_BASE_URL,
-          headers: { "content-type": asset.contentType }
+          headers: R.singleton("content-type", asset.contentType)
         },
         GitHubReleaseAssetResponse
       )

@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
@@ -355,7 +356,10 @@ const population = Effect.fn("Docs.population")(function* (input: {
     HashSet.fromIterable
   )
   const batches = yield* Effect.forEach(
-    A.filter(R.toEntries(groups), ([dir]) => O.isNone(owners) || HashSet.has(owners.value, dir)),
+    A.filterMap(
+      A.filter(R.keys(groups), (dir) => O.isNone(owners) || HashSet.has(owners.value, dir)),
+      Filter.fromPredicateOption((dir) => O.map(R.get(groups, dir), (paths) => [dir, paths] as const))
+    ),
     ([dir, paths]) =>
       readGroup({
         review,
@@ -394,7 +398,7 @@ export const reviewInventory = Effect.fn("Docs.reviewInventory")(function* (aske
   {
     readonly report: ReturnType<typeof reportOf> & Pick<Population, "excluded">
     readonly selected: Population["selected"]
-    readonly imports: Readonly<Record<string, ReadonlyArray<string>>>
+    readonly imports: R.ReadonlyRecord<string, ReadonlyArray<string>>
   },
   RepoError,
   Repo | DocExtractor
@@ -409,8 +413,9 @@ export const reviewInventory = Effect.fn("Docs.reviewInventory")(function* (aske
     })
   ]
   if (A.isReadonlyArrayNonEmpty(problems)) return yield* refuse("link-inventory")(A.join(problems, "\n"))
-  const imports = R.fromEntries(
-    A.flatMap(batches, (batch) => A.map(batch.files, (entry) => [entry.file, entry.imports] as const))
+  const imports = R.fromIterableWith(
+    A.flatMap(batches, (batch) => batch.files),
+    (entry) => [entry.file, entry.imports]
   )
   return { report: { ...report, excluded }, selected, imports }
 })

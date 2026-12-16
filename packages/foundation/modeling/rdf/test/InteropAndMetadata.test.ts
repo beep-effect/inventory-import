@@ -32,7 +32,7 @@ const auditModules = [
 describe("Interop and Metadata", () => {
   it("audits semantic schema metadata coverage for public schema families", () => {
     for (const moduleAudit of auditModules) {
-      const moduleExports: Readonly<Record<string, unknown>> = moduleAudit.exports
+      const moduleExports: R.ReadonlyRecord<string, unknown> = moduleAudit.exports
       const schemaEntries = A.filter(
         R.toEntries(moduleExports),
         (entry): entry is [string, S.Top] =>

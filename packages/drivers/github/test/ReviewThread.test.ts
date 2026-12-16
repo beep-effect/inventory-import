@@ -9,6 +9,7 @@ import * as LogLevel from "effect/LogLevel"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as References from "effect/References"
 import type * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -94,7 +95,7 @@ const outdatedThread = wireThread({ id: "PRRT_outdated", isOutdated: true, line:
 
 interface Warning {
   readonly message: unknown
-  readonly annotations: { readonly [x: string]: unknown }
+  readonly annotations: R.ReadonlyRecord<string, unknown>
 }
 
 interface ThreadRun<A, E> {

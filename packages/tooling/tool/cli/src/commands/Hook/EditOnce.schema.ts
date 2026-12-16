@@ -342,7 +342,7 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
         S.OptionFromOptionalKey
       )
     }).pipe(
-      S.annotateKey({ description: "Delivery measured for a local refusal, absent on old or forwarded records" }),
+      S.annotateKey({ description: "Delivery of a complete refusal to the harness, absent when unconfirmed" }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
@@ -447,7 +447,7 @@ const readFirst = "The file on disk now differs from what you wrote, so read it 
  * Str.includes("The file on disk now differs from what you wrote, so read it before your next edit.")(notice) // => true
  * ```
  *
- * @category converting
+ * @category formatting
  */
 export const editNotice = (done: EditDone): O.Option<string> =>
   EditWrite.is.Written(done.written) &&

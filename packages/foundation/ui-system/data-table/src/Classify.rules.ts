@@ -11,6 +11,7 @@ import * as HashMap from "effect/HashMap"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
@@ -85,7 +86,7 @@ const dayIdentifiers: ReadonlyArray<string> = A.filter(
  * The data types a value type may declare for a field whose structure gives the key: an `Int` may be named a
  * `Byte`, a string a `Date`, never the other way round.
  */
-const fits: { readonly [T in PropertyTypeKind]: ReadonlyArray<PropertyTypeKind> } = {
+const fits: R.ReadonlyRecord<PropertyTypeKind, ReadonlyArray<PropertyTypeKind>> = {
   Boolean: ["Boolean"],
   Byte: ["Byte"],
   Short: ["Short"],
@@ -174,7 +175,7 @@ interface HeldMismatch {
 // The representations a field may be held in where another field's representation is wanted: the same, or plain
 // where the wanted one may be absent (never for an Option, which is read as one), or for a nullish field either of its
 // halves. An unknown representation is never compatible.
-const acceptedHeld: { readonly [K in HeldRepresentation]: ReadonlyArray<HeldRepresentation> } = {
+const acceptedHeld: R.ReadonlyRecord<HeldRepresentation, ReadonlyArray<HeldRepresentation>> = {
   Plain: ["Plain"],
   Option: ["Option"],
   Nullable: ["Nullable", "Plain"],

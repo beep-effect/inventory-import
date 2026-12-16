@@ -206,7 +206,7 @@ const fixesFor = Effect.fn("Docs.loopFixesFor")(function* (
   )
 })
 
-const markdownEscapes: Readonly<Record<string, string>> = {
+const markdownEscapes: R.ReadonlyRecord<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
   ">": "&gt;",
@@ -278,8 +278,8 @@ const sourceChunksForTargets = ({
   docsById
 }: {
   readonly fingerprints: ReadonlyArray<FingerprintSource>
-  readonly sources: Readonly<Record<string, SourceReview>>
-  readonly docsById: Readonly<Record<string, DocReviewTarget>>
+  readonly sources: R.ReadonlyRecord<string, SourceReview>
+  readonly docsById: R.ReadonlyRecord<string, DocReviewTarget>
 }) => {
   const chunks = A.filterMap(
     fingerprints,
@@ -302,7 +302,7 @@ const sourceChunksForTargets = ({
 
 const staleTarget = Effect.fn("Docs.staleReviewTarget")(function* (input: {
   readonly candidate: FingerprintSource
-  readonly sources: Readonly<Record<string, SourceReview>>
+  readonly sources: R.ReadonlyRecord<string, SourceReview>
 }): Effect.fn.Return<DocReviewTarget, RepoError> {
   const { candidate, sources } = input
   const module = R.get(sources, candidate.file)
@@ -328,9 +328,9 @@ const staleTarget = Effect.fn("Docs.staleReviewTarget")(function* (input: {
 
 const staleTargets = Effect.fn("Docs.staleReviewTargets")(function* (input: {
   readonly pkg: DocPackage
-  readonly sources: Readonly<Record<string, SourceReview>>
+  readonly sources: R.ReadonlyRecord<string, SourceReview>
   readonly candidates: ReadonlyArray<FingerprintSource>
-}): Effect.fn.Return<Readonly<Record<string, DocReviewTarget>>, RepoError, DocExtractor> {
+}): Effect.fn.Return<R.ReadonlyRecord<string, DocReviewTarget>, RepoError, DocExtractor> {
   const { pkg, sources, candidates } = input
   const targets = yield* Effect.forEach(candidates, (candidate) => staleTarget({ candidate, sources }), {
     concurrency: 1
@@ -373,8 +373,8 @@ const normalizeUnder = Effect.fn("Docs.normalizeUnder")(function* (input: {
 
 const addCategoryTargets = Effect.fn("Docs.addCategoryTargets")(function* (input: {
   readonly pkg: DocPackage
-  readonly sources: Readonly<Record<string, SourceReview>>
-  readonly docsById: Readonly<Record<string, DocReviewTarget>>
+  readonly sources: R.ReadonlyRecord<string, SourceReview>
+  readonly docsById: R.ReadonlyRecord<string, DocReviewTarget>
   readonly under: ReadonlyArray<string>
 }): Effect.fn.Return<
   {
@@ -393,7 +393,7 @@ const addCategoryTargets = Effect.fn("Docs.addCategoryTargets")(function* (input
     ({ target, hash }) => matchesUnder({ pkg, under, file: target.file }) && !A.contains(hashes, hash)
   )
   const byId = A.groupBy(pending, ({ target }) => target.id)
-  const docs = A.map(R.values(docsById), (doc) =>
+  const docs = R.collect(docsById, (_, doc) =>
     O.match(R.get(byId, doc.id), {
       onNone: () => doc,
       onSome: (rows) => ({
@@ -460,7 +460,7 @@ const nextProseHashes = Effect.fn("Docs.nextProseHashes")(function* (input: {
   readonly pkg: DocPackage
   readonly under: ReadonlyArray<string>
   readonly modules: ReadonlyArray<SourceReview>
-  readonly changed: Readonly<Record<string, string>>
+  readonly changed: R.ReadonlyRecord<string, string>
   readonly prose: ReadonlyArray<DocReviewTarget>
   readonly already: ReadonlyArray<string>
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
@@ -525,7 +525,7 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
   const ledgerBefore = yield* repo.text(repo.join(repo.root, codeFile))
   const { existed, originalLedger, already } = yield* readProseLedger(proseFile)
   const modules = yield* Effect.forEach(pkg.files, sourceReview, { concurrency: 8 })
-  const sources = R.fromEntries(A.map(modules, (module) => [module.file, module] as const))
+  const sources = R.fromIterableBy(modules, (module) => module.file)
   const proseByFile = yield* Effect.forEach(modules, proseTargets, { concurrency: 4 })
   const prose = A.flatten(proseByFile)
   const scopedCandidates = A.filter(stale.candidates, (candidate) => matchesUnder({ pkg, under, file: candidate.file }))
@@ -569,7 +569,7 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
     }),
     { concurrency: 1 }
   )
-  const changed = R.fromEntries(A.map(edits, ({ file, next }) => [file, next] as const))
+  const changed = R.fromIterableWith(edits, ({ file, next }) => [file, next])
   const hashes = yield* nextProseHashes({ pkg, under, modules, changed, prose, already })
   const encoded = yield* proseLedger
     .encodeEffect(hashes)

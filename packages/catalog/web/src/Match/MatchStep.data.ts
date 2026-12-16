@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 
 /**
@@ -11,7 +13,7 @@ import type { ColumnMatch } from "@inventory/catalog-contract/Import/values/Colu
  *
  * @category constants
  */
-export const howWords: Readonly<Record<ColumnMatch["how"], string>> = {
+export const howWords: R.ReadonlyRecord<ColumnMatch["how"], string> = {
   Heading: "By its heading",
   Person: "By a person",
   None: "Not matched"

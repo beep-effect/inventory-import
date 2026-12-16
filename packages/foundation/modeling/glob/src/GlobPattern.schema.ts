@@ -19,6 +19,7 @@ import { dual, identity, pipe } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -349,7 +350,7 @@ export declare namespace GlobPatternOptions {
   }
 }
 
-type EngineOptionKey = keyof GlobPatternOptions & keyof EngineOptionsInput
+type EngineOptionKey = R.ReadonlyRecord.IntersectKeys<keyof GlobPatternOptions, keyof EngineOptionsInput>
 
 const ENGINE_OPTION_KEYS: ReadonlyArray<EngineOptionKey> = [
   "nobrace",

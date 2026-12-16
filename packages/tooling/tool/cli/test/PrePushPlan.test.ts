@@ -164,7 +164,7 @@ const todaysLaws: ReadonlyArray<PrePushStep> = [
       "--",
       "--concurrency=2"
     ],
-    env: { VITEST_MAX_WORKERS: "1" }
+    env: R.singleton("VITEST_MAX_WORKERS", "1")
   },
   {
     name: "CI root laws",
@@ -187,7 +187,7 @@ const todaysLaws: ReadonlyArray<PrePushStep> = [
       "--",
       "--concurrency=10"
     ],
-    env: { VITEST_MAX_WORKERS: "1" }
+    env: R.singleton("VITEST_MAX_WORKERS", "1")
   }
 ]
 
@@ -216,12 +216,12 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=@inventory/catalog-domain",
               ...packageOptions
             ),
-            env: { VITEST_MAX_WORKERS: "1" }
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
           },
           {
             name: "CI CLI tests (second set)",
             args: turbo(["test:second", "--filter=@beep/repo-cli", ...packageOptions]),
-            env: { VITEST_MAX_WORKERS: "1" }
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
           },
           {
             name: "CI packages (the app and the longest tests)",
@@ -239,12 +239,12 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=@inventory/catalog-contract",
               ...packageOptions
             ),
-            env: { VITEST_MAX_WORKERS: "1" }
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
           },
           {
             name: "CI packages (documentation site)",
             args: beep("check", "packages", "--", "--filter=@inventory/docs", ...packageOptions),
-            env: { VITEST_MAX_WORKERS: "1" }
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
           },
           {
             name: "CI packages (drivers)",
@@ -311,14 +311,14 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=!./packages/foundation/modeling/**",
               ...packageOptions
             ),
-            env: { VITEST_MAX_WORKERS: "1" }
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
           },
           { name: "CI static reference", args: ["run", "--cwd", "apps/docs", "test:reference"] }
         ]),
     {
       name: "CI catalog web",
       args: turbo(["check", "lint", "test", "--filter=@inventory/catalog-web", ...packageOptions]),
-      env: { VITEST_MAX_WORKERS: "1" }
+      env: R.singleton("VITEST_MAX_WORKERS", "1")
     },
     {
       name: "CI slow tests (1/2)",
@@ -333,7 +333,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
     {
       name: "CI slow tests (other workspaces)",
       args: turbo(["test:slow", "--filter=!@inventory/app", ...slowOptions]),
-      env: { VITEST_MAX_WORKERS: "2" }
+      env: R.singleton("VITEST_MAX_WORKERS", "2")
     },
     { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] },
     { name: "CI two reviewers", args: ["run", "--cwd", "apps/inventory", "two-reviewers", "--", "--expect", "chosen"] },
@@ -373,14 +373,14 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
     {
       name: "Preview Wrangler bundle dry run",
       args: ["x", "--no-install", "wrangler", "deploy", "--dry-run", "--outdir", ".scratch/wrangler-preflight"],
-      env: { WRANGLER_SEND_METRICS: "false" }
+      env: R.singleton("WRANGLER_SEND_METRICS", "false")
     },
     ...(A.isReadonlyArrayNonEmpty(remaining)
       ? [
           {
             name: "Remaining workstation check tasks",
             args: turbo([...remaining, ...packageOptions]),
-            env: { VITEST_MAX_WORKERS: "1" }
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
           }
         ]
       : [])
@@ -388,7 +388,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
 }
 
 /** Each step's widths before this change, now its ceilings: turbo's, and vitest's when the step bounded it. */
-const todaysWidths: Readonly<Record<string, readonly [number, number | undefined]>> = {
+const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefined]> = {
   "CI documentation laws": [2, 1],
   "CI root laws": [10, 1],
   "CI packages (CLI and catalog domain)": [2, 1],

@@ -198,7 +198,7 @@ describe("a plan's repairs, generated from the schema", () => {
       for (const drift of plan.drifts) {
         expect([drift.file, O.isSome(resolved(drift.file))]).toEqual([drift.file, true])
       }
-      for (const [, own] of R.toEntries(A.groupBy(plan.drifts, (drift) => drift.file))) {
+      for (const own of R.values(A.groupBy(plan.drifts, (drift) => drift.file))) {
         // A longer file says nothing more, and the private-use block holds 6,400 characters.
         if (A.some(own, (drift) => drift.end > 6000)) continue
         expect(keepsOnce(own)).toBe(true)

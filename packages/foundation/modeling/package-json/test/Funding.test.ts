@@ -29,7 +29,7 @@ const assertOwnProtoRest = (entry: Funding): void => {
 
 const assertEncodedProtoEdit = (params: {
   readonly encoded: unknown
-  readonly input: Readonly<Record<string, unknown>>
+  readonly input: R.ReadonlyRecord<string, unknown>
 }): void => {
   assertTrue(P.isObject(params.encoded))
   assert.isTrue(R.has(params.encoded, "__proto__"))
@@ -120,7 +120,7 @@ describe("Funding — extension deletions invalidate remembered-wire replay", ()
   it.effect(
     "an inherited name and an undefined extension still count as additions",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const additions: ReadonlyArray<Readonly<Record<string, unknown>>> = [
+      const additions: ReadonlyArray<R.ReadonlyRecord<string, unknown>> = [
         { toString: Object.prototype.toString },
         { absent: undefined }
       ]

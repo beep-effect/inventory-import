@@ -7,9 +7,11 @@
  */
 
 import * as A from "effect/Array"
+import * as Combiner from "effect/Combiner"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Iterable from "effect/Iterable"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -20,6 +22,7 @@ import type * as HttpClientError from "effect/http/HttpClientError"
 
 import * as Retire from "retire"
 
+import type { TechnologyRule } from "./Stack.schema.ts"
 import { CategoryFile, SignatureSet, StackError, TechnologyFile, TechnologyRules } from "./Stack.schema.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -114,8 +117,12 @@ export class StackSources extends Context.Service<StackSources, StackSourcesShap
             { concurrency: 4 }
           )
           return TechnologyRules.make({
-            technologies: A.reduce(files, {}, (all, file) => ({ ...all, ...file.technologies })),
-            files: A.reduce(files, {}, (all, file) => ({ ...all, ...R.map(file.technologies, () => file.name) })),
+            technologies: R.makeReducerUnion<string, TechnologyRule>(Combiner.last<TechnologyRule>()).combineAll(
+              Iterable.map(files, (file) => file.technologies)
+            ),
+            files: R.makeReducerUnion<string, string>(Combiner.last<string>()).combineAll(
+              Iterable.map(files, (file) => R.map(file.technologies, () => file.name))
+            ),
             categories: R.map(categories, (category) => category.name)
           })
         })

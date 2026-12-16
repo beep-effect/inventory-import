@@ -270,23 +270,22 @@ jobs:
         run: bun run beep check laws --shard root --part ${{ join(matrix.partitions, ' --part ') }} -- --concurrency=10 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
+      # Pass LEDGER_BASE directly to the documentation laws step so `@beep/repo-cli#doc-ledgers:check` (uncached;
+      # `LEDGER_BASE` is in turbo's `passThroughEnv`) compares `workspaceCompanions` against the last passing push in a
+      # single pass instead of running the ~11-minute full-workspace companion scan twice. `laws-documentation` runs no
+      # tests, and an empty `LEDGER_BASE` falls back to the usual merge base or `HEAD^1`.
       - name: The documentation laws
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'laws-documentation') }}
         run: bun run beep check laws --shard documentation -- --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
+          LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
       # The laws with a ledger that this step names, again, against the base the step above named: in the check above they compared
       # with their own default (where this commit left main; on main, the commit before), which misses a number raised
       # in an earlier push whose run did not pass. They take seconds. LEDGER_BASE is given to this step alone.
       - name: The bans' ledgers against the last passing push
         if: ${{ !cancelled() && contains(matrix.partitions, 'laws-root') && steps.base.outputs.ledger_base != '' }}
         run: bunx turbo run @beep/repo-cli#promises:check @beep/repo-cli#diagnostics:check @beep/repo-cli#assertions:check @beep/repo-cli#atom-builds:check @beep/repo-cli#atom-names:check @beep/repo-cli#block-files:check @beep/repo-cli#component-names:check @beep/repo-cli#dual:check @beep/repo-cli#event-props:check @beep/repo-cli#readonly:check @beep/repo-cli#fast-refresh:check @beep/repo-cli#module-folders:check @beep/repo-cli#pattern-keys:check @beep/repo-cli#props-types:check @beep/repo-cli#defaults:check @beep/repo-cli#unchecked:check @beep/repo-cli#or-die:check @beep/repo-cli#silenced:check @beep/repo-cli#unions:check @beep/repo-cli#waits:check @beep/repo-cli#words:check @beep/repo-cli#provenance:check @beep/repo-cli#comment-paths:check @beep/repo-cli#decision-pointers:check @beep/repo-cli#hazards:check @beep/repo-cli#unrun-examples:check --continue --concurrency=2
-        env:
-          LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
-      # Package findings already exist on this runner. Compare them against the push base without repeating extraction.
-      - name: The documentation ledgers against the last passing push
-        if: ${{ success() && contains(matrix.partitions, 'laws-documentation') && steps.base.outputs.ledger_base != '' }}
-        run: bun run beep laws doc-ledgers
         env:
           LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
       # Turbo's own time for each law (the runner's `--summarize`), kept with the run (goals/ci-speed).

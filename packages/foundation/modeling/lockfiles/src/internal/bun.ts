@@ -192,7 +192,7 @@ const resolveBunEdges = (input: {
   readonly instanceIds: MutableHashSet.MutableHashSet<string>
 }): Record<string, string> => {
   const names = sectionNames(input.sections)
-  if (MutableHashSet.size(names) === 0) return {}
+  if (MutableHashSet.size(names) === 0) return R.empty<string, string>()
   const ancestors = A.filter(slashPrefixes(input.key), (prefix) => MutableHashSet.has(input.positionKeys, prefix))
   const prefixes = A.append(A.sort(A.prepend(ancestors, input.key), LONGEST_FIRST), "")
   return resolveByCandidates(
@@ -303,7 +303,7 @@ const toFields = Effect.fn("BunLockfile.toFields")(function* (
 
 const bunImporters = (raw: BunLockfileRaw): ReadonlyArray<LockfileImporter> => {
   if (P.isUndefined(raw.workspaces)) return []
-  return A.map(R.toEntries(raw.workspaces), ([path, entry]) =>
+  return R.collect(raw.workspaces, (path, entry) =>
     LockfileImporter.make({
       path: Str.isEmpty(path) ? "." : path,
       dependencies: importerDependencies(entry, (specifier) => ({ specifier }))

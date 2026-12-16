@@ -8,6 +8,7 @@ import { assert, expect } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Cookies from "effect/http/Cookies"
 
@@ -61,7 +62,9 @@ export const checkBrowserHandoff = Effect.fnUntraced(function* (input: {
   const [admitted] = A.filter(replies, (reply) => reply.status === 200)
   assert.isDefined(admitted)
   const cookie = Cookies.toCookieHeader(Cookies.fromSetCookie(admitted.headers.getSetCookie()))
-  const identity = yield* input.site.serve(new Request(testOrigin + "/api/v1/identity/me", { headers: { cookie } }))
+  const identity = yield* input.site.serve(
+    new Request(testOrigin + "/api/v1/identity/me", { headers: R.singleton("cookie", cookie) })
+  )
   expect(identity.status).toBe(200)
   const member = yield* Effect.promise(() => identity.json())
   expect(member).toMatchObject({ id: "mem_dana_northline", organizationId: "org_northline", role: "viewer" })
@@ -73,7 +76,9 @@ export const checkBrowserHandoff = Effect.fnUntraced(function* (input: {
     })
   )
   expect(ended.status).toBe(200)
-  const surviving = yield* input.site.serve(new Request(testOrigin + "/api/v1/identity/me", { headers: { cookie } }))
+  const surviving = yield* input.site.serve(
+    new Request(testOrigin + "/api/v1/identity/me", { headers: R.singleton("cookie", cookie) })
+  )
   expect(surviving.status).toBe(200)
   const stillNorthline = yield* Effect.promise(() => surviving.json())
   expect(stillNorthline).toMatchObject({ id: "mem_dana_northline", organizationId: "org_northline", role: "viewer" })

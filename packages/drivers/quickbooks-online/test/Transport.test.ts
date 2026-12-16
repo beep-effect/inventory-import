@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Stream from "effect/Stream"
 import * as HttpClientError from "effect/http/HttpClientError"
@@ -55,7 +56,7 @@ describe("QuickBooks Online transport, retries, interruption and idempotency", (
                   })
                 : jsonResponse({
                     body: { CompanyInfo: { Id: "1", SyncToken: "0", CompanyName: "After Retry" } },
-                    headers: { intuit_tid: "tid-ok" }
+                    headers: R.singleton("intuit_tid", "tid-ok")
                   })
             )
           ),
@@ -85,7 +86,7 @@ describe("QuickBooks Online transport, retries, interruption and idempotency", (
               jsonStatusResponse({
                 body: { Fault: { type: "SystemFault", Error: [{ code: "3001", Message: "Throttled" }] } },
                 status: 429,
-                headers: { intuit_tid: "tid-429-exhausted" }
+                headers: R.singleton("intuit_tid", "tid-429-exhausted")
               })
             )
           ),
@@ -164,7 +165,7 @@ describe("QuickBooks Online transport, retries, interruption and idempotency", (
                   }
                 },
                 status: 400,
-                headers: { intuit_tid: "tid-stale-5010" }
+                headers: R.singleton("intuit_tid", "tid-stale-5010")
               })
             )
           ),
@@ -235,7 +236,7 @@ describe("QuickBooks Online transport, retries, interruption and idempotency", (
           }
           return jsonResponse({
             body: { Invoice: { Id: "501", SyncToken: "0" }, time: "2026-12-09T00:00:00Z" },
-            headers: { intuit_tid: "tid-idempotent" }
+            headers: R.singleton("intuit_tid", "tid-idempotent")
           })
         },
         retryLayer

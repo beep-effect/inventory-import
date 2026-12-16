@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b1829dad4afca237364854bad50f7a7232f15d69a0320a4fa7defbed58013141",
+  "review_key": "similar-code:review:v1:5b63347c75fe08f46bed7b4660956755fccee26b34eb1374eb088f11ea020049",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Rematch comparisonQuestions asks, per stored-item decision, which compared fields moved since it was made; withoutStaleDecisions strips the accepts, undos and stored answers a later matching made stale and lists what it took."
+}

@@ -140,8 +140,8 @@ export const reportLines = Effect.fn("build.reportLines")(function* (input: {
       })
     )
   )
-  const chunks = A.reduce(R.values(data.nodeMetas), HashMap.empty<string, Chunk>(), (chunks, meta) =>
-    A.reduce(R.toEntries(meta.moduleParts), chunks, (chunks, [name, partUid]) => {
+  const chunks = R.reduce(data.nodeMetas, HashMap.empty<string, Chunk>(), (chunks, meta) =>
+    R.reduce(meta.moduleParts, chunks, (chunks, partUid, name) => {
       const found = O.filter(R.get(data.nodeParts, partUid), (part) => part.rendered > 0)
       if (O.isNone(found)) return chunks
       const part = found.value

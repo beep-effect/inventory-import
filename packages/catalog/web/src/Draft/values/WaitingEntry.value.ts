@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
@@ -48,15 +49,15 @@ export declare namespace WaitingEntry {
    * @category models
    */
   export interface Encoded {
-    readonly waits?: Readonly<Record<string, StoredSide.Encoded>>
-    readonly lines?: Readonly<Record<string, StoredLine.Encoded>>
+    readonly waits?: R.ReadonlyRecord<string, StoredSide.Encoded>
+    readonly lines?: R.ReadonlyRecord<string, StoredLine.Encoded>
     readonly confirms?: number | null
     readonly leftOver: boolean
-    readonly rows: Readonly<Record<string, StoredDecision.Encoded>>
-    readonly beside?: Readonly<Record<string, StoredSeveral.Encoded>>
-    readonly theirs?: Readonly<Record<string, StoredDecision.Encoded>>
-    readonly madeOn: number | Readonly<Record<string, number>>
-    readonly seen?: Readonly<Record<string, StoredSeveral.Encoded>>
+    readonly rows: R.ReadonlyRecord<string, StoredDecision.Encoded>
+    readonly beside?: R.ReadonlyRecord<string, StoredSeveral.Encoded>
+    readonly theirs?: R.ReadonlyRecord<string, StoredDecision.Encoded>
+    readonly madeOn: number | R.ReadonlyRecord<string, number>
+    readonly seen?: R.ReadonlyRecord<string, StoredSeveral.Encoded>
     readonly fileName?: string
   }
 }

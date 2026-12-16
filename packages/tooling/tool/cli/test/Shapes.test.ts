@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -285,13 +286,13 @@ export const c = vi.fn((n: number, cause: unknown) => cause)
           ""
         )
       const got1 = yield* inTree(
-        { "packages/x/ledger.json": json({ [listed]: 2 }), [listed]: mutable(2) },
+        { "packages/x/ledger.json": json(R.singleton(listed, 2)), [listed]: mutable(2) },
         inRepository(law, sentence)
       )
 
       expect(got1).toEqual([expect.stringContaining("out: readonly:check OK")])
       const got2 = yield* inTree(
-        { "packages/x/ledger.json": json({ [listed]: 2 }), [listed]: mutable(3) },
+        { "packages/x/ledger.json": json(R.singleton(listed, 2)), [listed]: mutable(3) },
         inRepository(law, sentence)
       )
 
@@ -302,7 +303,7 @@ export const c = vi.fn((n: number, cause: unknown) => cause)
       expect(got2).toContain(`err: ${listed}:2  ${readonlySpec.instead}`)
       expect(got2).toContain(`err: ${listed}:3  ${readonlySpec.instead}`)
       const got3 = yield* inTree(
-        { "packages/x/ledger.json": json({ [listed]: 2 }), [listed]: mutable(1) },
+        { "packages/x/ledger.json": json(R.singleton(listed, 2)), [listed]: mutable(1) },
         inRepository(law, sentence)
       )
 
@@ -310,7 +311,7 @@ export const c = vi.fn((n: number, cause: unknown) => cause)
         `err: ${listed}  breaks the rule in 1 places, fewer than the 2 packages/x/ledger.json holds it to: lower its number to 1`
       )
       const got4 = yield* inTree(
-        { "packages/x/ledger.json": json({ [listed]: 2 }), [listed]: "export type A = { readonly a: 1 }\n" },
+        { "packages/x/ledger.json": json(R.singleton(listed, 2)), [listed]: "export type A = { readonly a: 1 }\n" },
         inRepository(law, sentence)
       )
 

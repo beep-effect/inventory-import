@@ -155,13 +155,9 @@ export const moduleGraph = (input: {
       ...items,
       ...examples,
       ...R.values(
-        R.fromEntries(
-          A.flatMap(exports, ({ category }) =>
-            category.pipe(
-              O.toArray,
-              A.map((term) => [term["@id"], term] as const)
-            )
-          )
+        R.fromIterableBy(
+          A.flatMap(exports, ({ category }) => O.toArray(category)),
+          (term) => term["@id"]
         )
       ),
       ...A.flatMap(exports, ({ node, examples, overloads }) => [

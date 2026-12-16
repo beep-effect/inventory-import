@@ -15,6 +15,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
@@ -94,7 +95,7 @@ const listsAs = Effect.fn("test.listsAs")(function* (
   Models | Scope.Scope
 > {
   const member = yield* (yield* Models).catalogMember
-  const asked = { headers: { [actingAsHeader]: memberId } }
+  const asked = { headers: R.singleton(actingAsHeader, memberId) }
   const past = yield* member.PastImports({}, asked).pipe(as(memberId), Effect.orDie)
   const changes = yield* member.ImportChanges({}, asked).pipe(as(memberId), Effect.orDie)
   return { past, changes }

@@ -4,11 +4,12 @@
  * @packageDocumentation
  */
 
-import { it } from "@effect/vitest"
+import { expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { stripeCheckoutFrames } from "../src/commands/Auth/TrialBrowser.task.ts"
 import { TrialCheckout } from "../src/commands/Auth/TrialCheckout.schema.ts"
 
 const decode = S.decodeUnknownOption(TrialCheckout)
@@ -37,4 +38,19 @@ it("rejects other destinations, credentials, live sessions and mismatched IDs", 
     assertNone(decode({ id, url }))
   }
   assertNone(decode({ id: "cs_live_Example", url: `${origin}/g/pay/cs_live_Example` }))
+})
+
+it("includes the embedded Stripe form and excludes lookalike and unrelated frames", () => {
+  const page = { url: () => `${origin}/g/pay/${id}` }
+  const form = { url: () => "https://js.stripe.com/v3/checkout" }
+  expect(
+    stripeCheckoutFrames([
+      page,
+      { url: () => "about:blank" },
+      { url: () => "https://js.stripe.com.example.org/" },
+      { url: () => "https://js.stripe.com@other.example.org/" },
+      { url: () => "http://js.stripe.com/" },
+      form
+    ])
+  ).toEqual([page, form])
 })

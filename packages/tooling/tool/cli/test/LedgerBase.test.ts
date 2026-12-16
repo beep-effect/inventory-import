@@ -10,6 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
@@ -21,7 +22,7 @@ const ledger = "ledgers/waits.json"
 describe("a ledger's base", () => {
   it.effect("refuses the comparison when git lists the ledger at the base but cannot read it", () =>
     inTree(
-      { [ledger]: json({ "src/a.ts": 2 }) },
+      R.singleton(ledger, json({ "src/a.ts": 2 })),
       Effect.gen(function* () {
         const repo = yield* Repo
         yield* onMain()
@@ -42,7 +43,7 @@ describe("a ledger's base", () => {
 
   it.effect("refuses the comparison when git cannot say what was renamed since the base", () =>
     inTree(
-      { [ledger]: json({ "src/a.ts": 2 }) },
+      R.singleton(ledger, json({ "src/a.ts": 2 })),
       Effect.gen(function* () {
         yield* onMain()
         const repo = yield* Repo

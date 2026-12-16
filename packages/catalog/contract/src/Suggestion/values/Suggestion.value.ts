@@ -7,6 +7,7 @@
  */
 
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -353,7 +354,7 @@ const isBlank = S.is(S.String.check(S.isPattern(/^\s*$/)))
 export const suggestionFits = (input: {
   readonly kind: SuggestionKind
   readonly to: string
-  readonly file: Readonly<Record<Field, string>>
+  readonly file: R.ReadonlyRecord<Field, string>
 }): boolean =>
   SuggestionKind.match(input.kind, {
     Name: () => isBlank(input.file.name) && isProposableName(input.to),

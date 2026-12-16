@@ -16,6 +16,7 @@ import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -28,10 +29,10 @@ import { FixtureFailure } from "./support/causes.ts"
 const quoted = (text: string): string =>
   Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(text), identity)
 
-const env = (vars: Readonly<Record<string, string>>): Layer.Layer<Xdg, XdgEnvError> =>
+const env = (vars: R.ReadonlyRecord<string, string>): Layer.Layer<Xdg, XdgEnvError> =>
   Layer.provide(Xdg.layer, ConfigProvider.layer(ConfigProvider.fromUnknown(vars)))
 
-const built = (vars: Readonly<Record<string, string>>): Effect.Effect<void, XdgEnvError> =>
+const built = (vars: R.ReadonlyRecord<string, string>): Effect.Effect<void, XdgEnvError> =>
   Layer.build(env(vars)).pipe(Effect.asVoid, Effect.scoped)
 
 describe("Xdg", () => {

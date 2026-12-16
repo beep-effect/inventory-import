@@ -68,7 +68,7 @@ export const allowedFormats = {
   Timestamp: ["Timestamp"],
   Array: noFormats,
   Struct: noFormats
-} as const satisfies { readonly [Kind in PropertyTypeKind]: ReadonlyArray<ValueFormatKind> }
+} as const satisfies R.ReadonlyRecord<PropertyTypeKind, ReadonlyArray<ValueFormatKind>>
 
 const everyNumberFormat = NumberFormatKind.literals
 
@@ -81,7 +81,7 @@ const fractionalNumberFormats = A.filter(everyNumberFormat, (kind) => kind !== "
  *
  * @category constants
  */
-export const allowedNumberFormats: { readonly [Kind in PropertyTypeKind]: ReadonlyArray<NumberFormatKind> } = {
+export const allowedNumberFormats: R.ReadonlyRecord<PropertyTypeKind, ReadonlyArray<NumberFormatKind>> = {
   Boolean: [],
   Byte: everyNumberFormat,
   Short: everyNumberFormat,
@@ -103,7 +103,7 @@ export const allowedNumberFormats: { readonly [Kind in PropertyTypeKind]: Readon
  *
  * @category constants
  */
-export const allowedDatetimePresets: { readonly [Kind in PropertyTypeKind]: ReadonlyArray<DatetimePreset> } = {
+export const allowedDatetimePresets: R.ReadonlyRecord<PropertyTypeKind, ReadonlyArray<DatetimePreset>> = {
   Boolean: [],
   Byte: [],
   Short: [],
@@ -353,7 +353,7 @@ export declare namespace FormatViolation {
 // Checking a rule against a property
 // -----------------------------------------------------------------------------
 
-type PropertyTable = Readonly<Record<PropertyApiName, PropertyDefinition>>
+type PropertyTable = R.ReadonlyRecord<PropertyApiName, PropertyDefinition>
 
 const lookupOf = (source: PropertyOrConstant): ReadonlyArray<PropertyApiName> =>
   PropertyOrConstant.match(source, {

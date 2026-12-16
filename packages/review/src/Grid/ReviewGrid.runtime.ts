@@ -317,7 +317,7 @@ export const makeGrid: {
     Atom.readable((get) => {
       const visibility = get(table.visibility)
       return HashSet.union(
-        HashSet.fromIterable(A.filter(R.keys(visibility), (id) => visibility[id] === true)),
+        HashSet.fromIterable(R.keys(R.filter(visibility, (visible) => visible === true))),
         get(region.subjects)
       )
     }),

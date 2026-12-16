@@ -928,7 +928,7 @@ const SubdomainAnswer = Answered.pipe(
 /**
  * What a run says of the previews' workers.dev subdomain, from Cloudflare's answer.
  *
- * @category converting
+ * @category formatting
  */
 export const subdomainSaid = (answer: Answered.Encoded): Result.Result<string, string> =>
   SubdomainAnswer.decodeResult(answer).pipe(

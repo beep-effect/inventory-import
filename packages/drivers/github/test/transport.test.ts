@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
@@ -94,7 +95,7 @@ describe("transport typed boundary and routes", () => {
     ["GET  /ignored", { q: "kept" }],
     ["GET /answer ignored", { q: "kept" }],
     ["OPTIONS /answer", { data: { answer: 42 } }],
-    ["GET https://example.invalid/answer", { headers: { "X-Custom": "yes" }, request: { redirect: "manual" } }]
+    ["GET https://example.invalid/answer", { headers: R.singleton("X-Custom", "yes"), request: { redirect: "manual" } }]
   ]
   for (const [route, params] of routes) {
     it.effect(
@@ -418,7 +419,7 @@ describe("transport cancellation", () => {
       const unused = scriptedFetch([{ status: 400 }])
       const document = "query Answer($id: ID!) { node(id: $id) { id } }"
       const octokit = new Octokit({ baseUrl: "https://enterprise.invalid/api/v3", request: { fetch: unused.fetch } })
-      const variables = { id: "node", operationName: "Answer", headers: { "X-Custom": "yes" } }
+      const variables = { id: "node", operationName: "Answer", headers: R.singleton("X-Custom", "yes") }
       const oracle = yield* Effect.promise(() =>
         octokit.graphql<unknown>(document, { ...variables, request: { fetch: expected.fetch, redirect: "manual" } })
       )
@@ -496,7 +497,7 @@ describe("transport write retry safety", () => {
     "retries a write GitHub refused by rate limit",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubError> {
       const script = scriptedFetch([
-        { status: 429, body: { message: "slow down" }, headers: { "retry-after": "0" } },
+        { status: 429, body: { message: "slow down" }, headers: R.singleton("retry-after", "0") },
         { status: 201, body: { id: 1 } }
       ])
       const transport = yield* makeTransport({ retry: twoRetries, fetch: script.fetch })

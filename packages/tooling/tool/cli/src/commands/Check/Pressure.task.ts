@@ -100,9 +100,7 @@ const byName = Order.mapInput(Order.String, (share: PressureShare) => share.chec
 
 const sharesOf = (late: ReadonlyArray<Refusal>): ReadonlyArray<PressureShare> => {
   const grouped = A.groupBy(late, (one) => one.check)
-  const rows = A.map(R.toEntries(grouped), ([check, ones]) =>
-    PressureShare.make({ check, count: ones.length, of: late.length })
-  )
+  const rows = R.collect(grouped, (check, ones) => PressureShare.make({ check, count: ones.length, of: late.length }))
   return A.sort(rows, Order.combine(byCount, byName))
 }
 
@@ -220,7 +218,7 @@ const timingOf = (observations: ReadonlyArray<FirstDiagnostic>): DiagnosticTimin
 
 const groupedTiming = (observations: ReadonlyArray<FirstDiagnostic>) => {
   const groups = A.groupBy(observations, ({ refusal }) => `${harnessWord(refusal)} ${refusal.check}`)
-  return A.map(R.values(groups), (group) => {
+  return R.collect(groups, (_, group) => {
     const { refusal } = A.headNonEmpty(group)
     return { check: refusal.check, harness: harnessWord(refusal), timing: timingOf(group) }
   })
@@ -337,7 +335,7 @@ export const pressureLines = (take: PressureTake): ReadonlyArray<string> => {
         `late with both ends: ${report.lateComplete}`,
         `late median: ${shown(report.lateMedian)}`,
         `late 90th: ${shown(report.lateP90)}`,
-        ...A.map(R.toEntries(reasons), ([why, ones]) => `late with an unknown end: ${ones.length} (${why})`)
+        ...R.collect(reasons, (why, ones) => `late with an unknown end: ${ones.length} (${why})`)
       ]
     : ["The median is withheld until every run of the window is read."]
   const shareLines = A.map(report.shares, (share) => `share  ${share.check}  ${share.count} of ${share.of}`)

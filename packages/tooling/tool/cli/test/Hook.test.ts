@@ -48,7 +48,7 @@ const ran = (tool: {
 
 /** A checkout in a temporary folder: a root package.json, the files named, and git; its root, absolute. */
 const checkout = Effect.fn("test.checkout")(function* (
-  files: Readonly<Record<string, string>>
+  files: R.ReadonlyRecord<string, string>
 ): Effect.fn.Return<
   string,
   PlatformError.PlatformError | RepoError,
@@ -171,7 +171,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the hooks afte
       const path = yield* Path.Path
       const root = yield* checkout({})
       const runtime = yield* fs.makeTempDirectoryScoped({ prefix: "runtime-" })
-      const env = (vars: Readonly<Record<string, string>>) =>
+      const env = (vars: R.ReadonlyRecord<string, string>) =>
         schemaIdiomState(root).pipe(
           fromRoot(root),
           Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(vars))

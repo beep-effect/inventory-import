@@ -10,6 +10,7 @@ import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import type * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -80,7 +81,7 @@ const candidate = ({
 }: {
   readonly label: string
   readonly text: string
-  readonly attributes: Readonly<Record<string, string>>
+  readonly attributes: R.ReadonlyRecord<string, string>
 }): ExtractionCandidate =>
   ExtractionCandidate.make({
     label,

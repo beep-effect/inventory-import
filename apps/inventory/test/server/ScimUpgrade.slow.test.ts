@@ -11,6 +11,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -169,7 +170,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         )
       const switched = yield* selectNorthline({ site: oldSite, sessionCookie: northlineCookie })
       expect(switched.status).toBe(200)
-      const get = (route: string) => new Request(testOrigin + route, { headers: { cookie } })
+      const get = (route: string) => new Request(testOrigin + route, { headers: R.singleton("cookie", cookie) })
       const before = yield* oldSite.serve(get("/api/v1/identity/me"))
       expect(before.status).toBe(200)
       const oldActor = yield* Effect.promise(() => before.json())
@@ -180,7 +181,9 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const readHistory = (http: HttpClient.HttpClient) =>
         CatalogMemberApi.clientHttp("http://model" + HostedModel.memberPath("catalog") + "/mem_dana").pipe(
           Effect.provideService(HttpClient.HttpClient, http),
-          Effect.flatMap((client) => client.MySteps({ importId: draftId }, { headers: { cookie }, atLeast: [] })),
+          Effect.flatMap((client) =>
+            client.MySteps({ importId: draftId }, { headers: R.singleton("cookie", cookie), atLeast: [] })
+          ),
           Effect.result
         )
       const oldTransport = yield* modelTransport({
@@ -398,7 +401,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const pending = yield* newSite.serve(get("/api/v1/identity/me"))
       expect(pending.status).toBe(401)
       const northlineRequest = () =>
-        new Request(testOrigin + "/api/v1/identity/me", { headers: { cookie: northlineCookie } })
+        new Request(testOrigin + "/api/v1/identity/me", { headers: R.singleton("cookie", northlineCookie) })
       const northline = yield* newSite.serve(northlineRequest())
       expect(northline.status).toBe(200)
       const otherActor = yield* Effect.promise(() => northline.json())
@@ -583,7 +586,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       )
       expect(removalAudit.results).toEqual([{ actorId: "mem_directory" }])
       const reviewer = yield* newSite.serve(
-        new Request(testOrigin + "/api/v1/activity", { headers: { cookie: editorCookie } })
+        new Request(testOrigin + "/api/v1/activity", { headers: R.singleton("cookie", editorCookie) })
       )
       expect(reviewer.status).toBe(200)
       const retained = yield* productRows(source)
@@ -618,7 +621,9 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const otherEditorCookie = yield* signInAs({ email: "marcus@example-works.test", site: recoveredSite })
       expect((yield* selectNorthline({ site: recoveredSite, sessionCookie: otherEditorCookie })).status).toBe(200)
       const who = (sessionCookie: string) =>
-        recoveredSite.serve(new Request(testOrigin + "/api/v1/identity/me", { headers: { cookie: sessionCookie } }))
+        recoveredSite.serve(
+          new Request(testOrigin + "/api/v1/identity/me", { headers: R.singleton("cookie", sessionCookie) })
+        )
       const prairieEditor = yield* who(editorCookie)
       const northlineEditor = yield* who(otherEditorCookie)
       expect(prairieEditor.status).toBe(200)
@@ -697,7 +702,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       )
       const signedIn = yield* trial.serve(
         new Request(testOrigin + "/api/v1/identity/me", {
-          headers: { cookie: signedInCookie }
+          headers: R.singleton("cookie", signedInCookie)
         })
       )
       expect(signedIn.status).toBe(200)

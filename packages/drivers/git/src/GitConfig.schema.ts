@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import { dual, identity, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -217,9 +218,7 @@ const editErrorAddress = (error: GitConfigEditError): string =>
 
 const editErrorKey = (error: GitConfigEditError): ReadonlyArray<string> => A.fromOption(O.fromUndefinedOr(error.key))
 
-const editErrorDetails: {
-  readonly [Reason in GitConfigEditError["reason"]]: (error: GitConfigEditError) => string
-} = {
+const editErrorDetails: R.ReadonlyRecord<GitConfigEditError["reason"], (error: GitConfigEditError) => string> = {
   MissingSection: (error) => `section ${editErrorAddress(error)} does not exist`,
   MissingKey: (error) => `${A.join([editErrorAddress(error), ...editErrorKey(error)], " ")} does not exist`,
   InvalidSectionName: (error) => `invalid section name "${error.section}"`,

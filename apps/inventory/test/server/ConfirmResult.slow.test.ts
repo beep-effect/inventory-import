@@ -19,6 +19,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
@@ -83,7 +84,7 @@ class Counted extends S.Opaque<Counted, { readonly brand: unique symbol }>()(
     description: "A confirm's created and not-imported counts as ImportBatches stored them"
   })
 ) {}
-const headers = { [actingAsHeader]: "mem_marcus" }
+const headers = R.singleton(actingAsHeader, "mem_marcus")
 
 /** A read of the database, which lets the server's polls and the host's deliveries run between a test's steps. */
 const tick = Effect.gen(function* () {

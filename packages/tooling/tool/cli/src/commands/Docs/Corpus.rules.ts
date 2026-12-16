@@ -130,7 +130,7 @@ const thrownSaid = (cause: unknown): string =>
  * The fields of a mapping as the parser gives them, decoded as a record: the parser's reason when it cannot give them
  * (too many aliases, say), none when they are no record.
  */
-const fieldsOf = (toJs: () => unknown): Result.Result<O.Option<{ readonly [key: string]: unknown }>, string> =>
+const fieldsOf = (toJs: () => unknown): Result.Result<O.Option<R.ReadonlyRecord<string, unknown>>, string> =>
   pipe(
     Result.try({ try: toJs, catch: thrownSaid }),
     Result.map((value) => S.decodeUnknownOption(S.Record(S.String, S.Unknown))(value))

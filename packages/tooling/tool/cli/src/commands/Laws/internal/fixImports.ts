@@ -271,8 +271,9 @@ export const importChangeEdits =
       : O.map(additionOf(read)(change), A.of)
     return O.flatMap(addition, (added) =>
       O.all(
-        A.map(R.values(A.groupBy(A.appendAll(removals, added), (touch) => `${touch.declaration.start}`)), (group) =>
-          touchEdit(read)(merged(group))
+        R.collect(
+          A.groupBy(A.appendAll(removals, added), (touch) => `${touch.declaration.start}`),
+          (_key, group) => touchEdit(read)(merged(group))
         )
       )
     )

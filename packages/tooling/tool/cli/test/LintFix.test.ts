@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { RepoError } from "../src/Cli.errors.ts"
@@ -336,7 +337,7 @@ describe("lint:fix's safe fixes", () => {
 
   it.effect("fixes a hazard's mark in every file with --full, and a second run changes nothing", () =>
     inTree(
-      { ...tools, [fixedFile]: marked },
+      R.set(tools, fixedFile, marked),
       Effect.gen(function* () {
         yield* executable()
         yield* onMain()
@@ -372,7 +373,7 @@ describe("lint:fix's safe fixes", () => {
 
   it.effect("fixes a file one law's ledger holds by the other laws, and does not fail", () =>
     inTree(
-      { ...tools, [ledgerOf(testAssertsSpec)]: json({ [fixedTestFile]: 1 }) },
+      R.set(tools, ledgerOf(testAssertsSpec), json(R.singleton(fixedTestFile, 1))),
       Effect.gen(function* () {
         const repo = yield* Repo
         yield* executable()
@@ -394,7 +395,7 @@ describe("lint:fix's safe fixes", () => {
         yield* onMain()
         yield* repo.write(repo.join(repo.root, fixedFile), marked)
         const ledgered: ListedSpec = { ...hazardsSpec, ledger: O.some("ledgers/hazards.json") }
-        yield* repo.write(repo.join(repo.root, "ledgers/hazards.json"), json({ [fixedFile]: 1 }))
+        yield* repo.write(repo.join(repo.root, "ledgers/hazards.json"), json(R.singleton(fixedFile, 1)))
         yield* lintFix({ full: false, safeFixes: SafeFixes.layerOf([ledgered]) })
         const left = yield* textOf(fixedFile)
         expect(left).toBe(marked)

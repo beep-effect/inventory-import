@@ -12,7 +12,6 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as Struct from "effect/Struct"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -30,7 +29,7 @@ const own: {
   (key: string): (value: unknown) => unknown
   (value: unknown, key: string): unknown
 } = dual(2, (value: unknown, key: string): unknown =>
-  P.isObject(value) && !A.isArray(value) && R.has(value, key) ? value[key] : undefined
+  P.isObject(value) && !A.isArray(value) ? O.getOrUndefined(R.get(value, key)) : undefined
 )
 const at: {
   (path: string): (value: unknown) => unknown
@@ -42,9 +41,9 @@ const at: {
 const simpleBody = (value: unknown): boolean =>
   !A.isArray(value) &&
   (!P.isObject(value) ||
-    A.every(
-      R.toEntries(value),
-      ([key, item]) => /^(?!__proto__$|constructor$|prototype$)[A-Za-z_][A-Za-z0-9_]*$/.test(key) && simpleBody(item)
+    R.every(
+      value,
+      (item, key) => /^(?!__proto__$|constructor$|prototype$)[A-Za-z_][A-Za-z0-9_]*$/.test(key) && simpleBody(item)
     ))
 
 const setName: {
@@ -54,8 +53,10 @@ const setName: {
   const [key, ...rest] = path
   if (key === undefined) return object
   const child = object[key]
-  if (A.isReadonlyArrayEmpty(rest)) return Struct.assign(object, { [key]: name })
-  return S.is(S.JsonObject)(child) ? Struct.assign(object, { [key]: setName(child, rest, name) }) : object
+  if (A.isReadonlyArrayEmpty(rest)) return R.set<string, S.Json, string, S.Json>(object, key, name)
+  return S.is(S.JsonObject)(child)
+    ? R.set<string, S.Json, string, S.Json>(object, key, setName(child, rest, name))
+    : object
 })
 
 type Match = NonNullable<ReturnType<typeof matchHttpRule>>
@@ -123,7 +124,7 @@ const selectedId = ({
   fields
 }: {
   readonly action: Action
-  readonly args: Readonly<Record<string, unknown>>
+  readonly args: R.ReadonlyRecord<string, unknown>
   readonly fields: ReadonlyArray<string>
 }): Effect.Effect<unknown, string> => {
   const selected = selectedField(action)

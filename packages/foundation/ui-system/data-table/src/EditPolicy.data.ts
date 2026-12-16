@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 
 import type { EditorKind } from "./values/EditorKind.value.ts"
@@ -28,4 +30,4 @@ export const editorKind = {
   Timestamp: "None",
   Array: "None",
   Struct: "None"
-} as const satisfies { readonly [K in PropertyTypeKind]: EditorKind }
+} as const satisfies R.ReadonlyRecord<PropertyTypeKind, EditorKind>

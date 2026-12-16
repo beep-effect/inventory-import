@@ -14,6 +14,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -106,7 +107,7 @@ const cutOff = Effect.fn("test.takeBackCutOff.cutOff")(function* (
   yield* server
     .TakeBackImport(
       TakeBackImport.Command.make({ importId: view.id, seen: pressOf(view.press).seen, kept: 0, keptReplaced: 0 }),
-      { commandId: "cut-off-take-back", headers: { [actingAsHeader]: "mem_marcus" } }
+      { commandId: "cut-off-take-back", headers: R.singleton(actingAsHeader, "mem_marcus") }
     )
     .pipe(Effect.orDie)
   yield* itemsTakenBack({ importId: view.id, memberId: "mem_marcus" })

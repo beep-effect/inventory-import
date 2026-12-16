@@ -1271,6 +1271,21 @@
       ],
       "outputs": []
     },
+    // Resolution follows TypeScript imports across projects and skips protected kit paths.
+    "record-counts:check": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/**/.gitignore",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts}",
+        "$TURBO_ROOT$/**/package.json",
+        "$TURBO_ROOT$/**/tsconfig*.json",
+        "$TURBO_ROOT$/**/vendor.json",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "$TURBO_ROOT$/bun.lock"
+      ],
+      "outputs": []
+    },
     // Every ref is a DOM ref or a callback that stays the same across draws (`beep laws ref-callbacks`).
     // Its inputs are the law's own pathspec: every .tsx git would commit, the vendored kit and the skills left out, and
     // every package.json, whose exports name the modules of hooks.

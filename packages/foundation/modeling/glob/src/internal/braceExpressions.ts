@@ -75,9 +75,10 @@ export declare namespace BraceExpressionError {
   }
 }
 
-const posixClassesAsLocaleIndependentUnicodeProperties: {
-  readonly [posixClass: string]: readonly [translation: string, uFlagRequired: boolean, negated?: boolean]
-} = {
+const posixClassesAsLocaleIndependentUnicodeProperties: R.ReadonlyRecord<
+  string,
+  readonly [translation: string, uFlagRequired: boolean, negated?: boolean]
+> = {
   "[:alnum:]": ["\\p{L}\\p{Nl}\\p{Nd}", true],
   "[:alpha:]": ["\\p{L}\\p{Nl}", true],
   "[:ascii:]": ["\\x00-\\x7f", false],
@@ -184,9 +185,9 @@ export const parseClass: {
   return finishClass(scan)
 })
 
-const posixClassEntries = A.map(R.toEntries(posixClassesAsLocaleIndependentUnicodeProperties), (entry) => ({
-  entry,
-  regexp: new RegExp(Regex.escape(entry[0]), "y")
+const posixClassEntries = R.collect(posixClassesAsLocaleIndependentUnicodeProperties, (key, code) => ({
+  entry: [key, code] satisfies [typeof key, typeof code],
+  regexp: new RegExp(Regex.escape(key), "y")
 }))
 
 interface ClassScan {

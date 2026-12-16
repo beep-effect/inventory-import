@@ -5,6 +5,7 @@ import { URL, fileURLToPath } from "node:url"
 import { expect, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -44,7 +45,7 @@ const operator = (input: {
   readonly name: string
   readonly databaseId: string
   readonly objects: readonly [catalog: string, usage: string]
-  readonly vars: Readonly<Record<string, string>>
+  readonly vars: R.ReadonlyRecord<string, string>
 }): WorkerInput => ({
   config: {
     name: input.name,

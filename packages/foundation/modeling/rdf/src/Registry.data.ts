@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import { IdentityAuthority } from "./Authority.ts"
 
 /**
@@ -721,7 +723,7 @@ export const RegistryVocab = {
     iri: "http://www.w3.org/2001/XMLSchema#",
     terms: ["anyURI", "boolean", "dateTime", "decimal", "double", "integer", "string"]
   }
-} as const satisfies Readonly<Record<string, { readonly iri: string; readonly terms: ReadonlyArray<string> }>>
+} as const satisfies R.ReadonlyRecord<string, { readonly iri: string; readonly terms: ReadonlyArray<string> }>
 
 /**
  * Every bound code identity: the CURIE and IRI of the term it is bound to.
@@ -818,7 +820,7 @@ export const RegistryBindings = {
     curie: "vitest:TestHang.timeoutMillis",
     iri: `${IdentityAuthority}vitest/TestHang.timeoutMillis`
   }
-} as const satisfies Readonly<Record<string, { readonly curie: string; readonly iri: string }>>
+} as const satisfies R.ReadonlyRecord<string, { readonly curie: string; readonly iri: string }>
 
 /**
  * Every deprecated term IRI: the release that deprecated it and its replacement, when one exists.
@@ -1278,4 +1280,4 @@ export const RegistryDeprecations = {
     since: "2.0.0",
     replacement: `${IdentityAuthority}vitest/TestHang.timeoutMillis`
   }
-} as const satisfies Readonly<Record<string, { readonly since: string; readonly replacement?: string }>>
+} as const satisfies R.ReadonlyRecord<string, { readonly since: string; readonly replacement?: string }>

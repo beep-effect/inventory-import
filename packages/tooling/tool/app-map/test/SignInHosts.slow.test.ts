@@ -19,6 +19,7 @@ import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -66,7 +67,7 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
             if (request.url === "/start") return HttpServerResponse.redirect(origins.auth + "/authorize")
             if (request.url === "/callback")
               return HttpServerResponse.redirect("/home", {
-                headers: { "set-cookie": "app_session=ready; Path=/; HttpOnly" }
+                headers: R.singleton("set-cookie", "app_session=ready; Path=/; HttpOnly")
               })
             if (request.url === "/bounce") return HttpServerResponse.redirect("/home")
             if (request.url === "/away") return HttpServerResponse.redirect("https://elsewhere.invalid/home")
@@ -82,7 +83,7 @@ layer(NodeServices.layer)("sign-in hosts", (it) => {
             authSeen.push(request.method + " " + request.url)
             if (request.url === "/authorize")
               return HttpServerResponse.redirect(origins.app + "/callback", {
-                headers: { "set-cookie": "auth_session=ready; Path=/; HttpOnly" }
+                headers: R.singleton("set-cookie", "auth_session=ready; Path=/; HttpOnly")
               })
             if (request.url === "/oauth/sign-in" && request.method === "POST")
               return HttpServerResponse.text("{}", { contentType: "application/json" })

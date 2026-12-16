@@ -114,7 +114,7 @@ const testPages = () => {
   return { page, settle }
 }
 const fresh = Effect.sync(() => {
-  browser.items = {}
+  browser.items = R.empty<string, string>()
   browser.refuse = false
   browser.calls = 0
 })
@@ -192,7 +192,10 @@ describe("saved progress", () => {
       expect(R.keys(browser.items)).toEqual([progressKey(dana)])
       next.set(progressOf(O.some(dana)), O.none())
       yield* settle
-      expect(R.keys(browser.items)).toEqual([])
+      expect(
+        R.isEmptyReadonlyRecord(browser.items),
+        `Unexpected storage keys: ${A.join(R.keys(browser.items), ", ")}`
+      ).toBe(true)
       expect((yield* page).get(progressOf(O.some(dana)))).toEqual(O.none())
     }, Effect.scoped)
   )
@@ -304,7 +307,10 @@ describe("saved progress", () => {
       here.set(progressOf(O.some(scope)), O.some(progress("review")))
       yield* settle
       expect(O.map(here.get(progressOf(O.some(scope))), (kept) => kept.step)).toEqual(O.some("review"))
-      expect(R.keys(browser.items)).toEqual([])
+      expect(
+        R.isEmptyReadonlyRecord(browser.items),
+        `Unexpected storage keys: ${A.join(R.keys(browser.items), ", ")}`
+      ).toBe(true)
       const warnings = A.filter(log.mock.calls, ([level]) => Str.includes("WARN")(String(level)))
       expect(warnings.length).toBeGreaterThan(0)
       for (const warning of warnings) expect(A.drop(warning, 1)).toEqual(["The browser would not save review progress"])
@@ -368,7 +374,7 @@ describe("saved progress", () => {
 
 // A request can finish before the transaction commits. Writes become readable only on commit.
 const indexedFiles = (refused: boolean) => {
-  const records: Record<string, unknown> = {}
+  const records: Record<string, unknown> = R.empty<string, unknown>()
   const opening: Array<() => void> = []
   const transactions: Array<{ readonly commit: () => void; readonly abort: () => void; readonly error: () => void }> =
     []

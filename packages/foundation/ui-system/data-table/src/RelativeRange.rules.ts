@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Struct from "effect/Struct"
 
 import * as FilterModel from "@beep/table-schema/Filter"
@@ -38,7 +39,7 @@ const written = (at: DateTime.Utc): string => DateTime.formatIsoDateUtc(at)
 
 // Each quick choice counts today, and This month and This year are the whole month and year, as
 // the decision "a quick range counts today and the whole month" says.
-const rangeDays: { readonly [K in RelativeRange]: (today: DateTime.Utc) => RangeDays } = {
+const rangeDays: R.ReadonlyRecord<RelativeRange, (today: DateTime.Utc) => RangeDays> = {
   Last7Days: (today) => ({ from: today.pipe(DateTime.subtract({ days: 6 }), written), to: written(today) }),
   Last30Days: (today) => ({ from: today.pipe(DateTime.subtract({ days: 29 }), written), to: written(today) }),
   ThisMonth: (today) => ({

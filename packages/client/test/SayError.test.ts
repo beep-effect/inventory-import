@@ -655,7 +655,7 @@ describe("a model's call that failed before its handler answered", () => {
       const cancel = vi.fn()
       const rejected = new Response(new ReadableStream<Uint8Array>({ cancel }), {
         status: 503,
-        headers: { [referenceHeader]: reference }
+        headers: R.singleton(referenceHeader, reference)
       })
       const first = Uint8Array.of(1, 2)
       const second = Uint8Array.of(3, 4)

@@ -51,6 +51,21 @@ const junkField = Arbitrary.schema(
   S.String.check(S.makeFilter((text: string) => !isField(text), { expected: "a text that names no field" }))
 )
 
+// The encoder omits an empty edit map. Inject the unknown key in either wire shape.
+const withJunkEdit = ({
+  sent,
+  key,
+  value
+}: {
+  readonly sent: RowDecisionFlags.Encoded
+  readonly key: string
+  readonly value: string
+}) =>
+  O.match(O.fromUndefinedOr(sent.edits), {
+    onNone: () => R.singleton(key, value),
+    onSome: (edits) => R.set(edits, key, value)
+  })
+
 describe("a row's decision", () => {
   it.effect(
     "preserves the exact stored-item choice flags",
@@ -127,7 +142,7 @@ describe("a row's decision", () => {
         expect(A.dedupe(listed).length).toBe(listed.length)
       }
       expect(A.intersection(decision.accepted, decision.reverted)).toEqual([])
-      expect(A.every(R.keys(decision.edits), isField)).toBe(true)
+      expect(R.every(decision.edits, (_, key) => isField(key))).toBe(true)
     },
     runs
   )
@@ -152,10 +167,13 @@ describe("a row's decision", () => {
     [Arbitrary.schema(RowDecisionFlags), junkField, Arbitrary.schema(S.String.check(S.isMaxLength(100)))],
     Effect.fnUntraced(function* ([flags, junk, value]): Effect.fn.Return<void, S.SchemaError> {
       const constructed = RowDecision.fromFlags(
-        RowDecisionFlags.make(Struct.assign(flags, { edits: { ...flags.edits, [junk]: value } }))
+        RowDecisionFlags.make(Struct.assign(flags, { edits: R.set(flags.edits, junk, value) }))
       )
       const sent = yield* RowDecisionFlags.encodeEffect(flags)
-      const decoded = yield* RowDecision.decodeEffect({ ...sent, edits: { ...sent.edits, [junk]: value } })
+      const decoded = yield* RowDecision.decodeEffect({
+        ...sent,
+        edits: withJunkEdit({ sent, key: junk, value })
+      })
       expect(decoded).toEqual(constructed)
       expect(R.has(constructed.edits, junk)).toBe(false)
       expect(R.has(decoded.edits, junk)).toBe(false)
@@ -179,7 +197,10 @@ describe("a row's decision", () => {
     Effect.fnUntraced(function* ([flags, junk, value]): Effect.fn.Return<void, S.SchemaError> {
       const sent = yield* RowDecisionFlags.encodeEffect(flags)
       const plain = yield* RowDecision.decodeEffect(sent)
-      const withJunk = yield* RowDecision.decodeEffect({ ...sent, edits: { ...sent.edits, [junk]: value } })
+      const withJunk = yield* RowDecision.decodeEffect({
+        ...sent,
+        edits: withJunkEdit({ sent, key: junk, value })
+      })
       expect(withJunk).toEqual(plain)
     }),
     runs
@@ -291,7 +312,7 @@ describe("the decisions of a draft", () => {
       ([request]) => {
         assertTrue(S.is(schema)(request))
         const set = A.head(R.keys(request.set))
-        if (A.isReadonlyArrayNonEmpty(R.keys(request.set))) {
+        if (!R.isEmptyReadonlyRecord(request.set)) {
           assertTrue(O.isSome(set), "expected the tested value to be present")
           assertFalse(S.is(schema)(Struct.assign(request, { clear: [...request.clear, set.value] })))
         }
@@ -325,14 +346,14 @@ describe("the decisions of a draft", () => {
           commandId: "0b5d3c0e-6a4c-4f8e-9a3e-2f6f1b7c9d10",
           seen: 0,
           shown: "",
-          madeOn: { [setId]: 2 },
+          madeOn: R.singleton(setId, 2),
           revision: 2,
-          set: { [setId]: wire },
+          set: R.singleton(setId, wire),
           clear: [clearId]
         }
         const decoding = new TestSchema.Asserts(schema).decoding()
         const valid = yield* decoding.decodeUnknownEffect(baseline)
-        expect(valid.set).toEqual({ [setId]: decision })
+        expect(valid.set).toEqual(R.singleton(setId, decision))
         expect(valid.clear).toEqual([clearId])
         const malformed = yield* Effect.flip(decoding.decodeUnknownEffect({ ...baseline, clear: ["row-08"] }))
         expect(A.map(SchemaIssue.makeFormatterStandardSchemaV1()(malformed).issues, (issue) => issue.path)).toEqual([

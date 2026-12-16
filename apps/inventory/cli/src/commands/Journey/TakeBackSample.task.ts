@@ -10,6 +10,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -75,7 +76,7 @@ export const recoverySite = (input: {
   readonly page: Page
   readonly origin: string
   readonly folder: string
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
 }): Site => {
   const { page, headers, origin, folder } = input
   return {
@@ -97,7 +98,7 @@ export const recoverySite = (input: {
       const response = yield* step(() =>
         page.request.post(`${request.address}/take-back`, {
           data: { seen: request.seen, commandId },
-          headers: { ...headers, origin },
+          headers: R.set(headers, "origin", origin),
           timeout: stepLimit,
           maxRedirects: 0
         })

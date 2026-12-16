@@ -14,13 +14,14 @@ import type * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { openOwnedBrowser, refuseDebugMode } from "../src/OwnedBrowser.task.ts"
 import { guardedRun } from "../src/Test.command.ts"
 
 const withDebug =
-  (settings: Readonly<Record<string, string>>) =>
+  (settings: R.ReadonlyRecord<string, string>) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
     effect.pipe(Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(settings)))
 

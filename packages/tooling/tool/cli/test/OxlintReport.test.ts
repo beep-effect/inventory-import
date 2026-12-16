@@ -8,6 +8,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { Repo } from "../src/Repo.service.ts"
@@ -61,7 +62,7 @@ describe("oxlint's report", () => {
         const repo = yield* Repo
         const oxlint = repo.resolve(import.meta.dirname, "../../../../..", "node_modules/.bin/oxlint")
         const answer = yield* repo.run(oxlint, ["--format", "json", "x.ts"], {
-          env: { TERMINAL_EMULATOR: "JetBrains-JediTerm" }
+          env: R.singleton("TERMINAL_EMULATOR", "JetBrains-JediTerm")
         })
         expect(answer.stdout).toContain('"filename": "file://')
         const report = yield* S.decodeEffect(oxlintReport(repo.root))(answer.stdout)
