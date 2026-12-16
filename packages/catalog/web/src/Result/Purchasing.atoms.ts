@@ -70,7 +70,7 @@ export const openPurchasing = Atom.fn(
     }).pipe(
       Effect.tapError((error) =>
         Effect.logDebug("Could not reach Purchasing to open the confirmed sample").pipe(
-          Effect.annotateLogs("error.type", error.reason._tag)
+          Effect.annotateLogs("error.type", error.reason.name)
         )
       ),
       Effect.mapError(() => "Could not reach Purchasing. Check your connection and try again."),
