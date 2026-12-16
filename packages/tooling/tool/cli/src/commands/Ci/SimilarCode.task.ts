@@ -714,6 +714,26 @@ const review = (input: { readonly file: string; readonly verdicts: string; reado
   ]
 }
 
+/** How the verdicts written beside a discovery are named, after the discovery's own name. */
+const verdictsSuffix = ".verdicts.json"
+
+/** The discoveries a path stands for: a folder's, in the order of their names, or the file itself. */
+const discoveriesAt = Effect.fn("Ci.similarCodeDiscoveries")(function* (
+  path: string
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const whole = repo.resolve(repo.root, path)
+  const beside = yield* repo.entries(repo.join(whole, ".."))
+  if (!A.some(beside, (entry) => entry.directory && entry.path === whole)) return [path]
+  const held = yield* repo.entries(whole)
+  const names = A.map(held, (entry) => entry.name)
+  const discoveries = A.filter(names, (name) => Str.endsWith(".json")(name) && !Str.endsWith(verdictsSuffix)(name))
+  if (A.isReadonlyArrayEmpty(discoveries)) {
+    return yield* RepoError.make({ path, message: "the folder holds no discovery: the scan wrote none" })
+  }
+  return A.map(A.sort(discoveries, Order.String), (name) => repo.join(path, name))
+})
+
 /**
  * One discovery file: its completion, then fallow's review of its candidates against the verdicts that belong to it,
  * written beside it. The review runs first without `--require-verdict-for-each-candidate`, which answers only "a
@@ -727,7 +747,7 @@ const discoveryFindings = Effect.fn("Ci.similarCodeDiscovery")(function* (input:
   const repo = yield* Repo
   const { file, committed } = input
   const discovery = yield* repo.json(SimilarCodeDiscovery)(repo.resolve(repo.root, file))
-  const own = `${file}.verdicts.json`
+  const own = `${file}${verdictsSuffix}`
   const text = yield* encodeVerdicts(verdictsOf({ verdicts: committed, discovery })).pipe(
     Effect.mapError((issue) => RepoError.make({ path: own, message: issue.message }))
   )
@@ -746,13 +766,21 @@ const discoveryFindings = Effect.fn("Ci.similarCodeDiscovery")(function* (input:
  * `ci similar-code <candidates>...`: each discovery's JSON file, one per shard of the scan, is complete, and fallow's
  * review finds a verdict in the committed verdicts folder for each of its candidates.
  *
+ * **Details**
+ *
+ * A folder stands for every discovery in it, however often the scan was halved, and not for the verdicts an earlier
+ * review wrote beside them. A folder with none fails: nothing was compared.
+ *
  * @category programs
  */
 export const similarCodeStep = Effect.fn("Ci.similarCode")(function* (
-  files: ReadonlyArray<string>
+  paths: ReadonlyArray<string>
 ): Effect.fn.Return<void, RepoError | CheckFailed, Repo> {
   const committed = yield* committedVerdicts()
-  const found = yield* Effect.forEach(files, (file) => discoveryFindings({ file, committed }), { concurrency: 1 })
+  const files = yield* Effect.forEach(paths, discoveriesAt, { concurrency: 1 })
+  const found = yield* Effect.forEach(A.flatten(files), (file) => discoveryFindings({ file, committed }), {
+    concurrency: 1
+  })
   yield* emit(similarCodeSentence)(joinedFindings(found))
 })
 

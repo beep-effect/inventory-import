@@ -278,7 +278,7 @@ export const ciSimilarCodeScanCommand = Command.make(
     "fallow's similar-code discovery of the functions changed since <base>, run again while its run limit left functions without a vector, and in halves when it reached the comparison limit"
   ),
   Command.withDescription(
-    `\`ci.yml\`, job \`similar-code-review\`: runs \`fallow similar-code --changed-since <base> --format json\` into <dir>/slice-000.json, and runs it again, at most ${scanAttempts} times in all, while the embedding phase skipped functions for \`provider-failure\` or \`timeout\`: fallow stops embedding at 15 minutes it fixes, and each run reuses the vectors the last one cached, so the discovery does not depend on how warm the cache was. Prints, after each run, how many functions still have no vector. A change whose pairs pass the 1,000,000 comparisons fallow fixes for one run is scanned again in halves of its files, as \`similar-code-full\` does, until none reaches that limit or it is one file. \`ci similar-code <dir>/slice-*.json\` then reviews every candidate. A run of fallow that ends with a non-zero exit code fails.`
+    `\`ci.yml\`, job \`similar-code-review\`: runs \`fallow similar-code --changed-since <base> --format json\` into <dir>/slice-000.json, and runs it again, at most ${scanAttempts} times in all, while the embedding phase skipped functions for \`provider-failure\` or \`timeout\`: fallow stops embedding at 15 minutes it fixes, and each run reuses the vectors the last one cached, so the discovery does not depend on how warm the cache was. Prints, after each run, how many functions still have no vector. A change whose pairs pass the 1,000,000 comparisons fallow fixes for one run is scanned again in halves of its files, as \`similar-code-full\` does, until none reaches that limit or it is one file. \`ci similar-code <dir>\` then reviews every candidate. A run of fallow that ends with a non-zero exit code fails.`
   ),
   example({
     words: 'HEAD^1 "$RUNNER_TEMP/similar-code"',
@@ -302,7 +302,7 @@ export const ciSimilarCodeFullCommand = Command.make(
     "fallow's similar-code discovery of the whole repository, in slices of source files, every pair compared"
   ),
   Command.withDescription(
-    `\`fallow.yml\`, job \`similar-code\`: lists every tracked TypeScript and JavaScript source file but declarations (\`sources.txt\` in <dir>), cuts them into slices of ${sliceFiles} files in git's order, and runs \`fallow similar-code --file <each file of the slice> --top 4096 --format json\` for each into <dir>/slice-NNN.json. fallow compares the pairs touching a slice's files, so a slice stays under the 1,000,000 comparisons fallow fixes for one run; a slice that still reaches that limit is halved until it does not, or is one file. Each run resumes, as \`similar-code-scan\` does, while functions lack a vector. A pair across two slices is listed by both. \`ci similar-code <dir>/slice-*.json\` then reviews every candidate.`
+    `\`fallow.yml\`, job \`similar-code\`: lists every tracked TypeScript and JavaScript source file but declarations (\`sources.txt\` in <dir>), cuts them into slices of ${sliceFiles} files in git's order, and runs \`fallow similar-code --file <each file of the slice> --top 4096 --format json\` for each into <dir>/slice-NNN.json. fallow compares the pairs touching a slice's files, so a slice stays under the 1,000,000 comparisons fallow fixes for one run; a slice that still reaches that limit is halved until it does not, or is one file. Each run resumes, as \`similar-code-scan\` does, while functions lack a vector. A pair across two slices is listed by both. \`ci similar-code <dir>\` then reviews every candidate.`
   ),
   example({
     words: '"$RUNNER_TEMP/similar-code"',
@@ -335,7 +335,7 @@ export const ciSimilarCodeCommand = Command.make(
   {
     candidates: Argument.String("candidates").pipe(
       Argument.withDescription(
-        "Each JSON file `fallow similar-code --format json` wrote, one for each shard of the scan"
+        "Each JSON file `fallow similar-code --format json` wrote, one for each shard of the scan, or the folder they are in"
       ),
       Argument.atLeast(1)
     )
@@ -346,10 +346,10 @@ export const ciSimilarCodeCommand = Command.make(
     `Each similar-code discovery is complete and each of its candidates has a verdict in ${verdictsFolder}; exit 1 with what is open`
   ),
   Command.withDescription(
-    `\`ci.yml\`, job \`similar-code-review\`: reads one or more discovery files, one for each shard of the scan; warns, without failing, when a discovery's completion is partial (fallow fixes its run limits), naming each unfinished phase and the work it skipped, and fails when it left functions without a vector, which a run on a warmer cache would compare; and runs \`fallow similar-code review --require-verdict-for-each-candidate\` on each against the verdicts of ${verdictsFolder}, one file for each verdict named by its candidate id's last part (a file named otherwise fails), failing on each candidate with no verdict, printing its id, review key, score and both functions, and how to record a verdict. fallow refuses a verdict for a candidate a discovery does not list, so each discovery is reviewed against the verdicts that name one of its candidates, written beside it as \`<file>.verdicts.json\`.`
+    `\`ci.yml\`, job \`similar-code-review\`: reads one or more discovery files, one for each shard of the scan, or every discovery of a folder, which fails when it holds none; warns, without failing, when a discovery's completion is partial (fallow fixes its run limits), naming each unfinished phase and the work it skipped, and fails when it left functions without a vector, which a run on a warmer cache would compare; and runs \`fallow similar-code review --require-verdict-for-each-candidate\` on each against the verdicts of ${verdictsFolder}, one file for each verdict named by its candidate id's last part (a file named otherwise fails), failing on each candidate with no verdict, printing its id, review key, score and both functions, and how to record a verdict. fallow refuses a verdict for a candidate a discovery does not list, so each discovery is reviewed against the verdicts that name one of its candidates, written beside it as \`<file>.verdicts.json\`.`
   ),
   example({
-    words: '"$RUNNER_TEMP"/similar-code/slice-*.json',
+    words: '"$RUNNER_TEMP/similar-code"',
     does: "Checks that each discovery is complete and that every candidate has a verdict"
   })
 )

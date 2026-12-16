@@ -8,7 +8,7 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import type { RepoError } from "../src/Cli.errors.ts"
+import type { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
@@ -26,6 +26,7 @@ import {
   similarCodeScanStep,
   similarCodeSentence,
   similarCodeSplitStep,
+  similarCodeStep,
   sliceCandidates,
   sliceDiscovery,
   unembedded,
@@ -109,6 +110,34 @@ const scanned = (fallow: () => Effect.Effect<Repo["Service"], never, Repo>) =>
           Order.String
         )
       }
+    })
+  )
+
+/** Runs `ci similar-code` on `paths` in a tree of `files`, its every candidate reviewed: the discoveries it read. */
+const reviewedFrom = (input: {
+  readonly files: Readonly<Record<string, string>>
+  readonly paths: ReadonlyArray<string>
+}) =>
+  inTree(
+    input.files,
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const read: Array<string> = []
+      const answered = (args: ReadonlyArray<string>) =>
+        Effect.sync(() => {
+          const named = A.filter(A.zip(args, A.drop(args, 1)), ([flag]) => flag === "--candidates")
+          read.push(...A.map(named, ([, file]) => file))
+          return toolAnswer({ code: 0, stdout: reviewed("candidate-id"), stderr: "", bytes: new Uint8Array() })
+        })
+      const fallow = Repo.of({
+        ...repo,
+        run: dual(
+          (args) => P.isString(args[0]),
+          (_: string, args: ReadonlyArray<string>) => answered(args)
+        )
+      })
+      yield* similarCodeStep(input.paths).pipe(Effect.provideService(Repo, fallow))
+      return A.dedupe(read)
     })
   )
 
@@ -344,6 +373,47 @@ describe("ci similar-code", () => {
       const { kept } = yield* scanned(fallow)
       expect(kept).toEqual(["out/slice-000.json"])
       expect(asked).toHaveLength(1)
+    })
+  )
+
+  const whole = discoveryText({ status: "complete", phases: [], skips: [] })
+
+  it.effect.each([
+    {
+      name: "every discovery of a folder, and neither the verdicts beside one nor the list of sources",
+      files: {
+        "out/sources.txt": "a.ts",
+        "out/slice-000b.json": whole,
+        "out/slice-000a.json": whole,
+        "out/slice-000a.json.verdicts.json": json({ schema_version: "1", verdicts: [] })
+      },
+      paths: ["out"],
+      read: ["out/slice-000a.json", "out/slice-000b.json"]
+    },
+    {
+      name: "the discoveries of a folder named as a file is",
+      files: { "similar-code.json/slice-000.json": whole },
+      paths: ["similar-code.json"],
+      read: ["similar-code.json/slice-000.json"]
+    },
+    {
+      name: "only the files named",
+      files: { "out/slice-000.json": whole, "out/slice-001.json": whole },
+      paths: ["out/slice-001.json"],
+      read: ["out/slice-001.json"]
+    }
+  ])(
+    "reviews $name",
+    Effect.fnUntraced(function* ({ files, paths, read }): Effect.fn.Return<void, RepoError | CheckFailed> {
+      expect(yield* reviewedFrom({ files, paths })).toEqual(read)
+    })
+  )
+
+  it.effect(
+    "fails on a folder that holds no discovery",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckFailed> {
+      const failed = yield* Effect.flip(reviewedFrom({ files: { "out/sources.txt": "a.ts" }, paths: ["out"] }))
+      expect(failed.message).toContain("the folder holds no discovery")
     })
   )
 
