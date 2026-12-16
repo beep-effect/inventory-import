@@ -860,6 +860,36 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
     })
   )
 
+  it.effect(
+    "a command whose schema is violated, in the compared lines beside a report, is no rule: a story's mutant is weaker",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-label"), baseline: false },
+        {
+          files: tree,
+          answer: (one) =>
+            Effect.succeed(
+              reported(one, {
+                proof: [
+                  one.labelChanged
+                    ? failed(
+                        "Shop is proved",
+                        "AssertionError: the proof failed\n✗ NeverNegative: not proved\nexpected [ 'violated  Sell' ] to deeply equal []"
+                      )
+                    : passed("Shop is proved")
+                ],
+                story: [passed("a sale is labelled sold")]
+              })
+            )
+        }
+      )
+      expect(result.report.failed).toBe(true)
+      expect(ranLine(result, "sell-label")).toEqual([
+        "out: sell-label                           proof        #s  weaker      NeverNegative: not proved; violated Sell"
+      ])
+    })
+  )
+
   it.effect.each([
     { name: "not proved", said: "    ✗ Count: not proved" },
     { name: "read wrongly", said: "    ✗ Count: read wrongly" },

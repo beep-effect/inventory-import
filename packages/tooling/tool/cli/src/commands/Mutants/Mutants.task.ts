@@ -935,13 +935,16 @@ const comparedLines = (text: string, reported: ReadonlyArray<string>): ReadonlyA
 const whyProof = (messages: ReadonlyArray<string>) => {
   const text = A.join(messages, "\n")
   const reported = reportedLines(text)
-  const found = A.appendAll(reported, comparedLines(text, reported))
+  const compared = comparedLines(text, reported)
   // Only "violated" is a rule noticing the change: the solver found a state and a command, and the real code broke
   // the rule on them. Every other standing is the prover not finishing, not reading the changed code, or not
   // confirming what it found, and none of those shows that a rule forbids the change.
   const isRule = (r: string) => O.isSome(ruleName(r)) && broken.test(r)
-  const rules = A.filter(found, isRule)
-  const other = A.filter(found, (r) => !isRule(r))
+  // A compared list names a command whose schema failed as it names a rule. Where the report is there to name the
+  // rules, a line only the list has is never taken for a rule noticing the change.
+  const naming = A.isReadonlyArrayEmpty(reported) ? compared : reported
+  const rules = A.filter(naming, isRule)
+  const other = A.filter(A.appendAll(reported, compared), (r) => !A.contains(rules, r))
   if (A.isReadonlyArrayNonEmpty(rules) || A.isReadonlyArrayNonEmpty(other)) return { rules, other }
   return O.match(Str.match(expected)(text), {
     onSome: (m) => ({
