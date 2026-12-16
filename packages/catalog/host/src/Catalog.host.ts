@@ -1,7 +1,7 @@
 /**
- * The catalog on Cloudflare: its stores on D1, the model service as the catalog asks it, and the day's allowance
- * through the usage context. One Layer for the app to compose; it needs the database, the model service and the
- * usage context's gateway.
+ * The catalog on Cloudflare: its stores on D1, the model service as the catalog and its table assistant ask it, and
+ * the day's allowance through the usage context. One Layer for the app to compose; it needs the database, the model
+ * service and the usage context's gateway.
  *
  * @packageDocumentation
  */
@@ -14,6 +14,7 @@ import { ImportStoreD1 } from "./ImportStore.adapter.ts"
 import { ItemStoreD1 } from "./ItemStore.adapter.ts"
 import { ModelAllowanceViaUsage } from "./ModelAllowance.adapter.ts"
 import { SuggestionStoreD1 } from "./SuggestionStore.adapter.ts"
+import { ViewReaderOpenRouter } from "./ViewReader.adapter.ts"
 
 /**
  * Every port of the catalog, implemented.
@@ -26,5 +27,6 @@ export const CatalogLive = Layer.mergeAll(
   SuggestionStoreD1,
   AssistantLogD1,
   AnswererOpenRouter,
+  ViewReaderOpenRouter,
   ModelAllowanceViaUsage
 )

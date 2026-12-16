@@ -1,7 +1,7 @@
 {
   "packages/catalog/domain/test/BoundaryDefaults.test.ts": 2,
   "packages/catalog/domain/test/ConfirmDigest.property.test.ts": 2,
-  "packages/catalog/domain/test/Endpoints.test.ts": 9,
+  "packages/catalog/domain/test/Endpoints.test.ts": 7,
   "packages/catalog/domain/test/FailedWrites.test.ts": 1,
   "packages/catalog/domain/test/ImportResultCounts.test.ts": 1,
   "packages/catalog/domain/test/MySteps.api.test.ts": 4,

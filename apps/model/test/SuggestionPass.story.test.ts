@@ -3,14 +3,17 @@
  * catalog's `Suggester` is `SuggesterOpenRouter` on the driver's scripted model, which sends one canned reply through
  * the driver's real call path, so the question is built, the reply is decoded through `SuggestAnswer` and the model is
  * named as an import's pass will see them. The story holds each call the pass makes and how it ended, in order: whether
- * a model can be asked, one call taken as the member who pressed, one question to the model; and the two facts on the
- * import, the press and the pass's end. What it does not hold: a provider over HTTP (the driver's tests), and what is
- * stored of a reply that suggests something (the pass's tests on the memory host).
+ * a model can be asked, one call taken as the member who pressed, one question to the model, with every row and
+ * heading it is sent; and the two facts on the import, the press and the pass's end. A second story puts the driver's
+ * real client under the adapter, over a provider that answers HTTP 500: the question fails `AiUnavailable` as the
+ * adapter says it, and the rules answer. A third has no key set: the rules answer at once, with no call taken and no
+ * question to the model. What none holds: what is stored of a reply that suggests something (the
+ * pass's tests on the memory host).
  *
  * @packageDocumentation
  */
 
-import { it } from "@effect/vitest"
+import { describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -19,15 +22,19 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 
+import type { Step } from "@alchemy.run/domain/Story"
 import { Story } from "@alchemy.run/domain/Story"
 
+import { aiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
+import type { AiTrouble } from "@inventory/catalog-contract/Answer/values/AiTrouble.value"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
-import { SuggestionAnswer } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
+import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contract/Import/values/SuggestionAnswer.value"
 import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
-import { fields } from "@inventory/catalog-contract/values/Field.value"
+import { categories } from "@inventory/catalog-contract/values/Category.value"
+import { fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
@@ -46,6 +53,7 @@ import * as SuggestionRecorded from "@inventory/catalog-domain/Import/events/Sug
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+import { SuggestDigest } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
 import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import { CallAllowanceTaken, SuggestionStoreOnDrafts } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
@@ -98,6 +106,25 @@ const columns = O.getOrThrow(
   ColumnsText.encodeOption(fieldColumnsOf(A.map(fields, (field) => ColumnMatch.cases.None.make({ field }))))
 )
 
+/**
+ * What the pass sends the model about this file, whole: no row lacks a name or a category the rules could read, every
+ * field lacks a column, and each heading comes with how many rows fill it and up to three of its values. A row or a
+ * heading the pass did not ask about fails the story's call step.
+ */
+const asked = SuggestDigest.make({
+  rowsWithoutName: [],
+  rowsWithoutCategory: [],
+  categories,
+  fieldsWithoutColumn: A.map(fields, (field) => ({ field, label: fieldLabels[field] })),
+  unusedHeadings: [
+    { heading: "Name", filled: 3, examples: ["Hex bolt M8", "Washer M8", "Nut M8"] },
+    { heading: "Cost", filled: 3, examples: ["0.42", "1.05", "0.10"] },
+    { heading: "SKU", filled: 3, examples: ["HBM-0008", "WSH-0002", "NUT-0008"] },
+    { heading: "Unit", filled: 3, examples: ["pcs"] },
+    { heading: "Tags", filled: 1, examples: ["steel"] }
+  ]
+})
+
 /** The model's canned reply: it suggests nothing, so what the pass made does not rest on the guard. */
 const nothingSuggested = SuggestAnswer.make({ names: [], categories: [], columns: [] })
 const reply = '{"names":[],"categories":[],"columns":[]}'
@@ -119,73 +146,128 @@ const fileHeld = Layer.effect(
 )
 
 /**
- * What the model needs to be hosted, on the twins in memory, with the model behind the real OpenRouter adapter and an
- * allowance that always has a call. Neither system is stubbed: the story asserts each call as it was made.
+ * What the model needs to be hosted, on the twins in memory, with `suggester` as the model and an allowance that always
+ * has a call. Neither system is stubbed: a story asserts each call as it was made.
  */
-const handlers = CatalogHandlers.pipe(
-  Layer.provide(PeopleStillIn),
-  Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
-  Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
-  Layer.provide(
-    Layer.provideMerge(
-      Layer.mergeAll(CatalogTest.suggesterAnswering(reply), CallAllowanceTaken, SuggestionStoreOnDrafts),
-      Layer.provideMerge(DraftStoreMemory, fileHeld)
+const handlersWith = (suggester: typeof CatalogTest.suggesterNoKey) =>
+  CatalogHandlers.pipe(
+    Layer.provide(PeopleStillIn),
+    Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),
+    Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
+    Layer.provide(
+      Layer.provideMerge(
+        Layer.mergeAll(suggester, CallAllowanceTaken, SuggestionStoreOnDrafts),
+        Layer.provideMerge(DraftStoreMemory, fileHeld)
+      )
     )
   )
-)
 
-const story = Story.make(Catalog, { layer: handlers })
+/** The model behind the real OpenRouter adapter, on the driver's scripted model sending the canned reply. */
+const story = Story.make(Catalog, { layer: handlersWith(CatalogTest.suggesterAnswering(reply)) })
+/** The model behind the real OpenRouter adapter and the driver's real client, the provider answering HTTP 500. */
+const serverError = Story.make(Catalog, { layer: handlersWith(CatalogTest.suggesterServerError) })
+/** The real OpenRouter adapter with no key set. */
+const noKey = Story.make(Catalog, { layer: handlersWith(CatalogTest.suggesterNoKey) })
 
+const outcomeText = (outcome: PassOutcome): string => O.getOrThrow(S.encodeOption(PassOutcomeText)(outcome))
 /** What the pass ends with: nothing made, answered by the model, said in the one line for no suggestions. */
-const ended = O.getOrThrow(
-  S.encodeOption(PassOutcomeText)(
+const ended = outcomeText(
+  PassOutcome.cases.Done.make({
+    made: 0,
+    answeredBy: SuggestionAnswer.cases.Model.make(model),
+    lines: [SuggestionLine.cases.NoSuggestions.make({})]
+  })
+)
+/**
+ * What the pass ends with when no model answers for `kind`: the rules answer, with that trouble as the reason, and make
+ * nothing, since no row has a description to name it from.
+ */
+const endedByRules = (kind: AiTrouble): string =>
+  outcomeText(
     PassOutcome.cases.Done.make({
       made: 0,
-      answeredBy: SuggestionAnswer.cases.Model.make(model),
+      answeredBy: SuggestionAnswer.cases.Rules.make({ cause: SuggestionFallback.cases.ModelFailed.make({ kind }) }),
       lines: [SuggestionLine.cases.NoSuggestions.make({})]
     })
   )
-)
 
-it.effect(
-  "a press asks the model once through the OpenRouter adapter, on one call, and the pass ends on the import",
-  () =>
-    story(
-      Story.provide(CurrentActor, ana),
-      Story.given(upload, uploadBegun),
-      Story.when(StageImport.Command.make({ importId, fileName: "items.csv", rows: 3, columns })),
-      Story.then(upload, UploadFinished.Event.make({ by: "ana" })),
-      Story.then(
-        life,
-        ImportStaged.Event.make({ organizationId: "org_prairie", fileName: "items.csv", rows: 3, columns, by: "ana" })
-      ),
-      Story.when(RecordSuggestion.Command.make({ importId })),
-      // Whether a model can be asked, before a call is taken.
-      Story.call(SuggesterStatus.status, undefined),
-      Story.returned(SuggesterStatus.status, { availability: "On" }),
-      // One call, for the member who pressed with the role she had.
-      Story.call(CallAllowance.take, {
-        organizationId: "org_prairie",
-        memberId: "ana",
-        role: "editor",
-        purpose: "Suggest"
-      }),
-      Story.returned(CallAllowance.take, AllowanceAnswer.cases.Taken.make({})),
-      // One question, answered by the canned reply as the adapter decoded it, with the model named.
-      Story.call(Suggester.suggest, {}),
-      Story.returned(Suggester.suggest, { value: nothingSuggested, answeredBy: model }),
-      // The press, then the pass's end, both as Ana.
-      Story.then(
-        life,
-        SuggestionRecorded.Event.make({
-          by: "ana",
-          agent: O.none(),
-          byName: O.some("Ana"),
-          role: O.some("editor"),
-          pass: 1,
-          opening: 0
-        }),
-        SuggestionPassEnded.Event.make({ pass: 1, by: "ana", outcome: ended })
+/** Ana's press, as the import records it. */
+const pressed = SuggestionRecorded.Event.make({
+  by: "ana",
+  agent: O.none(),
+  byName: O.some("Ana"),
+  role: O.some("editor"),
+  pass: 1,
+  opening: 0
+})
+
+/**
+ * The steps every story here starts with: the upload Ana began is staged as the import with no field matched, then she
+ * presses Suggest fixes, and the pass asks whether a model can be asked.
+ */
+const pressedAndAsked: ReadonlyArray<Step> = [
+  Story.provide(CurrentActor, ana),
+  Story.given(upload, uploadBegun),
+  Story.when(StageImport.Command.make({ importId, fileName: "items.csv", rows: 3, columns })),
+  Story.then(upload, UploadFinished.Event.make({ by: "ana" })),
+  Story.then(
+    life,
+    ImportStaged.Event.make({ organizationId: "org_prairie", fileName: "items.csv", rows: 3, columns, by: "ana" })
+  ),
+  Story.when(RecordSuggestion.Command.make({ importId })),
+  // Whether a model can be asked, before a call is taken.
+  Story.call(SuggesterStatus.status, undefined)
+]
+
+/** `pressedAndAsked`, a model can be asked, and the pass takes one call as Ana. */
+const pressedWithACall: ReadonlyArray<Step> = [
+  ...pressedAndAsked,
+  Story.returned(SuggesterStatus.status, { availability: "On" }),
+  // One call, for the member who pressed with the role she had.
+  Story.call(CallAllowance.take, {
+    organizationId: "org_prairie",
+    memberId: "ana",
+    role: "editor",
+    purpose: "Suggest"
+  }),
+  Story.returned(CallAllowance.take, AllowanceAnswer.cases.Taken.make({}))
+]
+
+describe("a press of Suggest fixes, with the model behind the OpenRouter adapter", () => {
+  it.effect(
+    "asks the model once through the OpenRouter adapter, on one call, with the file's open questions, and the pass ends on the import",
+    () =>
+      story(
+        ...pressedWithACall,
+        // One question, with every row and heading it is sent, answered by the canned reply as the adapter decoded it.
+        Story.call(Suggester.suggest, { fileName: "items.csv", asked }),
+        Story.returned(Suggester.suggest, { value: nothingSuggested, answeredBy: model }),
+        // The press, then the pass's end, both as Ana.
+        Story.then(life, pressed, SuggestionPassEnded.Event.make({ pass: 1, by: "ana", outcome: ended }))
       )
+  )
+
+  it.effect("a provider that answers HTTP 500 fails the one question as down and retryable, and the rules answer", () =>
+    serverError(
+      ...pressedWithACall,
+      Story.call(Suggester.suggest, { fileName: "items.csv", asked }),
+      Story.failed(Suggester.suggest, aiUnavailable({ kind: "Down", retryable: true })),
+      Story.then(life, pressed, SuggestionPassEnded.Event.make({ pass: 1, by: "ana", outcome: endedByRules("Down") }))
     )
-)
+  )
+
+  it.effect(
+    "with no key set, the rules answer at once: no call is taken, the model is not asked, and the pass says no key",
+    () =>
+      noKey(
+        ...pressedAndAsked,
+        Story.returned(SuggesterStatus.status, { availability: "NoKey" }),
+        // No `CallAllowance.take` and no `Suggester.suggest`: either would be a call the story did not assert.
+        Story.then(
+          life,
+          pressed,
+          SuggestionPassEnded.Event.make({ pass: 1, by: "ana", outcome: endedByRules("NoKey") })
+        )
+      )
+  )
+})
