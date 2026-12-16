@@ -227,6 +227,41 @@ describe("release", () => {
       )
   )
 
+  it.effect("uses the reviewed summary for this version in both the tag and the changelog", () =>
+    inTree(
+      {
+        ...files,
+        "releases/v0.7.0.txt": "feat: import three ingredients\n\nchore: carry forward prior records\n",
+        "releases/v0.8.0.txt": "feat: later work\n"
+      },
+      Effect.gen(function* () {
+        yield* started
+        yield* on("2026-11-29T12:00:00Z")
+        const result = yield* releasing("minor", green)
+        expect(result.tags).toEqual(["v0.7.0"])
+        const repo = yield* Repo
+        const notes = yield* repo.text(repo.join(repo.root, "CHANGELOG.md"))
+        const tag = yield* git("for-each-ref", "--format=%(contents)", "refs/tags/v0.7.0")
+        const summary =
+          "## v0.7.0 — 2026-11-29\n\nAdded\n\n- import three ingredients\n\nUpkeep\n\n- carry forward prior records"
+        expect(notes).toBe(`# Releases\n\n${summary}\n`)
+        expect(tag).toBe(`v0.7.0\n\n${summary}`)
+      })
+    )
+  )
+
+  it.effect("refuses an empty reviewed summary before creating a release branch or tag", () =>
+    inTree(
+      { ...files, "releases/v0.7.0.txt": "" },
+      Effect.gen(function* () {
+        yield* started
+        const result = yield* releasing("minor", green)
+        expect(result.lines).toEqual([expect.stringContaining("releases/v0.7.0.txt is empty")])
+        expect([result.branch, result.tags]).toEqual(["main", []])
+      })
+    )
+  )
+
   it.effect("refuses a tree with changes, and makes nothing", () =>
     inTree(
       files,

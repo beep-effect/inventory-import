@@ -1,0 +1,6 @@
+feat: Open the food supplier sample from the importer, confirm three items and carry the saved item and vendor into Purchasing.
+feat: Try an isolated Purchasing exercise from the sign-in screen. Trace an order to its rule, review the supplier's evidence and retry the request.
+feat: Inspect the changes behind an import and see who confirmed or took back a batch.
+feat: View and edit aisle labels on saved items.
+chore: Upgrading from v0.7.0 preserves the first eight migration records by content hash. Apply the remaining migrations in order and keep the database's recovery point until the import and search checks pass.
+chore: Provision the private Purchasing service before deploying the website. The exercise uses separate, temporary storage. Its model setting is independent of the importer.

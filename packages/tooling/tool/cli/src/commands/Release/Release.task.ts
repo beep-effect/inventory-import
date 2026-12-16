@@ -874,6 +874,23 @@ const beyondMain: {
   })
 )
 
+/** A reviewed summary belongs to one version on main. Read the committed file, including on a sparse checkout. */
+const releaseSubjects = Effect.fn("Release.subjects")(function* (input: {
+  readonly last: O.Option<string>
+  readonly version: Version
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError | ReleaseStopped, Repo> {
+  const path = `releases/v${written(input.version)}.txt`
+  const tracked = yield* git("look for reviewed release notes", ["ls-tree", "--name-only", "HEAD", "--", path])
+  if (Str.isEmpty(tracked)) return yield* mainReleaseSubjects(input.last)
+  const summary = yield* git("read the reviewed release notes", ["show", `HEAD:${path}`])
+  if (Str.isEmpty(summary)) {
+    return yield* stop(
+      ReleaseFinding.cases.GitFailed.make({ step: "read the reviewed release notes", said: `${path} is empty` })
+    )
+  }
+  return linesOf(summary)
+})
+
 const mainReleaseSubjects = Effect.fnUntraced(function* (
   last: O.Option<string>
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError | ReleaseStopped, Repo> {
@@ -956,7 +973,7 @@ const fromMain: {
     // is on main under another hash, so the commits are compared by their change: a fix that release carries as it
     // landed is not listed again. One it carries with changes, or one an older line released later, is.
     const last = O.map(highest(A.map(tags, (one) => one.version)), (one) => `v${written(one)}`)
-    const subjects = yield* mainReleaseSubjects(last)
+    const subjects = yield* releaseSubjects({ last, version })
     const older = yield* olderNotes(last)
     const planned: Planned = {
       version,
