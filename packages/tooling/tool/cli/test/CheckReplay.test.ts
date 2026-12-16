@@ -84,6 +84,8 @@ describe("a job's check on a commit", () => {
     expect(lastConclusion({ runs, job: "web" })).toEqual(O.some("failure"))
     expect(lastConclusion({ runs, job: "two-reviewers" })).toEqual(O.some("failure"))
     expect(lastConclusion({ runs, job: "slow" })).toEqual(O.none())
+    const fleetRuns = [run(`Fleet / ${jobCheckNames.rest}`, O.some("success"), O.some("2026-11-29T10:30:00Z"))]
+    expect(lastConclusion({ runs: fleetRuns, job: "rest" })).toEqual(O.some("success"))
   })
   it("has a name for every job, no two the same", () => {
     const names = A.map(ProfileJob.literals, (job) => jobCheckNames[job])
@@ -150,7 +152,7 @@ layer(here)("on this repository", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const texts = yield* Effect.forEach(
-        ["deploy.yml", "fallow.yml"],
+        ["fleet-deploy.yml", "fleet-fallow.yml"],
         (file) => repo.text(repo.join(repo.root, ".github/workflows", file)),
         { concurrency: 1 }
       )

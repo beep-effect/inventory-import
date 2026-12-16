@@ -266,5 +266,29 @@ describe("a window's refusals", () => {
     })
     expect(A.map(missing, LateChecksFinding.guards.Fail)).toEqual([true, false])
     expect(A.map(missing, LateChecksFinding.guards.Unknown)).toEqual([false, true])
+    const withSetup = A.join(
+      [
+        "jobs:",
+        "  parts:",
+        "    steps:",
+        "      - name: Install Chromium for browser steps",
+        "        if: ${{ contains(matrix.partitions, 'two-reviewers') }}",
+        "        uses: ./.github/actions/setup-fleet-tools",
+        "      - name: The one check",
+        "        run: bun run beep check packages"
+      ],
+      "\n"
+    )
+    expect(
+      A.map(
+        lateCheckFindings({
+          workflow: withSetup,
+          listed: ["The one check"],
+          editStage: ["defaults"],
+          hookSource: 'law: "defaults"'
+        }),
+        LateChecksFinding.guards.Held
+      )
+    ).toEqual([true])
   })
 })

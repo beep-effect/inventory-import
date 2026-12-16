@@ -735,7 +735,7 @@
     "late-checks:check": {
       "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.github/workflows/ci.yml",
+        "$TURBO_ROOT$/.github/workflows/fleet-ci.yml",
         "src/commands/Check/LateChecks.data.ts",
         "src/commands/Hook/EditStage.data.ts",
         "src/commands/Hook/EditHook.task.ts",
@@ -1727,9 +1727,15 @@
         "$TURBO_ROOT$/.agents/skills/schema-first-development/references/schema-index/**"
       ]
     },
-    // Its slow tests, which also read the root's base tsconfig.
+    // The slow companion tests read the access project and both navigation examples.
     "test:slow": {
-      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/tsconfig.base.json"]
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/packages/access/domain/tsconfig.json",
+        "$TURBO_ROOT$/packages/access/domain/src/AccessState.memory.ts",
+        "$TURBO_ROOT$/packages/access/domain/src/internal/peopleAudit.ts"
+      ]
     },
     // No `throw` statement is written (`beep laws throw`), read as `try:check` reads: every code file git would
     // commit is an input, with `.gitignore`, `bun.lock` (the parser's version) and the law's own source, which names
