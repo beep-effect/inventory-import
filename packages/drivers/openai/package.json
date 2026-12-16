@@ -4,6 +4,11 @@
   "private": true,
   "description": "Call OpenAI's models as a product-neutral Effect language model",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/openai"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

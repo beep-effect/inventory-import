@@ -4,6 +4,11 @@
   "private": true,
   "description": "RDF graphs, datasets, vocabularies, canonicalization and JSON-LD as Effect schemas",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/rdf"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

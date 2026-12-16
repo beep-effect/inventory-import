@@ -3,6 +3,12 @@
   "version": "0.6.1",
   "private": true,
   "description": "Bulk import of inventory items from a messy .csv or .xlsx, with a review you can trust",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "apps/inventory"
+  },
   "type": "module",
   "exports": {},
   "scripts": {

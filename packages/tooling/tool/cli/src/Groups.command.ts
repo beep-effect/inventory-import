@@ -437,6 +437,11 @@ const groups = {
       Effect.flatMap(({ lintCommand }) => alone(lintCommand)(call)),
       withRepo
     ),
+  manifests: (call: Call) =>
+    Effect.promise(() => import("./commands/Manifests/Manifests.command.ts")).pipe(
+      Effect.flatMap(({ manifestsCommand }) => alone(manifestsCommand)(call)),
+      withRepo
+    ),
   mutants: (call: Call) =>
     Effect.flatMap(
       Effect.all(

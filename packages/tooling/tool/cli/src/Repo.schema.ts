@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -24,6 +25,76 @@ import { $I } from "./internal/identity.ts"
  * @category constants
  */
 export const scratchpadFolder = "scratchpad"
+
+/**
+ * Checks a workspace-relative path or glob before the caller applies its own restrictions on patterns.
+ *
+ * @category predicates
+ */
+export const isWorkspacePath = (path: string): boolean =>
+  A.every(
+    Str.split("/")(path),
+    (part) => !Str.isEmpty(part) && part !== "." && part !== ".." && !/[\\:\u0000]/.test(part)
+  )
+
+/**
+ * The canonical GitHub repository, independent of checkout remotes.
+ *
+ * @category constants
+ */
+export const gitHubRepository = "beep-effect/inventory-import"
+
+/**
+ * The licence of an owned workspace.
+ *
+ * @category constants
+ */
+export const License = "MIT"
+
+/**
+ * The version of an owned workspace with no independent release.
+ *
+ * @category constants
+ */
+export const PrivateVersion = "0.0.0"
+
+/**
+ * The module format of an owned workspace.
+ *
+ * @category constants
+ */
+export const WorkspaceType = "module"
+
+/**
+ * The Git location of an owned workspace
+ *
+ * @category models
+ */
+export class WorkspaceRepository extends S.Opaque<WorkspaceRepository, { readonly brand: unique symbol }>()(
+  S.Struct({
+    // literal-case: npm package.json repository.type identifies the Git transport
+    type: S.Literal("git").pipe(S.annotateKey({ description: "The npm repository type" })),
+    url: S.String.pipe(S.annotateKey({ description: "The canonical clone URL" })),
+    directory: S.String.pipe(S.annotateKey({ description: "The POSIX workspace path from the checkout root" }))
+  }).pipe($I.annotate("WorkspaceRepository", { description: "The Git location of an owned workspace" }))
+) {
+  /** Derives npm repository metadata from the workspace's path. */
+  static readonly forDirectory = (directory: string): WorkspaceRepository =>
+    WorkspaceRepository.make({ type: "git", url: `https://github.com/${gitHubRepository}.git`, directory })
+}
+
+export declare namespace WorkspaceRepository {
+  /**
+   * The encoded fields of {@link WorkspaceRepository}.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly type: "git"
+    readonly url: string
+    readonly directory: string
+  }
+}
 
 /**
  * A family the command makes packages of: a context's layer, a driver, a foundation library, a tool

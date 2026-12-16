@@ -4,6 +4,11 @@
   "private": true,
   "description": "Guard mapping requests and scrub capture data before publication.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/tooling/tool/app-map"
+  },
   "bin": {
     "app-map": "./src/bin.main.ts"
   },

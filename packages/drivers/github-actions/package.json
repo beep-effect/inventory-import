@@ -4,6 +4,11 @@
   "private": true,
   "description": "Use it in a GitHub Actions step written with Effect: env, inputs, outputs, state, logging, cache, artifacts, blob storage, OIDC and the token bridge.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/github-actions"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

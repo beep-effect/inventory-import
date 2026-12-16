@@ -4,6 +4,11 @@
   "private": true,
   "description": "The screens of who may do what: the session as the browser knows it, sign-in, the People page and the audit trail's events",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/access/web"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

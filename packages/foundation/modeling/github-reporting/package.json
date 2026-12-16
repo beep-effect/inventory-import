@@ -4,6 +4,11 @@
   "private": true,
   "description": "GitHub check-run reporting: check states, managed documents, check documents and the GitHub-flavored Markdown writer as Effect schemas",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/github-reporting"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

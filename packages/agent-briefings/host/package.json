@@ -4,6 +4,11 @@
   "private": true,
   "description": "The local MCP host for repository-scoped Witness tables and agent briefings",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/agent-briefings/host"
+  },
   "bin": {
     "agent-briefings-host": "./src/bin.main.ts"
   },

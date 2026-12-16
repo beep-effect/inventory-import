@@ -4,6 +4,11 @@
   "private": true,
   "description": "The language every part of the inventory app shares: ids, roles, the member, the agent run, the audit line, and the sign-in and cross-site middleware declarations",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/kernel"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

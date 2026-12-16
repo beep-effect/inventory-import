@@ -892,6 +892,20 @@
       ],
       "outputs": []
     },
+    // A new source file can become public through an unchanged export pattern. Read the current workspace tree.
+    "manifests:check": {
+      "inputs": [
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/{apps,packages}/**/{package,vendor}.json",
+        "$TURBO_ROOT$/{apps,packages}/**/{src,test}/**",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/**/dist/**",
+        "!$TURBO_ROOT$/**/.wrangler/**",
+        "src/**"
+      ],
+      "cache": false,
+      "outputs": []
+    },
     // A metric is declared in a .metrics.ts file and labelled through the meter helpers (`beep laws metrics`).
     "metrics:check": {
       // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit

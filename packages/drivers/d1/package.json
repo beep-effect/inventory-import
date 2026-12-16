@@ -4,6 +4,11 @@
   "private": true,
   "description": "Cloudflare D1 through Effect SQL: every statement encoded and decoded by Schemas, atomic batches, Drizzle's Effect integration for reads and for writes built into those batches, and a fresh in-memory database for tests",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/d1"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {
