@@ -498,7 +498,7 @@ export const firstLedger = Effect.fn("Comments.firstLedger")(function* (
   return LedgerWritten.cases.Wrote.make({
     check: spec.check,
     ledger: shard,
-    files: R.size(ledger),
+    files: A.length(R.keys(ledger)),
     places: R.reduce(ledger, 0, Num.sum)
   })
 })
