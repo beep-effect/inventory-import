@@ -19,6 +19,7 @@ import { $I } from "../../internal/identity.ts"
  * What an add wrote: the person added, or nothing because the account is already a member (`existing` is them, none
  * if they left between the write and the read).
  *
+ * @see {@link AddWrite.Encoded} for the payloads for a successful add and an existing membership
  * @category models
  */
 export const AddWrite = S.TaggedUnion({
@@ -75,6 +76,7 @@ export declare namespace AddWrite {
   /**
    * The result of the add operation before decoding.
    *
+   * @see {@link AddWrite} for the schema that distinguishes a new member from an existing one
    * @category models
    */
   export type Encoded = added.Encoded | alreadyMember.Encoded

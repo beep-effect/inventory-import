@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7902e497af53ccb409b849e37f01ae40eaafeb5879bdd9180c3ee0d16f9573d9",
+  "review_key": "similar-code:review:v1:1eaeaa2408faa3e882f1c2c0c1cc3acb5bbdfd300df1848216a291bfdfa04b7a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readString (M365.errors) reads one property and keeps it when it is text; readAs (Box.errors) is the guard-parameterised form Box uses for both its text and finite-number readers. Each driver keeps its reader private, and neither package exports one the other could import; sharing them would need a new export from a common package."
+}

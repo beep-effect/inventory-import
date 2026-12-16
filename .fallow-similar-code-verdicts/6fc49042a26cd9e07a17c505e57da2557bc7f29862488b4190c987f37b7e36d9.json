@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6fc49042a26cd9e07a17c505e57da2557bc7f29862488b4190c987f37b7e36d9",
+  "review_key": "similar-code:review:v1:d61cdd531046feff06d5a07d6f4deafe2fb04ab2523cbd1a3ade7e204ed3a6b3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withArgument reads one type argument of a generic reference and wraps its schema; schemaForType dispatches any type node and is what withArgument calls for the argument. They are mutually recursive parts of one reader, not two copies of one behaviour."
+}

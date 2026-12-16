@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b236b6afb51fdda53e6eff4fbdfa94f7718cce70743ea801b8749fe2e049183c",
+  "review_key": "similar-code:review:v1:689b50caf1a140afa0af4da6861ac10fb3e30db90053130b531b132cff2e020e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fixIdentity dispatches across files. fixComposerFile handles a parsed composer and restricts its rewrite to the npm literal."
+}

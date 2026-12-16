@@ -17,12 +17,12 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { $I } from "../internal/identity.ts"
 
 /**
- * What the read of the model's lines does.
+ * The read that {@link ImportLineSource} supplies to the audit trail.
  *
  * @category services
  */
 export interface ImportLineSourceShape {
-  /** The organization's newest `most` lines the model keeps, newest first, and the trail's lines they stand in for. */
+  /** The organization's newest {@link ImportLines}, including the trail lines they replace. */
   readonly recent: (asked: {
     readonly organization: OrganizationId
     readonly most: number
@@ -37,12 +37,13 @@ export interface ImportLineSourceShape {
  * Read it where the audit trail is read. The app provides it beside the catalog's model; a server without that model
  * provides none, and every confirm and take-back keeps its line in the trail itself.
  *
+ * @see {@link ImportLineSource.none} for the layer to use on servers without the catalog model
  * @category services
  */
 export class ImportLineSource extends Context.Service<ImportLineSource, ImportLineSourceShape>()(
   $I.id("ImportLineSource")
 ) {
-  /** No model, so no line of its own: the trail alone is Activity. */
+  /** Returns {@link ImportLines.none} so the trail alone supplies Activity. */
   static readonly none: Layer.Layer<ImportLineSource> = Layer.sync(ImportLineSource, () => {
     const recent: ImportLineSourceShape["recent"] = () => Effect.succeed(ImportLines.none)
     return ImportLineSource.of({ recent })

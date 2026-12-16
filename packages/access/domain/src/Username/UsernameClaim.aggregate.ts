@@ -18,6 +18,8 @@ import * as UsernameReleased from "./events/UsernameReleased.event.ts"
 /**
  * The account that holds this sign-in name
  *
+ * @see {@link UsernameClaimed.Event} for how ownership starts
+ * @see {@link UsernameReleased.Event} for when another account can claim the name
  * @category models
  */
 export class UsernameClaim extends Domain.Aggregate(

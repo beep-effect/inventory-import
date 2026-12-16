@@ -2,8 +2,13 @@
   "name": "@beep/phoenix",
   "version": "0.0.0",
   "private": true,
-  "description": "Phoenix API driver package",
+  "description": "Read spans and write annotations, datasets, experiments and prompts on a Phoenix server over its HTTP API.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/phoenix"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

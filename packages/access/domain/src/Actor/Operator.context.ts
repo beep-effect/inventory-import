@@ -19,8 +19,9 @@ import { $I } from "../internal/identity.ts"
  *
  * **Details**
  *
- * Only the operator's account id: the model compares it and never reads inside it, and no name or email is recorded.
+ * The model compares only the operator's {@link UserId}. It records no name or email.
  *
+ * @see {@link Operator.Encoded} for the account identifier before decoding
  * @category models
  */
 export class Operator extends S.Opaque<Operator, { readonly brand: unique symbol }>()(
@@ -32,6 +33,7 @@ export declare namespace Operator {
   /**
    * The `Operator` shape as it is encoded.
    *
+   * @see {@link Operator} for the schema that checks the operator behind a command
    * @category models
    */
   export interface Encoded {
@@ -42,6 +44,7 @@ export declare namespace Operator {
 /**
  * The operator account responsible for a founding, supplied by the admin API or a verified demo claim.
  *
+ * @see {@link Operator} for the identity supplied by the session
  * @category services
  */
 export class CurrentOperator extends Domain.RequestContext<CurrentOperator>()(

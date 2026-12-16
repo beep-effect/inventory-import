@@ -4,6 +4,11 @@
   "private": true,
   "description": "package.json manifests as Effect schemas: typed fields, a lossless rest catch-all, canonical formatting, edits and validation",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/package-json"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

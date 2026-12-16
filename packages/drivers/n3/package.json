@@ -4,6 +4,11 @@
   "private": true,
   "description": "Turtle codec backed by N3.js: reads Turtle into @beep/rdf datasets and writes them back",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/n3"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

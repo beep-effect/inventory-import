@@ -4,6 +4,11 @@
   "private": true,
   "description": "The review region: any rows and columns, a reason per row, proposals to accept, values to type, rows to keep or leave out, undo and redo, and the saved progress that brings it all back after a refresh",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/review"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

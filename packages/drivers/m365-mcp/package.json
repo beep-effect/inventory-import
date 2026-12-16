@@ -4,6 +4,11 @@
   "private": true,
   "description": "Model Context Protocol servers for Microsoft 365 over stdio: read-only driver tools, and an outbox for one mailbox",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/m365-mcp"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

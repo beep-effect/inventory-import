@@ -11,13 +11,17 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey"
 
+import { PeopleWritePath } from "@inventory/access-contract/People/PeopleWritePath.read"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
+import { memberKey } from "@inventory/client/Member.atoms"
 import type { Member } from "@inventory/kernel/Member"
+import { sameMemberKey } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import { hasRole } from "@inventory/kernel/Role"
 
 import { actor as signedIn } from "../Session/Session.atoms.ts"
-import { changeRole, peopleRows, remove } from "./People.atoms.ts"
+import { changeRole, peopleRows, peopleWritePath, remove } from "./People.atoms.ts"
+import { isOnlyAdmin } from "./People.rules.ts"
 import type { PersonRow } from "./values/PersonRow.value.ts"
 
 /**
@@ -56,20 +60,24 @@ export const roleCellOf = perKey((memberId: string) =>
       readonly admin: boolean
       readonly onRole: (role: Role) => void
     }> => {
-      const admin = O.exists(get(signedIn), (member) => hasRole(member.role, "admin"))
+      const admin = O.isSome(get(peopleWritePath)) && O.exists(get(signedIn), (member) => hasRole(member.role, "admin"))
       const registry = get.registry
+      const pressedAs = get(memberKey)
       return O.map(get(personRowOf(memberId)), ({ person, saving }) => ({
         person,
         saving,
         admin,
-        onRole: (role: Role) => changeRole(registry)(person, role)
+        onRole: (role: Role) => {
+          if (sameMemberKey(pressedAs, registry.get(memberKey))) changeRole(registry)({ person, role })
+        }
       }))
     }
   )
 )
 
 /**
- * What a member's Remove cell takes: the person, the member signed in, and what to do once the removal is confirmed.
+ * What a member's Remove cell takes: the person, the member signed in, whether they are the only admin of the list as
+ * shown (their Remove is then held), and what to do once the removal is confirmed.
  *
  * @category getters
  */
@@ -80,15 +88,27 @@ export const removeCellOf = perKey((memberId: string) =>
     ): O.Option<{
       readonly person: Person
       readonly actor: O.Option<Member>
+      readonly onlyAdmin: boolean
       readonly onRemove: (person: Person) => void
     }> => {
       const actor = get(signedIn)
+      const shown = A.map(get(peopleRows), ({ person }) => person)
       const registry = get.registry
-      return O.map(get(personRowOf(memberId)), ({ person }) => ({
-        person,
-        actor,
-        onRemove: (gone: Person) => registry.set(remove, gone)
-      }))
+      const pressedAs = get(memberKey)
+      const path = get(peopleWritePath)
+      return get(personRowOf(memberId)).pipe(
+        O.filter(({ person }) =>
+          O.exists(path, (path) => PeopleWritePath.guards.Stored(path) || O.isSome(person.userId))
+        ),
+        O.map(({ person }) => ({
+          person,
+          actor,
+          onlyAdmin: isOnlyAdmin({ people: shown, person }),
+          onRemove: (gone: Person) => {
+            if (sameMemberKey(pressedAs, registry.get(memberKey))) registry.set(remove, gone)
+          }
+        }))
+      )
     }
   )
 )

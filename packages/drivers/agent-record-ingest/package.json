@@ -4,6 +4,11 @@
   "private": true,
   "description": "The append-only R2 ingest Worker for the coding-agent record",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/agent-record-ingest"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

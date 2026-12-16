@@ -4,6 +4,11 @@
   "private": true,
   "description": "The catalog's screens: the import of a file in four steps, the Items table with its editor and its assistant, and the atoms, rules and readers behind them",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/catalog/web"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

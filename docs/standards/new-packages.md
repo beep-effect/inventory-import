@@ -77,6 +77,33 @@ from a simulated server app, including that a private sibling stays private. A f
 original manifest and removes files and directories created by that run. It does not run module code or install
 dependencies. Follow the [public surface rules](internals.md) when filling in the new module.
 
+## Check and repair workspace manifests
+
+The creator sets the Git repository, the workspace directory relative to its root and the MIT license.
+Write a description that tells a caller when to use the package. Check it again when adding the first
+public module or runnable entry. Leave out `homepage` unless you have a product or documentation page.
+Open any link you propose and check its destination. The local check validates the URL without fetching it.
+
+```sh
+bun run beep manifests
+bun run beep manifests --inventory
+bun run beep manifests --preview --workspace packages/drivers/d1
+bun run beep manifests --write --workspace packages/drivers/d1
+bun run beep config-sync --check
+bun run beep manifests
+```
+
+The first command checks all root workspaces. Inventory lists ownership and concrete export paths, including
+files a pattern opens. Review it after adding or moving source files even when the manifest stayed the same.
+Preview lists proposed fields and findings that need review. Only `--write` changes files. Give it an exact
+workspace directory, repeat `--workspace` for a batch or name a parent such as `packages/drivers` to include
+its workspaces. Review the diff and run the check again. Vendor findings belong to the upstream refresh.
+
+A rename, move or removal needs a review of imports and dependency declarations in the affected consumers.
+Use [public module creation](#create-or-adopt-a-public-module-in-an-existing-package) to expose a new path.
+Config sync still owns derived scripts. The [release procedure](../releasing.md) owns the inventory app
+version. Manifest repair leaves versions, dependencies, executable entries and export conditions alone.
+
 ## Write the guide with the package
 
 Supply `--description` with one sentence saying when to use the package. The command uses it for both the

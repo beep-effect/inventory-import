@@ -4,6 +4,11 @@
   "private": true,
   "description": "A library containing utilities, schemas, and services for working with the semantic web",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/capability/semantic-web"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

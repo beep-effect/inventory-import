@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:59fa9d9746ae2296c255024866d7fcd81feb95caa89062ce6f16bd00edfc9c7b",
+  "review_key": "similar-code:review:v1:e3109190b44149790e3111ae1b091c231e87a52a6d2f4f728f305e25f6771c26",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "C10 checks schemes and concept membership. C16 validates the properties used as class identity criteria."
+}

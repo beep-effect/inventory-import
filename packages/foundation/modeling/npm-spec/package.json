@@ -4,6 +4,11 @@
   "private": true,
   "description": "npm dependency specifiers, manifests, integrity hashes and workspace catalog resolution",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/npm-spec"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

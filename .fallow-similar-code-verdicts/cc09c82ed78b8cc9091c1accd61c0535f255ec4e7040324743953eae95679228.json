@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cc09c82ed78b8cc9091c1accd61c0535f255ec4e7040324743953eae95679228",
+  "review_key": "similar-code:review:v1:b06c041c6e43d2c42e3ee99bf674c75cf5cde11e9d34634cffb51b82f4e1af90",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "flattenedFields computes one struct's fields with every base's fields written in, recursively, own fields overriding the base's by key. flattened maps every declaration, rebuilding each struct with those fields and no bases and passing lists and aliases through. The list-level function uses the per-struct one."
+}

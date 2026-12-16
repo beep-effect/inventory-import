@@ -4,6 +4,11 @@
   "private": true,
   "description": "bun, npm, pnpm and yarn Berry lockfile parsing into one Effect schema model, with pure workspace integrity checks",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/lockfiles"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

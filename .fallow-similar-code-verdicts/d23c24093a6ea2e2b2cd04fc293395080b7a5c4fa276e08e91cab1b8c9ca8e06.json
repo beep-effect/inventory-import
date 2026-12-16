@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d23c24093a6ea2e2b2cd04fc293395080b7a5c4fa276e08e91cab1b8c9ca8e06",
+  "review_key": "similar-code:review:v1:93d343f077c231f4bb0dba1c6a6238ae307f919345f2bcafe75272bab1d13412",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "holdsAt tests whether one sequence holds a run's keys at one start. startsIn walks a sequence from a start and collects every start where holdsAt is true, skipping past each match so no two overlap. startsIn calls holdsAt; the shared bounds check is the run fitting in the sequence."
+}

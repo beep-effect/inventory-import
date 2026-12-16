@@ -16,6 +16,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * The account's current sign-in name
  *
+ * @see {@link Username} for the sign-in name returned for a registered account
  * @category models
  */
 export class CurrentUsername extends Domain.Query(

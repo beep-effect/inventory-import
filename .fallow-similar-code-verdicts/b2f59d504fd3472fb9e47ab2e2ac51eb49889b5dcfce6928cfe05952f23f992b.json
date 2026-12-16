@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b2f59d504fd3472fb9e47ab2e2ac51eb49889b5dcfce6928cfe05952f23f992b",
+  "review_key": "similar-code:review:v1:6f852d1596abf1da8b035fe753c600b65d7ae9375d2043a7d1612a7664d14b48",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "termsOf builds construct names including scheme-qualified concepts and conditional catalog individuals. The coherence fixture collects ratification numbers."
+}

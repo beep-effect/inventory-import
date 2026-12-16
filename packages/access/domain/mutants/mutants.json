@@ -214,7 +214,7 @@
       "file": "src/People/People.handler.ts",
       "anchors": ["const personNamed"],
       "until": "export const changeRole",
-      "old": "    if (O.isNone(found)) return yield* PersonNotFound.make({ reason: personNotFoundSentence })\n",
+      "old": "    if (O.isNone(found)) return yield* missingPerson()\n",
       "new": "",
       "expect": "Story",
       "trialRules": [],

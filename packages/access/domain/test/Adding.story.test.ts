@@ -1,16 +1,17 @@
 /**
- * The add of a person as stories on the access model in memory. Taken: an admin adds a person with an account, as an
- * editor or as an admin, the organization counts them and their account is claimed; the same add sent again, or an
- * admin adding themselves as they are, records nothing; a person removed is added again under a new member id; one
- * account is added to two organizations, each apart. Refused: an add under the id of a member who is in with another
- * role, naming them and the role they hold; an add under a new id of an account a member holds, naming that member;
- * an add under the id of another account or of a member removed; an add to an organization no one founded. Two admins
- * adding one account at once: the second is told who holds it, and sent again under that id is answered as the member
- * stands, or told the role they hold; when the holder is removed before that, the add sent again is refused the id,
- * and the add under a fresh id joins. The refusals the add shares with a change of role and a removal (an operator,
- * an editor, an agent, a sender naming another member, a sender the record no longer holds as an admin, another
- * organization) are told in `Members.story.test.ts`, beside theirs. The one thing not to break: a story fails on a
- * rejection no `rejected` names and on an event no `then` names, so a refused add is shown to record nothing.
+ * The add of a person as stories on the {@link Access} model in memory. Taken: an admin adds a person with an
+ * account, as an editor or as an admin, the organization counts them and their account is claimed; the same add
+ * sent again, or an admin adding themselves as they are, records nothing; a person removed is added again under a
+ * new member id; one account is added to two organizations, each apart. Refused: an add under the id of a member
+ * who is in with another role, naming them and the role they hold; an add under a new id of an account a member
+ * holds, naming that member; an add under the id of another account or of a member removed; an add to an
+ * organization no one founded. Two admins adding one account at once: the second is told who holds it, and sent
+ * again under that id is answered as the member stands, or told the role they hold; when the holder is removed
+ * before that, the add sent again is refused the id, and the add under a fresh id joins. The refusals the add
+ * shares with a change of role and a removal (an operator, an editor, an agent, a sender naming another member, a
+ * sender the record no longer holds as an admin, another organization) are told in `Members.story.test.ts`, beside
+ * theirs. The one thing not to break: a story fails on a rejection no `rejected` names and on an event no `then`
+ * names, so a refused add is shown to record nothing.
  *
  * @packageDocumentation
  */

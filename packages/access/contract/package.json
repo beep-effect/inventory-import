@@ -4,6 +4,11 @@
   "private": true,
   "description": "What the browser and the rest of the app may ask about who may do what: the session, the people of an organization and the audit trail's read side",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/access/contract"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {
@@ -29,6 +34,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
     "@beep/identity": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/schema": "workspace:*",

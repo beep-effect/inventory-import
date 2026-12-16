@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b57af4650764404660d52ce74ff03e0124f248fdbc4506ebe58354d98ea40c8b",
+  "review_key": "similar-code:review:v1:bd0352f7d685cf8e1a7be72e7890ab46007103628f6d8df1fe74339033bfd6e7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both test helpers recursively strip position keys from Markdown trees. They belong to separate packages whose private test support cannot be imported across the boundary."
+}

@@ -4,6 +4,11 @@
   "private": true,
   "description": "The span key registry, the metric label subset, the span helpers, and the logging and reporting layer both Workers install",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/primitive/observability"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

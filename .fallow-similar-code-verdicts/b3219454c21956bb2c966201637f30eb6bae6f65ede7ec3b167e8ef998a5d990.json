@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b3219454c21956bb2c966201637f30eb6bae6f65ede7ec3b167e8ef998a5d990",
+  "review_key": "similar-code:review:v1:489c74b6b0e5afbfa133e4f6d6856d8eafac255042fac69afcb819f614fd47b0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two sources of candidate runs for bestCandidate. anchorCandidates takes one anchor's bigram matches and scores every common length of two or more items by weight times copies. heavyItems groups single fields whose own weight clears the threshold and scores each at length one by weight times the other copies. They share the Candidate shape and the threshold, not the search."
+}

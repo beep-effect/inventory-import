@@ -4,6 +4,11 @@
   "private": true,
   "description": "The access context on D1 and Better Auth: the adapters of its ports, the session identity, sign-in at /api/auth, and the build functions of its three API groups",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/access/host"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

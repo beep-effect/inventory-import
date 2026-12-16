@@ -4,6 +4,11 @@
   "private": true,
   "description": "The repository's patches to its dependencies, one file a defect, each with the test that fails without it (docs/patches.md)",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/patches"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {},

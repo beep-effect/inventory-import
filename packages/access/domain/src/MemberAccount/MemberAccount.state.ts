@@ -1,7 +1,7 @@
 /**
  * What one account's claim in one organization holds in the access model. Read as a namespace named
- * `MemberAccountState`: `MemberAccountState.State`, `MemberAccountState.Held`, `MemberAccountState.guards.Held`. The
- * one thing not to break: a claim holds a member id only, never an email or a name.
+ * `MemberAccountState`: {@link State}, {@link Held}, `MemberAccountState.guards.Held`. The one thing not to break:
+ * a claim holds a member id only, never an email or a name.
  *
  * @packageDocumentation
  */
@@ -22,6 +22,7 @@ const Status = LiteralKit(["Free", "Held"]).annotate({
 /**
  * An account no member of this organization holds
  *
+ * @see {@link Free.Encoded} for the status that marks an unclaimed account
  * @category models
  */
 export class Free extends S.Opaque<Free, { readonly brand: unique symbol }>()(
@@ -33,6 +34,7 @@ export declare namespace Free {
   /**
    * The `Free` shape as it is encoded.
    *
+   * @see {@link Free} for the schema for an account without a claim in this organization
    * @category models
    */
   export interface Encoded {
@@ -43,6 +45,7 @@ export declare namespace Free {
 /**
  * An account held by one member of this organization
  *
+ * @see {@link Held.Encoded} for the fields that identify the member holding the claim
  * @category models
  */
 export class Held extends S.Opaque<Held, { readonly brand: unique symbol }>()(
@@ -55,6 +58,7 @@ export declare namespace Held {
   /**
    * The `Held` shape as it is encoded.
    *
+   * @see {@link Held} for the schema that checks who holds the account
    * @category models
    */
   export interface Encoded {
@@ -66,6 +70,7 @@ export declare namespace Held {
 /**
  * What one account's claim in one organization holds: free, or held by one member
  *
+ * @see {@link State.Encoded} for the fields that distinguish free and held claims
  * @category models
  */
 export const State = Status.mapMembers(() => Tuple.make(Free, Held)).pipe(
@@ -79,13 +84,14 @@ export declare namespace State {
   /**
    * The free or held claim, told apart by its status.
    *
+   * @see {@link State} for the schema that checks an account claim within one organization
    * @category models
    */
   export type Encoded = Free.Encoded | Held.Encoded
 }
 
 /**
- * The guards of `State`, one per case: the file read as a namespace reads as the state does.
+ * The guards of {@link State}, one per case: the file read as a namespace reads as the state does.
  *
  * @category predicates
  */

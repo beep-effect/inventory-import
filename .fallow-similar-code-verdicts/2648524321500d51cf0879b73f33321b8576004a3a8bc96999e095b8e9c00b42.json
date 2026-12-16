@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2648524321500d51cf0879b73f33321b8576004a3a8bc96999e095b8e9c00b42",
+  "review_key": "similar-code:review:v1:d6df4fe7645cd0bd1a1f683c5246b521a4f6d2ab775fe1c92d7c8299e5d01123",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two levels of the same reader, both Match pipelines. schemaForType dispatches any type node by its shape and hands type references to schemaForTypeReference, which dispatches on the reference's name. Folding the name table into the shape dispatcher would nest one Match inside another for no saving."
+}

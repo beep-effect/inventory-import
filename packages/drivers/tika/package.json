@@ -4,6 +4,11 @@
   "private": true,
   "description": "Detect file types and extract text and metadata through Apache Tika, a server or the tika-app jar",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/tika"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

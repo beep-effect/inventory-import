@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da4d99a7eb4508a33bdc98e480c8d907170c378e64492e89bd54cc1c63a2f82d",
+  "review_key": "similar-code:review:v1:c957707301a9ea0216aa59e1e34eb5323f101cd3818288a466bcd8a36e3c33bf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both match a StructItem's two cases, for different ends. itemText (renderModels) writes the item's source lines: a field's text, or a spread line followed by its overrides. itemKey (modelPlan) builds the identity a shared run is compared by: the encoded member and schema with a type prefix and NUL separators, never the field's words. A key that ignored the words could not be the written text, and the text could not be the key."
+}

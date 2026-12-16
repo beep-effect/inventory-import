@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f74941e10ee0db3c185d6e543747d957600f220660e6e89203fbcf054b1c19af",
+  "review_key": "similar-code:review:v1:03ec66a0f8e9fd32b9a24fa736c2dde9ef04e72efb8b855a4b76f960f7c91e86",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "queuePressOnReview derives observed versions and folded decisions from a read. It delegates command construction with those values to queueReviewPress."
+}

@@ -1,5 +1,5 @@
 /**
- * The account-admission rule, either open or restricted to the email addresses named in `SIGN_UP`.
+ * {@link SignUpRule} allows everyone ({@link SignUpOpen}) or only listed addresses ({@link SignUpInvited}).
  *
  * @packageDocumentation
  */
@@ -23,6 +23,7 @@ import { SignUpEmail } from "./SignUpEmail.value.ts"
  *
  * Anyone may make an account: development, and a copy whose owner chose it.
  *
+ * @see {@link SignUpOpen.Encoded} for the tag that enables unrestricted admission
  * @category models
  */
 export class SignUpOpen extends S.Opaque<SignUpOpen, { readonly brand: unique symbol }>()(
@@ -32,6 +33,7 @@ export declare namespace SignUpOpen {
   /**
    * An admission rule that allows every valid email.
    *
+   * @see {@link SignUpOpen} for the schema for admitting any valid email
    * @category models
    */
   export interface Encoded {
@@ -46,6 +48,7 @@ export declare namespace SignUpOpen {
  *
  * Only these emails may make an account. With none named, nobody can: sign-up is closed.
  *
+ * @see {@link SignUpInvited.Encoded} for the tag and allowed addresses for restricted admission
  * @category models
  */
 export class SignUpInvited extends S.Opaque<SignUpInvited, { readonly brand: unique symbol }>()(
@@ -64,6 +67,7 @@ export declare namespace SignUpInvited {
   /**
    * The invitation mode with the email addresses it admits.
    *
+   * @see {@link SignUpInvited} for the schema that normalizes the invitation list
    * @category models
    */
   export interface Encoded {
@@ -75,6 +79,8 @@ export declare namespace SignUpInvited {
 /**
  * Who may make an account
  *
+ * @see {@link SignUpRule.Encoded} for the two ways to specify who can sign up
+ * @see {@link SignUpInvited} for how an empty invitation list closes registration
  * @category models
  */
 export const SignUpRule = LiteralKit(["Open", "Invited"])
@@ -104,6 +110,7 @@ export declare namespace SignUpRule {
   /**
    * The account-admission rule in either open or invited mode.
    *
+   * @see {@link SignUpRule} for the schema that selects open or invitation-only admission
    * @category models
    */
   export type Encoded = SignUpOpen.Encoded | SignUpInvited.Encoded

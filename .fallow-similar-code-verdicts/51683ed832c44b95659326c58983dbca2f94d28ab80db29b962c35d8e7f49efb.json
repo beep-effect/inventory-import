@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:51683ed832c44b95659326c58983dbca2f94d28ab80db29b962c35d8e7f49efb",
+  "review_key": "similar-code:review:v1:eaf9375ac9e4c0601a531bf8d8a3195a797e7af64ba6b90b2b13bf1f69cc0459",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both inject a ConfigProvider from settings. The CLI's PR harness and app-map's debug tests are separate packages with private test fixtures."
+}

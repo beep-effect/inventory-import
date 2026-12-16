@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bb7f40708e1f8ad28e41b7f8af4ad2c806cbef097e5ca7ad96a7fd6f04b3547b",
+  "review_key": "similar-code:review:v1:ee5216baaf55899aca8d135006ee011553ebab409e5a95a750ea06f95075196f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The detached-process layer always returns a chosen status. The QuickBooks layer executes a supplied handler on each request."
+}

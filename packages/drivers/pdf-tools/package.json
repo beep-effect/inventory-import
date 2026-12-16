@@ -4,6 +4,11 @@
   "private": true,
   "description": "Driver-level wrappers for rsvg-convert and poppler (pdftoppm) plus PDF structure inspection.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/pdf-tools"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

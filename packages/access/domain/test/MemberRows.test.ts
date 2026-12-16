@@ -1,9 +1,9 @@
 /**
- * What `MemberRows` writes on the memory twin, one write at a time: a write handed twice is made once, even after a later
- * write changed the row, a founding writes no line, a join of a member whose row is stored unlinked or under the same
- * account adopts the row with no new line, a change of role names the member and the roles the event names, a removal
- * keeps the row unlinked and dated, and a change for a member with no row, or an add whose stored row is linked to
- * another account or was removed, stops the write. The same cases run on D1 in the host's
+ * How {@link MemberRowStore} handles each {@link MemberRowWrite}: a write handed twice is made once, even after a
+ * later write changed the row, a founding writes no line, a join of a member whose row is stored unlinked or under
+ * the same account adopts the row with no new line, a change of role names the member and the roles the event
+ * names, a removal keeps the row unlinked and dated, and a change for a member with no row, or an add whose stored
+ * row is linked to another account or was removed, stops the write. The same cases run on D1 in the host's
  * MemberRows.slow.test.ts.
  *
  * @packageDocumentation

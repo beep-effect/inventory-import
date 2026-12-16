@@ -4,6 +4,11 @@
   "private": true,
   "description": "Microsoft Graph v1.0 driver (delegated read lane; app-only lane with mailbox write verbs)",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/m365"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

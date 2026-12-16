@@ -16,6 +16,7 @@ import type { UsernameServerApi } from "./UsernameServer.api.ts"
 /**
  * The binding or in-process client, scoped to one authentication request.
  *
+ * @see {@link UsernameServerApi} for the operations available through this client
  * @category models
  */
 export type UsernameClient = Effect.Effect<ClientOf<typeof UsernameServerApi>, never, Scope.Scope>
@@ -23,6 +24,7 @@ export type UsernameClient = Effect.Effect<ClientOf<typeof UsernameServerApi>, n
 /**
  * The private client available to a browser authentication request.
  *
+ * @see {@link UsernameDirectory} for the service that provides this client
  * @category services
  */
 export interface UsernameDirectoryShape {
@@ -32,6 +34,7 @@ export interface UsernameDirectoryShape {
 /**
  * How Better Auth reaches the authoritative sign-in name registry.
  *
+ * @see {@link UsernameServerApi} for the private interface used for sign-in and name changes
  * @category services
  */
 export class UsernameDirectory extends Context.Service<UsernameDirectory, UsernameDirectoryShape>()(

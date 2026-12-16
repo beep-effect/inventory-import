@@ -2,7 +2,7 @@
 type: Goal
 title: "knowledge-substrate-ports"
 description: Thirty-six beep-effect packages ported in as owned code, in six waves, all in one pull request. They are Benjamin's six drivers (exiftool, github, github-actions, libpff, n3, nlp-mcp), their modeling and capability closure, the core ingestion, NLP, semantic-web and model drivers, and the media and enterprise connectors. Together they are the substrate for provenance-grounded agent memory, ontology and ingestion.
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -92,26 +92,26 @@ Measured at `4ea81404b8e`, the thirty-six hold about 180,000 lines of source and
 
 ## Acceptance
 
-- [ ] `bun run beep create-package <name> --family foundation --kind capability` makes
+- [x] `bun run beep create-package <name> --family foundation --kind capability` makes
       `packages/foundation/capability/<name>`, and the command's parity test covers the new kind.
-- [ ] The thirty-six packages exist, each registered as `create-package` registers one, and
+- [x] The thirty-six packages exist, each registered as `create-package` registers one, and
       `bun run beep laws fallow-projects` passes.
-- [ ] No `package.json` of the thirty-six exports `./*`, `./internal/*` or an `index` key, and
+- [x] No `package.json` of the thirty-six exports `./*`, `./internal/*` or an `index` key, and
       `bun run beep laws exports` and `bun run beep laws internals` pass.
-- [ ] `git grep -E '@beep/identity/(packages|Registry|Iri|Term|PnLocal)'` and `git grep '@beep/data'` find nothing
+- [x] `git grep -E '@beep/identity/(packages|Registry|Iri|Term|PnLocal)'` and `git grep '@beep/data'` find nothing
       in the thirty-six, and `bun run beep laws identity` passes.
-- [ ] No file of the thirty-six imports beep-effect's observability helpers, and no package named `@beep/colors` or
+- [x] No file of the thirty-six imports beep-effect's observability helpers, and no package named `@beep/colors` or
       `@beep/runtime-env` exists.
-- [ ] No file under `apps/model`, `apps/inventory/src/web` or a context's `web` or `contract` layer imports a
+- [x] No file under `apps/model`, `apps/inventory/src/web` or a context's `web` or `contract` layer imports a
       capability or driver package of this goal, and no wave A package imports a `node:` module.
-- [ ] Every new npm dependency is a root catalog entry, and `bun run version-sync` and `bun run config-sync` leave
+- [x] Every new npm dependency is a root catalog entry, and `bun run version-sync` and `bun run config-sync` leave
       the tree unchanged.
-- [ ] Every upstream test of every ported module is present. The census history lists each test file with its
+- [x] Every upstream test of every ported module is present. The census history lists each test file with its
       ported path, and the pull request's hosted CI run passes them. Any test that needs a native binary is settled by
       Benjamin's answer.
-- [ ] `bun run check:full` and `bun run beep docs check` pass on the pull request's head in hosted CI, with no `tsconfig`
+- [x] `bun run check:full` and `bun run beep docs check` pass on the pull request's head in hosted CI, with no `tsconfig`
       override and no ledger line added.
-- [ ] Every pull request of the goal (#1674 for Wave A's `text` and `annotation` checkpoint and follow-up pull
+- [x] Every pull request of the goal (#1674 for Wave A's `text` and `annotation` checkpoint and follow-up pull
       requests for `epistemics` and Waves B to F) is merged into `main` through
       `bun run beep pr merge <n> --wait --head <sha>`, and `bun run beep goals done knowledge-substrate-ports`
       prints `goals/knowledge-substrate-ports: complete`.

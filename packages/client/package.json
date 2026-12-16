@@ -4,6 +4,11 @@
   "private": true,
   "description": "The browser's seam to the API with no contract in it: calls bound to a client, optimistic writes with their rollback, a sentence for any failure, and the early requests a page starts before its code has loaded",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/client"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

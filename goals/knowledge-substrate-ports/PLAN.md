@@ -22,9 +22,9 @@ commits. Upstream is beep-effect at `4ea81404b8e`.
 | 6 | Wave C, the six: `commands`, `exiftool`, `github`, `libpff`, `n3`, `wink`, `nlp-mcp` | done [history](history/2026-12-15-wave-c.md) |
 | 7 | Wave D, core drivers: `doc-text`, `tika`, `firecrawl`, `git`, `oxigraph`, `shacl`, `rdf-canonize`, `anthropic`, `openai` | done [history](history/2026-12-16-wave-d.md) |
 | 8 | Wave E: `github-actions` | done [history](history/2026-12-16-wave-e.md) |
-| 9 | Wave F, connectors: `tesseract`, `poppler`, `pdf-tools`, `ffmpeg`, `m365`, `m365-mcp`, `hubspot`, `box`, `phoenix` | doing [history](history/2026-12-16-wave-f.md) |
-| 10 | Every law green on #1509's head in hosted CI with no new exception | todo |
-| 11 | Close: SPEC `status: done`, the Acceptance boxes and the closing note, on #1509; #1509 merged through the gate | todo |
+| 9 | Wave F, connectors: `tesseract`, `poppler`, `pdf-tools`, `ffmpeg`, `m365`, `m365-mcp`, `hubspot`, `box`, `phoenix` | done [history](history/2026-12-16-wave-f.md) |
+| 10 | Every law green on #1509's head in hosted CI with no new exception | done [history](history/2026-12-16-port-complete.md) |
+| 11 | Close: SPEC `status: done`, the Acceptance boxes and the closing note, on #1509; #1509 merged through the gate | done [history](history/2026-12-16-port-complete.md) |
 
 ## Order
 

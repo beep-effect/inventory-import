@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5abe5e361638147a2e6f95f0d1ef41b233273ecab866ff66e9e2ed688fb178c1",
+  "review_key": "similar-code:review:v1:69699d2cdfba838394bb863523a5633d7719f42c4f411f07d1e5ead41c1fe187",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "carryDecisions calls firstDecisions and reconciles fresh reverts with saved acceptances. The initializer alone has no saved history."
+}

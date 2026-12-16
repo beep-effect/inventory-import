@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1a352058c2b2ffebccddf9fef15e56e5f78f79fb9a5b3a98af6467b8da4aee10",
+  "review_key": "similar-code:review:v1:51a09e35ad3753f4a3ed5c0d5b49003829bc588543799a19df1bc3ae6afca714",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both methods call compare. assertExact also rejects excess permissions that assertSufficient permits."
+}

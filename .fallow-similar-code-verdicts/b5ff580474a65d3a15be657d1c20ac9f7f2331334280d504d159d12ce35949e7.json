@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b5ff580474a65d3a15be657d1c20ac9f7f2331334280d504d159d12ce35949e7",
+  "review_key": "similar-code:review:v1:207d179efebf3633038debad598c4df14274932d244a13cad3c03fd6e3fd4d7f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The fault reader searches an ordered list of alternate keys. The trial assertion reads just the specified field."
+}

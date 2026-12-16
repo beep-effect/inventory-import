@@ -17,6 +17,7 @@ import type { ActivityId } from "@inventory/kernel/Ids"
 /**
  * How many lines one page of Activity holds: the newest 500.
  *
+ * @see {@link newestTrail} for how the limit applies after merging both sources
  * @category constants
  */
 export const trailPage = 500
@@ -40,6 +41,8 @@ const newestFirst = Order.flip(Order.mapInput(DateTime.Order, (line: Activity) =
  * // => 500
  * ```
  *
+ * @see {@link trailPage} for the number of lines to keep after merging
+ * @see {@link newestTrail} for how the two sources are combined
  * @category getters
  */
 export const ownLinesToRead = (standIn: ReadonlyArray<ActivityId>): number => trailPage + standIn.length
@@ -93,6 +96,8 @@ export const ownLinesToRead = (standIn: ReadonlyArray<ActivityId>): number => tr
  * // => 1
  * ```
  *
+ * @see {@link ownLinesToRead} for how many trail lines to fetch before merging
+ * @see {@link trailPage} for the maximum number of lines returned after merging
  * @category combinators
  */
 export const newestTrail = (input: {

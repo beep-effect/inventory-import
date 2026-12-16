@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:88961378e6c01c0fb37c6dbd033a2121c0c7fc27287237f0d0a507edf3d72c26",
+  "review_key": "similar-code:review:v1:6b43a376b46a317659d58ef58dfc38743ae14564ff2f3c8ec1e6838913fbf98b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "leaf builds a Rendered for a schema with no references and no pipes; recordOf wraps a Rendered in S.Record, carrying its literal flag and references. Both return the same five-field record, which is the shape of the type, not a shared behaviour."
+}

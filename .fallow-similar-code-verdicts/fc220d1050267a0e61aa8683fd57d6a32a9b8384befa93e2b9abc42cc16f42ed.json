@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fc220d1050267a0e61aa8683fd57d6a32a9b8384befa93e2b9abc42cc16f42ed",
+  "review_key": "similar-code:review:v1:f6f514f0debe5955da33413382f6b80b5c0ea7d6a4083ef1d8579acee4ca487d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "contextOrDriverTarget interprets the third path segment as a driver name or a context layer. foundationTarget uses that segment to select a foundation kind or UI library and takes the package name from the fourth segment. Each constructs a different creator target with its own validation."
+}

@@ -1,9 +1,9 @@
 /**
- * The people of the access model's stories: two organizations, their members, the sessions they send from, and the
- * history each story starts with. Prairie has two admins (ana and cy, cy made one after joining), an editor (bo) and
- * a member removed (dee); Harbor has one admin (hal) and an editor (ivy). Each member who is in holds their account's
- * claim, and dee's was released with the removal. Eve has an account and no history in Prairie, there to be added, and
- * una is an admin of an organization no one founded.
+ * The people of the access model's stories: {@link prairie} and {@link harbor}, their members, the sessions they
+ * send from, and the history each story starts with. Prairie has two admins (ana and cy, cy made one after
+ * joining), an editor (bo) and a member removed (dee); Harbor has one admin (hal) and an editor (ivy). Each member
+ * who is in holds their account's claim, and dee's was released with the removal. Eve has an account and no history
+ * in Prairie, there to be added, and una is an admin of an organization no one founded.
  *
  * @packageDocumentation
  */
@@ -37,8 +37,9 @@ import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import type { Role } from "@inventory/kernel/Role"
 
 /**
- * The model's handlers on its memory twins: `MemberRows` writes the people's rows and lines through them, and `People`
- * and `AuditTrail` read them back. What every story of the model, and Verify's, is given.
+ * {@link AccessHandlers} over {@link AccessModelStoresMemory}: `MemberRows` writes the people's rows and lines
+ * through them, and `People` and `AuditTrail` read them back. What every story of the model, and Verify's, is
+ * given.
  */
 export const accessHandlersInMemory = AccessHandlers.pipe(Layer.provide(AccessModelStoresMemory))
 
@@ -49,7 +50,7 @@ export const harbor = OrganizationId.make("org-harbor")
 /** An organization no founding was recorded for. */
 export const unfounded = OrganizationId.make("org-unfounded")
 
-/** The operator who founds organizations. */
+/** The {@link Operator} who founds organizations. */
 export const operator = Operator.make({ userId: UserId.make("u-op") })
 
 /** A member of the stories: their organization, their id there, and their account. */
@@ -79,21 +80,21 @@ export const eve = person({ organizationId: prairie, id: "eve" })
 /** A session's admin in the organization no one founded. */
 export const una = person({ organizationId: unfounded, id: "una" })
 
-/** The instance of a member: `<organizationId>/<memberId>`. */
+/** The {@link Member} instance: `<organizationId>/<memberId>`. */
 export const memberRef = (who: Pick<Person, "organizationId" | "memberId">) =>
   Member.ref(`${who.organizationId}/${who.memberId}`)
 
-/** The claim of `who`'s account in their organization: `<organizationId>/<userId>`. */
+/** The {@link MemberAccount} claim for `who` in their organization: `<organizationId>/<userId>`. */
 export const claimRef = (who: Pick<Person, "organizationId" | "userId">) =>
   MemberAccount.ref(`${who.organizationId}/${who.userId}`)
 
-/** The event of `who` taking their account's claim. */
+/** The {@link AccountClaimed.Event} for `who` taking their account's claim. */
 export const claimed = (who: Pick<Person, "memberId">) => AccountClaimed.Event.make({ memberId: who.memberId })
 
-/** The event of `who`'s account's claim released with their removal. */
+/** The {@link AccountReleased.Event} recorded when removing `who`. */
 export const released = (who: Pick<Person, "memberId">) => AccountReleased.Event.make({ memberId: who.memberId })
 
-/** The session `who` sends from, as their own person, with the role it says. */
+/** The {@link Actor} that represents `who`, as their own person, with the role it says. */
 export const sessionOf = ({ who, role }: { readonly who: Person; readonly role: Role }): Actor =>
   Actor.make({
     organizationId: who.organizationId,
@@ -103,7 +104,7 @@ export const sessionOf = ({ who, role }: { readonly who: Person; readonly role: 
     operator: "None"
   })
 
-/** A session of `who` as an admin with an operator at the keyboard, acting as them or under their own name. */
+/** A session of `who` as an admin with {@link OperatorPresence} set, acting as them or under their own name. */
 export const operatorAs = ({
   who,
   operator
@@ -119,7 +120,7 @@ export const operatorAs = ({
     operator
   })
 
-/** A session of `who` as an admin, with an agent acting for them. */
+/** A session of `who` as an admin, with an {@link AgentRun} acting for them. */
 export const agentFor = (who: Person): Actor =>
   Actor.make({
     organizationId: who.organizationId,
@@ -129,7 +130,7 @@ export const agentFor = (who: Person): Actor =>
     operator: "None"
   })
 
-/** The event of `who` joining with `role`. */
+/** The {@link MemberJoined.Event} for `who` joining with `role`. */
 export const joined = ({ who, role }: { readonly who: Person; readonly role: Role }) =>
   MemberJoined.Event.make({
     organizationId: who.organizationId,
@@ -138,7 +139,7 @@ export const joined = ({ who, role }: { readonly who: Person; readonly role: Rol
     role
   })
 
-/** The add of `who`, as a member of their organization with `role`, sent by `by`. */
+/** The {@link AddMember.Command} for `who`, as a member of their organization with `role`, sent by `by`. */
 export const addOf = ({ who, role, by }: { readonly who: Person; readonly role: Role; readonly by: Person }) =>
   AddMember.Command.make({
     organizationId: who.organizationId,
@@ -148,7 +149,7 @@ export const addOf = ({ who, role, by }: { readonly who: Person; readonly role: 
     role
   })
 
-/** The removal of `who` from their organization, sent by `by`, naming `who`'s account. */
+/** The {@link RemoveMember.Command} removing `who` from their organization, sent by `by`, naming `who`'s account. */
 export const removalOf = ({ who, by }: { readonly who: Person; readonly by: Person }) =>
   RemoveMember.Command.make({
     organizationId: who.organizationId,

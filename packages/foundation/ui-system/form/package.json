@@ -4,6 +4,11 @@
   "private": true,
   "description": "The layer between TanStack Form and Effect: a form declared once from the schema of its boxes and the codec that reads them, its submit an atom, a refusal put back on its boxes, and TanStack's form hook bound to the design system's fields",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/ui-system/form"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e153cd16a99f18e9e4cebb9bfee9629ae510b24e8ca2b9a990444e20f6957ed4",
+  "review_key": "similar-code:review:v1:d5ea9af9a0b05190aac9f27b9525e0524b0fd1e1057a227b8deef1d01afc8b64",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isWorkspacePath accepts repository patterns only when every segment is nonempty and excludes colons and NUL. unsafeEntryName rejects unsafe ZIP names but permits trailing slashes for directory entries. Sharing the predicates would change the accepted inputs of either the CLI or the document driver."
+}

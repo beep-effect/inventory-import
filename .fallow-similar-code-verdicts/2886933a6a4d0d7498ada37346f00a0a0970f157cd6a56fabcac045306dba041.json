@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2886933a6a4d0d7498ada37346f00a0a0970f157cd6a56fabcac045306dba041",
+  "review_key": "similar-code:review:v1:fcf097d2a012d62e57463eeb8ab55e6eecc7bccd22bedff485f8fe922f27425b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "firstDecisions seeds reverts for lossless proposals. reviewDraft reconstructs choices and prior decisions from a saved draft and produces the current review."
+}

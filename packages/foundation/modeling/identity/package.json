@@ -4,6 +4,11 @@
   "private": true,
   "description": "The names a package gives its declarations: one composer per package with four verbs, id, requestContext, annotate and named, each name a PascalCase literal under the package's npm name",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/identity"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

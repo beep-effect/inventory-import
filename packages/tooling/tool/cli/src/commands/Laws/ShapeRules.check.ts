@@ -93,6 +93,11 @@ export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
     reason: "the twin builds the Session RpcMiddleware, whose value is a function with no members"
   },
   {
+    file: "packages/access/web/test/People/People.test.ts",
+    places: 1,
+    reason: "the twin builds the Session RpcMiddleware, whose value is a function with no members"
+  },
+  {
     file: "apps/model/src/Session.layer.ts",
     places: 1,
     reason: "the layer builds the Session RpcMiddleware, whose value is a function with no members"

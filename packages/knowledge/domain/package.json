@@ -4,6 +4,11 @@
   "private": true,
   "description": "Review evidence and reconstruct what was known about a goal step at a given time.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/knowledge/domain"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

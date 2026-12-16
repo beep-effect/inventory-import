@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:82d803c57c8846f6cd4ab1a30b2971af12f845b17ca24cd05785108ba3d1acfe",
+  "review_key": "similar-code:review:v1:56b684a65fb3a9fa94479444fb887aa1634c761c47160142486dc57a22e599a0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "docBlock writes the doc block above a generated declaration, its description and a link to its Encoded type; encodedNamespace writes the namespace that holds the Encoded type, with that type's own fixed doc block. Two templates of the generated text, each written once."
+}

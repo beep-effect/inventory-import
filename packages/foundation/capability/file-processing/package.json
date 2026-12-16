@@ -4,6 +4,11 @@
   "private": true,
   "description": "Runtime-neutral schema-first file processing capability contracts and manifest models",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/capability/file-processing"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

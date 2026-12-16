@@ -1,7 +1,9 @@
 /**
- * Proves `ChangingRole`, the decision behind `ChangeRole`, for every state of the organization, the member and the sender and every input: no operator or agent changing a role, only an admin in the record, only a member who is in, the count of admins following the role, and the role asked held, and every rule of the
- * two aggregates it records on. A rule that is no longer proved fails here by name. What it holds is what must never
- * happen; that a valid act is taken is a story's (`Members.story.test.ts`).
+ * Proves {@link ChangingRole}, the decision behind `ChangeRole`, for every state of the organization, the member
+ * and the sender and every input: no operator or agent changing a role, only an admin in the record, only a member
+ * who is in, the count of admins following the role, and the role asked held, and every rule of the two aggregates
+ * it records on. A rule that is no longer proved fails here by name. What it holds is what must never happen; that
+ * a valid act is taken is a story's (`Members.story.test.ts`).
  *
  * @packageDocumentation
  */

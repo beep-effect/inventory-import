@@ -2,6 +2,11 @@
  * The rules of every step of a member: what a decision may make of the state before it. Each is written with its type
  * on its name: the lock keeps a rule's text, and this is that text.
  *
+ * **Details**
+ *
+ * Each rule compares {@link MemberState.State} before and after a decision.
+ * A membership retains its identifiers after removal.
+ *
  * @packageDocumentation
  */
 
@@ -15,6 +20,7 @@ type Rule = (transition: Transition) => boolean
 /**
  * Once joined, a member keeps their organization, their id and their account, and never becomes unjoined.
  *
+ * @see {@link MemberState.Absent} for the initial state before the first join
  * @category properties
  */
 export const AMemberKeepsItsOrganizationAndAccount: Rule = ({ before, after }) =>

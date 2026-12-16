@@ -24,17 +24,19 @@ import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFin
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { outlivesThePage } from "@inventory/client/Api.runtime"
+import { memberKey } from "@inventory/client/Member.atoms"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
+import { notSentElsewhere } from "@inventory/client/Member.runtime"
+import { sameMemberKey } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
 import { toast } from "@inventory/ui/components/toast"
 
-import { accessKeys } from "../Access.data.ts"
 import type { AccessApiClient } from "../Access.runtime.ts"
 import { accessApi } from "../Access.runtime.ts"
 import { accessFormsFor } from "../Access/AccessForms.runtime.ts"
 import { emailRefused } from "../Access/AuthWords.data.ts"
 import { $I } from "../internal/identity.ts"
-import { addOpen } from "./People.atoms.ts"
+import { addOpen, refreshAfterAdd } from "./People.atoms.ts"
 
 /**
  * What the email box says when it is empty: the contract's own sentence for an email left out of `AddPerson`.
@@ -113,7 +115,7 @@ export declare namespace AddPersonForm {
  * are asked again.
  */
 const sendAdd = accessApi.write<AddPerson>()((api, payload) => outlivesThePage(api.people.add({ payload })), {
-  reactivityKeys: O.some([...accessKeys.people, ...accessKeys.activity])
+  reactivityKeys: O.none()
 })
 
 /** What adding a person can fail with: what the endpoint fails with, a member's switch, and the answer's own refusal. */
@@ -128,12 +130,15 @@ const add = Effect.fn("AddPerson.send")(function* (
   payload: AddPerson
 ): Effect.fn.Return<Person, AddFailure, AtomRegistry.AtomRegistry | Scope.Scope> {
   const registry = yield* AtomRegistry.AtomRegistry
+  const pressed = registry.get(memberKey)
   yield* AtomRegistry.mount(registry, sendAdd)
   registry.set(sendAdd, payload)
   const answer = yield* AtomRegistry.getResult(registry, sendAdd, { suspendOnWaiting: true })
+  if (!sameMemberKey(pressed, registry.get(memberKey))) return yield* notSentElsewhere()
   if (ListBehind.is(answer)) {
     yield* Effect.sync(() => {
       toast.info(answer.reason)
+      registry.set(refreshAfterAdd, O.some(answer))
       registry.set(addOpen, false)
     })
     return Person.make(answer.person)
@@ -141,6 +146,7 @@ const add = Effect.fn("AddPerson.send")(function* (
   const person = yield* Effect.fromResult(answer)
   yield* Effect.sync(() => {
     toast.success(`${person.name} added as ${person.role}`)
+    registry.set(refreshAfterAdd, O.none())
     registry.set(addOpen, false)
   })
   return person

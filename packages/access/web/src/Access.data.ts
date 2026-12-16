@@ -1,6 +1,6 @@
 /**
- * The query keys of the access screens and the words of each role, in a module with no runtime import: the session
- * controller is in the first download, which carries neither Effect's HTTP code nor the contract.
+ * The query keys of the access screens, the words of each role and what a held Remove says, in a module with no runtime
+ * import: the session controller is in the first download, which carries neither Effect's HTTP code nor the contract.
  *
  * @packageDocumentation
  */
@@ -40,3 +40,10 @@ export const roleCapabilityWords = {
   editor: "can import",
   admin: "can manage people"
 } as const satisfies Record<Role, string>
+
+/**
+ * What People's Remove says beside itself when it is held: the person is the organization's only admin.
+ *
+ * @category constants
+ */
+export const removeWords = { onlyAdmin: "Only admin" } as const

@@ -4,6 +4,11 @@
   "private": true,
   "description": "libpff driver: PST archive export through pffexport, with deterministic EML assembly and JSONL message records",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/libpff"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

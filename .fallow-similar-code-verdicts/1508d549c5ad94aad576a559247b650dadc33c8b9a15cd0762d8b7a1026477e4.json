@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1508d549c5ad94aad576a559247b650dadc33c8b9a15cd0762d8b7a1026477e4",
+  "review_key": "similar-code:review:v1:b99a49d3f9dddb75dbfbf23fa86791398bf8ed22b34b9cb2b82c6e1b23684290",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Activity always encodes ActivityStorageRow for one table. Catalog selects a row schema by table name. Both already use encodedRules and columnChecks."
+}

@@ -19,8 +19,8 @@
  * any failure of the fixing leave the file formatted only, the reason counted in the record. A file a law's ledger
  * holds places for is left to the sweep that lowers that ledger, by that law's fix alone.
  *
- * A file in another checkout is that checkout's to judge: its own `hook edit` when it makes one and answers it, else
- * its oxfmt on the file and its three hooks, as before the fold. This checkout's fixes never run on it.
+ * A shared edit program judges linked worktrees with the edited checkout's repository services.
+ * Other clones and local runs keep the checkout's own hook and its older fallback.
  *
  * @packageDocumentation
  */
@@ -91,6 +91,7 @@ import { editStageLaws } from "./EditStage.data.ts"
 import { codeFile } from "./Hook.rules.ts"
 import { EditWrite } from "./Hook.schema.ts"
 import { within } from "./Hook.task.ts"
+import { linkedCheckout } from "./LatestEdit.task.ts"
 
 /** What the hook needs of the platform: files, paths, processes and a digest. */
 type Platform = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Digest.Digest
@@ -449,6 +450,16 @@ const endingOf = (file: string): O.Option<EditEnding> =>
 const judgedAs = (answer: O.Option<LawHookAnswer>): EditOutcome =>
   O.exists(answer, ({ refusal }) => O.isSome(refusal)) ? "Refused" : "Passed"
 
+const judgesHere = Effect.fn("EditOnce.judgesHere")(function* (input: {
+  readonly local: boolean
+  readonly shared: boolean
+  readonly root: string
+}): Effect.fn.Return<boolean, RepoError, Repo> {
+  if (input.local) return true
+  if (!input.shared) return false
+  return yield* linkedCheckout(input.root)
+})
+
 /**
  * One call of `hook edit` for one payload, judged from `here`, the call begun at `started` (a clock reading): the
  * three hooks' refusals, the notice and the idioms hint, or none, with what it did. It judges nothing for a payload it
@@ -466,14 +477,18 @@ const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (input: {
   if (O.isNone(edited)) return skipped
   const ending = endingOf(edited.value.file)
   const judged = { edited: edited.value, payload: input.payload, here: input.here }
-  if (edited.value.root !== input.here) {
+  const local = edited.value.root === input.here
+  if (!(yield* judgesHere({ local, shared: input.recipient.shared, root: edited.value.root }))) {
     const { answer, child } = yield* elsewhere(judged)
     return { child, answer, done: O.none(), ending, outcome: judgedAs(answer) }
   }
-  const done = yield* writtenOnce({ edited: edited.value, fixes: input.fixes })
+  const write = writtenOnce({ edited: edited.value, fixes: input.fixes })
+  const done = yield* local ? write : write.pipe(within(Repo.layer({ cwd: edited.value.root })))
   if (EditWrite.is.ChangedUnder(done.written)) return { ...skipped, done: O.some(done), ending }
   const left = yield* timeLeft(input.started)
-  const said = yield* lawHooksAnswerOn({ ...judged, relay: input.recipient.relay }).pipe(Effect.timeoutOption(left))
+  const said = yield* lawHooksAnswerOn({ ...judged, here: edited.value.root, relay: input.recipient.relay }).pipe(
+    Effect.timeoutOption(left)
+  )
   const answer = withNotice({ answer: O.flatten(said), done })
   const outcome = O.isNone(said) ? "Skipped" : judgedAs(answer)
   return { child: O.none(), answer, done: O.some(done), ending, outcome }
@@ -484,11 +499,12 @@ const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (input: {
  * and Claude Code when it is unset. A failure of the read is Claude Code, so the record never fails the hook.
  */
 interface Recipient {
+  readonly shared: boolean
   readonly harness: O.Option<PressureHarness>
   readonly relay: boolean
 }
 
-const recipientOf = Effect.fnUntraced(function* (): Effect.fn.Return<Recipient> {
+const recipientOf = Effect.fnUntraced(function* (shared: boolean): Effect.fn.Return<Recipient> {
   const raw = yield* Config.option(Config.String("BEEP_EDIT_HARNESS"))
     .parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true }))
     .pipe(Effect.orElseSucceed(() => O.none<string>()))
@@ -496,7 +512,7 @@ const recipientOf = Effect.fnUntraced(function* (): Effect.fn.Return<Recipient> 
     onNone: () => O.some(PressureHarness.Enum["claude-code"]),
     onSome: (word) => (PressureHarness.is(word) ? O.some(word) : O.none())
   })
-  return { harness, relay: O.contains(raw, relayHarness) }
+  return { harness, shared, relay: O.contains(raw, relayHarness) }
 })
 
 /** The call's peak resident memory from `/proc/self/status`, none where that file is missing or the size is 0. */
@@ -697,11 +713,12 @@ const deliver = Effect.fn("EditOnce.deliver")(function* (input: {
  *
  * @category programs
  */
-export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (
-  payload: string
-): Effect.fn.Return<void, HookRefused, Platform | Stdio.Stdio> {
+export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (input: {
+  readonly payload: string
+  readonly shared: boolean
+}): Effect.fn.Return<void, HookRefused, Platform | Stdio.Stdio> {
   const written = yield* DateTime.now
-  const recipient = yield* recipientOf()
+  const recipient = yield* recipientOf(input.shared)
   const digest = yield* Effect.cached(
     hookDigestOf().pipe(
       Effect.asSome,
@@ -709,7 +726,7 @@ export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (
     )
   )
   const measured = yield* Effect.forEach(
-    payloadsOf(payload),
+    payloadsOf(input.payload),
     (one) => fromHere((here) => recordedCall({ payload: one, here, fixes: hereFixes, written, recipient, digest })),
     { concurrency: 1 }
   )

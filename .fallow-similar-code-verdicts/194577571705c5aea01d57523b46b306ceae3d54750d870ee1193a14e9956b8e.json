@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:194577571705c5aea01d57523b46b306ceae3d54750d870ee1193a14e9956b8e",
+  "review_key": "similar-code:review:v1:a19b7f9d9032342d15c36d5db390cc4885e2bfb676a194ed33dc38b37dccce19",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two steps of the same sharing loop. identicalOne finds structs whose whole key lists are equal and turns every later one into a lone spread of the first, naming nothing new. shareOne takes the best partial run, names a fresh Fields struct with the words every copy agrees on (or reuses a struct that is exactly the run), and replaces each copy inside its sequence. Different searches and different results; shareAll tries the first before the second."
+}

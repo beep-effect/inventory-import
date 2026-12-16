@@ -49,6 +49,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
+import { gitHubRepository } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -57,7 +58,6 @@ import {
   envFilesFor,
   failedInOnePassword,
   fileSaid,
-  gitHubRepository,
   has,
   isOwnReference,
   localEnvFile,

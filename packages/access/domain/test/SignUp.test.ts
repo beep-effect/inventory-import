@@ -1,5 +1,6 @@
 /**
- * Who may make an account (decision "infra I8"): nobody the owner has not named, however the setting is written.
+ * How {@link mayCreateAccount} interprets a decoded {@link SignUpSetting} (decision "infra I8"): nobody the owner
+ * has not named, however the setting is written.
  *
  * @packageDocumentation
  */

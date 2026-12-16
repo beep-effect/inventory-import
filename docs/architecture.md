@@ -321,7 +321,8 @@ sign-in secret into `.dev.vars` the first time. [Local development in a worktree
   side is there too, as "Import failed, nothing was written" or "Take-back failed, nothing was changed", with the file's
   name, who tried and the reference (`ImportStore.failed`, written after the failed write: `docs/standards/errors.md`).
 - **People** (`@inventory/access-web/People/PeoplePage.screen`): who is in the organization; an admin adds a person by the email they
-  signed up with, changes a role or removes someone, and the organization always keeps an admin.
+  signed up with, changes a role or removes someone, and the organization always keeps an admin: the only admin's
+  Remove is held, and says why beside it.
 - **Model calls today** (`src/web/Usage/ModelCallsPage.screen.tsx`), offered to an admin only (`offeredPages` in
   `src/web/Shell/Shell.rules.ts`, each page's `role` in `appPages`): the day's model calls used and left, followed live
   from the usage model's `AllowanceToday` and worked out against today's UTC day. The read itself is open to every

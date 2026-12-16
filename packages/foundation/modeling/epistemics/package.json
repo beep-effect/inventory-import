@@ -4,6 +4,11 @@
   "private": true,
   "description": "Tenant-free epistemic vocabulary: evidence positions, claim records, claim gates, edge identity, contradictions and intervals",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/epistemics"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

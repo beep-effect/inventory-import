@@ -10,6 +10,9 @@
  * rules and the `.state.ts` cases. The state is the union itself, not a suspended one, because the prover reads the
  * state's schema as it is written.
  *
+ * Each event updates {@link MemberState.State}. It records the account and role held during membership and the IDs
+ * retained after removal.
+ *
  * @packageDocumentation
  */
 
@@ -29,7 +32,8 @@ import * as RoleChanged from "./events/RoleChanged.event.ts"
  *
  * **Details**
  *
- * It has no command of its own, so the rules of who may change a member are rules of the decisions that record on it.
+ * The three cases of {@link MemberState.State} track membership. The member has no command of its own, so the
+ * decisions that record events determine who may change it.
  *
  * @category models
  */

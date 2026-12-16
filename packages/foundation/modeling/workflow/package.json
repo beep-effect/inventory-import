@@ -4,6 +4,11 @@
   "private": true,
   "description": "A customer's workflow as data: states and transitions that name catalogue guards and actions, checked on save and stepped by one reducer",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/workflow"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

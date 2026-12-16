@@ -4,6 +4,11 @@
   "private": true,
   "description": "Redact known secrets and high-entropy credentials from captured bytes.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/primitive/redaction"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

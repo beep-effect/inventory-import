@@ -1,9 +1,9 @@
 /**
- * Proves `RemovingMember`, the decision behind `RemoveMember`, for every state of the organization, the member, the
- * sender and the account's claim and every input: no operator or agent removing a member, only an admin in the record,
- * only a member who is in and under the account named, the count of admins following the role, the member removed,
- * their account's claim released and another member's left held, and every rule of the three aggregates it records
- * on. A rule that is no longer proved fails here by name. What it holds is what must never
+ * Proves {@link RemovingMember}, the decision behind `RemoveMember`, for every state of the organization, the
+ * member, the sender and the account's claim and every input: no operator or agent removing a member, only an admin
+ * in the record, only a member who is in and under the account named, the count of admins following the role, the
+ * member removed, their account's claim released and another member's left held, and every rule of the three
+ * aggregates it records on. A rule that is no longer proved fails here by name. What it holds is what must never
  * happen; that a valid act is taken is a story's (`Members.story.test.ts`).
  *
  * @packageDocumentation

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3f0a4aa5f9d8a934bda3278b0c32e495b19519710ac4d6b3e9a5abed105ac75b",
+  "review_key": "similar-code:review:v1:15aa41a5cbc19f6902792540402792472de15f7e1a66ee2294f9ec66f8bc2f35",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "additionOf selects an insertion or import extension. importChangeEdits coordinates removals and additions to produce the final span edits."
+}

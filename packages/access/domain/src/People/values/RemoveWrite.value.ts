@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * What a removal wrote: the member removed, nothing because it would leave no admin, or nothing because they are gone.
  *
+ * @see {@link RemoveWrite.Encoded} for the payloads for removal, a missing member and a protected last admin
  * @category models
  */
 export const RemoveWrite = S.TaggedUnion({ Removed: {}, LastAdmin: {}, Missing: {} }).pipe(
@@ -89,6 +90,7 @@ export declare namespace RemoveWrite {
   /**
    * The stored result of attempting to remove a member.
    *
+   * @see {@link RemoveWrite} for the schema that distinguishes removal from a refused or missing write
    * @category models
    */
   export type Encoded = removed.Encoded | lastAdmin.Encoded | missing.Encoded

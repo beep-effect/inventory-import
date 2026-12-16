@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4c7463ee39171427997e19cd9902f0b782e864605818922686820d55d9ee0b4e",
+  "review_key": "similar-code:review:v1:856c4362d528b156d8206e9769245921934cf07c72f0518c15d10915a58f9644",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "keepSignal writes a seen signal into the ref; signalHolds reads the ref and tests it. One sets, the other checks the same holder, so neither can stand for the other."
+}

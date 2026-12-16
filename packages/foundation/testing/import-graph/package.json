@@ -4,6 +4,11 @@
   "private": true,
   "description": "Reads the import graph of a package's sources, for tests that hold a module boundary",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/testing/import-graph"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:90e5eb5fae6405bb7c973d3b4098446996d1fcfca0578493f6a409297a554912",
+  "review_key": "similar-code:review:v1:4632276003c0164155340a1ba32e0efe853e5f5caac01b5c153df627a19d1ee3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fieldAt (app-map Operations) returns a present property as a bare value, or undefined, and lets a throwing getter throw; readProperty (Box.errors) returns an Option and catches a throwing getter, since it reads values box-node-sdk threw. A tooling helper and a driver's defensive reader with different failure behaviour."
+}

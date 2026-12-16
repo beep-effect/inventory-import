@@ -3,6 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "description": "The model's Worker: the app's models hosted on Durable Objects, the usage model first, reached only through the site's Worker",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "apps/model"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

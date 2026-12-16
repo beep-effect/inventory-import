@@ -4,6 +4,11 @@
   "private": true,
   "description": "An Excel workbook as an Effect Schema codec: .xlsx bytes read into one workbook model with findings, written back by value",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/xlsx"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

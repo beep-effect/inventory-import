@@ -34,6 +34,7 @@ import {
  * `by` is the sender's own member id, so the decision can read the sender's record; it is refused unless it is the
  * person acting.
  *
+ * @see {@link decide} for the checks that precede changing a role
  * @category models
  */
 export class Command extends Domain.Command(
@@ -50,6 +51,7 @@ export class Command extends Domain.Command(
 /**
  * Events recorded by `ChangeRole`.
  *
+ * @see {@link Command} for the request that produces these events
  * @category models
  */
 export type Decided = ReadonlyArray<
@@ -59,6 +61,7 @@ export type Decided = ReadonlyArray<
 /**
  * Refusals returned by `ChangeRole`.
  *
+ * @see {@link decide} for the order in which these refusals are checked
  * @category errors
  */
 export type Refusal = MembershipRefusal | LastAdmin
@@ -72,6 +75,8 @@ export type Refusal = MembershipRefusal | LastAdmin
  * already records nothing. The only admin is not demoted (`LastAdmin`), by another admin or by themselves. Otherwise
  * the member records `RoleChanged` and the organization `RoleChangeCounted`, by the sender.
  *
+ * @see {@link Decided} for the events returned after changing a role
+ * @see {@link Refusal} for the reasons the request can fail
  * @category combinators
  */
 export const decide: {

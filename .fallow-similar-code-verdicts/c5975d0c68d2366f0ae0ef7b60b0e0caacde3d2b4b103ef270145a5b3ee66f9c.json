@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c5975d0c68d2366f0ae0ef7b60b0e0caacde3d2b4b103ef270145a5b3ee66f9c",
+  "review_key": "similar-code:review:v1:16928e6a50b4eae64eef9e6c3f44acf2d0f27b7cdd0e18920098d3a8541963fa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit checks native input constructors. Search checks tag names for the slash shortcut in its own package."
+}

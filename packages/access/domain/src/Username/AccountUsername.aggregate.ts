@@ -17,6 +17,7 @@ import * as AccountUsernameSet from "./events/AccountUsernameSet.event.ts"
 /**
  * The current sign-in name of a stable account
  *
+ * @see {@link AccountUsernameSet.Event} for the change that assigns an account its current name
  * @category models
  */
 export class AccountUsername extends Domain.Aggregate(
