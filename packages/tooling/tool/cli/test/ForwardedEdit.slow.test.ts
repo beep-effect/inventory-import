@@ -66,9 +66,29 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
         ["Passed", O.some("cursor"), false],
         ["Refused", O.some("cursor"), false]
       ])
+      const digests = A.getSomes(A.map(entries, (entry) => entry.hookDigest))
+      expect(digests).toHaveLength(3)
+      expect(A.dedupe(digests)).toHaveLength(1)
       const first = A.getSomes(A.map(entries, (entry) => O.flatMap(entry.diagnostic, (timing) => timing.first)))
       expect(first).toHaveLength(1)
       expect(A.map(entries, (entry) => A.some(entry.laws, (law) => law.refusedLines > 0))).toEqual([true, false, true])
+
+      const stage = repo.join(other, cli, "src/commands/Hook/EditStage.data.ts")
+      const before = yield* repo.text(stage)
+      yield* repo.write(stage, before + "\n// A different checkout revision.\n")
+      const mixed = yield* repo.run("bun", [repo.join(repo.root, cli, "src/bin.main.ts"), "hook", "edit"], {
+        stdin: json({ tool_input: { file_path: repo.join(other, "packages/x/src/first.ts") } }),
+        env: { BEEP_EDIT_HARNESS: "codex" }
+      })
+      expect(mixed.code).toBe(2)
+      expect(mixed.stderr).toContain("dual:check")
+      const after = yield* repo.text(repo.join(repo.root, ".git/beep/edit-hook.ndjson"))
+      const updated = yield* readLines(after)
+      expect(updated).toHaveLength(4)
+      const last = yield* Effect.fromOption(A.last(updated))
+      const forwarded = yield* EditRecord.FromJson.decodeEffect(last)
+      expect(forwarded.hookDigest).toEqual(O.none())
+      expect(O.flatMap(forwarded.diagnostic, (timing) => timing.first)).toEqual(A.head(first))
     })
   )
 )

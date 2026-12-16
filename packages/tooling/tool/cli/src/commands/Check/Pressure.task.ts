@@ -186,8 +186,10 @@ const refusalOfJob =
 
 const byRefused: Order.Order<Refusal> = Order.mapInput(DateTime.Order, (refusal) => refusal.refused)
 
+const labelOf = (value: O.Option<string>) => O.getOrElse(value, () => "unknown")
+
 const harnessWord = (refusal: Pick<Refusal, "stage" | "harness">): string =>
-  PressureStage.is.ci(refusal.stage) ? "ci" : O.getOrElse(refusal.harness, () => "unknown")
+  PressureStage.is.ci(refusal.stage) ? "ci" : labelOf(refusal.harness)
 
 const unknownReply = (refusal: Refusal) => FirstDiagnostic.make({ refusal, useful: O.none() })
 
@@ -238,6 +240,23 @@ const groupedTiming = (observations: ReadonlyArray<FirstDiagnostic>) => {
   })
 }
 
+const editCost = (records: ReadonlyArray<EditRecord>) => ({
+  editCalls: records.length,
+  editP95: ranked({
+    durations: A.map(records, (record) => Duration.millis(record.ms.total)),
+    percentile: 95
+  }),
+  editPeak: highest(A.getSomes(A.map(records, (record) => record.peak)))
+})
+
+const costsByHook = (records: ReadonlyArray<EditRecord>) => {
+  const groups = A.groupBy(records, (record) => `${labelOf(record.hookDigest)} ${labelOf(record.harness)}`)
+  return R.collect(groups, (_, calls) => {
+    const { hookDigest, harness } = A.headNonEmpty(calls)
+    return { hookDigest, harness, ...editCost(calls) }
+  })
+}
+
 /**
  * The report of edit lines and CI jobs already chosen for the window.
  *
@@ -273,12 +292,8 @@ export const reportOf = (input: {
     lateMedian: ranked({ durations: complete, percentile: 50 }),
     lateP90: ranked({ durations: complete, percentile: 90 }),
     shares: sharesOf(late),
-    editCalls: input.records.length,
-    editP95: ranked({
-      durations: A.map(input.records, (record) => Duration.millis(record.ms.total)),
-      percentile: 95
-    }),
-    editPeak: highest(A.getSomes(A.map(input.records, (record) => record.peak)))
+    byHook: costsByHook(input.records),
+    ...editCost(input.records)
   })
 }
 
@@ -353,7 +368,13 @@ export const pressureLines = (take: PressureTake): ReadonlyArray<string> => {
       ]
     : ["The median is withheld until every run of the window is read."]
   const shareLines = A.map(report.shares, (share) => `share  ${share.check}  ${share.count} of ${share.of}`)
-  const peak = O.match(report.editPeak, { onNone: () => "not measured", onSome: ByteSize.format })
+  const peak = (value: PressureReport["editPeak"]) =>
+    O.match(value, { onNone: () => "not measured", onSome: ByteSize.format })
+  const costs = A.map(
+    report.byHook,
+    (row) =>
+      `hook ${labelOf(row.hookDigest)}  ${labelOf(row.harness)}  calls ${row.editCalls}  p95 ${shown(row.editP95)}  peak ${peak(row.editPeak)}`
+  )
   return A.flatten([
     [
       `${take.repository}  ${DateTime.formatIso(take.span.since)} to ${DateTime.formatIso(take.span.until)}  weekly sample: ${take.weekly}`
@@ -362,6 +383,11 @@ export const pressureLines = (take: PressureTake): ReadonlyArray<string> => {
     refusalLines,
     medianLines,
     shareLines,
-    [`edit calls: ${report.editCalls}`, `edit call time, 95th: ${shown(report.editP95)}`, `edit peak, highest: ${peak}`]
+    costs,
+    [
+      `edit calls: ${report.editCalls}`,
+      `edit call time, 95th: ${shown(report.editP95)}`,
+      `edit peak, highest: ${peak(report.editPeak)}`
+    ]
   ])
 }
