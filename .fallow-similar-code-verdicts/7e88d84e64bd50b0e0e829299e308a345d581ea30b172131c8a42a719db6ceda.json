@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7e88d84e64bd50b0e0e829299e308a345d581ea30b172131c8a42a719db6ceda",
+  "review_key": "similar-code:review:v1:bbbe0574fbfe71b43b9351110069e07a28dfba422e7d502723bf039518501fce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Catalog actorOf copies a named member into a human-only web session. Knowledge identity derives an organization, member role and optional delegation cap from a story identity. Reusing the web fixture would discard the agent restrictions under test and introduce a web dependency in domain tests."
+}

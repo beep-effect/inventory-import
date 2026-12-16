@@ -75,13 +75,15 @@ const represents = (actor: Actor) => (who: Proposer) =>
     : actor.memberId === who.memberId &&
       (Proposer.guards.Agent(who) ? O.exists(actor.agent, (run) => run.agent === who.agent) : O.isNone(actor.agent))
 
+const canSubmit = (actor: Actor) => (cmd: Submit.Command) =>
+  actor.organizationId === cmd.organizationId && mayPropose(actor) && represents(actor)(cmd.proposer)
+
 const checkSubmission = Effect.fn("WorkItem.checkSubmission")(function* ({
   state,
   cmd
 }: Submission): Effect.fn.Return<void, SubmissionFailure, CurrentActor> {
   const actor = yield* CurrentActor
-  if (actor.organizationId !== cmd.organizationId || !mayPropose(actor) || !represents(actor)(cmd.proposer))
-    return yield* Refusal.NotPermitted.make({})
+  if (!canSubmit(actor)(cmd)) return yield* Refusal.NotPermitted.make({})
   if (WorkItemState.guards.Withdrawn(state)) return yield* Refusal.WorkItemWithdrawn.make({})
   if (cmd.head !== state.head) return yield* Refusal.HeadMoved.make({})
   if (HashMap.has(state.pending, cmd.proposalId) || HashSet.has(state.ruled, cmd.proposalId))
@@ -98,7 +100,10 @@ const checkCorrection = Effect.fn("WorkItem.checkCorrection")(function* ({
   }
   if (O.isNone(cmd.correction)) return yield* Refusal.CorrectionMissing.make({})
   const live = unrefuted(state.versions)
-  const current = A.isArrayNonEmpty(live) ? O.some(latestClaim(live)) : O.none()
+  const current: CurrentClaim = A.match(live, {
+    onEmpty: () => O.none(),
+    onNonEmpty: (versions) => O.some(latestClaim(versions))
+  })
   const change = cmd.correction.value
   if (Correction.guards.Changed(change)) {
     if (O.exists(current, (v) => DateTime.isLessThanOrEqualTo(cmd.validFrom, v.validFrom)))
@@ -107,6 +112,10 @@ const checkCorrection = Effect.fn("WorkItem.checkCorrection")(function* ({
   return current
 })
 
+const requiresProbe = (cmd: Submit.Command) =>
+  !Proposer.guards.Person(cmd.proposer) &&
+  (cmd.state === "Cleared" || O.exists(cmd.correction, Correction.guards.Refuted))
+
 const checkProbes = Effect.fn("WorkItem.checkProbes")(function* ({
   cmd,
   current
@@ -114,12 +123,7 @@ const checkProbes = Effect.fn("WorkItem.checkProbes")(function* ({
   readonly cmd: Submit.Command
   readonly current: CurrentClaim
 }): Effect.fn.Return<void, SubmissionFailure> {
-  if (
-    !Proposer.guards.Person(cmd.proposer) &&
-    (cmd.state === "Cleared" || O.exists(cmd.correction, Correction.guards.Refuted)) &&
-    A.isReadonlyArrayEmpty(cmd.probes)
-  )
-    return yield* Refusal.NeedsProbe.make({})
+  if (requiresProbe(cmd) && A.isReadonlyArrayEmpty(cmd.probes)) return yield* Refusal.NeedsProbe.make({})
   if (
     cmd.state === "Cleared" &&
     A.isReadonlyArrayNonEmpty(cmd.probes) &&
