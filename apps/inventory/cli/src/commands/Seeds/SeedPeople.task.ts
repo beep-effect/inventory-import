@@ -74,7 +74,7 @@ const organizations = [
 
 type SeedOrganization = (typeof organizations)[number]
 const peoplePath = "/api/v1/people"
-const roster = Person.pipe(S.annotateKey({ description: "A member read back from the stage" }), S.Array)
+const roster = S.Array(Person)
 
 /** Check the exact stored membership ids and roles without relying on People list order. @category predicates */
 export const matchesSeedRoster = (input: {

@@ -120,8 +120,8 @@ const verify = Effect.fnUntraced(function* (input: SeedTarget): Effect.fn.Return
   yield* confirmTrialD1Database({ accountId: input.cloudAccount, databaseId: input.deployment.seedRosterId })
 })
 
-/** Capture the verified target and Cloudflare services for the operator provisioner. */
-const makeProvisioner = Effect.fnUntraced(function* (
+/** Capture the verified target and Cloudflare services for the operator provisioner. @category programs */
+export const makeProvisioner = Effect.fnUntraced(function* (
   input: SeedTarget
 ): Effect.fn.Return<SeedProvisioningShape, CommandFailed, CloudflareRead> {
   yield* verify(input)
@@ -163,7 +163,7 @@ const makeProvisioner = Effect.fnUntraced(function* (
         })
 
         const passwordHash = yield* Effect.tryPromise({
-          try: () => hashPassword(Redacted.value(operator.password)),
+          try: () => operator.password.pipe(Redacted.value, hashPassword),
           catch: () => failed("Could not prepare the operator's password hash.")
         })
         // D1 runs both inserts in one batch. Collision with another identity fails a constraint
@@ -187,7 +187,8 @@ const makeProvisioner = Effect.fnUntraced(function* (
             }
           ]
         }).pipe(readStage("D1 could not insert the reserved operator and credential."), Effect.result)
-        if (ready(yield* standing)) return
+        const after = yield* standing
+        if (ready(after)) return
         if (Result.isFailure(inserted)) return yield* inserted.failure
         return yield* failed("D1 did not confirm the verified operator and its credential after insertion.")
       })

@@ -77,10 +77,10 @@ it("compares the exact membership ids and roles, regardless of display order", (
   expect(matchesSeedRoster({ expected, actual: [dana, marcus, { ...priya, memberId: "different" }] })).toBe(false)
 })
 
-const operator = S.decodeUnknownSync(SeedOperator)({
+const operator = S.decodeEffect(SeedOperator)({
   email: "operator@example.invalid",
   password: "stub-operator-password"
-})
+}).pipe(Effect.orDie)
 const adminPassword = Redacted.make("stub-admin-password")
 const access = O.some({ id: Redacted.make("stub-access-id"), secret: Redacted.make("stub-access-secret") })
 const auth = "/api/auth/sign-in/email"
@@ -138,7 +138,8 @@ const scenario = (calls: ReadonlyArray<Call>) => {
     expect(body).toEqual(call.body)
     return Effect.succeed(HttpClientResponse.fromWeb(request, call.response))
   })
-  return seedPeople({ site: { origin, access }, operator, adminPassword }).pipe(
+  return operator.pipe(
+    Effect.flatMap((operator) => seedPeople({ site: { origin, access }, operator, adminPassword })),
     Effect.provideService(HttpClient.HttpClient, client),
     Effect.ensuring(Effect.sync(() => expect(pending).toHaveLength(0)))
   )
@@ -243,10 +244,8 @@ it.effect(
   "refuses a generic founding conflict and a member whose stored role differs",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const generic = A.take(loginsAndFoundings(Response.json({}, { status: 409 })), 2)
-    assertFailure(
-      yield* scenario(generic).pipe(Effect.result),
-      CommandFailed.make({ message: "Founding Prairie returned an unexpected body." })
-    )
+    const refused = yield* scenario(generic).pipe(Effect.result)
+    assertFailure(refused, CommandFailed.make({ message: "Founding Prairie returned an unexpected body." }))
 
     const wrongRole = yield* scenario([
       ...loginsAndFoundings(conflict()),

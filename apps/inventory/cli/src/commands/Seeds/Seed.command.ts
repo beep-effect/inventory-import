@@ -25,9 +25,8 @@ import { example } from "../../Door.data.ts"
 import { stateDocument } from "../Auth/AuthTrialOutputs.command.ts"
 import { failed } from "../Auth/TrialSite.task.ts"
 import { SeedDeployment, SeedOperator, SeedSecret, SeedStage } from "./Seed.schema.ts"
-import { requireSeedD1, seedD1Layer } from "./SeedD1.layer.ts"
+import { makeProvisioner, requireSeedD1 } from "./SeedD1.layer.ts"
 import { seedPeople } from "./SeedPeople.task.ts"
-import { SeedProvisioning } from "./SeedProvisioning.service.ts"
 
 /** Match the deployed Worker name and its HTTPS workers.dev address. */
 const matchesSiteAddress = (deployment: SeedDeployment): boolean =>
@@ -40,7 +39,7 @@ export const readSeedDeployment = Effect.fnUntraced(function* (input: {
   readonly stage: string
   readonly text: string
 }): Effect.fn.Return<SeedDeployment, CommandFailed> {
-  const stage = yield* S.decodeUnknownEffect(SeedStage)(input.stage).pipe(
+  const stage = yield* S.decodeEffect(SeedStage)(input.stage).pipe(
     Effect.mapError(() => failed("Use --stage staging or --stage pr-N for a numbered preview."))
   )
   const document = stateDocument(input.text)
@@ -99,8 +98,8 @@ const seed = Effect.fnUntraced(function* (input: {
   const operator = SeedOperator.make({ email, password })
   const adminPassword = yield* secret(adminSetting)
   const access = staging ? O.none() : yield* previewAccess
-  yield* SeedProvisioning.use(({ ensureOperator }) => ensureOperator(operator)).pipe(
-    Effect.provide(seedD1Layer({ deployment, cloudAccount })),
+  yield* makeProvisioner({ deployment, cloudAccount }).pipe(
+    Effect.flatMap(({ ensureOperator }) => ensureOperator(operator)),
     Effect.provideService(Credentials, Effect.succeed(apiTokenCredentials({ apiToken, accountId: cloudAccount }))),
     Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
     Effect.withTracerEnabled(false)
