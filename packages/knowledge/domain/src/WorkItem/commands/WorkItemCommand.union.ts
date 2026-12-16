@@ -32,6 +32,7 @@ export declare namespace WorkItemCommand {
   /**
    * The caller supplies the claim. The model adds its digest and submission time.
    *
+   * @see {@link WorkItemCommand} for how the command tag selects the schema that decodes the request.
    * @category models
    */
   export type Encoded =
