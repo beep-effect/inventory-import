@@ -12,6 +12,7 @@ import type * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Latch from "effect/Latch"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -125,6 +126,12 @@ type HeldListener = {
 
 type Listener = HeldListener["listener"]
 
+/** Adding or removing a listener of an event, as a Node emitter takes it: the event first, then the listener. */
+type Subscribe = {
+  (listener: Listener): (event: string) => StandInReadable
+  (event: string, listener: Listener): StandInReadable
+}
+
 /**
  * What the driver and the platform's Node readable reader touch on the readable box-node-sdk answers with.
  *
@@ -136,11 +143,10 @@ export type StandInReadable = {
   readonly closed: boolean
   readonly read: () => unknown
   readonly pipe: () => StandInReadable
-  readonly on: (event: string, listener: Listener) => StandInReadable
-  readonly once: (event: string, listener: Listener) => StandInReadable
-  readonly off: (event: string, listener: Listener) => StandInReadable
-  readonly removeListener: (event: string, listener: Listener) => StandInReadable
-  readonly emit: (event: string, ...args: ReadonlyArray<unknown>) => boolean
+  readonly on: Subscribe
+  readonly once: Subscribe
+  readonly off: Subscribe
+  readonly removeListener: Subscribe
   readonly listenerCount: (event: string) => number
   readonly destroy: () => StandInReadable
 }
@@ -149,7 +155,7 @@ export type StandInReadable = {
  * A stand-in for the Node readable box-node-sdk answers with, built without Node's stream module: it gives `items`
  * in order and then ends, or stays open when `keepOpen` holds; `asked` opens each time it is read; `destroy` emits
  * `close` at once; and it keeps its listeners where a test can count them. It holds what the driver and the platform's
- * readable reader touch: `read`, `pipe`, `on`, `once`, `off`, `removeListener`, `emit`, `listenerCount`, `destroy`,
+ * readable reader touch: `read`, `pipe`, `on`, `once`, `off`, `removeListener`, `listenerCount`, `destroy`,
  * `readableEnded`, `destroyed` and `closed`.
  */
 const makeStandInReadable = (source: {
@@ -173,20 +179,25 @@ const makeStandInReadable = (source: {
       )
     )
   }
-  const emit = (event: string, ...args: ReadonlyArray<unknown>): boolean => {
+  const emit = (event: string): boolean => {
     const now = MutableRef.get(held)
     const called = A.filter(now, (entry) => entry.event === event)
     MutableRef.set(
       held,
       A.filter(now, (entry) => entry.event !== event || !entry.once)
     )
-    for (const entry of called) entry.listener(...args)
+    for (const entry of called) entry.listener()
     return A.isReadonlyArrayNonEmpty(called)
   }
-  const removeListener = (event: string, listener: Listener): StandInReadable => {
+  const subscribe = (once: boolean): Subscribe =>
+    dual(2, (event: string, listener: Listener): StandInReadable => {
+      listen({ event, listener, once })
+      return readable
+    })
+  const removeListener: Subscribe = dual(2, (event: string, listener: Listener): StandInReadable => {
     forget({ event, listener })
     return readable
-  }
+  })
   const readable: StandInReadable = {
     get readableEnded(): boolean {
       return MutableRef.get(ended)
@@ -218,17 +229,10 @@ const makeStandInReadable = (source: {
       )
     },
     pipe: () => readable,
-    on: (event, listener) => {
-      listen({ event, listener, once: false })
-      return readable
-    },
-    once: (event, listener) => {
-      listen({ event, listener, once: true })
-      return readable
-    },
+    on: subscribe(false),
+    once: subscribe(true),
     off: removeListener,
     removeListener,
-    emit,
     listenerCount: (event) =>
       held.pipe(
         MutableRef.get,
