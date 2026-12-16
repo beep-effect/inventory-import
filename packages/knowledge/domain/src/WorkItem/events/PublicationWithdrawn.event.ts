@@ -11,7 +11,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { $I } from "../../internal/identity.ts"
 import { evolveOpen } from "../Ruling.rules.ts"
-import { Withdrawn, WorkItemState } from "../WorkItem.state.ts"
+import { Withdrawn, WorkItemStatus } from "../WorkItem.state.ts"
 import { Withdrawal } from "../values/Withdrawal.value.ts"
 
 /**
@@ -31,7 +31,7 @@ export class Event extends Domain.Event(
  * @category combinators
  */
 export const evolve = evolveOpen<Event>(({ state, event, at }) => {
-  if (!WorkItemState.isAnyOf(["Published"])(state)) return state
+  if (state.status !== WorkItemStatus.Enum.Published) return state
   const withdrawal = Withdrawal.make(Struct.assign(event.withdrawal, { at }))
   return Withdrawn.make({
     item: state.item,

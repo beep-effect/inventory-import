@@ -17,7 +17,8 @@ import { Correction } from "@inventory/knowledge-contract/values/Correction.valu
 import type { Actor } from "../Actor/Actor.context.ts"
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { allHold, currentClaim, hasProbes, targetsBlocker } from "./Correction.rules.ts"
-import { WorkItemState } from "./WorkItem.state.ts"
+import type { WorkItemState } from "./WorkItem.state.ts"
+import { WorkItemStatus } from "./WorkItem.state.ts"
 import type * as Accept from "./commands/AcceptProposal.command.ts"
 import type * as Reject from "./commands/RejectProposal.command.ts"
 import type * as Submit from "./commands/SubmitProposal.command.ts"
@@ -97,7 +98,7 @@ export const AcceptedAtTheReviewedHead: Rule = ({ before, command, events }) =>
  * @category properties
  */
 export const AWithdrawalIsFinal: Rule = ({ before, events }) =>
-  !WorkItemState.isAnyOf(["Withdrawn"])(before) || A.isReadonlyArrayEmpty(events)
+  before.status !== WorkItemStatus.Enum.Withdrawn || A.isReadonlyArrayEmpty(events)
 
 /**
  * Once recorded, a publication time cannot disappear or move backwards.
@@ -125,7 +126,7 @@ const forAgentSubmissions =
  */
 export const AnAgentsClearedCarriesItsProbe: Rule = forAgentSubmissions((claim, before) => {
   if (claim.state !== BlockerState.Enum.Cleared) return true
-  const current = WorkItemState.isAnyOf(["Published"])(before) ? currentClaim(before.versions) : O.none()
+  const current = before.status === WorkItemStatus.Enum.Published ? currentClaim(before.versions) : O.none()
   return hasProbes(claim.probes) && allHold(claim.probes) && targetsBlocker({ current, probes: claim.probes })
 })
 

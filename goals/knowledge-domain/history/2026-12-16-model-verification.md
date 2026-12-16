@@ -105,3 +105,12 @@ The lock records those three equivalent guards. All other commands still require
 and signature checks. The trace also showed the withdrawal fold and recorded-time rule becoming opaque.
 The pinned interpreter cannot read a map constructor default. Withdrawal now explicitly clears pending
 proposals while retaining the last recorded time. Hosted confirmation is pending.
+
+On `93c5a9df08`, [Verify](https://github.com/beep-effect/inventory-import/actions/runs/49909693538/job/153820473739)
+timed out comparing symbolic command paths with real execution during induction. The earlier diagnostic
+counted 1,095 paths through RejectProposal alone. Testing for the presence of a command field forces the
+interpreter to pick a return reason before authorization. The three ruling handlers now supply their
+action directly, with each action paired to its command type. The digest still covers the same fields.
+Status checks now read the discriminator from the existing state vocabulary, and collection readers take
+only the named field. Two lock expressions reflect the status comparisons. The eight obligations, pure
+functions and depth of three are unchanged. Hosted confirmation is pending.

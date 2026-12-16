@@ -15,7 +15,7 @@ import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.va
 
 import { $I } from "../../internal/identity.ts"
 import { evolveOpen, recorded, reviewOf } from "../Ruling.rules.ts"
-import { Published, WorkItemState } from "../WorkItem.state.ts"
+import { Published, WorkItemStatus } from "../WorkItem.state.ts"
 import { Version } from "../values/Version.value.ts"
 
 /**
@@ -61,8 +61,7 @@ export const evolve = evolveOpen<Event>(({ state, event, at }) => {
     ...reviewOf(state),
     challenges: state.challenges,
     lastRecordedAt: O.some(recordedAt),
-    versions: WorkItemState.isAnyOf(["Published"])(state)
-      ? appendVersion({ versions: state.versions, version })
-      : [version]
+    versions:
+      state.status === WorkItemStatus.Enum.Published ? appendVersion({ versions: state.versions, version }) : [version]
   })
 })

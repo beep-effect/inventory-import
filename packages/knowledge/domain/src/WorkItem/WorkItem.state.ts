@@ -138,17 +138,35 @@ export declare namespace Withdrawn {
 }
 
 /**
+ * Publication status of a numbered step.
+ *
+ * @see {@link WorkItemStatus.Encoded} for the stored status names.
+ * @category models
+ */
+export const WorkItemStatus = LiteralKit(["Unpublished", "Published", "Withdrawn"]).pipe(
+  $I.annotate("WorkItemStatus", { description: "Publication status of a numbered step." })
+)
+export type WorkItemStatus = typeof WorkItemStatus.Type
+export declare namespace WorkItemStatus {
+  /**
+   * The discriminator stored with the publication history.
+   *
+   * @see {@link WorkItemStatus} for the statuses that select a state schema.
+   * @category models
+   */
+  export type Encoded = "Unpublished" | "Published" | "Withdrawn"
+}
+
+/**
  * One step throughout its publication history.
  *
  * @see {@link WorkItemState.Encoded} for the three stored publication states.
  * @category models
  */
-export const WorkItemState = LiteralKit(["Unpublished", "Published", "Withdrawn"])
-  .mapMembers(() => Tuple.make(Unpublished, Published, Withdrawn))
-  .pipe(
-    S.toTaggedUnion("status"),
-    $I.annotate("WorkItemState", { description: "One step throughout its publication history." })
-  )
+export const WorkItemState = WorkItemStatus.mapMembers(() => Tuple.make(Unpublished, Published, Withdrawn)).pipe(
+  S.toTaggedUnion("status"),
+  $I.annotate("WorkItemState", { description: "One step throughout its publication history." })
+)
 export type WorkItemState = typeof WorkItemState.Type
 export declare namespace WorkItemState {
   /** All three states as stored.

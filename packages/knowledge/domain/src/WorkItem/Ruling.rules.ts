@@ -19,7 +19,8 @@ import { CurrentActor } from "../Actor/Actor.context.ts"
 import { expectedRulingDigest } from "./Digest.rules.ts"
 import { mayRule } from "./Separation.rules.ts"
 import * as Refusal from "./WorkItem.rejection.ts"
-import { Published, Unpublished, WorkItemState } from "./WorkItem.state.ts"
+import type { WorkItemState } from "./WorkItem.state.ts"
+import { Published, Unpublished, WorkItemStatus } from "./WorkItem.state.ts"
 import type * as Accept from "./commands/AcceptProposal.command.ts"
 import type * as Reject from "./commands/RejectProposal.command.ts"
 import type * as Withdraw from "./commands/WithdrawPublication.command.ts"
@@ -37,8 +38,13 @@ type ReviewFailure =
   | Refusal.DigestChanged
   | Refusal.HeadMoved
 
-type Decision = Accept.Command | Reject.Command | Withdraw.Command
-const isRuler = (actor: Actor) => (cmd: Decision) =>
+type Review =
+  | { readonly ruling: "Accept"; readonly cmd: Accept.Command }
+  | { readonly ruling: "Reject"; readonly cmd: Reject.Command }
+type Decision = Review | { readonly ruling: "Withdraw"; readonly cmd: Withdraw.Command }
+type Context = { readonly state: WorkItemState; readonly commandId: string }
+
+const isRuler = (actor: Actor) => (cmd: Decision["cmd"]) =>
   mayRule(actor)
   && actor.organizationId === cmd.organizationId
   && actor.memberId === cmd.ruler.memberId
@@ -53,29 +59,21 @@ const isRuler = (actor: Actor) => (cmd: Decision) =>
 export const authorize = Effect.fn("WorkItem.authorize")(function* ({
   state,
   cmd,
-  commandId
-}: {
-  readonly state: WorkItemState
-  readonly cmd: Decision
-  readonly commandId: string
-}): Effect.fn.Return<Version["signedWith"], AuthorizationFailure, CurrentActor> {
+  commandId,
+  ruling
+}: Decision & Context): Effect.fn.Return<Version["signedWith"], AuthorizationFailure, CurrentActor> {
   const actor = yield* CurrentActor
   if (!isRuler(actor)(cmd)) return yield* Refusal.NotPermitted.make({})
   const signed = cmd.ruler.signed
   if (O.isNone(signed)) return yield* Refusal.NotSigned.make({})
   const context = { organizationId: cmd.organizationId, head: cmd.head, commandId }
   const expected = expectedRulingDigest(
-    "digest" in cmd
-      ? {
-          ...context,
-          ruling: "returnReason" in cmd ? "Reject" : "Accept",
-          proposalId: cmd.proposalId,
-          proposalDigest: cmd.digest
-        }
-      : { ...context, ruling: "Withdraw", item: cmd.item }
+    ruling === "Withdraw"
+      ? { ...context, ruling, item: cmd.item }
+      : { ...context, ruling, proposalId: cmd.proposalId, proposalDigest: cmd.digest }
   )
   if (!O.exists(expected, (digest) => digest === signed.value.digest)) return yield* Refusal.NotSigned.make({})
-  if (WorkItemState.isAnyOf(["Withdrawn"])(state)) return yield* Refusal.WorkItemWithdrawn.make({})
+  if (state.status === WorkItemStatus.Enum.Withdrawn) return yield* Refusal.WorkItemWithdrawn.make({})
   return signed.value.keyId
 })
 
@@ -101,10 +99,10 @@ export const unpublishedRuled = ({ ruled }: Pick<Unpublished, "ruled">) =>
  * @category getters
  */
 export const reviewOf = (state: WorkItemState): Pick<Published, "pending" | "ruled"> =>
-  WorkItemState.isAnyOf(["Unpublished"])(state)
+  state.status === WorkItemStatus.Enum.Unpublished
     ? {
-        pending: unpublishedPending(Struct.pick(state, ["pending"])),
-        ruled: unpublishedRuled(Struct.pick(state, ["ruled"]))
+        pending: unpublishedPending({ pending: state.pending }),
+        ruled: unpublishedRuled({ ruled: state.ruled })
       }
     : { pending: state.pending, ruled: state.ruled }
 
@@ -142,20 +140,15 @@ export const proposalField = <P, K extends keyof P & keyof Proposal>({
  *
  * @category combinators
  */
-export const review = Effect.fn("WorkItem.review")(function* ({
-  state,
-  cmd,
-  commandId
-}: {
-  readonly state: WorkItemState
-  readonly cmd: Accept.Command | Reject.Command
-  readonly commandId: string
-}): Effect.fn.Return<
+export const review = Effect.fn("WorkItem.review")(function* (
+  input: Review & Context
+): Effect.fn.Return<
   { readonly keyId: Version["signedWith"]; readonly proposal: Proposal },
   ReviewFailure,
   CurrentActor
 > {
-  const keyId = yield* authorize({ state, cmd, commandId })
+  const keyId = yield* authorize(input)
+  const { state, cmd } = input
   const { pending, ruled } = reviewOf(state)
   if (wasRuled({ ruled, id: cmd.proposalId })) return yield* Refusal.NotPending.make({})
   const found = O.map(pendingProposal({ pending, id: cmd.proposalId }), (proposal) => ({
@@ -204,7 +197,7 @@ export const evolveOpen =
     }) => WorkItemState
   ) =>
   ({ state, event, envelope }: TimedEvent<E>): WorkItemState =>
-    WorkItemState.isAnyOf(["Withdrawn"])(state) ? state : apply({ state, event, at: envelope.at })
+    state.status === WorkItemStatus.Enum.Withdrawn ? state : apply({ state, event, at: envelope.at })
 
 type Settlement = Accepted.Event | Rejected.Event
 
@@ -262,11 +255,11 @@ export const settle = ({
   readonly event: Settlement
 }): WorkItemState => {
   const ids = settledIds(event)
-  if (WorkItemState.isAnyOf(["Withdrawn"])(state)) return state
+  if (state.status === WorkItemStatus.Enum.Withdrawn) return state
   const collections = reviewOf(state)
   const pending = removeSettled({ pending: collections.pending, ids })
   const ruled = reserveSettled({ ruled: collections.ruled, ids })
-  return WorkItemState.isAnyOf(["Published"])(state)
+  return state.status === WorkItemStatus.Enum.Published
     ? Published.make(Struct.assign(state, { pending, ruled }))
     : Unpublished.make(Struct.assign(state, { pending: O.some(pending), ruled: O.some(ruled) }))
 }

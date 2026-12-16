@@ -77,7 +77,7 @@ export const decide = Effect.fn("WorkItem.RejectProposal")(function* ({
   InstanceType<(typeof Command.rejects)[number]>,
   CurrentActor
 > {
-  yield* review({ state, cmd, commandId: ctx.commandId })
+  yield* review({ state, cmd, commandId: ctx.commandId, ruling: "Reject" })
   return [
     ProposalRejected.Event.make({
       proposalId: cmd.proposalId,

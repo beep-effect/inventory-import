@@ -15,7 +15,8 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 
 import { $I } from "../../internal/identity.ts"
 import { evolveOpen, reviewOf } from "../Ruling.rules.ts"
-import { Published, Unpublished, WorkItemState } from "../WorkItem.state.ts"
+import type { WorkItemState } from "../WorkItem.state.ts"
+import { Published, Unpublished, WorkItemStatus } from "../WorkItem.state.ts"
 import { Proposal } from "../values/Proposal.value.ts"
 import { Proposer } from "../values/Proposer.value.ts"
 
@@ -69,7 +70,7 @@ export const evolve = evolveOpen<Event>(({ state, event, at }) => {
   const challenges = rememberChallenge({ challenges: state.challenges, proposer: proposal.proposer })
   const review = reviewOf(state)
   const pending = addPending({ pending: review.pending, proposal })
-  return WorkItemState.isAnyOf(["Published"])(state)
+  return state.status === WorkItemStatus.Enum.Published
     ? Published.make(Struct.assign(state, { pending, challenges }))
     : Unpublished.make({
         head: state.head,

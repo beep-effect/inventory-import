@@ -31,8 +31,8 @@ import { validatedProposalDigest } from "../Digest.rules.ts"
 import { proposalField, reviewOf } from "../Ruling.rules.ts"
 import { mayPropose } from "../Separation.rules.ts"
 import * as Rejection from "../WorkItem.rejection.ts"
-import type { Published } from "../WorkItem.state.ts"
-import { WorkItemState } from "../WorkItem.state.ts"
+import type { Published, WorkItemState } from "../WorkItem.state.ts"
+import { WorkItemStatus } from "../WorkItem.state.ts"
 import * as ProposalSubmitted from "../events/ProposalSubmitted.event.ts"
 import { Proposal } from "../values/Proposal.value.ts"
 import { Proposer } from "../values/Proposer.value.ts"
@@ -107,7 +107,7 @@ const checkSubmission = Effect.fn("WorkItem.checkSubmission")(function* ({
 }: Submission): Effect.fn.Return<void, SubmissionFailure, CurrentActor> {
   const actor = yield* CurrentActor
   if (!canSubmit(actor)(cmd)) return yield* Rejection.NotPermitted.make({})
-  if (WorkItemState.isAnyOf(["Withdrawn"])(state)) return yield* Rejection.WorkItemWithdrawn.make({})
+  if (state.status === WorkItemStatus.Enum.Withdrawn) return yield* Rejection.WorkItemWithdrawn.make({})
   if (cmd.head !== state.head) return yield* Rejection.HeadMoved.make({})
   if (proposalIdTaken({ ...reviewOf(state), id: cmd.proposalId })) return yield* Rejection.ProposalIdTaken.make({})
 })
@@ -116,7 +116,7 @@ const checkCorrection = Effect.fn("WorkItem.checkCorrection")(function* ({
   state,
   cmd
 }: Submission): Effect.fn.Return<CurrentClaim, SubmissionFailure> {
-  if (!WorkItemState.isAnyOf(["Published"])(state)) {
+  if (state.status !== WorkItemStatus.Enum.Published) {
     if (O.isSome(cmd.correction)) return yield* Rejection.NothingToCorrect.make({})
     return O.none()
   }

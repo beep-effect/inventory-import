@@ -140,7 +140,7 @@ export const decide = Effect.fn("WorkItem.AcceptProposal")(function* ({
   InstanceType<(typeof Command.rejects)[number]>,
   CurrentActor
 > {
-  const { keyId, proposal } = yield* review({ state, cmd, commandId: ctx.commandId })
+  const { keyId, proposal } = yield* review({ state, cmd, commandId: ctx.commandId, ruling: "Accept" })
   if (!probesStillHold({ submitted: proposalField({ proposal, key: "probes" }), fresh: cmd.probes }))
     return yield* Rejection.ProbeDoesNotHold.make({})
   const version = Version.make({
