@@ -12,6 +12,7 @@ import { $I } from "../../../../src/internal/identity.ts"
 /**
  * A hosted Stripe test URL for the returned Checkout session
  *
+ * @see {@link TrialCheckout.Encoded} for the test session ID and URL string to supply
  * @category models
  */
 export class TrialCheckout extends S.Opaque<TrialCheckout, { readonly brand: unique symbol }>()(
@@ -36,6 +37,7 @@ export declare namespace TrialCheckout {
   /**
    * The session ID and URL returned by the subscription upgrade endpoint.
    *
+   * @see {@link TrialCheckout} for the schema that parses the URL and checks that its path matches the test session ID
    * @category models
    */
   export interface Encoded {
