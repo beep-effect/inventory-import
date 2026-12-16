@@ -14,6 +14,7 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -25,6 +26,7 @@ import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
+import * as Utf8 from "@beep/text/Utf8"
 
 import { $I } from "../../internal/identity.ts"
 import type { ProcStat } from "../Check/ProcessTable.schema.ts"
@@ -689,14 +691,14 @@ export const tmpFolderOf = (input: { readonly root: string; readonly nonce: stri
   `${input.root}/${input.nonce}`
 
 /** The bytes of a Unix socket's path, its ending NUL included: `sun_path` holds 108. */
-const socketPathBytes = 108
+const socketPathCapacity = ByteSize.bytes(108)
 
 /**
  * Whether a Unix socket can be bound at `socket`: its path and the NUL that ends it fit the 108 bytes of `sun_path`.
  *
  * @category predicates
  */
-export const fitsUnixSocket = (socket: string): boolean => new TextEncoder().encode(socket).length < socketPathBytes
+export const fitsUnixSocket = (socket: string): boolean => ByteSize.isLessThan(Utf8.size(socket), socketPathCapacity)
 
 /** How long an old folder or ref must have been left alone before `ci leftovers --remove` takes it. */
 const legacyIdle = Duration.hours(2)

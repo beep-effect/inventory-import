@@ -191,6 +191,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `unchecked` | No disableChecks outside a schema's decode in source: a value typed as a schema's class is decoded or proved | offered to beep-effect |
 | `unions` | No discriminator compared by hand and no S.Union of structs without S.toTaggedUnion in source (SF-6) | offered to beep-effect |
 | `unrun-examples` | Every ts fence of a doc block runs as a test: one opened ts check only where its ledger lists it, none ts broken | offered to beep-effect |
+| `utf8-byte-size` | Production UTF-8 text measurement uses @beep/text/Utf8: check TypeScript-resolved TextEncoder length reads and Node Buffer.byteLength calls on text | own |
 | `waits` | No Effect.sleep or setTimeout in a test and no DateTime.nowUnsafe in source: time in a test is TestClock's | offered to beep-effect |
 | `words` | Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts | own |
 | `workflow-fingerprints` | Every workflow file in .github/workflows has the fingerprint the pre-push plan was reviewed against (PrePushWorkflows.data.ts), and the plan names no other | own |
