@@ -21,12 +21,11 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { TestContext } from "vitest"
 
+import { isNotFound } from "@beep/commands/Run"
 import { FFmpeg } from "@beep/ffmpeg/FFmpeg"
 import { ExtractFrameAtRequest, ProbeRegionLuminanceRequest, RenderGifRequest } from "@beep/ffmpeg/FFmpegCapture"
 import type { FFmpegError } from "@beep/ffmpeg/FFmpegError"
 import { ExtractFramesRequest, ProbeVideoRequest } from "@beep/ffmpeg/FFmpegModels"
-
-import { isNotFound } from "../support/notFound.ts"
 
 const SKIP_MESSAGE = "The ffmpeg or ffprobe executable was not found."
 

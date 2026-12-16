@@ -23,12 +23,11 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { TestContext } from "vitest"
 
+import { isNotFound } from "@beep/commands/Run"
 import { FFmpeg } from "@beep/ffmpeg/FFmpeg"
 import type { FFmpegError } from "@beep/ffmpeg/FFmpegError"
 import type { VideoProbe } from "@beep/ffmpeg/FFmpegModels"
 import { ProbeVideoRequest } from "@beep/ffmpeg/FFmpegModels"
-
-import { isNotFound } from "../support/notFound.ts"
 
 const SKIP_MESSAGE = "The sleep executable was not found."
 

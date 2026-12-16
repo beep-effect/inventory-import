@@ -7,19 +7,23 @@
 
 import type * as Effect from "effect/Effect"
 
-import type { M365 } from "@beep/m365/M365"
+import type { M365Shape } from "@beep/m365/M365"
 
 /**
  * A double's verbs as `M365.of` takes them, each answering with the given effect, for a double to override verb by
- * verb; the contact verbs are left out, so `M365.of` answers them as unavailable.
+ * verb.
  *
  * @category constructors
  */
-export const everyVerb = (answer: () => Effect.Effect<never>): Parameters<typeof M365.of>[0] => ({
+export const everyVerb = (answer: () => Effect.Effect<never>): M365Shape => ({
   addMessageAttachment: answer,
+  createContact: answer,
+  createContactFolder: answer,
   createDraftMessage: answer,
   createEvent: answer,
   createMasterCategory: answer,
+  deleteContact: answer,
+  deleteContactFolder: answer,
   deleteDraftMessage: answer,
   deleteEvent: answer,
   deltaDriveItems: answer,
@@ -33,6 +37,8 @@ export const everyVerb = (answer: () => Effect.Effect<never>): Parameters<typeof
   getMessage: answer,
   getMessageAuthoredText: answer,
   getSite: answer,
+  listContactFolders: answer,
+  listContacts: answer,
   listDriveItemVersions: answer,
   listDrives: answer,
   listEvents: answer,
