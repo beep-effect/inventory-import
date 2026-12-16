@@ -28,7 +28,7 @@ import { $I } from "../../internal/identity.ts"
 import { DocExtractor } from "./DocExtract.service.ts"
 import { reviewInventory } from "./DocInventory.task.ts"
 import { docLoopBase } from "./DocLoopPublication.task.ts"
-import { structuredReview } from "./DocLoopReview.task.ts"
+import { reviewSource, structuredReview } from "./DocLoopReview.task.ts"
 
 const LinkDisposition = LiteralKit(["Edit", "Keep", "Standalone", "Exempt"]).pipe(
   $I.annotate("LinkDisposition", { description: "What a reader recommends for one review item" })
@@ -300,18 +300,6 @@ interface Receipt {
   readonly readings: ReadonlyArray<LinkReading>
   readonly items: ReadonlyArray<ReturnType<ReturnType<typeof itemOutcome>>>
 }
-
-const reviewSource = Effect.fn("Docs.linkSource")(function* (
-  file: string
-): Effect.fn.Return<string, RepoError, Repo | FileSystem.FileSystem> {
-  const repo = yield* Repo
-  const fs = yield* FileSystem.FileSystem
-  const path = repo.join(repo.root, file)
-  const physical = yield* fs.realPath(path).pipe(Effect.mapError(RepoError.fromPathError(file)))
-  if (physical !== path || !Str.startsWith(`${repo.root}/`)(physical))
-    return yield* fail(`Review source must be a regular worktree path: ${file}`)
-  return yield* repo.text(physical)
-})
 
 const reviewModule = Effect.fn("Docs.reviewLinkModule")(function* (input: {
   readonly entry: Module
