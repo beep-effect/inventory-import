@@ -24,10 +24,35 @@ import { loadChunk } from "@inventory/client/Chunk.browser"
 import { sayError } from "@inventory/client/SayError.rules"
 import { toastCause, toastError } from "@inventory/client/Toast.browser"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+import { followNavigate } from "@inventory/ui/Route.browser"
 import { toast } from "@inventory/ui/components/toast"
 
+import { qualificationAddress } from "./Shell.rules.ts"
 import type { UnsentProgress } from "./SignOutProgress.browser.ts"
 import { DevelopmentSignIn } from "./values/DevelopmentSignIn.value.ts"
+
+/**
+ * A sidebar link, the desk's own navigation and browser history can each
+ * change the selected request without leaving the workspace.
+ *
+ * @category getters
+ */
+export const qualificationView = Atom.readable<ReturnType<typeof qualificationAddress>>((get) => {
+  const read = () =>
+    qualificationAddress(window.location.pathname === "/qualification" ? window.location.hash : "#ontology")
+  const follow = () => get.setSelf(read())
+  const stop = followNavigate(follow)
+  window.addEventListener("hashchange", follow)
+  window.addEventListener("popstate", follow)
+  window.addEventListener("qualification:navigate", follow)
+  get.addFinalizer(() => {
+    stop()
+    window.removeEventListener("hashchange", follow)
+    window.removeEventListener("popstate", follow)
+    window.removeEventListener("qualification:navigate", follow)
+  })
+  return read()
+})
 
 /**
  * A switch of organization, said as it happens: a toast while the server checks the membership, gone when it has

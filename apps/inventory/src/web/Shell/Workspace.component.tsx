@@ -43,7 +43,8 @@ import { AppShell } from "./AppShell.component.tsx"
 import { AppSidebar } from "./AppSidebar.component.tsx"
 import { PageSkeleton } from "./PageSkeleton.component.tsx"
 import type { AppPage } from "./Pages.data.ts"
-import { noImport } from "./Shell.atoms.ts"
+import { Qualification } from "./Qualification.component.tsx"
+import { noImport, qualificationView } from "./Shell.atoms.ts"
 import { offeredPages } from "./Shell.rules.ts"
 import { AppPath } from "./values/AppPath.value.ts"
 
@@ -137,8 +138,17 @@ function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<Imp
 export default function Workspace() {
   const { path, params } = useAtomValue(location)
   const { actor } = useAtomValue(sessionView)
+  const { page } = useAtomValue(qualificationView)
   // The browser asks before the page is left while an import has rows still to be sent, whatever page is shown.
   useAtomMount(askBeforeLeaving)
+  if (AppPath.is["/qualification"](path) && O.isSome(actor)) {
+    return (
+      <WorkspaceFrame
+        current={{ path: "/qualification", label: page.label, icon: page.icon, role: "viewer" }}
+        params={params}
+      />
+    )
+  }
   // An address that names no page, or a page not offered to the member's role, shows the first one.
   const offered = O.map(actor, (member) => member.role).pipe(offeredPages)
   const current = O.orElse(
@@ -199,13 +209,14 @@ function WorkspaceFrame(props: { readonly current: AppPage; readonly params: URL
         <SessionNotice />
         <div className="min-h-0 flex-1">
           <React.Suspense fallback={<PageSkeleton path={current.path} params={params} />}>
-            {/* One slot, five pages: each keyed by its path, so a switch starts the other page afresh. */}
+            {/* Exercise pages share a path so switching between them keeps their desk open. */}
             {AppPath.match(current.path, {
               "/": () => <LazyScreen key="/" screen={importPageScreen} props={{}} />,
               "/items": () => <LazyScreen key="/items" screen={itemsPageScreen} props={{}} />,
               "/activity": () => <LazyScreen key="/activity" screen={activityPageScreen} props={{}} />,
               "/people": () => <LazyScreen key="/people" screen={peoplePageScreen} props={{}} />,
-              "/model-calls": () => <LazyScreen key="/model-calls" screen={modelCallsPageScreen} props={{}} />
+              "/model-calls": () => <LazyScreen key="/model-calls" screen={modelCallsPageScreen} props={{}} />,
+              "/qualification": () => <Qualification />
             })}
           </React.Suspense>
         </div>

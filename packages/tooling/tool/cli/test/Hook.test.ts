@@ -8,7 +8,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
-import { assertNone } from "@effect/vitest/utils"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type { ConfigError } from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -30,6 +30,7 @@ import { Repo } from "../src/Repo.service.ts"
 import { lawHookSays, schemaIdiomHookSays, schemaIdiomState } from "../src/commands/Hook/EditHook.task.ts"
 import { bashMayRefuse, posixCksum } from "../src/commands/Hook/Hook.rules.ts"
 import { within } from "../src/commands/Hook/Hook.task.ts"
+import { hookEnvironment } from "../src/internal/hookCalls.ts"
 import { claudeSettingsSource } from "./support/rootSources.ts"
 import { json } from "./support/tree.ts"
 
@@ -275,6 +276,47 @@ const decodeSettings = S.decodeUnknownEffect(
 )
 
 layer(NodeServices.layer)("the project's settings", (it) => {
+  it("recognises the configured agent and Git commands without redirecting edit relays or ordinary commands", () => {
+    for (const args of [
+      ["hook", "bash"],
+      ["hook", "ask"],
+      ["hook", "schema-idiom"],
+      ["hook", "redact"],
+      ["hook", "defaults"],
+      ["hook", "shapes"],
+      ["hook", "idioms"],
+      ["laws", "format-hook"],
+      ["laws", "scripts-hook"]
+    ])
+      assertSome(hookEnvironment(args), "CLAUDE_PROJECT_DIR")
+    for (const args of [
+      ["lint", "fix", "--staged"],
+      ["deps", "lockfile", "--staged"],
+      ["commits", "prepare", "a file", "message"],
+      ["conflicts", "regenerate"],
+      ["conflicts", "regenerate", "--automatic"],
+      ["leftovers", "folders", "--hook", "--remove"],
+      ["lint", "boundaries", "sync"]
+    ])
+      assertSome(hookEnvironment(args), "GIT_EXEC_PATH")
+    assertSome(hookEnvironment(["ci", "pre-push", "--", "origin", "url"]), "BEEP_GIT_PRE_PUSH")
+    for (const args of [
+      ["hook", "edit"],
+      ["hook", "ask", "--help"],
+      ["commits", "prepare", "--help"],
+      ["commits", "prepare", "message", "--help"],
+      ["conflicts", "regenerate", "--help"],
+      ["lint", "fix", "--staged", "--help"],
+      ["ci", "preflight", "HEAD"],
+      ["lint", "fix"],
+      ["deps", "lockfile"],
+      ["leftovers", "folders", "--remove"],
+      ["conflicts", "merge"],
+      ["laws", "scripts"]
+    ])
+      assertNone(hookEnvironment(args))
+  })
+
   it.effect(
     "call the edit, schema-hint and redaction hooks straight from the repository CLI, with no script between",
     Effect.fnUntraced(function* (): Effect.fn.Return<

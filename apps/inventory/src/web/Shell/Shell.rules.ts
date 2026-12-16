@@ -7,12 +7,42 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import type { Role } from "@inventory/kernel/Role"
 import { hasRole } from "@inventory/kernel/Role"
 
 import type { AppPage } from "./Pages.data.ts"
-import { appPages } from "./Pages.data.ts"
+import { appPages, purchasingPages } from "./Pages.data.ts"
+import { QualificationSelection } from "./values/QualificationSelection.value.ts"
+
+/**
+ * Read only a named page and a fictional request number. A receipt belongs to
+ * its current view and is never copied to another link in the sidebar.
+ *
+ * @category converting
+ */
+export const qualificationAddress = (hash: string) => {
+  const [name] = Str.split(hash, "/")
+  return O.match(
+    A.findFirst(purchasingPages, (entry) => entry.hash === name),
+    {
+      onNone: () => ({ page: purchasingPages[1], selected: QualificationSelection.make({}).selected }),
+      onSome: (page) => {
+        // Only Knowledge and the Decision log can point at a specific receipt.
+        const complete = Str.match(hash, /^#[a-z]+\/(RQ-104[2-5])$/u).pipe(
+          O.orElse(() => Str.match(hash, /^#(?:log|knowledge)\/(RQ-104[2-5])\/[a-f0-9]{64}$/u)),
+          O.flatMap(A.get(1))
+        )
+        const { selected } = O.match(complete, {
+          onNone: () => QualificationSelection.make({}),
+          onSome: (id) => QualificationSelection.make({ selected: id })
+        })
+        return { page, selected }
+      }
+    }
+  )
+}
 
 /**
  * Where the page goes as the person switches organization. An import belongs to the organization being left: its address

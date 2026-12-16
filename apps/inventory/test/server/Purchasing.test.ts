@@ -43,6 +43,23 @@ const post = (path: string) => new Request(url + path, { method: "POST", headers
 
 layer(Digest.layerWebCrypto)("the purchasing website boundary", (it) => {
   it.effect(
+    "serves the workspace module and its styles without forwarding member or exercise credentials",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Digest.Digest> {
+      for (const file of ["workspace.js", "workspace.css"]) {
+        const request = new Request(url + file, { headers: { ...headers, cookie: saved + "; site_session=other" } })
+        const asset = yield* purchasingRequest({ request, member })
+        assertTrue(asset instanceof Request)
+        expect(asset.url).toBe("https://purchasing.internal/" + file)
+        expect(asset.method).toBe("GET")
+        expect(asset.headers.has("cookie")).toBe(false)
+        expect(asset.headers.has("authorization")).toBe(false)
+        expect(asset.headers.has("X-Purchasing-Principal")).toBe(false)
+        expect(asset.headers.has("X-Purchasing-Session")).toBe(false)
+      }
+    })
+  )
+
+  it.effect(
     "keeps the exercise cookie separate and sends the grant to one live operation only",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Digest.Digest> {
       const request = post("api/lineage/ask")

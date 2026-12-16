@@ -163,7 +163,16 @@ interface Batch {
   readonly file: string
   readonly items: ReadonlyArray<Item>
   readonly context: unknown
+  readonly requestedVerdictIds?: ReadonlyArray<string>
 }
+
+const instructionFor = (batch: Batch) =>
+  "requestedVerdictIds" in batch
+    ? `${instruction}
+This is one part of a larger file. The full source and exports are context only.
+Return exactly ${batch.items.length} verdicts. Copy each ID in requestedVerdictIds once, including its suffix.
+Do not return verdicts for other declarations in the source or targets.`
+    : instruction
 
 type Reader = (batch: Batch) => Effect.Effect<{ readonly payload: unknown; readonly model: string }, Failure, Services>
 
@@ -174,7 +183,7 @@ const read: Reader = Effect.fn("Docs.readLinks")(function* (
   return yield* structuredReview({
     cwd: repo.root,
     purpose: "documentation links",
-    instruction,
+    instruction: instructionFor(batch),
     input: batch,
     output: S.Struct(LinkBallot.fields)
   })
@@ -211,7 +220,7 @@ const reviewBatch = Effect.fn("Docs.reviewLinkBatch")(function* (input: {
 > {
   const repo = yield* Repo
   const { batch, path, revision, review } = input
-  const evidence = yield* encode({ instruction, batch })
+  const evidence = yield* encode({ instruction: instructionFor(batch), batch })
   const fingerprint = yield* repo.sha256(encoder.encode(evidence))
   const previous = (yield* repo.exists(path))
     ? yield* repo.text(path).pipe(Effect.flatMap(history.decodeEffect), Effect.mapError(RepoError.fromPathError(path)))
@@ -355,7 +364,12 @@ const reviewModule = Effect.fn("Docs.reviewLinkModule")(function* (input: {
       index: number
     ): Effect.fn.Return<Receipt, Failure, Services> {
       const path = repo.join(folder, `${key}-${index}.json`)
-      const batch = { file, items: part, context }
+      const batch = {
+        file,
+        items: part,
+        context,
+        ...(part.length < items.length ? { requestedVerdictIds: A.map(part, (item) => item.id) } : {})
+      }
       const result = yield* reviewBatch({ batch, path, revision, review })
       return {
         file,

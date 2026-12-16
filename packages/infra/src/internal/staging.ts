@@ -1,5 +1,5 @@
 /**
- * Staging credentials and the gate that protects the account cutover.
+ * Deployment credential isolation and the gate that protects the staging cutover.
  *
  * @packageDocumentation
  */
@@ -26,6 +26,13 @@ import { $I } from "./identity.ts"
  * @category constants
  */
 export const productionAccountVariable = "PRODUCTION_CLOUDFLARE_ACCOUNT_ID"
+
+/**
+ * The dedicated user-owned token for the production account and the site's zone.
+ *
+ * @category constants
+ */
+export const productionTokenVariable = "PRODUCTION_CLOUDFLARE_API_TOKEN"
 
 /**
  * The account to which staging deploys.
@@ -90,25 +97,44 @@ export const distinctAccounts = Effect.gen(function* () {
   return { production, preview, staging }
 }).pipe(Effect.withSpan("Staging.distinctAccounts"))
 
+const dedicatedToken = ({
+  variable,
+  purpose
+}: {
+  readonly variable: string
+  readonly purpose: string
+}): Effect.Effect<Redacted.Redacted<string>, Config.ConfigError | StagingIsolationRefused> =>
+  secretOf(variable).pipe(
+    Effect.flatMap(
+      O.match({
+        onNone: () =>
+          StagingIsolationRefused.make({
+            message: `Set ${variable} to ${purpose}. On a workstation, add its 1Password reference to packages/infra/env/op.env.local.`
+          }),
+        onSome: Effect.succeed
+      })
+    )
+  )
+
 /**
  * Read the dedicated staging token and refuse missing or blank credentials.
  *
  * @category programs
  */
-export const stagingToken: Effect.Effect<
-  Redacted.Redacted<string>,
-  Config.ConfigError | StagingIsolationRefused
-> = secretOf(stagingTokenVariable).pipe(
-  Effect.flatMap(
-    O.match({
-      onNone: () =>
-        StagingIsolationRefused.make({
-          message: `Set ${stagingTokenVariable} to an account-owned token for the isolated staging account. On a workstation, add its 1Password reference to packages/infra/env/op.env.local.`
-        }),
-      onSome: Effect.succeed
-    })
-  )
-)
+export const stagingToken = dedicatedToken({
+  variable: stagingTokenVariable,
+  purpose: "an account-owned token for the isolated staging account"
+})
+
+/**
+ * Read the production credential only when the repository stack writes its protected secrets.
+ *
+ * @category programs
+ */
+export const productionToken = dedicatedToken({
+  variable: productionTokenVariable,
+  purpose: "an expiring user-owned token for the production account and the beep-effect.com zone"
+})
 
 /**
  * Use the staging pair for Alchemy's authentication on staging alone. This runs before providers and state, including

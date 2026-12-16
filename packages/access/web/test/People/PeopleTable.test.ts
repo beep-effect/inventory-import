@@ -55,8 +55,8 @@ describe("People's table, read from the annotation on its row", () => {
         ["joined", "Joined"]
       ])
       expect(A.map(table.definition.columns, ({ opening }) => [opening.width, opening.pin])).toEqual([
-        [O.some(280), "Start"],
-        [O.some(280), "Start"],
+        [O.some(250), "Start"],
+        [O.some(250), "Start"],
         [O.some(260), "None"],
         [O.some(190), "None"]
       ])

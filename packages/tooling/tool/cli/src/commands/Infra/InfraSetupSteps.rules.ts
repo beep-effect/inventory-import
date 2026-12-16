@@ -21,6 +21,7 @@ import {
   previewPasswordItem,
   previewPasswordName,
   previewTokenName,
+  productionTokenName,
   productionZone,
   repositoryStack,
   shellQuoted,
@@ -136,7 +137,7 @@ export const sizesSaid = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<string
   ...(has(sizes, "test-stage") ? ["`--test-stage`: a test stage of your own, in the previews' account."] : []),
   ...(has(sizes, "staging")
     ? [
-        "`--staging`: the repository's stack, which deploys no stage itself. It writes what GitHub must hold so the workflow can deploy previews, staging and production. It uses separate Cloudflare credentials for previews, staging and production, and makes production's deploy token."
+        "`--staging`: the repository's stack, which deploys no stage itself. It writes what GitHub must hold so the workflow can deploy previews, staging and production. It reads separate Cloudflare credentials for previews, staging and production. Production needs an expiring user-owned token for its account and the beep-effect.com zone."
       ]
     : []),
   ...(has(sizes, "production") ? ["`--production`: production itself, in production's account."] : [])
@@ -578,7 +579,7 @@ const stagingReferencesStop = ({
   if (A.isReadonlyArrayNonEmpty(missing)) {
     const lines = A.map(missing, ([name]) => `${name}="op://<vault>/<item>/<field>"`)
     return O.some(
-      `The repository's stack needs separate staging credentials. Write ${A.join(lines, " and ")} into ${localEnvFile} (git ignores it), then run this again. Nothing was started; no line was printed.`
+      `The repository's stack needs separate staging credentials and a dedicated production token. Write ${A.join(lines, " and ")} into ${localEnvFile} (git ignores it), then run this again. Nothing was started; no line was printed.`
     )
   }
   return O.none()
@@ -595,6 +596,7 @@ export const filesStop = (input: {
   readonly committed: string
   readonly token: TakenLine
   readonly accountId: TakenLine
+  readonly productionToken: TakenLine
   readonly stagingToken: TakenLine
   readonly stagingAccountId: TakenLine
   readonly stagingPassword: TakenLine
@@ -616,6 +618,7 @@ export const filesStop = (input: {
   const staging = has(input.sizes, "staging")
   const stagingCredentials = staging
     ? ([
+        [productionTokenName, input.productionToken],
         [stagingTokenName, input.stagingToken],
         [stagingAccountIdName, input.stagingAccountId],
         [stagingPasswordName, input.stagingPassword]

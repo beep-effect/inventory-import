@@ -159,3 +159,26 @@ it.effect("keeps disagreements open and escalates three unresolved revisions", (
     })
   )
 )
+
+it.effect("requests only the current IDs from both readers when the full source spans two batches", () => {
+  const lines = A.makeBy(27, (index) => `/** Value ${index}. */\nexport const value${index} = ${index}`)
+  const text = A.join(lines, "\n")
+  return inGitTree(
+    { ...tree, [file]: text },
+    Effect.gen(function* () {
+      const services = yield* Layer.build(DocExtractorLive)
+      const sizes = yield* Ref.make(A.empty<number>())
+      const result = yield* sweepLinks({
+        asked,
+        review: (batch) => {
+          expect(batch.context).toMatchObject({ source: text })
+          expect(batch.requestedVerdictIds).toEqual(A.map(batch.items, (item) => item.id))
+          return Ref.update(sizes, A.append(batch.items.length)).pipe(Effect.as(answer("Standalone")(batch)))
+        }
+      }).pipe(Effect.provideContext(services))
+      const calls = yield* Ref.get(sizes)
+      expect(calls).toEqual([24, 24, 3, 3])
+      expect(result[0]).toContain("27 items, reader calls 4, 0 open")
+    })
+  )
+})

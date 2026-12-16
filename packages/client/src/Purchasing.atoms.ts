@@ -25,6 +25,13 @@ const capability = Atom.make(
 )
 
 /**
+ * Wait for the website to answer before telling a visitor the exercise is unavailable.
+ *
+ * @category getters
+ */
+export const purchasingChecking = Atom.readable((get) => AsyncResult.isInitial(get(capability)))
+
+/**
  * Offer the exercise only when the website advertises its private binding.
  *
  * @category getters

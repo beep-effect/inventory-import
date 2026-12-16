@@ -1,7 +1,7 @@
 ---
 type: History
 title: "The December 16 scheduled proofs broke the two-night streak"
-description: "The jobs that failed on main, the allowance rollover that three mutations missed and the checks still needed."
+description: "The failed jobs, the manual recovery and the first scheduled pass after the allowance rollover repair."
 ---
 
 # The December 16 scheduled proofs broke the two-night streak
@@ -71,3 +71,21 @@ against the job logs found exactly one result for each, with no extra results.
 - [Catalog exploration](https://github.com/beep-effect/inventory-import/actions/runs/49800847287/job/153432315976)
   passed with the same seed, 20803. The [proofs, search and fold](https://github.com/beep-effect/inventory-import/actions/runs/49800847287/job/153432315998)
   also passed. The unread policies listed in the plan remain outside the search.
+
+## The first scheduled pass
+
+[Run 49879050390](https://github.com/beep-effect/inventory-import/actions/runs/49879050390)
+started on the schedule at 19:01 UTC on December 16, on
+`7d08604c7590a51ca31b9c9746f9fe59a878f610`. All 11 jobs passed on the first attempt.
+This starts a new streak of one scheduled pass out of seven.
+
+The logs matched all 608 package and mutation keys at that commit exactly once. The four
+Catalog shards and the separate slow case covered 336 mutations, the two Access shards
+covered 108 and the story-only packages covered 123. The proofs, search and fold passed.
+[Catalog exploration](https://github.com/beep-effect/inventory-import/actions/runs/49879050390/job/153709365787)
+passed with seed 20803.
+
+[Usage](https://github.com/beep-effect/inventory-import/actions/runs/49879050390/job/153709365821)
+accounted for the remaining 41 mutations. Rules caught 18, other proof assertions caught seven
+and stories caught 16. The rule `ANewDayStartsAtOne` caught `evolve-sameday`,
+`evolve-newday-taken` and `evolve-newday-day`.

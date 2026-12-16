@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ff94e1c1c0ba1cf0d5dbc17e0bc6339e9b7e5b001e0568173e01056b6875bb78",
+  "review_key": "similar-code:review:v1:3c171975110dac21342c2ba7eabaf8401248cbb8682d46e11090abf22e026ef6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "filesStop checks the tracked file and the preview pair, then calls stagingReferencesStop to report missing references for a repository deployment. The first already delegates this check to the second."
+}

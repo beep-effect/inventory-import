@@ -1,7 +1,8 @@
 /**
- * The access model's ports share one {@link MemberRowsMemory}. `MemberRows` writes its rows and lines to the twin
- * (`MemberRowStore.memory.ts`), and `People` and `AuditTrail` read them back from it, as on D1 the queries read what the
- * projection wrote. What a story, Verify, an Api test and a host in memory give the model's Layer in place of D1.
+ * The in-memory implementations of {@link AccessModelPorts} share one {@link MemberRowsMemory}.
+ * The projection writes member rows and audit lines through {@link MemberRowStoreMemory}.
+ * {@link PeopleListMemory} reads the rows and {@link AuditTrailStoreOverMemberRows} reads the lines.
+ * Stories, Verify, API tests and in-memory hosts use these stores in place of D1.
  *
  * @packageDocumentation
  */

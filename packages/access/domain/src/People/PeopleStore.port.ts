@@ -106,9 +106,10 @@ export declare namespace RoleLine {
  *
  * **Details**
  *
- * The target and the requested role, with a line for each role the member may hold when the write lands. The store
- * records the line whose `from` is the stored role at that moment, and none when that role is the one asked for, so
- * two overlapping requests record one change and the line names the role that was really replaced.
+ * The write carries a {@link RoleLine} for each role the member may hold when the write lands.
+ * The store uses {@link lineFor} to select the line whose `from` matches the stored role. If the member already
+ * holds the requested role, the store records no line. Two overlapping requests for the same role therefore
+ * record one change, and the line names the role that was actually replaced.
  *
  * @see {@link SetRoleWrite.Encoded} for the requested role and candidate audit lines
  * @category models

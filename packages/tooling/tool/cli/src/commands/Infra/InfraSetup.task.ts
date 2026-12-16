@@ -72,6 +72,7 @@ import {
   previewPasswordName,
   previewTokenName,
   previewTokenNeeds,
+  productionTokenName,
   productionZone,
   reasonOf,
   referenceGiven,
@@ -1340,6 +1341,7 @@ const setupFiles = Effect.fn("InfraSetup.setupFiles")(function* (
   const previewByToken = isOwnReference(token) && isOwnReference(accountId)
   const access = referenceGiven({ committed, own, name: previewAccessName })
   const signUp = referenceGiven({ committed, own, name: signUpName })
+  const productionToken = referenceGiven({ committed, own, name: productionTokenName })
   const stagingToken = referenceGiven({ committed, own, name: stagingTokenName })
   const stagingAccountId = referenceGiven({ committed, own, name: stagingAccountIdName })
   const stagingPassword = referenceGiven({ committed, own, name: stagingPasswordName })
@@ -1347,6 +1349,7 @@ const setupFiles = Effect.fn("InfraSetup.setupFiles")(function* (
     committed,
     token,
     accountId,
+    productionToken,
     stagingToken,
     stagingAccountId,
     stagingPassword,

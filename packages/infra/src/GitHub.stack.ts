@@ -5,7 +5,7 @@
  *
  * Deploy this stack from a workstation. A workflow that could change its own approval rules could
  * bypass them. Production needs a run from main and a reviewer’s approval. Preview and staging jobs receive
- * neither the production account token nor its model key.
+ * neither the production deploy token nor its model key.
  *
  * The repository stack reads the preview access list and production sign-up list from 1Password and writes
  * environment secrets. Staging has its own sign-up secret. The preview password and all email lists stay out of
@@ -26,7 +26,6 @@ import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as GitHub from "@alchemy.run/github"
@@ -76,6 +75,8 @@ import {
   StagingIsolationRefused,
   distinctAccounts,
   productionAccountVariable,
+  productionToken,
+  productionTokenVariable,
   stagingAccountVariable,
   stagingToken,
   stagingTokenVariable
@@ -102,6 +103,7 @@ const previewAgentClientSecretVariable = "PREVIEW_AGENT_CLIENT_SECRET"
  */
 const repositorySecrets: ReadonlyArray<string> = [
   ...secretNamesOf(prod),
+  productionTokenVariable,
   previewPasswordVariable,
   previewAccessVariable,
   previewAgentTokenVariable,
@@ -158,31 +160,24 @@ const mergeQueueBypass: NonNullable<GitHub.RulesetProps["bypassActors"]> = [
   { actorType: "Integration", actorId: mergeQueueApp, bypassMode: "always" }
 ]
 
-/**
- * What a deploy job may do in one account: the Worker and its assets, the database, and the state store's secrets.
- * Unverified until the first apply; a missing group shows as a refused call naming it.
- */
-const account = (accountId: string): Cloudflare.ApiToken.Policy => ({
-  effect: "allow",
-  permissionGroups: [
-    "Account Settings Read",
-    "Workers Scripts Write",
-    "D1 Write",
-    "Secrets Store Write",
-    "Workers Tail Read"
-  ],
-  resources: R.singleton(`com.cloudflare.api.account.${accountId}`, "*")
-})
-
-/**
- * What production's job needs on top: to attach the one host name on the zone, and to keep the Page Rule that sends
- * its plain-HTTP requests to HTTPS. Every zone in the account.
- */
-const zones = (accountId: string): Cloudflare.ApiToken.Policy => ({
-  effect: "allow",
-  permissionGroups: ["Zone Read", "Workers Routes Write", "DNS Write", "Page Rules Write"],
-  resources: R.singleton(`com.cloudflare.api.account.${accountId}`, { "com.cloudflare.api.account.zone.*": "*" })
-})
+/** Refuse a missing or shared deploy token before declaring any of the three environments. */
+const repositoryTokens = Effect.gen(function* () {
+  const givenPreviewTokenValue = yield* secretOf(previewTokenVariable)
+  const previewToken = yield* givenPreviewTokenValue.pipe(givenPreviewToken, Effect.fromResult)
+  const tokenForStaging = yield* stagingToken
+  if (Eq.equals(tokenForStaging, previewToken)) {
+    return yield* StagingIsolationRefused.make({
+      message: `Set ${stagingTokenVariable} to the isolated account's token and ${previewTokenVariable} to the preview account's token.`
+    })
+  }
+  const tokenForProduction = yield* productionToken
+  if (Eq.equals(tokenForProduction, previewToken) || Eq.equals(tokenForProduction, tokenForStaging)) {
+    return yield* StagingIsolationRefused.make({
+      message: `Set ${productionTokenVariable} to a dedicated production token that differs from both preview and staging.`
+    })
+  }
+  return { previewToken, tokenForProduction, tokenForStaging }
+}).pipe(Effect.withSpan("GitHub.repositoryTokens"))
 
 /**
  * Declare the repository settings under the configuration selected by the stack.
@@ -194,14 +189,7 @@ export const github = Effect.gen(function* () {
   yield* InfraStage
 
   const { production: productionAccount, preview: previewAccount, staging: stagingAccount } = yield* distinctAccounts
-  const givenPreviewTokenValue = yield* secretOf(previewTokenVariable)
-  const previewToken = yield* givenPreviewTokenValue.pipe(givenPreviewToken, Effect.fromResult)
-  const tokenForStaging = yield* stagingToken
-  if (Eq.equals(tokenForStaging, previewToken)) {
-    return yield* StagingIsolationRefused.make({
-      message: `Set ${stagingTokenVariable} to the isolated account's token and ${previewTokenVariable} to the preview account's token.`
-    })
-  }
+  const { previewToken, tokenForProduction, tokenForStaging } = yield* repositoryTokens
   const approver = yield* loginOf("PRODUCTION_APPROVER")
   // Production's sign-up list (decision I8), now from 1Password: never a default, so a run again that lost the
   // line stops instead of closing production to everyone.
@@ -267,16 +255,12 @@ export const github = Effect.gen(function* () {
     deploymentBranchPolicy: { customBranchPolicies: ["main"] }
   }).pipe(Alchemy.RemovalPolicy.retain())
 
-  const productionToken = yield* Cloudflare.ApiToken.AccountApiToken("ProductionDeployToken", {
-    accountId: productionAccount,
-    policies: [account(productionAccount), zones(productionAccount)]
-  })
-
+  // The site's HTTPS Page Rule needs a user-owned token. Its owner sets the zone and expiry outside this stack.
   yield* GitHub.Secret("ProductionCloudflareToken", {
     ...repository,
     environment: production,
     name: cloudflareTokenName,
-    value: productionToken.value
+    value: tokenForProduction
   })
   yield* GitHub.Variable("ProductionCloudflareAccount", {
     ...repository,

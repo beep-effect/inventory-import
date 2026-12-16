@@ -44,6 +44,7 @@ export const addedBeforeTheList = (name: DisplayName): Sentence => `${name} was 
  * // => "Tom Becker was made an editor. The list will show the change in a moment."
  * ```
  *
+ * @see {@link roleWithArticle} for how the new role is phrased in the message
  * @category formatting
  */
 export const roleChangedBeforeTheList = (change: { readonly name: DisplayName; readonly role: Role }): Sentence =>

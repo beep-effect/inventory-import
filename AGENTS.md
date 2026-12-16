@@ -6,6 +6,14 @@ the task’s existing worktree when continuing it. Otherwise create one under `.
 a freshly fetched `origin/main` or the requested base. Leave the primary clone on its current branch with its
 index and working files intact. Work in the primary clone only when the user explicitly asks for it.
 
+Agents write the code here. Optimize for [time to certainty](README.md#time-to-certainty), the time between
+an edit and evidence that the change works as intended and follows the repository's rules. Use the first
+useful diagnostic to fix the mistake, then verify the behavior you changed.
+
+When reviewing this repository, judge onboarding by how soon a new agent can make and verify a correct
+change. Give credit to strict checks and boundaries that catch real mistakes. Flag slow checks, misleading
+feedback and errors that slip through. A long list of conventions alone tells you little about onboarding.
+
 Read `CLAUDE.md`. It is the index of standing context for any coding agent in this repo, and links the rest under `docs/`. Before writing or
 changing any Effect Schema, read `docs/standards/schema-first.md`. Every Effect import follows
 `docs/standards/effect-imports.md`: each module whole from its own path under its one name, never from `"effect"`;

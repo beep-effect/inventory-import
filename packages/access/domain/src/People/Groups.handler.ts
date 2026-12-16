@@ -1,6 +1,6 @@
 /**
- * Teams and defined roles for the signed-in member's organization. Reading is any member's. Creating, changing and
- * deleting need the admin role. A defined role never rewrites the stored admin, editor or viewer role.
+ * Any member can read the {@link Team | teams} and {@link DefinedRole | defined roles} in their organization.
+ * Only admins can create, change or delete them. A defined role never rewrites the stored admin, editor or viewer role.
  *
  * @packageDocumentation
  */
@@ -217,7 +217,7 @@ export const addTeamMember = Effect.fnUntraced(function* (input: {
 /**
  * Removes a member from a team. Needs the admin role.
  *
- * @see {@link GroupNotFound} for the response when the team no longer exists
+ * @see {@link GroupNotFound} for a team or person missing from this organization
  * @category programs
  */
 export const removeTeamMember = Effect.fnUntraced(function* (input: {

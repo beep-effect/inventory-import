@@ -84,23 +84,59 @@ whose dependencies are installed (`bun install`); in one without them it fails b
   machine trusts the checkout with `/hooks-trust` or `--trust`. Its passive exit 2 reaches the model. That terminal
   also loads the Claude and Cursor hook files, and those two commands exit at once when `GROK_HOOK_EVENT` is set, so
   one edit is recorded once, as `grok`.
+- **Antigravity** uses a workstation adapter in this clone. After a successful `write_file` or
+  `edit_file`, it passes the path to the shared edit program with `BEEP_EDIT_HARNESS=antigravity`
+  and appends feedback to the tool result. The pressure report groups those calls under
+  `antigravity`. Earlier records without a harness stay in the unknown group.
 
 No harness can undo an edit from this hook: each hears the refusal after the file is written.
 
-### Share one edit hook across worktrees
+### Share hook programs across worktrees
 
-An agent starts the CLI in its checkout. Once that checkout contains the shared loader, all five
-agents can use the same edit program from a dedicated checkout of `origin/main`. A running branch
-needs to pick up the loader once. Later hook updates need no branch merges. This covers edits only.
-An untagged `bun run beep hook edit` still exercises the local implementation.
+The shared loader runs merged hook programs from a dedicated checkout of `origin/main`.
+The CLI in a new worktree includes this loader. An older worktree can reach the same programs
+through a workstation adapter before its own CLI starts. With either route, changes to the
+programs need no branch merges. A new hook registration still needs to reach the checkout's
+settings.
 
 The [user service](../packages/tooling/tool/cli/systemd/inventory-import-edit-hook.service)
 fetches main in the background. Its [timer](../packages/tooling/tool/cli/systemd/inventory-import-edit-hook.timer)
 runs it every five minutes. It fast-forwards only the detached copy and skips tracked changes.
-A failed fetch leaves the last copy in place. Each edit selects a program before writing anything.
+A failed fetch leaves the last copy in place. Existing installations keep the same timer and
+`beep.editHookRoot` setting.
+
+- The registered agents share the edit program. The edited worktree supplies the file, formatter and
+  ledgers. An edit in a different clone still goes to that clone's hook.
+- Claude Code also shares its Bash and question guards, script check, schema hint and redaction
+  hook. Older registrations for formatting, defaults, shapes and idioms each keep their own
+  command. The CLI recognises these calls by their arguments and `CLAUDE_PROJECT_DIR`.
+- Git supplies `GIT_EXEC_PATH` for staged lint and lockfile fixes, commit trailers, merge page
+  regeneration, orphan folder cleanup and boundary sync. The publication hook uses
+  `BEEP_GIT_PRE_PUSH=1`. Git's branch, index, input and arguments stay with the invoking
+  worktree. Generators and checks that the hook starts there still read that checkout.
+- Calls without their launcher variable and unrelated commands run locally. This includes
+  `bun run beep ci preflight HEAD` and an untagged `bun run beep hook edit`.
+
 If the copy is missing, has changed CLI sources, is outside the clone or has not landed on main,
-the local hook takes over. The edited worktree supplies the file, formatter and ledgers.
-An edit in a different clone still goes to that clone's hook.
+the local hook takes over. A copy with only the edit loader still serves edits. Once a hook
+starts, its result stands. A refusal or failure never triggers a second run.
+
+#### Worktrees that predate the loader
+
+The optional workstation adapter belongs to one clone. On the shared workstation, the two
+worktree parent directories supply a local mise configuration for agents that already launch
+Bun through mise. Git uses the clone's own hook launchers. The adapter recognises the CLI
+entry and the registered command, verifies the worktree against the clone's Git directory and
+checks the detached source before it reads any input. Existing Bun options take precedence.
+An unrelated CLI, an edit relay or a command asking for help keeps its own entry point.
+
+The adapter leaves tracked files, missing registrations and other clones alone. An agent
+that bypasses mise still needs a checkout with the loader. Reinstalling Lefthook can replace
+its launcher files, so check their adapter registration after an install. The shared checkout
+must support the caller's origin before it can supply the Bash guard and the per-file hints
+and rules. Until then those calls stay local.
+
+#### Install the shared checkout
 
 On a Linux workstation with the user manager running, run these commands once from the primary
 clone with dependencies installed. Use an unused directory for the dedicated checkout.

@@ -17,7 +17,8 @@ import type { PeopleStoreShape } from "./PeopleStore.port.ts"
 import { PeopleStore } from "./PeopleStore.port.ts"
 
 /**
- * Resolves founding from the projection marker or the model record, whichever is already visible.
+ * Checks the projection marker through {@link PeopleStore}. If it is absent, asks {@link MemberCommands}
+ * whether the model has recorded the founding.
  *
  * @category programs
  */
@@ -34,7 +35,7 @@ export const peopleFounded = ({
   })
 
 /**
- * Reads founding using the site's membership store and access model.
+ * Provides {@link PeopleFounding} using {@link PeopleStore} and {@link MemberCommands}.
  *
  * @category layers
  */

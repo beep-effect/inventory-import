@@ -2,9 +2,9 @@
  * The stored people of each organization, written from the organization's own events: its row and its first admin on
  * the founding, a member's row and its "Added a person" line on a join, the row's role and its line on a change of
  * role, the row's unlinking and its line on a removal. Keyed by the organization, so one organization's events are
- * written in their order. Delivery is at least once, so every write carries its event's place and the store writes
- * each place once. A projection never sends a command, so running it again over the history (a new `version`) acts on
- * nothing but the store.
+ * written in their order. Delivery is at least once, so every write carries its event's {@link WritePlace} and
+ * {@link MemberRowStore} writes each place once. A projection never sends a command, so running it again over
+ * the history (a new `version`) acts on nothing but the store.
  *
  * @packageDocumentation
  */

@@ -15,7 +15,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { $I } from "../internal/identity.ts"
 
 /**
- * What `PeopleList` does.
+ * What {@link PeopleList} does.
  *
  * @category services
  */

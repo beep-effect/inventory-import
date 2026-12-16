@@ -18,6 +18,7 @@ import { hasRole } from "@inventory/kernel/Role"
 import { StepsSkeleton } from "@inventory/ui/StepsSkeleton.component"
 import { TablePageSkeleton } from "@inventory/ui/TablePageSkeleton.component"
 import { someColumns } from "@inventory/ui/TableSkeleton.rules"
+import { Skeleton } from "@inventory/ui/components/skeleton"
 
 import { ModelCallsSkeleton } from "@/Usage/ModelCallsSkeleton.component"
 
@@ -57,7 +58,8 @@ export function PageSkeleton(props: PageSkeletonProps) {
         columns={someColumns(4)}
       />
     ),
-    "/model-calls": () => <ModelCallsSkeleton />
+    "/model-calls": () => <ModelCallsSkeleton />,
+    "/qualification": () => <Skeleton aria-label="Loading supplier qualification" className="mx-4 mt-6 h-80 sm:mx-9" />
   })
 }
 
