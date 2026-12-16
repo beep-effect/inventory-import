@@ -1,7 +1,7 @@
 ---
 type: Brief
 title: Migrate dictionary operations to effect/Record
-description: Draft scope for migration, pattern capture, deterministic enforcement and agent guidance after the specialist census.
+description: Approved scope for migration, pattern capture, deterministic enforcement and agent guidance after the specialist census.
 ---
 
 # Migrate dictionary operations to effect/Record
@@ -18,10 +18,14 @@ can change the result shape. The census must tell these cases apart.
 
 ## Appetite
 
+The [census](research/03-census.md) identifies 2,602 accepted candidates and 827
+review items across 1,069 files. Migrate every accepted lead in the [inventory](research/opportunities.tsv),
+including type-only and single-site wins. Resolve all reviews and account for every related row.
+
 One proposed goal, `effect-record`, measured in reviewed sites and verified pattern
 families. Start with one bounded migration, then batch by file owner to prevent
 overlapping edits. Budget a final enforcement and guidance phase after the last
-migration. No goal creation before Benjamin confirms the reconciled brief.
+migration. Benjamin confirmed this brief on 2026-12-15. Goal creation follows separately.
 
 ## Sketch
 
@@ -36,7 +40,7 @@ migration. No goal creation before Benjamin confirms the reconciled brief.
 3. After migration, replay the patterns against the repository. Use the existing
    diagnostic when it already rejects an example. Test a new type-aware Oxlint rule
    against the installed tooling. Verify actual access to resolved imports and
-   types before relying on it. If unavailable, evaluate a repository compiler check.
+   types before relying on it. If unavailable, implement a typed repository check. Route ambiguous cases to the hook and trait.
 4. Every new hard error must name the location, reason and replacement. Verify
    positive and negative fixtures, shadowing, aliased imports, pipes, renamed
    locals, unrelated objects, generated origins and exclusions. Prove the clean
