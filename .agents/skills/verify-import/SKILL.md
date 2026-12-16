@@ -72,8 +72,9 @@ bun run beep leftovers stacks
 - `leftovers stacks` lists exactly one `dev stack` whose `Where` is this checkout, its `alchemy dev` running. Its
   `Size` was 3.6 GiB: on a machine short of memory, run one stack and one browser at a time.
 
-Run Doctor again after any failed drive before driving again. A failed drive may have imported the sample already;
-the journey then says so (Gotchas), and the fix is a fresh stack: Cleanup, then Launch.
+Run Doctor again after any failed drive before driving again. For a failed `import-sample` drive that already confirmed the sample,
+use a fresh stack. For `take-back`, retry on the same site with the same evidence folder so the journey can
+recover its own pending import.
 
 ## Drive
 
@@ -103,9 +104,9 @@ A FAIL is a finding. Report it with the evidence; never change the journey to ma
 
 To keep a second run's evidence apart, give it its own folder: `--evidence .scratch/shots/verify-import/<label>`.
 
-To verify a take-back instead, run `bun run beep app journey take-back --origin <origin>` on a fresh stack in place of
-`import-sample`: it imports the sample the same way, takes it back on the Result step, and checks that the Items page
-lists none of its items and that the Result step and Activity record the take-back
+To verify a take-back instead, run `bun run beep app journey take-back --origin <origin>` on an empty or populated stack.
+It uploads a run-specific copy of the sample, takes it back on the Result step, and checks that the Items count
+returns to its starting value and that the Result step and Activity record this file's take-back
 ([feature](features/take-back.md)). Its evidence goes to `.scratch/shots/verify-import/take-back/`.
 
 ## Evidence

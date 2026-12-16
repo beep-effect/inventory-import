@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:93af3422d9f4c9b4dfdb879b5efde7893a472dc0fe3276901d1ccad7513962a0",
+  "review_key": "similar-code:review:v1:aabd5c19d5db28955140a8fa00ec3b6809a8180c906388c5ba32d628b000afd0",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "Group.AGroupTakenBackStaysTakenBack (catalog-domain) requires an undone group's standing to keep its undo change; Member.AMemberKeepsItsOrganizationAndAccount (access-domain) requires a joined member to keep their organization, id and account. Only the boolean-implication shape of a transition rule is shared, across two aggregates in two packages."
+}

@@ -35,7 +35,7 @@ import { identifierName, isNode, keyedChildren, lawReadOf, memberProperty, synta
  *
  * **Details**
  *
- * What one use of a Promise is.
+ * The `insteadOf` static gives, for each use, the message naming the Effect construct to write in its place.
  *
  * @category models
  */
@@ -69,7 +69,7 @@ export declare namespace PromiseUse {
 /**
  * The scanner's use field carried into rule findings.
  *
- * @category getters
+ * @category constants
  */
 export const useField = {
   use: PromiseUse.pipe(

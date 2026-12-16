@@ -164,7 +164,7 @@ export const convertUnit = (ask: Ask & { readonly change: UnitChange }): Result.
  * What `register list` says: each unit in one line, that the register is empty, or that no session holds the role.
  * Anyone may read it.
  *
- * @category combinators
+ * @category getters
  */
 export const listUnits = (current: O.Option<RoleRecord>): ReadonlyArray<RoleFinding> =>
   O.match(current, {

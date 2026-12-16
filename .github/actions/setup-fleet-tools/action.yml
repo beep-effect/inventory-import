@@ -1,0 +1,121 @@
+name: Setup fleet tools
+description: Ensure gh, ripgrep, and headless Chromium are available on Amazon Linux 2023 self-hosted runners.
+
+inputs:
+  gh:
+    description: Ensure GitHub CLI (`gh`) is installed on PATH.
+    required: false
+    default: "false"
+  ripgrep:
+    description: Ensure ripgrep (`rg`) is installed on PATH.
+    required: false
+    default: "false"
+  chrome:
+    description: Ensure Chromium and its shared libraries are available and export `CHROME_PATH`.
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Install pinned GitHub CLI
+      if: inputs.gh == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        if command -v gh >/dev/null 2>&1; then
+          gh --version
+          exit 0
+        fi
+        mkdir -p "$RUNNER_TEMP/bin"
+        archive="$RUNNER_TEMP/gh.tar.gz"
+        curl --fail --location --proto '=https' --tlsv1.2 --retry 3 \
+          --output "$archive" \
+          'https://github.com/cli/cli/releases/download/v2.107.0/gh_2.107.0_linux_amd64.tar.gz'
+        printf '%s  %s\n' '3ff57ee1d323cf8ccb836f8fa4e59b9490aec0ebf596478e90f2ddd796bbb270' "$archive" \
+          | sha256sum --check --strict -
+        tar -xzf "$archive" -C "$RUNNER_TEMP/bin" --strip-components=2 'gh_2.107.0_linux_amd64/bin/gh'
+        chmod 0755 "$RUNNER_TEMP/bin/gh"
+        rm -f "$archive"
+        echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/bin/gh" --version
+
+    - name: Install pinned ripgrep
+      if: inputs.ripgrep == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        if command -v rg >/dev/null 2>&1; then
+          rg --version
+          exit 0
+        fi
+        mkdir -p "$RUNNER_TEMP/bin"
+        archive="$RUNNER_TEMP/ripgrep.tar.gz"
+        curl --fail --location --proto '=https' --tlsv1.2 --retry 3 \
+          --output "$archive" \
+          'https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz'
+        printf '%s  %s\n' '54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0' "$archive" \
+          | sha256sum --check --strict -
+        tar -xzf "$archive" -C "$RUNNER_TEMP/bin" --strip-components=1 'ripgrep-16.0.0-x86_64-unknown-linux-musl/rg'
+        chmod 0755 "$RUNNER_TEMP/bin/rg"
+        rm -f "$archive"
+        echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/bin/rg" --version
+
+    - name: Restore Playwright Chromium cache
+      id: playwright-cache
+      if: inputs.chrome == 'true'
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-chromium-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+        restore-keys: playwright-chromium-${{ runner.os }}-
+
+    - name: Ensure headless Chromium and system libraries
+      if: inputs.chrome == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ -x /usr/bin/google-chrome ]; then
+          /usr/bin/google-chrome --version
+          echo "CHROME_PATH=/usr/bin/google-chrome" >> "$GITHUB_ENV"
+          exit 0
+        fi
+        chrome="$(bun -e 'import { chromium } from "playwright-core"; console.log(chromium.executablePath())')"
+        if [ ! -x "$chrome" ]; then
+          bunx playwright-core install chromium
+          chrome="$(bun -e 'import { chromium } from "playwright-core"; console.log(chromium.executablePath())')"
+        fi
+        if [ ! -x "$chrome" ]; then
+          echo "::error::Chromium binary was not found at $chrome after installation." >&2
+          exit 1
+        fi
+        missing="$(ldd "$chrome" | grep -F "not found" || true)"
+        if [ -n "$missing" ] && command -v dnf >/dev/null 2>&1; then
+          privilege=()
+          if [ "$EUID" -ne 0 ]; then
+            if ! sudo -n true >/dev/null 2>&1; then
+              printf '%s\n' "$missing" >&2
+              echo "::error::Chromium at $chrome is missing shared libraries and passwordless sudo is unavailable for dnf. Bake Chromium shared libraries into the runner AMI." >&2
+              exit 1
+            fi
+            privilege=(sudo -n)
+          fi
+          "${privilege[@]}" dnf install -y --setopt=install_weak_deps=False \
+            atk at-spi2-atk cairo cups-libs dbus-libs expat fontconfig libdrm \
+            libX11 libXcomposite libXdamage libXext libXfixes libXrandr libxcb \
+            libxkbcommon mesa-libgbm nspr nss pango alsa-lib
+        fi
+        if ldd "$chrome" | grep -F "not found"; then
+          echo "::error::Chromium at $chrome is missing shared libraries above." >&2
+          exit 1
+        fi
+        "$chrome" --version
+        echo "CHROME_PATH=$chrome" >> "$GITHUB_ENV"
+
+    - name: Save Playwright Chromium cache
+      if: inputs.chrome == 'true' && steps.playwright-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && github.event_name != 'merge_group'
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-chromium-${{ runner.os }}-${{ hashFiles('bun.lock') }}
