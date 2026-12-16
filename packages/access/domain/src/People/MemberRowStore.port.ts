@@ -40,9 +40,10 @@ export interface MemberRowStoreShape {
    *
    * **Gotchas**
    *
-   * A change of role or a removal of a member whose row is gone, a founding or a join whose stored row is linked to
-   * another account, and any write but a founding whose admin has no row, dies: the write is handed again, and the organization's rows stop there until the row is repaired, so no change is
-   * stored without its line.
+   * A role change or removal requires the member's row. For a founding or join, {@link adoptable} rejects a
+   * stored row that was removed or linked to another account. Every write except a founding requires an admin row.
+   * A failed check stops the write. The projection retries the event and cannot advance for that organization
+   * until the row is repaired, so no change is stored without its line.
    */
   readonly write: (write: MemberRowWrite) => Effect.Effect<void, StorageUnavailable>
 }

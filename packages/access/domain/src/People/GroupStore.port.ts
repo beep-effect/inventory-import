@@ -1,6 +1,6 @@
 /**
- * Teams and admin-defined roles of one organization. A team is a group of that organization's members. A defined
- * role sits under the member's stored role and is not written into `member.role`.
+ * Teams and admin-defined roles of one organization. A {@link Team} groups members of that organization.
+ * A {@link DefinedRole} sits under the member's stored role and is not written into `member.role`.
  *
  * @packageDocumentation
  */

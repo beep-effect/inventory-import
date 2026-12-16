@@ -187,7 +187,8 @@ export const deleteTeam = Effect.fnUntraced(function* (
 /**
  * Adds a member of this organization to a team. A member of another organization is refused.
  *
- * @see {@link TeamMemberRefused} for the reasons a membership can be refused
+ * @see {@link GroupNotFound} for a team or person missing from this organization
+ * @see {@link TeamMemberRefused} for the refusal when the person has no sign-in account
  * @category programs
  */
 export const addTeamMember = Effect.fnUntraced(function* (input: {

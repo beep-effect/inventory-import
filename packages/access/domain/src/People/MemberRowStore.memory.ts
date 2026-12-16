@@ -490,7 +490,7 @@ export class MemberRowsMemory extends Context.Service<MemberRowsMemory, MemberRo
 }
 
 /**
- * `MemberRowStore` on the state `MemberRowsMemory` holds: each write made once, one step at a time.
+ * The {@link MemberRowStore} implementation applies each write once to the state held by {@link MemberRowsMemory}.
  *
  * @see {@link writeOnce} for how replayed events leave the rows unchanged
  * @category layers

@@ -67,3 +67,9 @@ requests to Benjamin. Each correction still needs two fresh readings.
 | OrganizationEvent | Both readers requested links from the payload descriptions to the four event schemas. Verified the cases against the union and their fields. Preserve OrganizationEvent.Encoded for the combined representation. |
 | JoinCounted.evolve | The readers split. Benjamin chose an inline link to OrganizationState.Founded for the guard and kept the Event reference for the join payload. |
 | LeaveCounted.evolve | The readers split. Benjamin chose the same state link for the removal guard and retained the Event reference for the departure payload. |
+| RoleChangeCounted.evolve | The readers split. Benjamin chose to link OrganizationState.Founded for the same guard as joining and leaving, preserving Event for the payload. |
+| GroupStore header | Both readers requested the imported Team and DefinedRole types. The header distinguishes grouping members from assigning permissions. |
+| addTeamMember | Both readers requested separate purposes for GroupNotFound and TeamMemberRefused. The lookup checks organization membership and the store checks for a sign-in account. |
+| AdminCandidate | Both readers requested the keepsAnAdmin rule that uses the candidate fields. Keep AdminCandidate.Encoded for their representation. |
+| MemberRowStoreMemory | Both readers requested the service and state links. The layer provides MemberRowStore over MemberRowsMemory and writeOnce explains replay. |
+| MemberRowStoreShape.write | Both readers requested adoptable. Link that shared check where the write contract describes how removal or a different account prevents row adoption. |

@@ -21,7 +21,7 @@ import { $I } from "../internal/identity.ts"
  *
  * **Details**
  *
- * A member as the rule sees them: who, with what role, and whether an account is linked (they can sign in).
+ * {@link keepsAnAdmin} checks the member’s identity, role and ability to sign in through a linked account.
  *
  * @see {@link AdminCandidate.Encoded} for the role and sign-in eligibility used in the last-admin check
  * @category models
