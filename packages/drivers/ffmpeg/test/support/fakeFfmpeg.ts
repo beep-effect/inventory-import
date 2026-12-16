@@ -116,6 +116,16 @@ const scriptFor = (tools: FakeTools): SpawnScript => {
   }
 }
 
+/** The outputs the fake writes for a finished run: those of a clean ffmpeg run, when the tools write output. */
+const outputsWritten = (run: {
+  readonly tools: FakeTools
+  readonly clean: boolean
+  readonly command: ChildProcess.Command
+}): ReadonlyArray<string> =>
+  run.tools.writesOutput && run.clean && ChildProcess.isStandardCommand(run.command) && run.command.command === "ffmpeg"
+    ? outputsOf(A.map(run.command.args, wordText))
+    : []
+
 /**
  * A spawner that runs the scripted one and, for a clean ffmpeg run, writes the outputs a real run would write. With
  * clean runs scripted, a failing run waits until a clean run has staged its output.
@@ -136,10 +146,7 @@ const makeWritingSpawner = Effect.fnUntraced(function* (
     ): Effect.fn.Return<ChildProcessSpawner.ChildProcessHandle, PlatformError.PlatformError, Scope.Scope> {
       const handle = yield* scripted.spawn(command)
       const exit = yield* handle.exitCode
-      const outputs =
-        tools.writesOutput && exit === 0 && ChildProcess.isStandardCommand(command) && command.command === "ffmpeg"
-          ? outputsOf(A.map(command.args, wordText))
-          : []
+      const outputs = outputsWritten({ tools, clean: exit === 0, command })
       yield* Effect.forEach(outputs, (output) => Effect.orDie(fs.writeFileString(output, stagedBytes)), {
         concurrency: 1,
         discard: true

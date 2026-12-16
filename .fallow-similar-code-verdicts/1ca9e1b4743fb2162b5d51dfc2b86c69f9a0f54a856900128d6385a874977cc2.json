@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1ca9e1b4743fb2162b5d51dfc2b86c69f9a0f54a856900128d6385a874977cc2",
+  "review_key": "similar-code:review:v1:1aa08b58eaf34f2af5bed74dee6971f8496a00f57045aff86329a2a65c2d9755",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "testClip and lumaRampClip are two fixtures over the shared generatedClip: each names a different lavfi source (a testsrc2 pattern against a luma ramp whose brightness encodes time). Their likeness is the call shape; the clip each one makes is its whole point."
+}
