@@ -62,3 +62,5 @@ requests to Benjamin. Each correction still needs two fresh readings.
 | HeldRole | The readers split. Benjamin chose to link roleHeld in Details for the derivation and retain HeldRole.Encoded for representation. |
 | MemberJoined.evolve | Link the Absent guard and the In state the event constructs. |
 | MemberRemoved.evolve | Link the In guard and the Removed state that retains the identifiers. |
+| Organization.state header | Both readers requested the rule behind the minimum administrator count. Link AnOrganizationKeepsAnAdmin where the header states the requirement. |
+| Founded | Both readers requested the same invariant for a different reason. The schema accepts zero, but AnOrganizationKeepsAnAdmin requires at least one admin after founding. Keep Founded.Encoded first. |

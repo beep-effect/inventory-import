@@ -1,7 +1,7 @@
 /**
  * What one organization holds in the access model. Read as a namespace named `OrganizationState`:
- * `OrganizationState.State`, `OrganizationState.Founded`, `OrganizationState.guards.Founded`. The one thing not to
- * break: a founded organization counts its admins, and the count never falls below one.
+ * `OrganizationState.State`, `OrganizationState.Founded`, `OrganizationState.guards.Founded`.
+ * {@link AnOrganizationKeepsAnAdmin} checks that every founded organization has at least one admin.
  *
  * @packageDocumentation
  */
@@ -49,6 +49,7 @@ export declare namespace Unfounded {
  * removed. Its name is not kept here: the name people see stays Better Auth's.
  *
  * @see {@link Founded.Encoded} for the stored administrator count after founding
+ * @see {@link AnOrganizationKeepsAnAdmin} for why a count of zero passes schema validation but violates the rule
  * @category models
  */
 export class Founded extends S.Opaque<Founded, { readonly brand: unique symbol }>()(
