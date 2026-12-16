@@ -176,3 +176,7 @@ Its Details now separate the candidate `RoleLine` for each prior role from the s
 when the write lands. The link to `SetRoleWrite.Encoded` still describes the representation.
 Other paired findings covered the founding write, command routing, removal and lookup errors,
 the query handler, the founding reads and the in-memory list.
+
+The retry on the same revision stopped after 5 minutes 19 seconds. Both readers had covered
+the first 24 items in `PeopleStore.port.ts`, but reader 1 again returned an invalid ballot
+for the next batch. The saved count stayed at 98. The report remains incomplete.
