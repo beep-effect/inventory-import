@@ -35,7 +35,7 @@ const LinkDisposition = LiteralKit(["Edit", "Keep", "Standalone", "Exempt"]).pip
 )
 const words = S.Trimmed.check(S.isNonEmpty())
 
-class Judgment extends S.Opaque<Judgment, { readonly brand: unique symbol }>()(
+class LinkJudgment extends S.Opaque<LinkJudgment, { readonly brand: unique symbol }>()(
   S.Struct({
     id: words.annotateKey({ description: "The supplied review identity" }),
     decision: LinkDisposition.annotateKey({ description: "Whether to repair, retain or leave the item without links" }),
@@ -46,15 +46,15 @@ class Judgment extends S.Opaque<Judgment, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("LinkJudgment", { description: "A reader's disposition for one block or uncovered export" }))
 ) {}
 
-class Ballot extends S.Opaque<Ballot, { readonly brand: unique symbol }>()(
+class LinkBallot extends S.Opaque<LinkBallot, { readonly brand: unique symbol }>()(
   S.Struct({
-    verdicts: S.Array(Judgment).annotateKey({ description: "One independent judgment for every supplied item" })
+    verdicts: S.Array(LinkJudgment).annotateKey({ description: "One independent judgment for every supplied item" })
   }).pipe($I.annotate("LinkBallot", { description: "A complete response to one review batch" }))
 ) {
-  static readonly decodeUnknownEffect = S.decodeUnknownEffect(Ballot)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(LinkBallot)
 }
 
-class Reading extends S.Opaque<Reading, { readonly brand: unique symbol }>()(
+class LinkReading extends S.Opaque<LinkReading, { readonly brand: unique symbol }>()(
   S.Struct({
     revision: words.annotateKey({ description: "The clean commit read by this reader" }),
     fingerprint: words.annotateKey({ description: "Digest of the review input and rules" }),
@@ -64,11 +64,11 @@ class Reading extends S.Opaque<Reading, { readonly brand: unique symbol }>()(
     model: words.annotateKey({ description: "Model reported by the isolated runner" }),
     elapsed: S.Int.annotateKey({ description: "Time spent on this response in milliseconds" }),
     gaps: S.Array(S.NonEmptyString).annotateKey({ description: "Items with missing companion links at this revision" }),
-    ballot: Ballot.annotateKey({ description: "Validated item decisions" })
+    ballot: LinkBallot.annotateKey({ description: "Validated item decisions" })
   }).pipe($I.annotate("LinkReading", { description: "One durable response before the next session starts" }))
 ) {}
 
-const history = S.Array(Reading).pipe(
+const history = S.Array(LinkReading).pipe(
   S.fromJsonString,
   withStatics((codec) => ({
     decodeEffect: S.decodeEffect(codec),
@@ -176,11 +176,11 @@ const read: Reader = Effect.fn("Docs.readLinks")(function* (
     purpose: "documentation links",
     instruction,
     input: batch,
-    output: S.Struct(Ballot.fields)
+    output: S.Struct(LinkBallot.fields)
   })
 })
 
-const validate = (items: ReadonlyArray<Item>) => (ballot: Ballot) => {
+const validate = (items: ReadonlyArray<Item>) => (ballot: Pick<LinkBallot, "verdicts">) => {
   const groups = A.groupBy(ballot.verdicts, (verdict) => verdict.id)
   return (
     ballot.verdicts.length === items.length &&
@@ -202,9 +202,9 @@ const reviewBatch = Effect.fn("Docs.reviewLinkBatch")(function* (input: {
 }): Effect.fn.Return<
   {
     readonly fingerprint: string
-    readonly readings: ReadonlyArray<Reading>
+    readonly readings: ReadonlyArray<LinkReading>
     readonly calls: number
-    readonly prior: ReadonlyArray<Reading>
+    readonly prior: ReadonlyArray<LinkReading>
   },
   Failure,
   Services
@@ -215,7 +215,7 @@ const reviewBatch = Effect.fn("Docs.reviewLinkBatch")(function* (input: {
   const fingerprint = yield* repo.sha256(encoder.encode(evidence))
   const previous = (yield* repo.exists(path))
     ? yield* repo.text(path).pipe(Effect.flatMap(history.decodeEffect), Effect.mapError(RepoError.fromPathError(path)))
-    : A.empty<Reading>()
+    : A.empty<LinkReading>()
   const current = A.filter(previous, (entry) => entry.fingerprint === fingerprint)
   const prior = A.filter(previous, (entry) => entry.fingerprint !== fingerprint)
   const valid = validate(batch.items)
@@ -228,18 +228,18 @@ const reviewBatch = Effect.fn("Docs.reviewLinkBatch")(function* (input: {
     const start = yield* Clock.currentTimeMillis
     const { payload, model } = yield* review(batch)
     const finished = yield* Clock.currentTimeMillis
-    const ballot = yield* Ballot.decodeUnknownEffect(payload).pipe(Effect.mapError(RepoError.fromPathError(path)))
+    const ballot = yield* LinkBallot.decodeUnknownEffect(payload).pipe(Effect.mapError(RepoError.fromPathError(path)))
     if (!valid(ballot)) return yield* fail(`Expected one verdict per item from reader ${reader} for ${batch.file}`)
     readings = A.append(
       readings,
-      Reading.make({
+      LinkReading.make({
         revision,
         fingerprint,
         reader,
         model,
         elapsed: finished - start,
         ballot,
-        gaps: A.flatMap(batch.items, (item) => (item.missing.length > 0 ? [item.id] : []))
+        gaps: A.flatMap(batch.items, (item) => (A.isReadonlyArrayNonEmpty(item.missing) ? [item.id] : []))
       })
     )
     const text = yield* history
@@ -250,13 +250,13 @@ const reviewBatch = Effect.fn("Docs.reviewLinkBatch")(function* (input: {
   return { fingerprint, readings, prior, calls: readings.length - current.length }
 })
 
-const unresolved = (verdicts: ReadonlyArray<Judgment>) =>
+const unresolved = (verdicts: ReadonlyArray<LinkJudgment>) =>
   verdicts.length !== 2 ||
   A.some(verdicts, (verdict) => verdict.decision === "Edit") ||
   A.dedupe(A.map(verdicts, (verdict) => verdict.decision)).length !== 1
 
 const itemOutcome = (result: Effect.Success<ReturnType<typeof reviewBatch>>) => (item: Item) => {
-  const votes = (entries: ReadonlyArray<Reading>) =>
+  const votes = (entries: ReadonlyArray<LinkReading>) =>
     A.flatMap(entries, (entry) => A.filter(entry.ballot.verdicts, (verdict) => verdict.id === item.id))
   const verdicts = votes(result.readings)
   const earlier = R.values(A.groupBy(result.prior, (entry) => entry.fingerprint))
@@ -265,7 +265,7 @@ const itemOutcome = (result: Effect.Success<ReturnType<typeof reviewBatch>>) => 
     if (previous.length !== 2) return count
     return unresolved(previous) || A.some(entries, (entry) => A.contains(entry.gaps, item.id)) ? count + 1 : 0
   })
-  const open = unresolved(verdicts) || item.missing.length > 0
+  const open = unresolved(verdicts) || A.isReadonlyArrayNonEmpty(item.missing)
   return {
     id: item.id,
     blockHash: item.blockHash,
@@ -297,9 +297,21 @@ interface Receipt {
   readonly fingerprint: string
   readonly calls: number
   readonly path: string
-  readonly readings: ReadonlyArray<Reading>
+  readonly readings: ReadonlyArray<LinkReading>
   readonly items: ReadonlyArray<ReturnType<ReturnType<typeof itemOutcome>>>
 }
+
+const reviewSource = Effect.fn("Docs.linkSource")(function* (
+  file: string
+): Effect.fn.Return<string, RepoError, Repo | FileSystem.FileSystem> {
+  const repo = yield* Repo
+  const fs = yield* FileSystem.FileSystem
+  const path = repo.join(repo.root, file)
+  const physical = yield* fs.realPath(path).pipe(Effect.mapError(RepoError.fromPathError(file)))
+  if (physical !== path || !Str.startsWith(`${repo.root}/`)(physical))
+    return yield* fail(`Review source must be a regular worktree path: ${file}`)
+  return yield* repo.text(physical)
+})
 
 const reviewModule = Effect.fn("Docs.reviewLinkModule")(function* (input: {
   readonly entry: Module
@@ -311,26 +323,43 @@ const reviewModule = Effect.fn("Docs.reviewLinkModule")(function* (input: {
   const { entry, revision, folder, review } = input
   const { file } = entry
   const repo = yield* Repo
-  const source = yield* repo.text(repo.join(repo.root, file))
+  const source = yield* reviewSource(file)
   const sourceHash = yield* digest(source)
-  const targets = yield* Effect.forEach(
+  const evidence = yield* Effect.forEach(
     input.targets,
-    Effect.fnUntraced(function* (target): Effect.fn.Return<Target, RepoError, Repo> {
-      const text = yield* repo.text(repo.join(repo.root, target.file))
+    Effect.fnUntraced(function* (target): Effect.fn.Return<
+      { readonly target: Target; readonly source: string },
+      RepoError,
+      Repo | FileSystem.FileSystem
+    > {
+      const text = yield* reviewSource(target.file)
       const hash = yield* digest(text)
-      return { file: target.file, sourceHash: hash, ids: A.map(target.exports, (api) => api.id) }
-    })
+      return {
+        target: { file: target.file, sourceHash: hash, ids: A.map(target.exports, (api) => api.id) },
+        source: text
+      }
+    }),
+    { concurrency: 1 }
   )
+  const targets = A.map(evidence, (entry) => entry.target)
   const items = yield* Effect.forEach(
     subjects(entry),
     Effect.fnUntraced(function* (item): Effect.fn.Return<Item, never, Repo> {
       const text = Str.slice(item.start, item.end)(source)
       const blockHash = yield* digest(text)
       return { ...item, text, blockHash }
-    })
+    }),
+    { concurrency: 1 }
   )
   const key = yield* digest(file)
-  const context = { source, sourceHash, targets, exports: entry.exports, links: entry.links, forwards: entry.forwards }
+  const context = {
+    source,
+    sourceHash,
+    targets: A.map(evidence, (destination) => ({ ...destination.target, source: destination.source })),
+    exports: entry.exports,
+    links: entry.links,
+    forwards: entry.forwards
+  }
   return yield* Effect.forEach(
     A.chunksOf(items, 24),
     Effect.fnUntraced(function* (
@@ -441,13 +470,13 @@ export const sweepLinks = Effect.fn("Docs.sweepLinks")(function* (input: {
     files: A.map(files, (entry) => entry.file),
     excluded,
     receipts,
-    complete: open.length === 0,
+    complete: A.isReadonlyArrayEmpty(open),
     checks: { cleanCommit: true, bothReaders: true },
     open: open.length,
     escalated: escalated.length
   })
   yield* writeEvidence({ path, text })
   const summary = `${repo.relative(path, repo.root)}  ${items.length} items, reader calls ${calls}, ${open.length} open, ${escalated.length} escalated`
-  if (open.length > 0) return yield* fail(summary)
+  if (A.isReadonlyArrayNonEmpty(open)) return yield* fail(summary)
   return [summary]
 })

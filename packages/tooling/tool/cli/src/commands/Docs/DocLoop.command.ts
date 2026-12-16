@@ -24,7 +24,7 @@ const review = (
   input: Parameters<typeof runDocLoop>[0] & { readonly fullInventory: boolean }
 ): ReturnType<typeof runDocLoop> => {
   if (!input.fullInventory) return runDocLoop(input)
-  if (input.applyOnly || input.writtenCategories || input.under.length > 0)
+  if (input.applyOnly || input.writtenCategories || A.isReadonlyArrayNonEmpty(input.under))
     return Effect.fail(
       RepoError.make({
         path: "docs loop",

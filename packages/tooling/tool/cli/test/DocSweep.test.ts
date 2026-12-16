@@ -8,6 +8,7 @@ import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as Ref from "effect/Ref"
 
 import { RepoError } from "../src/Cli.errors.ts"
@@ -73,7 +74,7 @@ it.effect("resumes after one reader, refuses missing verdicts and reuses two com
       const review: Reader = Effect.fnUntraced(function* (
         batch: Batch
       ): Effect.fn.Return<ReturnType<ReturnType<typeof answer>>, RepoError> {
-        const call = yield* Ref.updateAndGet(calls, (n) => n + 1)
+        const call = yield* Ref.updateAndGet(calls, Num.increment)
         expect(batch).not.toHaveProperty("verdicts")
         expect(batch.items).toHaveLength(2)
         if (call === 2) return yield* RepoError.make({ path: file, message: "interrupted" })
@@ -105,28 +106,33 @@ it.effect(
     inGitTree(
       {
         ...tree,
-        [file]: 'import { value } from "./Target"\n/** Uses {@link value}. */\nexport const read = value',
-        [target]: "export const value = 1"
+        [file]: '/** Reads the remote value. */\nexport type Read = typeof import("./Target").value',
+        [target]: "/** First value. */\nexport const value = 1"
       },
       Effect.gen(function* () {
         const services = yield* Layer.build(DocExtractorLive)
-        const seen = yield* Ref.make(A.empty<string>())
+        const seen = yield* Ref.make(A.empty<Batch>())
         const run = sweepLinks({
           asked,
-          review: (batch) => Ref.update(seen, A.append(batch.file)).pipe(Effect.as(answer("Standalone")(batch)))
+          review: (batch) => Ref.update(seen, A.append(batch)).pipe(Effect.as(answer("Standalone")(batch)))
         }).pipe(Effect.provideContext(services))
         yield* run
         yield* Ref.set(seen, [])
-        yield* commit({ path: target, text: "export const value = 2" })
+        yield* commit({ path: target, text: "/** Updated value. */\nexport const value = 2" })
         yield* run
         const changed = yield* Ref.get(seen)
-        expect(changed).toEqual([file, file, target, target])
+        expect(A.map(changed, (batch) => batch.file)).toEqual([file, file, target, target])
+        for (const batch of A.take(changed, 2)) {
+          expect(batch.context).toMatchObject({
+            targets: [{ file: target, source: "/** Updated value. */\nexport const value = 2" }]
+          })
+        }
         yield* Ref.set(seen, [])
         const added = "packages/review/test/More.test.ts"
         yield* commit({ path: added, text: "/** Another block. */\nconst example = 1" })
         yield* run
         const fresh = yield* Ref.get(seen)
-        expect(fresh).toEqual([added, added])
+        expect(A.map(fresh, (batch) => batch.file)).toEqual([added, added])
       })
     )
 )
@@ -138,7 +144,7 @@ it.effect("keeps disagreements open and escalates three unresolved revisions", (
       const services = yield* Layer.build(DocExtractorLive)
       const calls = yield* Ref.make(0)
       const review: Reader = (batch) =>
-        Ref.updateAndGet(calls, (n) => n + 1).pipe(Effect.map((n) => answer(n % 2 === 0 ? "Edit" : "Keep")(batch)))
+        Ref.updateAndGet(calls, Num.increment).pipe(Effect.map((n) => answer(n % 2 === 0 ? "Edit" : "Keep")(batch)))
       const run = sweepLinks({ asked, review }).pipe(Effect.provideContext(services), Effect.flip)
       const first = yield* run
       expect(first.message).toContain("2 open, 0 escalated")

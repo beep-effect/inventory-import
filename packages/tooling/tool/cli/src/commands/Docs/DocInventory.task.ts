@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -103,11 +104,23 @@ const forwarded = (checker: ts.TypeChecker) => (root: string) => (source: ts.Sou
   })
 }
 
+const moduleReferences = (source: ts.SourceFile) => {
+  const references = MutableHashMap.empty<number, ts.Expression>()
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      if (node.moduleSpecifier !== undefined) MutableHashMap.set(references, node.pos, node.moduleSpecifier)
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+      MutableHashMap.set(references, node.pos, node.argument.literal)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return A.fromIterable(MutableHashMap.values(references))
+}
+
 const dependencies = (checker: ts.TypeChecker) => (source: ts.SourceFile) =>
-  A.flatMap(source.statements, (node) => {
-    if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) return []
-    if (node.moduleSpecifier === undefined) return []
-    const symbol = checker.getSymbolAtLocation(node.moduleSpecifier)
+  A.flatMap(moduleReferences(source), (specifier) => {
+    const symbol = checker.getSymbolAtLocation(specifier)
     return A.map(symbol?.declarations ?? [], (declaration) => ({
       target: declaration.getSourceFile().fileName,
       reader: source.fileName
