@@ -1246,6 +1246,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI browser accounts", "no turbo", "no turbo"],
         ["CI username", "no turbo", "no turbo"],
         ["CI browser handoff", "no turbo", "no turbo"],
+        ["CI import series", "no turbo", "no turbo"],
         // Vitest's own default reached these before: no VITEST_MAX_WORKERS was given them.
         ["CI model proofs", "2x4", "2x2"],
         ["CI model search", "2x4", "2x2"],

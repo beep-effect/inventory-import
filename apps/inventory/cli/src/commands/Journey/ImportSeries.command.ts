@@ -58,7 +58,7 @@ const originalItem = Effect.fn("journey.series.originalItem")(function* (input: 
   return id
 })
 
-const uploadName = Effect.fn("journey.series.uploadName")(function* (
+const evidenceFolder = Effect.fn("journey.series.evidenceFolder")(function* (
   directory: string
 ): Effect.fn.Return<string, JourneyFailed, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
@@ -66,8 +66,16 @@ const uploadName = Effect.fn("journey.series.uploadName")(function* (
   const run = A.head(runs)
   if (O.isNone(run) || A.length(runs) !== 1 || !Str.startsWith("run-")(run.value))
     return yield* JourneyFailed.make({ message: `Expected one evidence run in ${directory}` })
-  const files = yield* fs.readDirectory(`${directory}/${run.value}`).pipe(JourneyFailed.mapError())
-  const uploads = A.filter(files, Str.endsWith(".csv"))
+  return `${directory}/${run.value}`
+})
+
+const uploadName = Effect.fn("journey.series.uploadName")(function* (
+  directory: string
+): Effect.fn.Return<string, JourneyFailed, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const folder = yield* evidenceFolder(directory)
+  const files = yield* fs.readDirectory(folder).pipe(JourneyFailed.mapError())
+  const uploads = A.filter(files, (file) => Str.endsWith(".csv")(file))
   const name = A.head(uploads)
   if (
     O.isNone(name) ||
@@ -92,6 +100,7 @@ const run = Effect.gen(function* () {
   yield* inventory({ ...observer, name: "00-empty", expected: 0 })
   yield* importSample({ ...site, evidence: `${folder}/original`, repeatable: false })
   yield* inventory({ ...observer, name: "01-original", expected: 155 })
+  yield* evidenceFolder(`${folder}/original`)
   const id = yield* originalItem(observer)
   const names = yield* Effect.forEach(
     [310, 465],
