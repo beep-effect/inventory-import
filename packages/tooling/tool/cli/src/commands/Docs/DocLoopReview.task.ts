@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -23,6 +24,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { isDocReviewTarget, reviewEvidence, validateDocFindings, validateDocVerdicts } from "./DocLoopReview.rules.ts"
 import type { DocFinding, DocReviewTarget, DocVerdict } from "./DocLoopReview.schema.ts"
@@ -30,6 +32,24 @@ import { DocFindingKind, DocLensReport, DocVerdictReport } from "./DocLoopReview
 
 const modelPath = "docs loop"
 const unavailable = (message: string): RepoError => RepoError.make({ path: modelPath, message })
+
+/**
+ * Read a source file for documentation review only when its physical path stays
+ * inside the checkout and no path component redirects through a symlink.
+ *
+ * @category programs
+ */
+export const reviewSource = Effect.fn("DocLoop.reviewSource")(function* (
+  file: string
+): Effect.fn.Return<string, RepoError, Repo | FileSystem.FileSystem> {
+  const repo = yield* Repo
+  const fs = yield* FileSystem.FileSystem
+  const path = repo.join(repo.root, file)
+  const physical = yield* fs.realPath(path).pipe(Effect.mapError(RepoError.fromPathError(file)))
+  if (physical !== path || !Str.startsWith(`${repo.root}/`)(physical))
+    return yield* RepoError.make({ path: file, message: "Review source must be a regular worktree path" })
+  return yield* repo.text(physical)
+})
 
 const automation = Config.all({
   ci: Config.option(Config.String("CI")),
