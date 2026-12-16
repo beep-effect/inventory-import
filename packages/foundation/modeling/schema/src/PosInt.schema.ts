@@ -49,11 +49,6 @@ export const PosInt = S.Int.check(S.isGreaterThan(0, { expected: "a positive int
   $I.annotate("PosInt", { description: "An integer greater than zero." })
 )
 
-/**
- * The decoded type of {@link PosInt}.
- *
- * @category models
- */
 export type PosInt = typeof PosInt.Type
 
 export declare namespace PosInt {
