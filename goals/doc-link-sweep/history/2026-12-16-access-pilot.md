@@ -197,3 +197,9 @@ organization and member records, preserving the explanation of a self-change.
 After three rounds the readers split on `MemoryMembership.toAdminCandidate`. Benjamin chose
 to link `AdminCandidate` inline so the description identifies the record the last-admin rule
 checks for role and sign-in eligibility. The method already imports that record.
+
+The reread of `d691d255a6` saved 43 individual readings in 19 minutes 4 seconds before
+interruption. One reader wanted the private `lineOf` comment to explain why replay produces
+the same ID. The other found the implementation sufficient. The comment now links to
+`lineIdOf`, which derives the ID from the event stream and sequence. The resumed review
+still needs to cover the final tree.
