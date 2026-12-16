@@ -68,6 +68,7 @@ export const WorkspaceType = "module"
 /**
  * The Git location of an owned workspace
  *
+ * @see {@link WorkspaceRepository.Encoded} for the Git type, clone URL and workspace directory supplied in package.json
  * @category models
  */
 export class WorkspaceRepository extends S.Opaque<WorkspaceRepository, { readonly brand: unique symbol }>()(
@@ -87,6 +88,7 @@ export declare namespace WorkspaceRepository {
   /**
    * The encoded fields of {@link WorkspaceRepository}.
    *
+   * @see {@link WorkspaceRepository} for the schema that checks the Git type and reads the URL and directory as strings
    * @category models
    */
   export interface Encoded {

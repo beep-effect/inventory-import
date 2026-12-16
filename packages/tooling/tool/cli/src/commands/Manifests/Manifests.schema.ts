@@ -11,6 +11,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * A package.json object with all authored fields
  *
+ * @see {@link ManifestObject.Encoded} for the field names and values supplied by the workspace manifest
  * @category models
  */
 export const ManifestObject = S.Record(S.String, S.Unknown).pipe(
@@ -21,6 +22,7 @@ export declare namespace ManifestObject {
   /**
    * The encoded fields of {@link ManifestObject}.
    *
+   * @see {@link ManifestObject} for the schema that reads each string key and preserves its value without coercion
    * @category models
    */
   export interface Encoded {
@@ -31,6 +33,7 @@ export declare namespace ManifestObject {
 /**
  * A workspace manifest policy discrepancy
  *
+ * @see {@link ManifestFinding.Encoded} for the path, field, expected and actual values and remedy supplied by a check
  * @category models
  */
 export class ManifestFinding extends S.Opaque<ManifestFinding, { readonly brand: unique symbol }>()(
@@ -47,6 +50,7 @@ export declare namespace ManifestFinding {
   /**
    * The encoded fields of {@link ManifestFinding}.
    *
+   * @see {@link ManifestFinding} for the schema that checks that all five diagnostic fields are strings
    * @category models
    */
   export interface Encoded {
