@@ -35,6 +35,7 @@ import type { Team } from "@inventory/access-contract/People/values/Team.value"
 import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import type { GroupStoreShape } from "@inventory/access-domain/People/GroupStore.port"
 import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
+import type { PeopleFoundingShape } from "@inventory/access-domain/People/PeopleFounding.port"
 import { PeopleFounding } from "@inventory/access-domain/People/PeopleFounding.port"
 import { peopleEndpoints } from "@inventory/access-host/Http"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
@@ -48,7 +49,8 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { dana, danaAccount, danaMembership } from "./support/dana.ts"
 
-const storedFounding = Layer.succeed(PeopleFounding, PeopleFounding.of({ founded: () => Effect.succeed(false) }))
+const founded: PeopleFoundingShape["founded"] = () => Effect.succeed(false)
+const storedFounding = Layer.succeed(PeopleFounding, PeopleFounding.of({ founded }))
 
 const twins = Layer.mergeAll(
   accessMemory({ accounts: [danaAccount], memberships: [danaMembership] }),

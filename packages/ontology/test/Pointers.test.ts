@@ -444,9 +444,9 @@ describe("gate 5, record pointers", () => {
     })
   )
 
-  it("states sixty-four placements, every field of the eight records once", () => {
-    expect(placements).toHaveLength(64)
-    expect(A.dedupe(A.map(placements, (row) => `${row.entry}#${row.field}`))).toHaveLength(64)
+  it("states sixty-five placements, every field of the eight records once", () => {
+    expect(placements).toHaveLength(65)
+    expect(A.dedupe(A.map(placements, (row) => `${row.entry}#${row.field}`))).toHaveLength(65)
   })
 })
 
