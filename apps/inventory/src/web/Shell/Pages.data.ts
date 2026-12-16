@@ -7,7 +7,18 @@
  */
 
 import type { LucideIcon } from "lucide-react"
-import { GaugeIcon, HistoryIcon, TableIcon, UploadIcon, UsersIcon } from "lucide-react"
+import {
+  GaugeIcon,
+  HistoryIcon,
+  NetworkIcon,
+  ScrollTextIcon,
+  ShoppingCartIcon,
+  TableIcon,
+  UploadIcon,
+  UsersIcon,
+  WaypointsIcon,
+  WorkflowIcon
+} from "lucide-react"
 
 import type { Role } from "@inventory/kernel/Role"
 
@@ -38,3 +49,17 @@ export const appPages: ReadonlyArray<AppPage> = [
   { path: "/people", label: "People", icon: UsersIcon, role: "viewer" },
   { path: "/model-calls", label: "Model calls", icon: GaugeIcon, role: "admin" }
 ]
+
+/**
+ * Each exercise page shares the signed-in workspace. Purchasing owns the selected
+ * request and receipt in the fragment. The website owns the path and the sidebar.
+ *
+ * @category constants
+ */
+export const purchasingPages = [
+  { hash: "#knowledge", label: "Knowledge", icon: WaypointsIcon },
+  { hash: "#ontology", label: "Ontology", icon: NetworkIcon },
+  { hash: "#purchasing", label: "Purchasing", icon: ShoppingCartIcon },
+  { hash: "#lineage", label: "Lineage", icon: WorkflowIcon },
+  { hash: "#log", label: "Decision log", icon: ScrollTextIcon }
+] as const

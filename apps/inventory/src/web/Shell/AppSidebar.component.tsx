@@ -33,6 +33,7 @@ import { usernameSettingsOpen } from "@inventory/access-web/Session/Username.ato
 import { UsernameDialog } from "@inventory/access-web/Session/UsernameDialog.component"
 import { verifyAddressOpen } from "@inventory/access-web/SignIn/VerifyAddress.atoms"
 import { VerifyAddressDialog } from "@inventory/access-web/SignIn/VerifyAddressDialog.component"
+import { purchasingAvailable } from "@inventory/client/Purchasing.atoms"
 import { linkTo, navigate } from "@inventory/ui/Route.browser"
 import { theme as themeChoice } from "@inventory/ui/Theme.atoms"
 import { Avatar, AvatarFallback } from "@inventory/ui/components/avatar"
@@ -62,7 +63,8 @@ import {
 } from "@inventory/ui/components/sidebar"
 
 import { BrandMark } from "./BrandMark.component.tsx"
-import { signInSaid, signOutSaid, switchSaid } from "./Shell.atoms.ts"
+import { purchasingPages } from "./Pages.data.ts"
+import { qualificationView, signInSaid, signOutSaid, switchSaid } from "./Shell.atoms.ts"
 import { languageNames, themes } from "./Shell.data.ts"
 import { addressInAnother, offeredPages } from "./Shell.rules.ts"
 import type { AppPath } from "./values/AppPath.value.ts"
@@ -394,6 +396,43 @@ function UserMenu() {
  */
 export type AppSidebarProps = { readonly current: AppPath }
 
+/** Keep one exercise mounted while the member moves between its pages. */
+function SupplierQualification(props: AppSidebarProps) {
+  const available = useAtomValue(purchasingAvailable)
+  const view = useAtomValue(qualificationView)
+  const { isMobile, setOpenMobile } = useSidebar()
+  if (!available) return null
+  const inside = props.current === "/qualification"
+  const close = () => setOpenMobile(false)
+  return (
+    <SidebarGroup>
+      <SidebarGroupLabel>Supplier qualification</SidebarGroupLabel>
+      <nav aria-label="Supplier qualification">
+        <SidebarMenu>
+          {A.map(purchasingPages, (page) => {
+            const active = inside && page.hash === view.page.hash
+            const hash = `${page.hash}/${view.selected}`
+            const link = inside ? { href: hash, onClick: close } : linkTo(`/qualification${hash}`, O.some(close))
+            return (
+              <SidebarMenuItem key={page.hash}>
+                <SidebarMenuButton
+                  isActive={active}
+                  tooltip={page.label}
+                  size={isMobile ? "lg" : "default"}
+                  render={<a {...link} aria-current={active ? "page" : undefined} aria-label={page.label} />}
+                >
+                  <page.icon />
+                  <span>{page.label}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )
+          })}
+        </SidebarMenu>
+      </nav>
+    </SidebarGroup>
+  )
+}
+
 /**
  * The app's sidebar: the organization at the top, the pages, and the signed-in person at the foot. It folds to a
  * strip of icons (the rail, the header's button or Ctrl+B) and is a drawer on a phone.
@@ -441,6 +480,7 @@ export function AppSidebar(props: AppSidebarProps) {
             </SidebarMenu>
           </nav>
         </SidebarGroup>
+        <SupplierQualification current={props.current} />
       </SidebarContent>
       <SidebarFooter>
         <UserMenu />

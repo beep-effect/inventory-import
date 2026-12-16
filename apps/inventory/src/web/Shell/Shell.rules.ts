@@ -7,12 +7,28 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import type { Role } from "@inventory/kernel/Role"
 import { hasRole } from "@inventory/kernel/Role"
 
 import type { AppPage } from "./Pages.data.ts"
-import { appPages } from "./Pages.data.ts"
+import { appPages, purchasingPages } from "./Pages.data.ts"
+
+/**
+ * Read only a named page and a fictional request number. A receipt belongs to
+ * its current view and is never copied to another link in the sidebar.
+ *
+ * @category converting
+ */
+export const qualificationAddress = (hash: string) => {
+  const parts = Str.split(hash, "/")
+  const found = A.findFirst(purchasingPages, (entry) => entry.hash === parts[0])
+  const page = O.isSome(found) ? found.value : purchasingPages[1]
+  const request = A.get(parts, 1).pipe(O.filter((id) => /^RQ-104[2-5]$/u.test(id)))
+  const selected = O.isSome(found) && O.isSome(request) ? request.value : "RQ-1042"
+  return { page, selected }
+}
 
 /**
  * Where the page goes as the person switches organization. An import belongs to the organization being left: its address
