@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:272074bfed3664c1f74773240890fa52efbd98b4d817525cb04ea366ad7e8e49",
+  "review_key": "similar-code:review:v1:fd72273468c6777852538f8366682410b784c7da57e3468b1fc0784556127e21",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TheFounderIsTheAccountNamed (Founding) says the founder is in under the account the command names; AClaimOfAnotherMemberStaysHeld (RemovingMember) says a removal leaves another member's claim held. Different decisions, commands and parts of the state. Each is a rule the prover and Verify read as written, from the file and line the lock names; the lock holds each rule's own text, so a shared helper would change what is locked and what a failure names."
+}

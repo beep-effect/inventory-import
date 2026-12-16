@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:396c28dc18496dfddff0e4c652cb0a2d138430fd8c55d297db5455b24052d166",
+  "review_key": "similar-code:review:v1:77dafa796040c28c34a1c2128d053975436f67779698ede5ddd6cfc2a97ca348",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Tika's clientFor converts Web Responses from a scripted responder into Effect client responses and returns a client. The inventory standInHttp accepts already converted responses and returns a service layer for the app."
+}

@@ -156,19 +156,19 @@
       },
       "Access.AnOrganizationCanBeFounded": {
         "kind": "sometimes",
-        "source": "(all) =>\n  A.some(all.Organization, (organization) => A.some(organization.events, OrganizationFounded.Event.is))"
+        "source": "(all) =>\n  A.some(all.Organization, (one) => A.some(one.events, OrganizationEvent.guards.OrganizationFounded))"
       },
       "Access.APersonCanBeAdded": {
         "kind": "sometimes",
-        "source": "(all) =>\n  A.some(all.Organization, (organization) => A.some(organization.events, JoinCounted.Event.is))"
+        "source": "(all) =>\n  A.some(all.Organization, (one) => A.some(one.events, OrganizationEvent.guards.JoinCounted))"
       },
       "Access.ARoleCanBeChanged": {
         "kind": "sometimes",
-        "source": "(all) =>\n  A.some(all.Member, (member) => A.some(member.events, RoleChanged.Event.is))"
+        "source": "(all) =>\n  A.some(all.Member, (one) => A.some(one.events, MemberEvent.guards.RoleChanged))"
       },
       "Access.AMemberCanBeRemoved": {
         "kind": "sometimes",
-        "source": "(all) =>\n  A.some(all.Member, (member) => A.some(member.events, MemberRemoved.Event.is))"
+        "source": "(all) =>\n  A.some(all.Member, (one) => A.some(one.events, MemberEvent.guards.MemberRemoved))"
       },
       "Access.AMemberWhoIsInIsCounted": {
         "kind": "relation",

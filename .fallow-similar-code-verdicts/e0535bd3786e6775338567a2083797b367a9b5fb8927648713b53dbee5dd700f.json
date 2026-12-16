@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e0535bd3786e6775338567a2083797b367a9b5fb8927648713b53dbee5dd700f",
+  "review_key": "similar-code:review:v1:0b602edbf69e0a808d084ebf4de3a2fcc35c74cf2282c92bc5db287ba1b0a4f2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TheCountsAreTheMembers searches all members for an exact count. AMemberWhoIsInIsCounted proves a relation on one organization and one member with a lower bound for an admin. An inflated count passes that lower bound but fails the invariant."
+}
