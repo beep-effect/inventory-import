@@ -1,0 +1,39 @@
+{
+  "name": "@beep/rdf-canonize",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Canonicalize RDF datasets with the rdf-canonize implementation of RDF Dataset Canonicalization",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./adapters/canonicalization": "./src/adapters/canonicalization.service.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.test.json",
+    "doc-findings": "beep-cli laws doc-findings",
+    "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
+    "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs",
+    "encoded:write": "beep-cli laws encoded --write --package .",
+    "examples:write": "beep-cli docs examples --write --package .",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@beep/identity": "workspace:*",
+    "@beep/rdf": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/semantic-web": "workspace:*",
+    "effect": "catalog:",
+    "rdf-canonize": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "drivers"
+  }
+}

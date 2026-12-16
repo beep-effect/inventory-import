@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b1bb2d7945ff280c4131b5652c009fec0dd793d4ef13e7c08191cf6fe6475b6d",
+  "review_key": "similar-code:review:v1:011dc172296b1f796adc0fbf0ac320cbecbaf3a599d0d3da45d72a74c157de24",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fromOxigraphPredicate reads only a named node and refuses a variable as a predicate; fromOxigraphSubject also reads a blank node and refuses a quad. Both use the shared nodeArms."
+}

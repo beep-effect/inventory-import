@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0e7275d20b0bcefef1afc149911e01a4c2b66aa2a8e38f312f738bd8dbead082",
+  "review_key": "similar-code:review:v1:4d14fe8a8a43d616f88da4c3d21b0c167090a7352de79a9ad3011e13c6af34b4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "differsRow reads a silent exit 1 as data and merge-tree's unresolved revision as an unknown ref; showRow reads the first fatal line as a path absent at a ref. Two classification rows over different git messages."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ca0c71958ea2f11054df4be6cb274793436063ac6a7fdcb89cf92a96ac4e9c5d",
+  "review_key": "similar-code:review:v1:b0091753c85b5714ac931ebe5e546b7bd869ffe189414e972a8617a921019ed3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "toN3Subject and toOxigraphSubject write the same subject match onto different libraries' factories, N3's DataFactory and Oxigraph's module. The N3 and Oxigraph drivers are independent packages, each owning its own library's terms."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:60a764596b8ae479101169bb0b8a8061f1ae8f26cb71afefbc9246baee8c2dc6",
+  "review_key": "similar-code:review:v1:2ff0575414e6385809da3443b31cacaf1215018be4eaac5d0a50d2ebc1ec73e9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "namedNodeLikeFromUnknown reads only named nodes, following `term` and `ptr` wrappers; termFromUnknown reads named nodes, blank nodes and literals with no wrappers."
+}

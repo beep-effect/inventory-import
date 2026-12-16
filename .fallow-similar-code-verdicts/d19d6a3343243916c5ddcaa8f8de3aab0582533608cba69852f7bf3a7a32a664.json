@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d19d6a3343243916c5ddcaa8f8de3aab0582533608cba69852f7bf3a7a32a664",
+  "review_key": "similar-code:review:v1:73f7d7d76a9bb3802286693645c76c287830b33084f0e789ccfdf50ac9466808",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fromOxigraphGraph also reads the default graph and refuses only a variable; fromOxigraphSubject reads only nodes and refuses a quad or variable as a subject."
+}

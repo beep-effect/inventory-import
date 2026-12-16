@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da43aee2d56422c4231af82a0010b28b3a8fdbb27136a5ed63d4e8a4a7911959",
+  "review_key": "similar-code:review:v1:476b3b3ab524e04c7e9f5d73855a73fd46d0d8e68bb6af4a54d9ee920d62e85a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refused in the git test support returns any Result failure; invalidData in the JSONL envelope tests also narrows the failure to InvalidData and fails the test otherwise. Two packages with no shared test support, and the JSONL helper checks more."
+}

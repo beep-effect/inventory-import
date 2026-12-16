@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:25fb6b4db57b85a26bda575a93ee3c01231f30dd748fbe50201e42da7bd23f98",
+  "review_key": "similar-code:review:v1:14e3a6e5dae296454aa4623408d95c858d8d0f8d4160517ae52af63fef2d202f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fromOxigraphTerm reads a SPARQL binding and accepts the default graph; fromOxigraphObject reads a quad's object, where the default graph cannot appear, and names its refusal as an object. The shared node arms are already one value."
+}

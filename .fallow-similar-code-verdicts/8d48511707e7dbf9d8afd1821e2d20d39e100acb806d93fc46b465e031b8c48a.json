@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8d48511707e7dbf9d8afd1821e2d20d39e100acb806d93fc46b465e031b8c48a",
+  "review_key": "similar-code:review:v1:8c0f12cff6bc8aa796362a5da9d72339a44cf6ffadd2288195cab4957599a17e",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both take an unknown and return an Option, nothing more. metadataValueToString (tika) turns a Tika metadata value (a string, an array of strings joined by '; ', a number or a boolean) into text; literalOf (laws) reads the value of a syntax-tree Literal node. Different inputs, outputs and domains."
+}
