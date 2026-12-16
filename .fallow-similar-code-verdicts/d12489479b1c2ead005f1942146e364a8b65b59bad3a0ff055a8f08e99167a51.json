@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d12489479b1c2ead005f1942146e364a8b65b59bad3a0ff055a8f08e99167a51",
+  "review_key": "similar-code:review:v1:aa569248961851ba5323de038357209ec17afd791332a3c756e74ceb080707d9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "notPermittedNow reads the role the record holds from the refusal and says either that role or that the sender has left; it keeps the refusal's own required role. operatorRefused takes no refusal and always says the operator-membership reason with admin required. Both fail with Forbidden, which is the shared shape, not shared behaviour."
+}
