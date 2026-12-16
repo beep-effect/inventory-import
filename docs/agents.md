@@ -131,6 +131,14 @@ Run `bun run beep docs loop @inventory/access-domain --full-inventory` with the 
 name or folder. Use `.` for modules outside workspaces. This mode reviews every existing JSDoc
 and uncovered export, including unchanged ones. It cannot be combined with the stale loop's flags.
 
+By default the review uses the active Claude Code subscription. To resume on another enrolled
+plan, set `BEEP_DOCS_SUBSCRIPTION` to `Gmail`, `Pm`, `Oip` or `Krieg` for the command. For example,
+`BEEP_DOCS_SUBSCRIPTION=Oip bun run beep docs loop @inventory/access-domain --full-inventory`
+uses the installed `claude-oip` wrapper for sign-in status, isolation checks and both readings.
+The [account pool](account-pool.md) describes these wrappers. Unknown plans, API keys and
+non-first-party providers fail before the reader receives source. Leave the variable unset
+or choose `Active` for the bare CLI. The weekly file assessment still requires the bare CLI.
+
 Two separate tool-free sessions receive the same evidence. Each returns one of Edit, Keep,
 Standalone or Exempt for each item with its reasons. The command writes only to
 `.data/docs/link-sweep/`. Keep the worktree between runs. The printed report path identifies

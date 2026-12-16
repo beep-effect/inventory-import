@@ -16,7 +16,7 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import { subscriptionSession } from "@beep/agent-record-model/AgentRouting"
+import { SubscriptionPlan, subscriptionSession } from "@beep/agent-record-model/AgentRouting"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { docGotchas } from "../src/commands/Docs/DocBlock.rules.ts"
@@ -260,6 +260,28 @@ layer(NodeServices.layer)("documentation review providers", (it) => {
 })
 
 describe("documentation isolation", () => {
+  it("accepts first-party OAuth only on a named tool-free subscription and still requires isolation", () => {
+    const auth = '{"loggedIn":true,"authMethod":"oauth_token","apiProvider":"firstParty"}'
+    const help =
+      "--restricted --safe-mode --setting-sources --no-session-persistence --no-chrome --tools --strict-mcp-config --mcp-config --effort --model --json-schema --output-format --system-prompt"
+    const input = { auth, help, files: false }
+    const refused = Result.fail("A Claude Code subscription sign-in is required.")
+    expect(SubscriptionPlan.is("../claude")).toBe(false)
+    expect(subscriptionSession(input)).toEqual(refused)
+    expect(subscriptionSession({ ...input, plan: "Active" })).toEqual(refused)
+    expect(subscriptionSession({ ...input, plan: "Oip", files: true })).toEqual(refused)
+    expect(subscriptionSession({ ...input, plan: "Oip", auth: Str.replace("firstParty", "proxy")(auth) })).toEqual(
+      refused
+    )
+    expect(subscriptionSession({ ...input, plan: "Oip", auth: Str.replace("oauth_token", "apiKey")(auth) })).toEqual(
+      refused
+    )
+    expect(subscriptionSession({ ...input, plan: "Oip", help: "" })).toEqual(
+      Result.fail("The installed adapter lacks required isolation controls.")
+    )
+    expect(Result.isSuccess(subscriptionSession({ ...input, plan: "Oip" }))).toBe(true)
+  })
+
   it("refuses missing controls and API authentication before preparing a prompt", () => {
     const auth = '{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty"}'
     expect(subscriptionSession({ auth, help: "--tools", files: false })).toEqual(
