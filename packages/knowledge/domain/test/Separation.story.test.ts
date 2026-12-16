@@ -9,9 +9,10 @@ import * as Effect from "effect/Effect"
 
 import { accept, openStory, reject, submit, withdraw } from "./commandStory.ts"
 
-it.effect("42. role caps, organization and the acting member constrain each command", () =>
-  Effect.gen(function* () {
-    const send = yield* openStory()
+it.effect(
+  "42. role caps, organization and the acting member constrain each command",
+  Effect.fnUntraced(function* () {
+    const send = yield* openStory
     for (const actor of ["viewer", "viewerAgent"] as const) {
       expect((yield* send({ ...submit, actor })).result).toBe("NotPermitted")
     }
@@ -25,14 +26,16 @@ it.effect("42. role caps, organization and the acting member constrain each comm
   })
 )
 
-it.effect("43. a signature must bind every field of the actual ruling", () =>
-  Effect.gen(function* () {
-    const send = yield* openStory()
+it.effect(
+  "43. a signature must bind every field of the actual ruling",
+  Effect.fnUntraced(function* () {
+    const send = yield* openStory
     yield* send(submit)
     for (const decision of [accept, reject, withdraw]) {
       const target = decision.action === "WithdrawPublication" ? "item" : "digest"
       for (const signature of ["missing", "head", target, "organization", "ruling", "command"] as const) {
-        expect(yield* send({ ...decision, signature })).toMatchObject({
+        const outcome = yield* send({ ...decision, signature })
+        expect(outcome).toMatchObject({
           result: "NotSigned",
           events: [],
           head: 0,
