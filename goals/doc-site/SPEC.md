@@ -2,7 +2,7 @@
 type: Goal
 title: "doc-site"
 description: A public, prerendered API reference on effect/ui built from the documentation model, with a Markdown twin for each module, an llms.txt for each package and JSON-LD in schema.org terms.
-status: active
+status: done
 from: explorations/documentation
 ---
 
@@ -29,13 +29,15 @@ Search, versioned docs, a code ontology or ontology IRI on a page, and `llms-ful
 
 ## Acceptance
 
-- [ ] `bun run check` passes with `apps/docs` in the workspace, each exception it needed recorded as a decision.
+- [x] `bun run check` passes with `apps/docs` in the workspace, each exception it needed recorded as a decision.
 - [x] The build writes a page and a `.md` twin for every module in the model, a root `llms.txt` and one for each
       package.
 - [x] A test loads every page's JSON-LD as a graph and finds no blank node.
 - [x] A module page was seen in the headless browser in light and dark and at 390 px wide, and with JavaScript off;
       the pull request says what was read.
-- [ ] The stack serves the site in staging on a merge to `main`. Follow the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md) for staging and keep production release approval.
+- [x] The stack serves the site in staging on a merge to `main`. Follow the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md) for staging and keep production release approval.
+
+[Hosted checks and live staging receipt](history/2026-12-16-workers-dev.md)
 
 ## Decisions
 
