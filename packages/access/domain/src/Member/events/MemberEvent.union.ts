@@ -28,6 +28,8 @@ import * as RoleChanged from "./RoleChanged.event.ts"
  * MemberRemoved.Event.is(MemberRemoved.Event.make({})) // => true
  * ```
  *
+ * @see {@link MemberEvent.Encoded} for the tag and fields to supply for each kind of member event.
+ *
  * @category models
  */
 export const MemberEvent = S.Union([MemberJoined.Event, RoleChanged.Event, MemberRemoved.Event]).pipe(
@@ -38,6 +40,8 @@ export type MemberEvent = typeof MemberEvent.Type
 export declare namespace MemberEvent {
   /**
    * The `MemberEvent` shape as it is encoded.
+   *
+   * @see {@link MemberEvent} for the schema that selects the event by its tag and decodes its fields.
    *
    * @category models
    */
