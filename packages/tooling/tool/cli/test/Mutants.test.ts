@@ -1092,8 +1092,9 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
         "out: sell-label                           Shop         check    story  src/Shop.aggregate.ts"
       ])
 
-      const ranOne = yield* run({ all: true, except: "sell-unread", baseline: false, jobs: 1, shard: O.some("1/2") }, {})
-      const ranTwo = yield* run({ all: true, except: "sell-unread", baseline: false, jobs: 1, shard: O.some("2/2") }, {})
+      const withoutUnread = { all: true, except: "sell-unread", baseline: false, jobs: 1 }
+      const ranOne = yield* run({ ...withoutUnread, shard: O.some("1/2") }, {})
+      const ranTwo = yield* run({ ...withoutUnread, shard: O.some("2/2") }, {})
       expect(ranOne.report.failed).toBe(false)
       expect(ranTwo.report.failed).toBe(false)
       expect(A.head(ranOne.said)).toEqual(O.some("out: left out, to be run apart: sell-unread"))
