@@ -116,7 +116,8 @@ export { authDatabaseOver } from "@inventory/access-host/AuthDatabase"
  * The one session lookup on this Worker, over the two stores it is given: Better Auth on Alchemy's package
  * (`ModelSignIn`) on `auth`, the member directory `directory`, and whether the site's cookie is a Secure one. The Worker
  * gives it the site's D1 database for both (`ModelWorker.main.ts`) and a test gives it stores in memory, so the lookup a
- * test runs is the Worker's own.
+ * test runs is the Worker's own. It gives the directory and Better Auth beside the lookup, so the access model's stores
+ * name people through the same Better Auth (`ModelServices.layer.ts`).
  *
  * @category layers
  */
@@ -126,5 +127,5 @@ export const sessionsOver = <E, R, E2, R2>(stores: {
   readonly secureCookies: boolean
 }) => {
   const signIn = ModelSignIn({ secureCookies: stores.secureCookies }).pipe(Layer.provide(stores.auth))
-  return SessionLookupLive.pipe(Layer.provide(stores.directory.pipe(Layer.provideMerge(signIn))))
+  return SessionLookupLive.pipe(Layer.provideMerge(stores.directory.pipe(Layer.provideMerge(signIn))))
 }

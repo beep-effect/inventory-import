@@ -27,6 +27,7 @@ import * as FoundOrganization from "@inventory/access-domain/People/commands/Fou
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 
 import {
+  accessHandlersInMemory,
   addOf,
   claimRef,
   claimed,
@@ -35,12 +36,11 @@ import {
   harborHistory,
   joined,
   memberRef,
-  memberRowsInMemory,
   operator,
   sessionOf
 } from "./people.ts"
 
-const story = Story.make(Access, { layer: memberRowsInMemory })
+const story = Story.make(Access, { layer: accessHandlersInMemory })
 
 const meadow = OrganizationId.make("org-meadow")
 const founder = { organizationId: meadow, memberId: MemberId.make("mo"), userId: UserId.make("u-mo") }

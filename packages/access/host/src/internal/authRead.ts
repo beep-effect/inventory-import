@@ -17,6 +17,7 @@ import * as S from "effect/Schema"
 import type { BetterAuthReadAdapter, BetterAuthWhere } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 
+import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { DefinedRoleName, PluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
 import { TeamId } from "@inventory/access-contract/People/values/Team.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
@@ -377,6 +378,26 @@ export const resolveMemberName = (options: {
       onSome: Effect.succeed
     })
   )
+
+/**
+ * A stored member as the People page shows them: the linked account's name and email, or the name stored on the row
+ * and no email, with the row's role and when they joined.
+ *
+ * @category converting
+ */
+export const personOfMember = Effect.fnUntraced(function* (options: {
+  readonly member: StoredMember
+  readonly user: O.Option<StoredUser>
+}): Effect.fn.Return<Person> {
+  const name = yield* resolveMemberName(options)
+  return Person.make({
+    memberId: options.member.id,
+    name,
+    email: O.map(options.user, (found) => found.email),
+    role: options.member.role,
+    joinedAt: options.member.createdAt
+  })
+})
 
 const createdTime = (row: StoredMember): number =>
   O.match(row.createdAt, {

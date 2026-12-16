@@ -26,6 +26,7 @@ import * as Domain from "@alchemy.run/domain"
 import type { MemoryDB } from "better-auth/adapters/memory"
 
 import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -165,6 +166,7 @@ export const signedInWorker = Effect.fnUntraced(function* ({
       secureCookies: false
     }),
     catalogStores: CatalogTwins,
+    accessStores: AccessModelStoresMemory,
     receipts: processReceiptKey,
     telemetry: Layer.empty
   })

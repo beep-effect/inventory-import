@@ -45,6 +45,7 @@ import * as Span from "@beep/observability/Span"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import {
   ItemChanged as ContractItemChanged,
   ItemNotFound as ContractItemNotFound
@@ -385,7 +386,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
    * The models `inMemoryOn` hosts, on a memory host `platform` and the catalog's `catalogStores`: the model Worker's own
    * composition (`modelsOn`), behind the model Worker's own sessions over the one session lookup this Worker already
    * holds. A test that sends what the model Worker itself sends (its cron's seed) builds these once and gives them to
-   * `overHosted` as well.
+   * `overHosted` as well. The access model is hosted on its stores' twins in memory: no page reaches it here.
    */
   static readonly hostedInMemory = <A, E, R, E2, R2>(host: MemoryHost<A, E, R, E2, R2>) =>
     modelsOn({
@@ -400,6 +401,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         })
       ),
       catalogStores: host.catalogStores,
+      accessStores: AccessModelStoresMemory,
       // Every Api here runs in this one process, so a key of its own signs and checks every receipt.
       receipts: processReceiptKey
     })

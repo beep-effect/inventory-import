@@ -2,9 +2,10 @@
  * The model's Worker put together in memory (tests-08): the Layer the Worker exports apart from its platform
  * (`modelsOn`: each model's `layer` with its real handler Layers, each view's `validate`), given `Domain.InMemory` and
  * built, with each served Api yielded once in process, so a model put together wrong dies here, with its reason by
- * name, and not on a page. And how the Worker hosts the usage model (host-12): it takes over no Durable Object class
- * from before Domain version 0. What it does not hold: the Durable Objects host, a missing workflow engine (the memory
- * host brings its own) and the classes a deploy declares (the harness test's).
+ * name, and not on a page: the usage model, the catalog's and the access model's. And how the Worker hosts the usage
+ * model (host-12): it takes over no Durable Object class from before Domain version 0. What it does not hold: the
+ * Durable Objects host, a missing workflow engine (the memory host brings its own) and the classes a deploy declares
+ * (the harness test's).
  *
  * @packageDocumentation
  */
@@ -34,6 +35,9 @@ import {
 } from "@alchemy.run/domain/DefinitionError"
 import type { ModelHost } from "@alchemy.run/domain/Platform"
 
+import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
+import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -72,6 +76,13 @@ const servedOn = <E, R>(layer: Layer.Layer<HostedModels, E, R>) =>
             yield* CatalogMemberApi.clientInProcess
           }),
           models.catalog
+        )
+        yield* Effect.provideContext(
+          Effect.gen(function* () {
+            yield* AccessServerApi.clientInProcess
+            yield* AccessMemberApi.clientInProcess
+          }),
+          models.access
         )
       }, saidPerCall)
     ),
@@ -195,6 +206,7 @@ describe("the model's Worker, put together in memory", () => {
           platform: Domain.InMemory,
           sessions: PeopleStillIn,
           catalogStores: CatalogTwins,
+          accessStores: AccessModelStoresMemory,
           receipts: processReceiptKey
         })
       ).pipe(Effect.exit)

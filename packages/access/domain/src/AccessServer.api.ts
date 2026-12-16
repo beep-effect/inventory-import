@@ -1,6 +1,7 @@
 /**
  * What the site's server may send to the access model: the add of a person, after it found their account by the email
- * typed. Declared, not served yet.
+ * typed. Served by the model's Worker at its own address, reached only over the service binding; nothing sends to it
+ * yet.
  *
  * @packageDocumentation
  */
@@ -15,8 +16,8 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * Meant to be reached only through the service binding, once served: a browser never sends an add, because only the
- * site's server can find an account by its email. Every kind it does not name is listed empty, because a kind left
+ * Reached only through the service binding: a browser never sends an add, because only the site's server can find an
+ * account by its email. Every kind it does not name is listed empty, because a kind left
  * out is served whole.
  *
  * @category models

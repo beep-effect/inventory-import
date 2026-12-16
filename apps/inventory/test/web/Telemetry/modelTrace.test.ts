@@ -29,6 +29,7 @@ import type * as RpcClientError from "effect/rpc/RpcClientError"
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import { vi } from "vitest"
 
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
@@ -169,6 +170,7 @@ it.live(
           Layer.provideMerge(heldTwin.HeldItemsMemory, itemTwin.itemRowsMemory),
           Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)
         ),
+        accessStores: AccessModelStoresMemory,
         receipts: modelApp.processReceiptKey
       })
     )
