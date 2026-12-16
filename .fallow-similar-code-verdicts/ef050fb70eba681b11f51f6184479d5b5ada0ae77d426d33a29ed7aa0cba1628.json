@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ef050fb70eba681b11f51f6184479d5b5ada0ae77d426d33a29ed7aa0cba1628",
+  "review_key": "similar-code:review:v1:4d9349a988e4cbf5c6b37404ab34ba53c069785ab15dc45737d1e7f254f1edff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "targetAt parses the complete folder and dispatches by path depth and family. It delegates three-segment paths to contextOrDriverTarget, which checks driver names and context layers. Combining them would put those separate validation branches back in the dispatcher."
+}

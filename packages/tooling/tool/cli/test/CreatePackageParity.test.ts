@@ -30,7 +30,7 @@ import { lawPackageDir, lawsOf } from "../src/Turbo.schema.ts"
 import { TurboFile } from "../src/commands/ConfigSync/ConfigSync.task.ts"
 import { filesOf, manifestOf } from "../src/commands/CreatePackage/CreatePackage.data.ts"
 import { targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
-import { PackageJson, PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
+import { PackageJson, PackageRequest, PackageTarget } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
 import type { FixtureRequest } from "./support/createPackage.ts"
 
 const here = new URL("../../../../../", import.meta.url).pathname
@@ -297,6 +297,11 @@ layer(real)("create-package parity", (it) => {
         const sibling = yield* repo.json(Manifest)(repo.join(repo.root, each.sibling, "package.json"))
         const shell = yield* PackageJson.encodeEffect(manifestOf({ target, description: "Read clipboard text." }))
         expect(shell.dependencies["@beep/identity"]).toBe("workspace:*")
+        expect(shell.repository).toEqual({
+          type: "git",
+          url: "https://github.com/beep-effect/inventory-import.git",
+          directory: PackageTarget.folderOf(target)
+        })
         // A law's script line is the repository CLI's alone: each law its turbo.json declares,
         // named by that rule and not one by one.
         const laws = each.sibling === lawPackageDir ? yield* lawsHere() : A.empty<string>()

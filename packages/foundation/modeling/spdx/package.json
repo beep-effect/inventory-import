@@ -4,6 +4,11 @@
   "private": true,
   "description": "SPDX license identifiers, exceptions and expressions as Effect schemas",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/spdx"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

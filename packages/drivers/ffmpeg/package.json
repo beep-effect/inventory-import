@@ -4,6 +4,11 @@
   "private": true,
   "description": "Driver-level native FFmpeg capability wrapper for product-neutral media processing.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/ffmpeg"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

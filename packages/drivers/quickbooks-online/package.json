@@ -4,6 +4,11 @@
   "private": true,
   "description": "Effect-native QuickBooks Online Accounting API v3 driver with full operation coverage, OAuth 2.0 lifecycle and typed faults",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/quickbooks-online"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

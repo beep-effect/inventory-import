@@ -4,6 +4,11 @@
   "private": true,
   "description": "The catalog on Cloudflare: its stores on D1, suggestions and the table assistant on the model service, and what each endpoint does",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/catalog/host"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

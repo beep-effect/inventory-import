@@ -4,6 +4,11 @@
   "private": true,
   "description": "The catalog's rules with no SQL and no HTTP in them: reading a sheet's layout, staging and its pieces, the review of a file of items, suggestions and the table assistant's checks",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/catalog/domain"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

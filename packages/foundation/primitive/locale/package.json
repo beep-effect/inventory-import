@@ -4,6 +4,11 @@
   "private": true,
   "description": "The reader's and the file's locale as required services, Formatters built from a full language tag, typed catalogs of MessageFormat 2 text, the words service and the en-XA pseudo-locale",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/primitive/locale"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

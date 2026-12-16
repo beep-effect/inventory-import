@@ -34,6 +34,7 @@ import { infraCommand } from "./commands/Infra/Infra.command.ts"
 import { lawsCommand } from "./commands/Laws/Laws.command.ts"
 import { leftoversCommand } from "./commands/Leftovers/Leftovers.command.ts"
 import { lintCommand } from "./commands/Lint/Lint.command.ts"
+import { manifestsCommand } from "./commands/Manifests/Manifests.command.ts"
 import { mutantsCommand } from "./commands/Mutants/Mutants.command.ts"
 import { orchestratorCommand } from "./commands/Orchestrator/Orchestrator.command.ts"
 import { patchesCommand } from "./commands/Patches/Patches.command.ts"
@@ -86,6 +87,7 @@ export const rootCommand = Command.make("beep").pipe(
     lawsCommand,
     leftoversCommand,
     lintCommand,
+    manifestsCommand,
     mutantsCommand,
     mapCommand,
     ontologyCommand,

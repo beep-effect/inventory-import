@@ -4,6 +4,11 @@
   "private": true,
   "description": "The help of a command tree as data: its schema, the walk that reads it from an effect/cli command, the command that prints it and the rule that names what it lacks",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/primitive/cli-help"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

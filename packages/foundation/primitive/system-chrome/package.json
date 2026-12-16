@@ -4,6 +4,11 @@
   "private": true,
   "description": "Find the installed Chrome executable for workspace browser journeys.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/primitive/system-chrome"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

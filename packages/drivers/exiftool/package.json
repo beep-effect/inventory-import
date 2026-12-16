@@ -4,6 +4,11 @@
   "private": true,
   "description": "the native ExifTool driver: reads a file's tags, writes tag assignments into an image through a staged copy and embeds beep QA provenance as XMP-beepQA tags",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/exiftool"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {
