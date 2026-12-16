@@ -16,6 +16,7 @@ import * as Struct from "effect/Struct"
 import * as Domain from "@alchemy.run/domain"
 
 import { OrganizationId } from "@inventory/kernel/Ids"
+import { BlockerState } from "@inventory/knowledge-contract/values/BlockerState.value"
 import { Correction } from "@inventory/knowledge-contract/values/Correction.value"
 import { Digest } from "@inventory/knowledge-contract/values/Digest.value"
 import { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
@@ -121,7 +122,7 @@ const checkCorrection = Effect.fn("WorkItem.checkCorrection")(function* ({
 
 const requiresProbe = (cmd: Command) =>
   !Proposer.guards.Person(cmd.proposer) &&
-  (cmd.state === "Cleared" || O.exists(cmd.correction, Correction.guards.Refuted))
+  (cmd.state === BlockerState.Enum.Cleared || O.exists(cmd.correction, Correction.guards.Refuted))
 
 const checkProbes = Effect.fn("WorkItem.checkProbes")(function* ({
   cmd,
@@ -132,22 +133,29 @@ const checkProbes = Effect.fn("WorkItem.checkProbes")(function* ({
 }): Effect.fn.Return<void, SubmissionFailure> {
   if (requiresProbe(cmd) && A.isReadonlyArrayEmpty(cmd.probes)) return yield* Rejection.NeedsProbe.make({})
   if (
-    cmd.state === "Cleared" &&
+    cmd.state === BlockerState.Enum.Cleared &&
     A.isReadonlyArrayNonEmpty(cmd.probes) &&
-    O.exists(current, (v) => v.state === "Blocked" && !A.some(cmd.probes, (p) => matchesDependency(v.reason)(p.probe)))
+    O.exists(
+      current,
+      (v) => v.state === BlockerState.Enum.Blocked && !A.some(cmd.probes, (p) => matchesDependency(v.reason)(p.probe))
+    )
   )
     return yield* Rejection.ProbeNotForThisBlocker.make({})
   if (A.some(cmd.probes, (p) => p.answer !== "Holds")) return yield* Rejection.ProbeDoesNotHold.make({})
 })
 
 const reversesClaim = (cmd: Command) => (who: Proposer.Recheck) => (v: Published["versions"][number]) => {
-  if (v.state === "Cleared")
+  if (v.state === BlockerState.Enum.Cleared)
     return (
-      cmd.state === "Blocked" &&
+      cmd.state === BlockerState.Enum.Blocked &&
       who.result.answer === "Fails" &&
       A.some(v.probes, (p) => Eq.equals(p.probe, who.result.probe))
     )
-  return cmd.state === "Cleared" && who.result.answer === "Holds" && matchesDependency(v.reason)(who.result.probe)
+  return (
+    cmd.state === BlockerState.Enum.Cleared &&
+    who.result.answer === "Holds" &&
+    matchesDependency(v.reason)(who.result.probe)
+  )
 }
 
 const challengesClaim = (cmd: Command) => (who: Proposer.Recheck) => (v: Published["versions"][number]) => {

@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 
 import type * as Aggregate from "@alchemy.run/domain/Aggregate"
 
+import { BlockerState } from "@inventory/knowledge-contract/values/BlockerState.value"
 import { Correction } from "@inventory/knowledge-contract/values/Correction.value"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
@@ -124,14 +125,14 @@ const forAgentSubmissions =
  * @category properties
  */
 export const AnAgentsClearedCarriesItsProbe: Rule = forAgentSubmissions((claim, before) => {
-  if (claim.state !== "Cleared") return true
+  if (claim.state !== BlockerState.Enum.Cleared) return true
   if (!A.some(claim.probes, (p) => p.answer === "Holds")) return false
   if (!WorkItemState.guards.Published(before)) return true
   const live = unrefuted(before.versions)
   if (!A.isReadonlyArrayNonEmpty(live)) return true
   const current = latestClaim(live)
   return (
-    current.state !== "Blocked"
+    current.state !== BlockerState.Enum.Blocked
     || A.some(claim.probes, (p) => p.answer === "Holds" && matchesDependency(current.reason)(p.probe))
   )
 })
