@@ -7,6 +7,13 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./M365": "./src/M365.service.ts",
+    "./M365Auth": "./src/M365Auth.service.ts",
+    "./M365Config": "./src/M365.config.ts",
+    "./M365Env": "./src/M365Env.config.ts",
+    "./M365Error": "./src/M365.errors.ts",
+    "./M365Graph": "./src/M365Graph.schema.ts",
+    "./OutlookItemRef": "./src/OutlookItemRef.schema.ts",
     "./package.json": "./package.json"
   },
   "scripts": {

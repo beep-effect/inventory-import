@@ -7,6 +7,22 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./M365Handlers": "./src/M365Handlers.service.ts",
+    "./M365Tools": "./src/M365Tools.schema.ts",
+    "./OutboxAttachmentSource": "./src/OutboxAttachmentSource.service.ts",
+    "./OutboxAuditLog": "./src/OutboxAuditLog.service.ts",
+    "./OutboxBasis": "./src/OutboxBasis.rules.ts",
+    "./OutboxBasisReader": "./src/OutboxBasisReader.service.ts",
+    "./OutboxConfig": "./src/OutboxConfig.config.ts",
+    "./OutboxEventGuard": "./src/OutboxEventGuard.rules.ts",
+    "./OutboxHandlers": "./src/OutboxHandlers.service.ts",
+    "./OutboxSendGuard": "./src/OutboxSendGuard.rules.ts",
+    "./OutboxServer": "./src/OutboxServer.service.ts",
+    "./OutboxStoredAttachments": "./src/OutboxStoredAttachments.rules.ts",
+    "./OutboxTools": "./src/OutboxTools.schema.ts",
+    "./Server": "./src/Server.service.ts",
+    "./bin": "./src/bin.rules.ts",
+    "./binOutbox": "./src/binOutbox.rules.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -28,9 +44,11 @@
     "@beep/utils": "workspace:*",
     "@beep/xdg": "workspace:*",
     "@effect/platform-node": "catalog:",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "mime-db": "catalog:"
   },
   "devDependencies": {
+    "@beep/span-tests": "workspace:*",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:"
