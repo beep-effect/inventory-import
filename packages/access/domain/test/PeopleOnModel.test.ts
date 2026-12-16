@@ -97,7 +97,7 @@ const recordingAdds = (sent: Ref.Ref<ReadonlyArray<AddMember.Command>>) =>
     people: () => Ref.get(sent).pipe(Effect.map(A.map(listed)))
   })
 
-/** A list that has not caught up within the model's ten seconds. */
+/** A list that has not caught up within the ten seconds {@link MemberCommandsShape.people} waits. */
 const behind = ConsistencyTimeout.make({ view: "MemberRows", key: "org_prairie", stream: "Member/x", version: 1 })
 
 /** What each act of these tests needs: the twins of the records, and the ids it mints. */

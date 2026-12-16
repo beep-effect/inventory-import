@@ -194,7 +194,7 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
     joinedAt: S.Option(S.DateTimeUtc)
   }).pipe($I.annotate("MemoryMembership", { description: "A membership row in the access twin" }))
 ) {
-  /** Retains the historical row while ending the account's access. */
+  /** Sets the {@link MembershipLink} to Removed, ending access while keeping the historical row. */
   static readonly retire = (row: MemoryMembership): MemoryMembership =>
     MemoryMembership.make(Struct.assign(row, { link: MembershipLink.cases.Removed.make({}) }))
 

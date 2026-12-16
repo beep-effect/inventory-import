@@ -331,8 +331,8 @@ export interface PeopleStoreShape {
   /** Adds the account as `member` with `role`; the audit line is written only if the member is. */
   readonly add: (write: AddPersonWrite) => Effect.Effect<AddWrite, StorageUnavailable>
   /**
-   * Gives a current `member` the role, unless that would leave no admin. {@link lineFor} selects the audit entry
-   * for the role stored as it lands, written only if that role differs from the one asked for.
+   * Gives a current `member` the role, only if {@link keepsAnAdmin} allows it. {@link lineFor} selects the audit
+   * entry for the stored role. The store writes it only when the requested role differs.
    */
   readonly setRole: (write: SetRoleWrite) => Effect.Effect<RoleWrite, StorageUnavailable>
   /**

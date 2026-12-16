@@ -1,6 +1,6 @@
 /**
- * How every event of the model is folded into its aggregate's state: one function of the state and the event, callable
- * both ways.
+ * {@link evolveBy} builds an {@link Evolve} that folds an event into its aggregate's state. Call it with the
+ * state and event together or pipe the state into the function that takes the event.
  *
  * @packageDocumentation
  */

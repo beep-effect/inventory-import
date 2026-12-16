@@ -36,7 +36,8 @@ export class Command extends Domain.Command(
 ) {}
 
 /**
- * Reserve the name requested by {@link Command} and assign it to the account in the same decision.
+ * Reserve the name requested by {@link Command} with {@link UsernameClaimed.Event} and assign it to the
+ * account with {@link AccountUsernameSet.Event} in the same decision.
  *
  * @see {@link UsernameTaken} for the refusal when another account holds the requested name
  * @see {@link UsernameChanged} for what happens when the account no longer matches the request

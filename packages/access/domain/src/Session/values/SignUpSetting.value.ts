@@ -1,5 +1,5 @@
 /**
- * The SIGN_UP setting, decoded from its words into who may make an account.
+ * {@link SignUpSetting} decodes SIGN_UP into the {@link SignUpRule} that determines who may create an account.
  *
  * @packageDocumentation
  */

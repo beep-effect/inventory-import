@@ -1,6 +1,7 @@
 /**
  * The founding of an organization as a story on the {@link Access} model in memory: an operator founds it with its
- * first admin, the organization counts one admin (and the site's view of it reads founded), and the first admin's
+ * first admin ({@link FoundOrganization.Command}). The organization counts one admin, the site's view reads
+ * founded, and the first admin's
  * account is claimed in it. Refused: a founding with the operator's own account as the first admin, a second
  * founding of an organization founded already, a founding whose first admin is a member already, and one whose
  * first admin's account a member holds there already. The same founding pressed twice is answered as the first,

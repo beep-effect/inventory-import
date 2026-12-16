@@ -126,8 +126,8 @@ export type AccessHosted =
  * **Details**
  *
  * Its type is the check: `Access.layer` leaves what its handlers require free, so a handler that yields
- * a service outside `AccessModelPorts` and the model's own blocks (a driver, SQL, another context's service) does not
- * type-check here.
+ * a service outside {@link AccessModelPorts} and the model's own blocks ({@link AccessHosted}) does not
+ * type-check here. That includes a driver, SQL or another context's service.
  *
  * @see {@link AccessModelPorts} for the stores needed to run the handlers
  * @category layers

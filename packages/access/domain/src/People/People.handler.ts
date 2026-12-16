@@ -104,7 +104,7 @@ const recordsDisagree = (step: string): Effect.Effect<never, StorageUnavailable>
 
 /**
  * The list read at the commits a people act left, or none when it did not show them within the model's ten seconds:
- * the act stands, and the answer says the list is behind. A list that caught up is some, whatever it holds.
+ * the act stands, and the caller returns {@link ListBehind}. A list that caught up is some, whatever it holds.
  */
 const listedAfter = (
   read: Effect.Effect<ReadonlyArray<Person>, ConsistencyTimeout | StorageUnavailable>
@@ -115,8 +115,8 @@ const listedAfter = (
   )
 
 /**
- * A change of role or a removal sent to the access model: its refusal in the handler's words, then the list read at
- * the commits it left, or none when the list is behind.
+ * A change of role or a removal sent to the access model: its refusal in the handler's words
+ * ({@link sayMemberActRefusal}), then the list read at the commits it left, or none when the list is behind.
  */
 const listedAfterAct = (act: {
   readonly model: MemberCommandsShape

@@ -36,7 +36,7 @@ export class Event extends Domain.Event(
  *
  * **Details**
  *
- * Only a free claim takes it; one held already is left as it is.
+ * Only a {@link MemberAccountState.Free} claim can change. A {@link MemberAccountState.Held} claim stays as it is.
  *
  * **Example** (Claim a free account)
  *

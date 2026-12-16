@@ -45,6 +45,7 @@ export declare namespace PeopleAction {
  * **Details**
  *
  * {@link saidOf} supplies the action and detail displayed for each People audit line.
+ * The detail uses the same field schema as {@link Activity}.
  *
  * @see {@link Said.Encoded} for the fields stored for a People audit entry
  * @category models

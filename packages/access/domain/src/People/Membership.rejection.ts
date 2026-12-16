@@ -218,6 +218,7 @@ const openRecords = Effect.fn("Membership.openRecords")(function* ({
  * not in ({@link PersonNotFound}). The session is asked first, then the record, and the sender before the member,
  * so two admins demoting each other at once refuse the second as no longer an admin.
  *
+ * @see {@link openAdding} for the checks that stop before looking up the target member
  * @see {@link NotPermitted} for the authorization failure that precedes a target lookup
  * @category programs
  */

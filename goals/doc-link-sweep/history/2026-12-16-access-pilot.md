@@ -238,3 +238,8 @@ Of the 62 open items, only the two AddMember blocks above reached escalation.
 [PR #2079](https://github.com/beep-effect/inventory-import/pull/2079) addresses the 62 items,
 including the test fixtures and proof reports. The result on the earlier revision records
 coverage, not acceptance of these edits. The edited blocks still need both readers.
+
+On `718215ec22`, the readers split after three rounds on `ChangeRole.decide`. One found
+`Decided` sufficient. Benjamin chose inline links to both events. The member records
+`RoleChanged.Event` to set the role. The organization records `RoleChangeCounted.Event`
+to adjust its admin count. The references to `Decided` and `Refusal` remain.

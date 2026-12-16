@@ -43,6 +43,7 @@ export const actorOf = Effect.fnUntraced(function* (
 /**
  * The session as the browser needs it, in one answer: the same membership rule as {@link actorOf}, never a failure.
  *
+ * @see {@link SessionState} for the three states the browser can receive
  * @category programs
  */
 export const sessionState = Effect.fnUntraced(function* (asked: {

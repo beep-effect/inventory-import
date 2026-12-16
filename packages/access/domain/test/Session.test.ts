@@ -1,5 +1,7 @@
 /**
  * How {@link actorOf} identifies the caller and how {@link sessionState} presents the result to the browser.
+ * The tests also cover the organization members returned by {@link membersOfActor} and the {@link MemberDirectory}
+ * lookups for member IDs and test accounts.
  *
  * @packageDocumentation
  */
