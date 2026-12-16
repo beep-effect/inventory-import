@@ -19,7 +19,9 @@ const signUpClosedMessage =
 
 const person = (email: string) => ({ name: "Ada Park", email, password: "a long enough password" })
 const sessionFeatureKeys = ["testAccounts", "pwnedPasswordCheck", "canCreateOrganization", "signUp"]
-const publicFeatures = S.Struct({ features: S.Record(S.String, S.Unknown) })
+/** The session answer read as written, every key of its features kept. */
+const featuresSent = (response: Parameters<typeof answerAs>[0]) =>
+  answerAs(response, S.Struct({ features: S.Record(S.String, S.Unknown) }))
 
 layer(signInApp({ ...signInStart, production: true }), { timeout: "60 seconds" })(
   "a production build with no SIGN_UP setting",
@@ -73,7 +75,7 @@ layer(
       })
       // The emails themselves are not told to the browser.
       // Read as written, every key kept: the contract's schema would leave an extra one out.
-      const sent = yield* answerAs(page, publicFeatures)
+      const sent = yield* featuresSent(page)
       expect(R.keys(sent.features)).toEqual(sessionFeatureKeys)
 
       const owner = browser("10.0.2.2")
@@ -129,7 +131,7 @@ layer(
         status: "NoOrganization",
         features: { canCreateOrganization: false, signUp: "Invited" }
       })
-      const sent = yield* answerAs(response, publicFeatures)
+      const sent = yield* featuresSent(response)
       expect(R.keys(sent.features)).toEqual(sessionFeatureKeys)
     })
   )
