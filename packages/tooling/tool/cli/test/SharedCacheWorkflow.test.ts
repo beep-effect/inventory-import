@@ -1,5 +1,5 @@
 /**
- * The shared turbo cache in `ci.yml`, read from the file GitHub runs and parsed as YAML: each
+ * The shared turbo cache in CI and release preparation, read from the file GitHub runs and parsed as YAML: each
  * job that runs a cached turbo task takes "The shared cache" step (`bun run beep ci shared-cache`) before its first
  * turbo step, with the four settings word for word, and names the write environment only for a merge group and a push
  * to main the merge queue did not make, once the repository's stack wrote the settings. A job that runs turbo and is
@@ -35,6 +35,7 @@ const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provi
 class Step extends S.Opaque<Step, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.optionalKey(S.String),
+    if: S.optionalKey(S.String),
     run: S.optionalKey(S.String),
     env: S.optionalKey(S.Record(S.String, S.Union([S.String, S.Finite])))
   })
@@ -51,13 +52,17 @@ class Workflow extends S.Opaque<Workflow, { readonly brand: unique symbol }>()(
   S.Struct({ jobs: S.Record(S.String, Job) })
 ) {}
 
-/** `ci.yml`, parsed; keys this test does not read are ignored. */
-const ciWorkflow = Effect.fn("ciWorkflow")(function* (): Effect.fn.Return<Workflow, RepoError | S.SchemaError, Repo> {
+/** Read the workflow GitHub runs, including the inputs of a manual dispatch. */
+const workflowSource = Effect.fn("workflowSource")(function* (
+  name: string
+): Effect.fn.Return<unknown, RepoError, Repo> {
   const repo = yield* Repo
-  const source = yield* repo.text(repo.join(repo.root, workflowsFolder, "fleet-ci.yml"))
+  const source = yield* repo.text(repo.join(repo.root, workflowsFolder, name))
   const parsed: unknown = parse(source)
-  return yield* S.decodeUnknownEffect(Workflow)(parsed)
+  return parsed
 })
+
+const ciWorkflow = () => workflowSource("fleet-ci.yml").pipe(Effect.flatMap(S.decodeUnknownEffect(Workflow)))
 
 /** The jobs that run cached turbo tasks and write on forcing runs: each takes the shared cache with write settings. */
 // literal-case: job names of the CI workflow
@@ -324,6 +329,37 @@ const expectedOn = (run: Run) => (name: string) => {
 }
 
 const byName = Str.Order
+
+layer(here)("the shared cache in prepare-release.yml", (it) => {
+  it.effect(
+    "starts fresh by default and offers read-only replay before the same release cut",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const parsed = yield* workflowSource("prepare-release.yml")
+      expect(parsed).toMatchObject({
+        on: { workflow_dispatch: { inputs: { reuse_cache: { type: "boolean", required: false, default: false } } } },
+        permissions: { contents: "read" }
+      })
+      const { jobs } = yield* S.decodeUnknownEffect(Workflow)(parsed)
+      const prepare = yield* R.get(jobs, "prepare").pipe(Effect.fromOption, Effect.orDie)
+      expect(prepare.environment).toBeUndefined()
+      const steps = yield* O.fromUndefinedOr(prepare.steps).pipe(Effect.fromOption, Effect.orDie)
+      const selected = A.filter(steps, (step) => isSharedCache(step) || step.run === "bun run beep release cut minor")
+      expect(selected).toEqual([
+        {
+          name: "The shared cache",
+          if: "${{ inputs.reuse_cache }}",
+          run: "bun run beep ci shared-cache",
+          env: readOnlySettings
+        },
+        {
+          name: "Run check:full and cut the minor release locally",
+          run: "bun run beep release cut minor",
+          env: { TURBO_CONCURRENCY: "1", VITEST_MAX_WORKERS: "1" }
+        }
+      ])
+    })
+  )
+})
 
 layer(here)("the shared cache in ci.yml", (it) => {
   it.effect(

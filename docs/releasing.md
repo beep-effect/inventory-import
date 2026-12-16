@@ -46,6 +46,12 @@ repository, receives no deployment secrets and can neither publish the branch an
 It checks the commit's parent, files, branch and annotated tag, then uploads a Git bundle for seven days.
 The bundle needs the checked main commit. Its two refs and SHA-256 appear in the job log.
 
+By default, the runner starts with an empty local cache. Select **Reuse matching results from the shared
+Turbo cache** (`reuse_cache`) to let it read results from the same cache as release-branch CI. The runner
+cannot write to that shared cache. Both modes run `check:full`. Tasks without a matching result and tasks
+that disable caching run on the runner. If any cache setting is missing, the job uses only the local cache.
+The release command and the checks on the Git bundle always run.
+
 The release owner downloads `release.bundle` from that run and compares its SHA-256 with the log. In a clean
 checkout with the approved commit, use the matching branch and tag. For v0.8.0 the commands are
 
