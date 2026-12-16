@@ -83,3 +83,13 @@ comparison. Submission forwards the reason and private note through the existing
 Two more pure functions read the unpublished collections, whose absent and populated cases the value
 tests cover. Submission no longer reads the previous step identity before replacing it. Both suites
 keep all eight locked rules and their time budgets. Hosted confirmation is pending.
+
+On `37254b9`, [Prove](https://github.com/beep-effect/inventory-import/actions/runs/49873930739/job/153692657779)
+and [Verify](https://github.com/beep-effect/inventory-import/actions/runs/49873930739/job/153692657875)
+both timed out after 50 minutes in the induction query that looks for inputs on which a command records
+an event. Neither stack named the command. The prover refines an opaque answer against the inputs to
+the function. Each unpublished collection reader now receives only its own field, and the identifier
+check receives only the review collections and the ID. The prover tries the person variant before
+delegated submissions. A recheck must have a Changed correction before comparing the claim, still
+after the repeated-challenge check. The eight locked rules, pure function list and search depth are
+unchanged. Hosted confirmation is pending.

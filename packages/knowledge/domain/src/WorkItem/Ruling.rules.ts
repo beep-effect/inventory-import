@@ -84,16 +84,16 @@ export const authorize = Effect.fn("WorkItem.authorize")(function* ({
  *
  * @category getters
  */
-export const unpublishedPending = ({ state }: { readonly state: Unpublished }) =>
-  O.isSome(state.pending) ? state.pending.value : HashMap.empty<ProposalId, Proposal>()
+export const unpublishedPending = ({ pending }: Pick<Unpublished, "pending">) =>
+  O.isSome(pending) ? pending.value : HashMap.empty<ProposalId, Proposal>()
 
 /**
  * Keep settled IDs even when the first submission was rejected.
  *
  * @category getters
  */
-export const unpublishedRuled = ({ state }: { readonly state: Unpublished }) =>
-  O.isSome(state.ruled) ? state.ruled.value : HashSet.empty<ProposalId>()
+export const unpublishedRuled = ({ ruled }: Pick<Unpublished, "ruled">) =>
+  O.isSome(ruled) ? ruled.value : HashSet.empty<ProposalId>()
 
 /**
  * Read an untouched step as having no proposals or rulings. The first submission stores both collections.
@@ -103,8 +103,8 @@ export const unpublishedRuled = ({ state }: { readonly state: Unpublished }) =>
 export const reviewOf = (state: WorkItemState): Pick<Published, "pending" | "ruled"> =>
   WorkItemState.isAnyOf(["Unpublished"])(state)
     ? {
-        pending: unpublishedPending({ state }),
-        ruled: unpublishedRuled({ state })
+        pending: unpublishedPending(Struct.pick(state, ["pending"])),
+        ruled: unpublishedRuled(Struct.pick(state, ["ruled"]))
       }
     : { pending: state.pending, ruled: state.ruled }
 
