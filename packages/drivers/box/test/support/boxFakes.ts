@@ -20,6 +20,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { BoxError } from "@beep/box/BoxError"
+import { UnknownValue } from "@beep/schema/Wire"
 
 /**
  * The signed-in user a stand-in client answers with.
@@ -292,10 +293,6 @@ export const listenersOf = (
   readable: readable.listenerCount("readable")
 })
 
-const encodeUnknownJson: (input: unknown) => Effect.Effect<string, S.SchemaError> = S.encodeUnknownEffect(
-  S.fromJsonString(S.Unknown)
-)
-
 /**
  * Every form a Box error is rendered in: its encoded JSON, the JSON a serializer writes, its text, its message and
  * the text of a failed cause.
@@ -306,7 +303,9 @@ export const renderedForms = Effect.fnUntraced(function* (
   errors: ReadonlyArray<BoxError>
 ): Effect.fn.Return<ReadonlyArray<string>, S.SchemaError> {
   const encoded = yield* Effect.forEach(errors, (error) => BoxError.FromJson.encodeEffect(error), { concurrency: 1 })
-  const serialized = yield* Effect.forEach(errors, (error) => encodeUnknownJson(error), { concurrency: 1 })
+  const serialized = yield* Effect.forEach(errors, (error) => UnknownValue.FromJson.encodeUnknownEffect(error), {
+    concurrency: 1
+  })
   const written = A.flatMap(errors, (error) => [String(error), error.message, Cause.fail(error).pipe(Cause.pretty)])
   return A.flatten([encoded, serialized, written])
 })

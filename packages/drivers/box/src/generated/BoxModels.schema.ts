@@ -766,7 +766,7 @@ export class DownloadFileQueryParamsFields extends S.Opaque<
   { readonly brand: unique symbol }
 >()(
   S.Struct({
-    accessToken: S.String.pipe(S.optional)
+    accessToken: S.RedactedFromValue(S.String).pipe(S.optional)
   }).pipe(
     $I.annotate("DownloadFileQueryParamsFields", {
       description:
@@ -2703,7 +2703,10 @@ export class UpdateUserByIdRequestBodyNotificationEmailField extends S.Opaque<
   { readonly brand: unique symbol }
 >()(
   S.Struct({
-    email: S.String.pipe(S.annotateKey({ description: "The email address to send the notifications to." }), S.optional)
+    email: S.RedactedFromValue(S.String).pipe(
+      S.annotateKey({ description: "The email address to send the notifications to." }),
+      S.optional
+    )
   }).pipe(
     $I.annotate("UpdateUserByIdRequestBodyNotificationEmailField", {
       description: "The Box API's UpdateUserByIdRequestBodyNotificationEmailField record, as box-node-sdk declares it."
@@ -3319,7 +3322,7 @@ export class DownloadFileQueryParams extends S.Opaque<DownloadFileQueryParams, {
     ...CopyFileRequestBodyFields.fields,
     version: S.String.pipe(S.annotateKey({ description: "The file version to download." }), S.optional),
     ...DownloadFileQueryParamsFields.fields,
-    accessToken: S.String.pipe(
+    accessToken: S.RedactedFromValue(S.String).pipe(
       S.annotateKey({
         description:
           "An optional access token that can be used to pre-authenticate this request, which means that a download link can be shared with a browser or a third party service without them needing to know how to handle the authentication. When using this parameter, please make sure that the access token is sufficiently scoped down to only allow read access to that file and no other files or folders."
@@ -3790,7 +3793,7 @@ export class FolderFolderUploadEmailField extends S.Opaque<
       S.optional
     ),
     ...UpdateUserByIdRequestBodyNotificationEmailField.fields,
-    email: S.String.pipe(
+    email: S.RedactedFromValue(S.String).pipe(
       S.annotateKey({ description: "The optional upload email address for this folder." }),
       S.optional
     )
@@ -6829,7 +6832,10 @@ export class FileFullExpiringEmbedLinkField extends S.Opaque<
 >()(
   S.Struct({
     ...DownloadFileQueryParamsFields.fields,
-    accessToken: S.String.pipe(S.annotateKey({ description: "The requested access token." }), S.optional),
+    accessToken: S.RedactedFromValue(S.String).pipe(
+      S.annotateKey({ description: "The requested access token." }),
+      S.optional
+    ),
     expiresIn: S.Finite.pipe(
       S.annotateKey({ description: "The time in seconds by which this token will expire." }),
       S.optional
@@ -9798,7 +9804,7 @@ export class SignRequestCreateSignerFields3 extends S.Opaque<
   { readonly brand: unique symbol }
 >()(
   S.Struct({
-    email: S.String.pipe(S.NullOr, S.optional)
+    email: S.RedactedFromValue(S.String).pipe(S.NullOr, S.optional)
   }).pipe(
     $I.annotate("SignRequestCreateSignerFields3", {
       description:
@@ -9830,7 +9836,7 @@ export class SignRequestCreateSignerFields4 extends S.Opaque<
   { readonly brand: unique symbol }
 >()(
   S.Struct({
-    loginRequired: S.Boolean.pipe(S.NullOr, S.optional)
+    password: S.RedactedFromValue(S.String).pipe(S.NullOr, S.optional)
   }).pipe(
     $I.annotate("SignRequestCreateSignerFields4", {
       description:
@@ -9847,7 +9853,7 @@ export declare namespace SignRequestCreateSignerFields4 {
    * @category models
    */
   export interface Encoded {
-    readonly loginRequired?: boolean | null | undefined
+    readonly password?: string | null | undefined
   }
 }
 
@@ -9862,7 +9868,7 @@ export class SignRequestCreateSignerFields5 extends S.Opaque<
   { readonly brand: unique symbol }
 >()(
   S.Struct({
-    password: S.String.pipe(S.NullOr, S.optional)
+    loginRequired: S.Boolean.pipe(S.NullOr, S.optional)
   }).pipe(
     $I.annotate("SignRequestCreateSignerFields5", {
       description:
@@ -9879,7 +9885,7 @@ export declare namespace SignRequestCreateSignerFields5 {
    * @category models
    */
   export interface Encoded {
-    readonly password?: string | null | undefined
+    readonly loginRequired?: boolean | null | undefined
   }
 }
 

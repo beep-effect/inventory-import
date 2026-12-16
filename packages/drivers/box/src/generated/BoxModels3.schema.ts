@@ -4121,7 +4121,7 @@ export declare namespace SharedLinkOtpWritable {
 export class SignRequestCreateSigner extends S.Opaque<SignRequestCreateSigner, { readonly brand: unique symbol }>()(
   S.Struct({
     ...SignRequestCreateSignerFields3.fields,
-    email: S.String.pipe(
+    email: S.RedactedFromValue(S.String).pipe(
       S.NullOr,
       S.annotateKey({
         description:
@@ -4172,7 +4172,7 @@ export class SignRequestCreateSigner extends S.Opaque<SignRequestCreateSigner, {
       }),
       S.optional
     ),
-    ...SignRequestCreateSignerFields4.fields,
+    ...SignRequestCreateSignerFields5.fields,
     loginRequired: S.Boolean.pipe(
       S.NullOr,
       S.annotateKey({
@@ -4189,8 +4189,8 @@ export class SignRequestCreateSigner extends S.Opaque<SignRequestCreateSigner, {
       }),
       S.optional
     ),
-    ...SignRequestCreateSignerFields5.fields,
-    password: S.String.pipe(
+    ...SignRequestCreateSignerFields4.fields,
+    password: S.RedactedFromValue(S.String).pipe(
       S.NullOr,
       S.annotateKey({
         description:
@@ -4246,8 +4246,8 @@ export declare namespace SignRequestCreateSigner {
       SignRequestCreateSignerFields3.Encoded,
       SignRequestCreateSignerFields2.Encoded,
       SignRequestCreateSignerFields.Encoded,
-      SignRequestCreateSignerFields4.Encoded,
       SignRequestCreateSignerFields5.Encoded,
+      SignRequestCreateSignerFields4.Encoded,
       SignRequestCreateSignerFields6.Encoded {
     readonly role?: SignRequestCreateSignerRoleField.Encoded | undefined
     readonly embedUrlExternalUserId?: string | null | undefined
@@ -6968,7 +6968,7 @@ export class Collaboration extends S.Opaque<Collaboration, { readonly brand: uni
       (): S.ConstraintCodec<CollaborationAccessGrantee, CollaborationAccessGrantee.Encoded> =>
         CollaborationAccessGrantee
     ).pipe(S.optional),
-    inviteEmail: S.String.pipe(
+    inviteEmail: S.RedactedFromValue(S.String).pipe(
       S.NullOr,
       S.annotateKey({
         description: "The email address used to invite an unregistered collaborator, if they are not a registered user."
@@ -7491,7 +7491,11 @@ export class TemplateSigner extends S.Opaque<TemplateSigner, { readonly brand: u
       (): S.ConstraintCodec<TemplateSignerInput, TemplateSignerInput.Encoded> => TemplateSignerInput
     ).pipe(S.Array, S.optional),
     ...SignRequestCreateSignerFields3.fields,
-    email: S.String.pipe(S.NullOr, S.annotateKey({ description: "Email address of the signer." }), S.optional),
+    email: S.RedactedFromValue(S.String).pipe(
+      S.NullOr,
+      S.annotateKey({ description: "Email address of the signer." }),
+      S.optional
+    ),
     role: S.suspend(
       (): S.ConstraintCodec<TemplateSignerRoleField, TemplateSignerRoleField.Encoded> => TemplateSignerRoleField
     ).pipe(
@@ -7548,7 +7552,7 @@ export class TemplateSigner extends S.Opaque<TemplateSigner, { readonly brand: u
       }),
       S.optional
     ),
-    ...SignRequestCreateSignerFields4.fields,
+    ...SignRequestCreateSignerFields5.fields,
     loginRequired: S.Boolean.pipe(
       S.NullOr,
       S.annotateKey({ description: "If true, the signer is required to login to access the document." }),
@@ -7576,7 +7580,7 @@ export declare namespace TemplateSigner {
       SignRequestCreateSignerFields2.Encoded,
       SignRequestCreateSignerFields6.Encoded,
       TemplateSignerFields.Encoded,
-      SignRequestCreateSignerFields4.Encoded {
+      SignRequestCreateSignerFields5.Encoded {
     readonly inputs?: ReadonlyArray<TemplateSignerInput.Encoded> | undefined
     readonly role?: TemplateSignerRoleField.Encoded | undefined
     readonly publicId?: string | undefined
@@ -8180,7 +8184,7 @@ export class SignRequest extends S.Opaque<SignRequest, { readonly brand: unique 
       }),
       S.optional
     ),
-    senderEmail: S.String.pipe(
+    senderEmail: S.RedactedFromValue(S.String).pipe(
       S.NullOr,
       S.annotateKey({ description: "The email address of the sender of the sign request." }),
       S.optional

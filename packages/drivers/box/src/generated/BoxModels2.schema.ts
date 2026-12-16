@@ -85,7 +85,7 @@ import {
   SharedLinkOtpWritableNoneModeField,
   SharedLinkOtpWritableOpenModeField,
   SignRequestCancelRequest,
-  SignRequestCreateSignerFields5,
+  SignRequestCreateSignerFields4,
   UpdateWebhookByIdRequestBodyFields,
   UploadPart,
   UploadPartPlanFields
@@ -1780,7 +1780,7 @@ export class UploadUrl extends S.Opaque<UploadUrl, { readonly brand: unique symb
       S.annotateKey({ description: "A URL for an upload session that can be used to upload the file." }),
       S.optional
     ),
-    uploadToken: S.String.pipe(
+    uploadToken: S.RedactedFromValue(S.String).pipe(
       S.annotateKey({ description: "An optional access token to use to upload the file." }),
       S.optional
     )
@@ -6802,8 +6802,8 @@ export class UpdateFileByIdRequestBodySharedLinkFieldFields extends S.Opaque<
   { readonly brand: unique symbol }
 >()(
   S.Struct({
-    ...SignRequestCreateSignerFields5.fields,
-    password: S.String.pipe(
+    ...SignRequestCreateSignerFields4.fields,
+    password: S.RedactedFromValue(S.String).pipe(
       S.NullOr,
       S.annotateKey({
         description:
@@ -6840,7 +6840,7 @@ export declare namespace UpdateFileByIdRequestBodySharedLinkFieldFields {
    * @see {@link UpdateFileByIdRequestBodySharedLinkFieldFields} for the schema that decodes and checks this encoded input.
    * @category models
    */
-  export interface Encoded extends SignRequestCreateSignerFields5.Encoded {
+  export interface Encoded extends SignRequestCreateSignerFields4.Encoded {
     readonly vanityName?: string | undefined
     readonly unsharedAt?: BoxSdkDateTime.Encoded | undefined
   }

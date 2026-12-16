@@ -24,7 +24,7 @@ const oneConflict = (conflict: { readonly id: string; readonly type: "file" | "f
 
 /** A real schema failure, whose issue text quotes `text` as the value it refused. */
 const schemaErrorQuoting = (text: string): S.SchemaError =>
-  S.decodeUnknownResult(S.Literal("expected"))(text).pipe(Result.flip, Result.getOrThrow)
+  S.decodeUnknownResult(S.Literal("Expected"))(text).pipe(Result.flip, Result.getOrThrow)
 
 describe("BoxError sanitization", () => {
   it.effect(

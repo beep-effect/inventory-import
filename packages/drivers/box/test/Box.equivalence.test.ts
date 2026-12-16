@@ -7,7 +7,7 @@
 import { describe, it } from "@effect/vitest"
 import { assertFalse, assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 
 import { BoxError } from "@beep/box/BoxError"
 
@@ -23,7 +23,7 @@ describe("BoxError equivalence", () => {
       assertFalse(BoxError.equivalence(a, c))
 
       const encoded = yield* BoxError.encodeEffect(a)
-      const decoded = yield* S.decodeEffect(BoxError)(encoded)
+      const decoded = yield* BoxError.decodeUnknownEffect(encoded)
       assertTrue(BoxError.equivalence(decoded, a))
     })
   )

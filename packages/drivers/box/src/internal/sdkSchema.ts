@@ -403,6 +403,10 @@ const schemaForTypeLiteral = (reading: Reading<ts.TypeLiteralNode>): Rendered =>
  */
 export const literalMark = "// literal-case: Box API values, sent and read as box-node-sdk writes them\n"
 
+/** A credential or an email address, whose text a model keeps redacted (schema-first SF-2). */
+const isSecretKey = (key: string): boolean =>
+  /^(?:password|secret|token|apiKey|privateKey|email)$|(?:Password|Secret|Token|ApiKey|PrivateKey|Email)$/.test(key)
+
 /**
  * One field of a struct as text, on its own line with its mark and key annotation.
  *
@@ -424,12 +428,15 @@ export const fieldsText = (fields: ReadonlyArray<GeneratedField>): string => A.j
  * @category formatting
  */
 export const fieldSchema = (field: GeneratedField): Rendered => {
+  const rendered =
+    isSecretKey(field.key) && field.rendered.base === "S.String"
+      ? { ...field.rendered, base: "S.RedactedFromValue(S.String)" }
+      : field.rendered
   const described = O.match(field.description, {
-    onNone: () => field.rendered.pipes,
-    onSome: (description) =>
-      A.append(field.rendered.pipes, `S.annotateKey({ description: ${literalText(description)} })`)
+    onNone: () => rendered.pipes,
+    onSome: (description) => A.append(rendered.pipes, `S.annotateKey({ description: ${literalText(description)} })`)
   })
-  return { ...field.rendered, pipes: field.optional ? A.append(described, "S.optional") : described }
+  return { ...rendered, pipes: field.optional ? A.append(described, "S.optional") : described }
 }
 
 const structOf = (fields: A.NonEmptyReadonlyArray<GeneratedField>): Rendered => ({
