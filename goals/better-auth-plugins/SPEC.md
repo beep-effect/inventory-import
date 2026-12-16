@@ -82,7 +82,7 @@ Every row of the capture has one owner, one outcome a person or a caller can obs
 | --- | --- | --- | --- | --- |
 | Better Auth OpenAPI | app server | The bundled Scalar page offers "Inventory API" and "Authentication" | Browser: each source selected and one harmless request sent to its own base; production keeps the page closed | Open |
 | Test Utils | access-host test construction | Tests build users and sessions through the plugin | The build refuses the plugin in a Worker bundle | The test construction and production build check passed in CI. [Build and marker evidence](history/2026-12-05-composition-reference-and-sign-in-checks.md) |
-| Stripe | usage, access-host, infra | An organization subscribes in Stripe's test mode | Hosted: checkout, a signed webhook, the duplicate ignored, another organization refused | [Checkout completed without a card](history/2026-12-16-stripe-zero-invoice.md). Signed delivery and duplicate handling remain open. |
+| Stripe | usage, access-host, infra | An organization subscribes in Stripe's test mode | Hosted: checkout, a signed webhook, the duplicate ignored, another organization refused | [Hosted Checkout, signed delivery, duplicate event and removal](history/2026-12-16-stripe-webhook.md) |
 | Dub | access-host, infra | The agreed event reaches Dub with the agreed fields | Hosted: one test event and its payload read back | Closed on slow-test credit; live Dub conversion API requires Business plan. [Decision](decisions/2026-12-14-credit-dub-slow-test-for-step-19.md), [receipt](history/2026-12-14-dub-slow-test-credit.md) |
 
 ## Non-goals
@@ -114,7 +114,7 @@ Nothing is open on 2026-12-05. A question that a slice raises is asked by dialog
 - [ ] The registered read-only MCP client lists one consenting member's organization's items on the hosted stage, and revoking consent and removing the member each end its access.
 - [ ] Every other row of "External callers" has its acceptance check recorded, or Benjamin's decision moving it out.
 - [ ] The Scalar page serves both documents, and the build refuses Test Utils in a Worker bundle.
-- [ ] Stripe's test-mode journey and Dub's test event are recorded, or Benjamin's decision moves each out.
+- [x] [Stripe's hosted trial](history/2026-12-16-stripe-webhook.md) passed. [Benjamin's decision](decisions/2026-12-14-credit-dub-slow-test-for-step-19.md) accepts the Dub slow test in place of a live event.
 - [ ] `history/` holds a reconciliation of every line of the capture against `main`: a working implementation with its evidence, or his decision.
 - [ ] Every hosted resource made for this goal is torn down or named as kept, with the provider readback.
 
