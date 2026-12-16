@@ -13,6 +13,7 @@
 
 import * as Domain from "@alchemy.run/domain"
 
+import type { peopleFounded } from "../People/PeopleFounding.rules.ts"
 import { $I } from "../internal/identity.ts"
 import { Organization } from "./Organization.aggregate.ts"
 import * as OrganizationState from "./Organization.state.ts"

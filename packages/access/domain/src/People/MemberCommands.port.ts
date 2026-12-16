@@ -23,6 +23,7 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
+import type { peopleFounded } from "./PeopleFounding.rules.ts"
 import type * as AddMember from "./commands/AddMember.command.ts"
 import type * as ChangeRole from "./commands/ChangeRole.command.ts"
 import type * as RemoveMember from "./commands/RemoveMember.command.ts"

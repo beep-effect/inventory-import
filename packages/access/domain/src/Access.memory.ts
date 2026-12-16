@@ -14,7 +14,7 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { AccessPorts } from "./Access.ports.ts"
-import type { MemoryMembership } from "./AccessState.memory.ts"
+import type { MembershipLink, MemoryMembership } from "./AccessState.memory.ts"
 import { AccessMemoryRef, AccessMemoryState, SeedAccount, emptyTable } from "./AccessState.memory.ts"
 import { AuditTrailStore } from "./Activity/AuditTrailStore.port.ts"
 import { GroupStore } from "./People/GroupStore.port.ts"

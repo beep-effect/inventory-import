@@ -28,6 +28,7 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 
 import type { PeopleLine } from "../People/MemberRowStore.memory.ts"
 import { MemberRowsMemory } from "../People/MemberRowStore.memory.ts"
+import type { MemberRows } from "../People/MemberRows.projection.ts"
 import type { AuditTrailStoreShape } from "./AuditTrailStore.port.ts"
 import { AuditTrailStore } from "./AuditTrailStore.port.ts"
 
