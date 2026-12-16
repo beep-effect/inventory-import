@@ -152,23 +152,23 @@
       },
       "Access.TheClaimsAreTheMembers": {
         "kind": "model invariant",
-        "source": "(all) =>\n  A.every(\n    all.Member,\n    (member) =>\n      !MemberState.guards.In(member.state)\n      || A.some(\n        all.MemberAccount,\n        (claim) =>\n          claim.id === `${member.state.organizationId}/${member.state.userId}`\n          && MemberAccountState.guards.Held(claim.state)\n          && claim.state.memberId === member.state.memberId\n      )\n  )\n  && A.every(\n    all.MemberAccount,\n    (claim) =>\n      !MemberAccountState.guards.Held(claim.state)\n      || A.some(\n        all.Member,\n        (member) =>\n          MemberState.guards.In(member.state)\n          && member.state.memberId === claim.state.memberId\n          && `${member.state.organizationId}/${member.state.userId}` === claim.id\n      )\n  )"
+        "source": "(all) =>\n  A.every(all.Member, (member) => {\n    const state = member.state\n    return (\n      !MemberState.guards.In(state)\n      || A.some(\n        all.MemberAccount,\n        (claim) =>\n          claim.id === `${state.organizationId}/${state.userId}`\n          && MemberAccountState.guards.Held(claim.state)\n          && claim.state.memberId === state.memberId\n      )\n    )\n  })\n  && A.every(all.MemberAccount, (claim) => {\n    const held = claim.state\n    return (\n      !MemberAccountState.guards.Held(held)\n      || A.some(\n        all.Member,\n        (member) =>\n          MemberState.guards.In(member.state)\n          && member.state.memberId === held.memberId\n          && `${member.state.organizationId}/${member.state.userId}` === claim.id\n      )\n    )\n  })"
       },
       "Access.AnOrganizationCanBeFounded": {
         "kind": "sometimes",
-        "source": "(all) =>\n  A.some(all.Organization, (organization) => A.some(organization.events, S.is(OrganizationFounded.Event)))"
+        "source": "(all) =>\n  A.some(all.Organization, (organization) => A.some(organization.events, OrganizationFounded.Event.is))"
       },
       "Access.APersonCanBeAdded": {
         "kind": "sometimes",
-        "source": "(all) =>\n  A.some(all.Organization, (organization) => A.some(organization.events, S.is(JoinCounted.Event)))"
+        "source": "(all) =>\n  A.some(all.Organization, (organization) => A.some(organization.events, JoinCounted.Event.is))"
       },
       "Access.ARoleCanBeChanged": {
         "kind": "sometimes",
-        "source": "(all) =>\n  A.some(all.Member, (member) => A.some(member.events, S.is(RoleChanged.Event)))"
+        "source": "(all) =>\n  A.some(all.Member, (member) => A.some(member.events, RoleChanged.Event.is))"
       },
       "Access.AMemberCanBeRemoved": {
         "kind": "sometimes",
-        "source": "(all) =>\n  A.some(all.Member, (member) => A.some(member.events, S.is(MemberRemoved.Event)))"
+        "source": "(all) =>\n  A.some(all.Member, (member) => A.some(member.events, MemberRemoved.Event.is))"
       },
       "Access.AMemberWhoIsInIsCounted": {
         "kind": "relation",
