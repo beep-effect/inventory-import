@@ -164,26 +164,34 @@ const evidence = EvidenceRef.make({
 })
 const probesFor = (request: Request) => {
   const observation = O.fromUndefinedOr(request.probe)
-  if (O.isNone(observation)) return []
-  const answer = observation.value
-  const probe = answer === "GoalDone" ? Probe.cases.GoalDone.make({ goal: "forms" }) : dependency
-  return [
-    ProbeResult.make({ probe, answer: answer === "GoalDone" ? "Holds" : answer, at: DateTime.makeUnsafe(request.now) })
-  ]
+  return observation.pipe(
+    O.map((answer) => {
+      const probe = answer === "GoalDone" ? Probe.cases.GoalDone.make({ goal: "forms" }) : dependency
+      return ProbeResult.make({
+        probe,
+        answer: answer === "GoalDone" ? "Holds" : answer,
+        at: DateTime.makeUnsafe(request.now)
+      })
+    }),
+    O.toArray
+  )
 }
 const submission = (request: Request) => {
   const actor = identity(request.actor)
   const memberId = actor.memberId
   const target = O.fromUndefinedOr(request.recheck)
-  const proposer = O.isSome(target)
-    ? Proposer.cases.Recheck.make({
-        against: target.value,
+  const proposer = O.match(target, {
+    onSome: (against) =>
+      Proposer.cases.Recheck.make({
+        against,
         result: ProbeResult.make({ probe: dependency, answer: "Fails", at: DateTime.makeUnsafe(request.now) })
-      })
-    : O.match(actor.agent, {
+      }),
+    onNone: () =>
+      O.match(actor.agent, {
         onNone: () => Proposer.cases.Person.make({ memberId }),
         onSome: (run) => Proposer.cases.Agent.make({ memberId, agent: run.agent, session: O.none(), model: O.none() })
       })
+  })
   const correction = O.map(O.fromUndefinedOr(request.correction), (change) =>
     change === "Changed" ? Correction.cases.Changed.make({}) : Correction.cases.Refuted.make({ refutes: change })
   )
@@ -264,10 +272,15 @@ export const openStory = Effect.gen(function* () {
       onNone: () => identity(request.actor),
       onSome: () => rechecker
     })
-    const receiptDigest = HashMap.get(digests, request.proposalId)
+    const receiptDigest = request.wrongDigest === true ? O.none<Digest>() : HashMap.get(digests, request.proposalId)
     // A review of an unknown proposal still needs a signed digest to reach the lookup.
-    const digest = request.wrongDigest === true || O.isNone(receiptDigest) ? unknownDigest : receiptDigest.value
-    const command = request.action === "SubmitProposal" ? submission(request) : ruling(request)(digest)
+    const command =
+      request.action === "SubmitProposal"
+        ? submission(request)
+        : O.match(receiptDigest, {
+            onNone: () => ruling(request)(unknownDigest),
+            onSome: ruling(request)
+          })
     const outcome = yield* client
       .send(command, { commandId: request.id })
       .pipe(Effect.provideService(CurrentActor, actor), Effect.result)
