@@ -65,6 +65,7 @@ interface Request {
   readonly head: number
   readonly actor: Identity
   readonly proposalId: string
+  readonly pullRequest: number
   readonly state: "Blocked" | "Cleared"
   readonly correction?: "Changed" | number
   readonly start: number
@@ -93,6 +94,7 @@ interface Observation {
 
 export const submit = {
   action: "SubmitProposal",
+  pullRequest: 704,
   now: 18,
   openedAt: 12,
   ruler: "Benjamin",
@@ -201,7 +203,7 @@ const submission = (request: Request) => {
     head: request.head,
     proposalId: ProposalId.make(request.proposalId),
     state: request.state,
-    reason: Reason.cases.WaitsOnPullRequest.make({ number: 704 }),
+    reason: Reason.cases.WaitsOnPullRequest.make({ number: request.pullRequest }),
     validFrom: DateTime.makeUnsafe(request.start),
     correction,
     support: [evidence],
