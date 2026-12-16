@@ -115,7 +115,7 @@ const moduleReferences = (source: ts.SourceFile) => {
     ts.forEachChild(node, visit)
   }
   visit(source)
-  return A.fromIterable(MutableHashMap.values(references))
+  return references.pipe(MutableHashMap.values, A.fromIterable)
 }
 
 const dependencies = (checker: ts.TypeChecker) => (source: ts.SourceFile) =>
