@@ -16,6 +16,7 @@ import { MemberId } from "@inventory/kernel/Ids"
 
 import { served } from "../../../src/server/MemberSocket.layer.ts"
 import type { ModelsShape } from "../../../src/server/Models.service.ts"
+import { socketEnds } from "../../../src/server/WorkerSocket.adapter.ts"
 
 const words = Effect.runSync(Queue.unbounded<string>())
 
@@ -30,12 +31,6 @@ const member: ModelsShape["member"] = ({ request }) =>
     Effect.scoped
   )
 
-const ends = () => {
-  const { 0: client, 1: server } = new WebSocketPair()
-  server.accept()
-  return { server, answer: new Response(null, { status: 101, webSocket: client }) }
-}
-
 export default {
   fetch(request: Request): Promise<Response> {
     return Effect.runPromise(
@@ -47,7 +42,7 @@ export default {
               addressedMember: O.some(MemberId.make("mem_dana"))
             },
             member,
-            ends
+            ends: socketEnds
           }).pipe(
             Effect.flatMap(({ answer }) => answer),
             Effect.map((answer) => HttpServerResponse.toWeb(answer))

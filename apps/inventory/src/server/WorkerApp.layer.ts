@@ -28,13 +28,13 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { AddressLimit, CounterFailed } from "./AddressLimit.service.ts"
 import { makeApp, toTracedServe } from "./App.layer.ts"
-import type { SocketEnds } from "./MemberSocket.layer.ts"
 import { liveReadsOn } from "./MemberSocket.layer.ts"
 import { Models, inMemoryHost } from "./Models.service.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
 import { collector } from "./Telemetry.layer.ts"
 import { turnstileFrame } from "./TurnstileFrame.rules.ts"
 import { UsernameDirectoryMemory, usernameDirectoryOver } from "./UsernameDirectory.layer.ts"
+import { socketEnds } from "./WorkerSocket.adapter.ts"
 
 /**
  * Keeps the request alive until its post-response work settles.
@@ -42,13 +42,6 @@ import { UsernameDirectoryMemory, usernameDirectoryOver } from "./UsernameDirect
  * @category programs
  */
 export const afterResponse = waitUntil
-
-/** A socket of workerd's own: the server's end accepted, the client's carried by the 101. */
-const socketEnds = (): SocketEnds => {
-  const { 0: client, 1: server } = new WebSocketPair()
-  server.accept()
-  return { server, answer: new Response(null, { status: 101, webSocket: client }) }
-}
 
 /** The models in this Worker's memory, their live reads served on workerd's sockets. */
 const modelsHere = () => {
