@@ -272,6 +272,9 @@ export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol 
   },
   { description: "The parts of a package.json the repository's rules read" }
 ) {
+  /** Decode an already parsed workspace manifest for read-only policy checks. */
+  static readonly decodeOption = S.decodeOption(Manifest)
+
   /** A `package.json`'s text read as its manifest. */
   static readonly FromJson = S.fromJsonString(Manifest).pipe(
     withStatics((codec) => ({

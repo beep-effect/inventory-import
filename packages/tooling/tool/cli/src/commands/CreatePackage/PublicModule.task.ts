@@ -76,11 +76,7 @@ const consumersOf = Effect.fn("PublicModule.consumersOf")(function* (input: {
   const consumers = A.empty<string>()
   for (const workspace of workspaces) {
     const { manifest } = workspace
-    if (
-      O.contains(manifest.name, name) ||
-      !A.some([manifest.dependencies, manifest.peerDependencies, manifest.devDependencies], (deps) => R.has(deps, name))
-    )
-      continue
+    if (O.contains(manifest.name, name) || !A.contains(Manifest.dependencyNames(manifest), name)) continue
     const consumer = kindOf(workspace)
     if (Result.isFailure(consumer) || !allowed(consumer.success)(provider.success)) continue
     const importer = WorkspaceKind.importerOf(consumer.success)

@@ -214,7 +214,7 @@ export const planPublicModule = (input: {
     return { error: "The manifest needs a package name, a subpath export map and beep metadata" }
   if (R.some(exports, (_, key) => key !== "." && !Str.startsWith("./")(key)))
     return { error: "The manifest needs an export map keyed by package subpaths" }
-  const decodedManifest = S.decodeOption(Manifest)(decoded.value)
+  const decodedManifest = Manifest.decodeOption(decoded.value)
   if (O.isNone(decodedManifest) || Result.isFailure(kindOf({ dir: directory, manifest: decodedManifest.value })))
     return { error: `The ${name} manifest needs a recognized family and layer` }
   const opened = declaredPlace({ dir: directory, beep: decodedManifest.value.beep })
