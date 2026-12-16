@@ -32,6 +32,7 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { ConfigFile, TestFile, TypeScriptFile } from "../../../Text.schema.ts"
@@ -346,6 +347,22 @@ export interface SourceComment {
   readonly end: number
 }
 
+/**
+ * Whether the parser reported a line comment whose terminator must be preserved.
+ *
+ * **Example** (Which comments require a line break)
+ *
+ * ```ts
+ * import { isLineCommentType } from "./idiomsCode.ts"
+ *
+ * isLineCommentType("Line") // => true
+ * isLineCommentType("Block") // => false
+ * ```
+ *
+ * @category predicates
+ */
+export const isLineCommentType = S.is(S.Literal("Line"))
+
 const asComment = (value: unknown): O.Option<SourceComment> =>
   P.isObject(value) &&
   P.isString(value["type"]) &&
@@ -396,7 +413,7 @@ export const commentsOf = (read: ListedSource): ReadonlyArray<SourceComment> =>
  */
 export const isToolDirective = (comment: SourceComment): boolean =>
   /^\s*(?:@ts-|oxlint-|eslint-)/.test(comment.value) ||
-  (comment.type === "Line" && /^\/\s*<(?:reference|amd-module)\b/.test(comment.value))
+  (isLineCommentType(comment.type) && /^\/\s*<(?:reference|amd-module)\b/.test(comment.value))
 
 /**
  * Whether a comment is a JSDoc block: `/** … *\/`.

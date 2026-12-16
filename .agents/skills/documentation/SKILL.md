@@ -43,11 +43,31 @@ export const itemKeyOf = (item: { readonly organizationId: string; readonly sku:
   `${item.organizationId}/${item.sku}`
 ```
 
-A link to other code is `@see {@link X} for <purpose>`, and X must be an export the checker resolves:
+Read each block for the next question a reader will ask. Link a concept inline with `{@link X}`
+where you explain it. For a useful next step, add a separate `@see {@link X} for <purpose>` before
+`@category`. Check that X resolves to the intended export. Leave a standalone block alone when no
+link helps. Never add an import just to make a link work.
+
+For a schema value or class, look for its exported namespace `Encoded` alias or interface.
+Give each declaration its own way back to the other (DOC-9). On the schema write
 
 ```ts
- * @see {@link itemKeyOf} for the key an item's instance is found by
+ * @see {@link SeedAccount.Encoded} for the fields to supply when seeding an account
 ```
+
+On the encoded input write
+
+```ts
+ * @see {@link SeedAccount} for the schema that derives the email lookup key
+```
+
+Use the qualified member name. Check the leading target in each tag, even when a label looks
+right. Inline links and examples do not satisfy this pair. Avoid duplicate tags or extra blocks
+on folded twins. Choose links to other helpers individually.
+
+Use `bun run check:changed` for local feedback. Follow up deferred evidence with
+`bun run beep laws doc-links --list`. CI rejects broken links and any newly missing direction
+relative to the merge base, even if you repaired another pair.
 
 ## 2. A dual: one shared block, a short block on each overload
 
@@ -223,7 +243,7 @@ The full tests are in DOC-12. Cases placed on catalog-domain, with the reason:
   reason; drop who and when. The one date allowed is the one inside the slug of a `decision:` pointer (below), since
   it is part of the file's name. `CatalogMember.api.ts` says "… sends the command through `CatalogServerApi` (Benjamin,
   2026-11-29)"; the parenthesis goes.
-- **No path.** Name code in backticks, or link it with `@see {@link X}`. `OutcomeWord.value.ts` says "a spelling of
+- **No path.** Name code in backticks, or link it with `{@link X}` inline or in a purposeful `@see`. `OutcomeWord.value.ts` says "a spelling of
   the review's own `ReviewOutcome` (goals/schema-and-unions, step 5, after order 4)"; it becomes "a spelling of the
   review's own `ReviewOutcome`".
 - **A decision is `decision: <slug>`**, the file name of a decision in a `decisions/` folder, without `.md`; never a

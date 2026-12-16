@@ -1,15 +1,19 @@
 /**
  * What the catalog model's `Suggester` and `SuggesterStatus` promise a suggestion pass, held by every adapter of them
  * (tests-31): the twin with no key and the scripted twin, the adapter over the `Answerer` port on each of the port's
- * twins, and the OpenRouter adapter on the driver's scripted model. Whether a model can be asked is said before a call is taken; an
- * answer is a `SuggestAnswer` with the model that gave it; and a model that cannot answer, or whose answer does not
- * fit, is the declared `AiUnavailable`, never a defect, so the pass answers by the rules. What it does not hold: how
- * many times a real provider is tried (the driver's own tests) and what a pass does with an answer (the pass's tests).
+ * twins, and the OpenRouter adapter on the driver's scripted model, or on the driver's real client over a provider
+ * that answers HTTP 500. Whether a model can be asked is said before a call is taken; an answer is a `SuggestAnswer`
+ * with the model that gave it; and a model that cannot answer (busy, or down with a server error), or whose answer does
+ * not fit, is the declared `AiUnavailable`, never a defect, so the pass answers by the rules. A bad answer may be tried
+ * again, on every adapter alike. What it does not hold:
+ * how many times a real provider is tried (the driver's own tests) and what a pass does with an answer (the pass's
+ * tests).
  *
  * @packageDocumentation
  */
 
 import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -60,6 +64,7 @@ const trouble = Effect.flip(ask)
 const scriptedWith = (answer: ScriptedAnswer) => ({ model: "scripted/twin", answers: [answer] })
 const answer = (value: unknown): ScriptedAnswer => ScriptedAnswer.cases.Answer.make({ value })
 const busy = ScriptedAnswer.cases.Trouble.make({ trouble: "Busy", retryable: true })
+const down = ScriptedAnswer.cases.Trouble.make({ trouble: "Down", retryable: true })
 
 const withNoModel: ReadonlyArray<Adapter> = [
   { name: "the twin with no key", layer: SuggesterOff },
@@ -67,21 +72,29 @@ const withNoModel: ReadonlyArray<Adapter> = [
   { name: "OpenRouter with no key", layer: CatalogTest.suggesterNoKey }
 ]
 
-const answering: ReadonlyArray<Adapter> = [
-  { name: "the scripted twin", layer: suggesterScripted(scriptedWith(answer(fits))) },
+/** The two scripted twins, the catalog's own and the `Answerer` port's, each giving `scripted` to the question. */
+const twinsGiving = (scripted: ScriptedAnswer): ReadonlyArray<Adapter> => [
+  { name: "the scripted twin", layer: suggesterScripted(scriptedWith(scripted)) },
   {
     name: "the Answerer port's scripted twin",
-    layer: SuggesterViaAnswerer.pipe(Layer.provide(Answerer.scripted(scriptedWith(answer(fits)))))
-  },
+    layer: SuggesterViaAnswerer.pipe(Layer.provide(Answerer.scripted(scriptedWith(scripted))))
+  }
+]
+
+const answering: ReadonlyArray<Adapter> = [
+  ...twinsGiving(answer(fits)),
   { name: "OpenRouter", layer: CatalogTest.suggesterAnswering(fitsText) }
 ]
 
+// A twin scripted to fail as a bad answer that may not be tried again is still told it may: the rule is the contract's.
+const badAnswerNotRetryable = ScriptedAnswer.cases.Trouble.make({ trouble: "BadAnswer", retryable: false })
+
 const answeringUnfit: ReadonlyArray<Adapter> = [
-  { name: "the scripted twin", layer: suggesterScripted(scriptedWith(answer(unfit))) },
-  {
-    name: "the Answerer port's scripted twin",
-    layer: SuggesterViaAnswerer.pipe(Layer.provide(Answerer.scripted(scriptedWith(answer(unfit)))))
-  },
+  ...twinsGiving(answer(unfit)),
+  ...A.map(twinsGiving(badAnswerNotRetryable), (twin) => ({
+    name: `${twin.name} scripted with a bad answer not to be tried again`,
+    layer: twin.layer
+  })),
   { name: "OpenRouter", layer: CatalogTest.suggesterAnswering(unfitText) }
 ]
 
@@ -89,12 +102,14 @@ const answeringUnfit: ReadonlyArray<Adapter> = [
 const running = (adapter: Adapter) => Layer.merge(adapter.layer, RuntimeContext.phantom)
 
 const busyModel: ReadonlyArray<Adapter> = [
-  { name: "the scripted twin", layer: suggesterScripted(scriptedWith(busy)) },
-  {
-    name: "the Answerer port's scripted twin",
-    layer: SuggesterViaAnswerer.pipe(Layer.provide(Answerer.scripted(scriptedWith(busy))))
-  },
+  ...twinsGiving(busy),
   { name: "OpenRouter", layer: CatalogTest.suggesterBusy }
+]
+
+// A server error is the one trouble a provider over HTTP is given here: the twins say it as they are scripted to.
+const downModel: ReadonlyArray<Adapter> = [
+  ...twinsGiving(down),
+  { name: "OpenRouter over HTTP answering 500", layer: CatalogTest.suggesterServerError }
 ]
 
 for (const adapter of withNoModel) {
@@ -134,20 +149,29 @@ for (const adapter of answering) {
 
 for (const adapter of answeringUnfit) {
   layer(running(adapter))(`with a model whose answer does not fit: ${adapter.name}`, (it) => {
-    it.effect("fails as a bad answer, with nothing of the answer passed on", () =>
-      trouble.pipe(Effect.map((error) => expect([AiUnavailable.is(error), error.kind]).toEqual([true, "BadAnswer"])))
-    )
-  })
-}
-
-for (const adapter of busyModel) {
-  layer(running(adapter))(`with a model that is busy: ${adapter.name}`, (it) => {
-    it.effect("fails as busy, to be tried again", () =>
+    it.effect("fails as a bad answer, to be tried again, with nothing of the answer passed on", () =>
       trouble.pipe(
         Effect.map((error) =>
-          expect([AiUnavailable.is(error), error.kind, error.retryable]).toEqual([true, "Busy", true])
+          expect([AiUnavailable.is(error), error.kind, error.retryable]).toEqual([true, "BadAnswer", true])
         )
       )
     )
   })
+}
+
+for (const [what, kind, adapters] of [
+  ["busy", "Busy", busyModel],
+  ["down", "Down", downModel]
+] as const) {
+  for (const adapter of adapters) {
+    layer(running(adapter))(`with a model that is ${what}: ${adapter.name}`, (it) => {
+      it.effect(`fails as ${what}, to be tried again`, () =>
+        trouble.pipe(
+          Effect.map((error) =>
+            expect([AiUnavailable.is(error), error.kind, error.retryable]).toEqual([true, kind, true])
+          )
+        )
+      )
+    })
+  }
 }

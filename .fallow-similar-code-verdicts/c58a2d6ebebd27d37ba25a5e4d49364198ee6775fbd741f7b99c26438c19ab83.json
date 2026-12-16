@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c58a2d6ebebd27d37ba25a5e4d49364198ee6775fbd741f7b99c26438c19ab83",
+  "review_key": "similar-code:review:v1:0ac13ff51e8e90348eab0bd2d60cf2b5a7c2d4856f87a68fddf0ede38bd98309",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "For a confirmed import whose items all changed, noLongerTakenBack shows the UI explanation while needsNoRecovery must leave the receipt for inspection. An already reversed import produces the opposite answers. The retry also accepts an open draft only when it has neither a result nor confirmations."
+}

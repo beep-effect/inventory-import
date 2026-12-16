@@ -98,11 +98,11 @@ layer(UsageTest, { buildPerTest: true })("UsageServerApi and UsageMemberApi", (i
   )
 
   it.effect(
-    "a viewer is refused the check's call NotPermitted, with the role it needs",
+    "a viewer is refused the suggestions' call NotPermitted, with the role it needs",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ApiClients> {
       const server = yield* UsageServerApi.clientInProcess
       const refused = yield* server
-        .TakeCall({ organizationId: ana.organizationId, purpose: "Check" }, as(vic))
+        .TakeCall({ organizationId: ana.organizationId, purpose: "Suggest" }, as(vic))
         .pipe(Effect.result)
       assertFailure(refused, NotPermitted.make({ required: "editor" }))
     }, Effect.scoped)
