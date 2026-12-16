@@ -340,7 +340,7 @@ export const decisions = Effect.fn("Decisions.check")(function* (corpus?: {
     ? refused
     : A.of<DecisionsFinding>(
         DecisionsFinding.cases.Held.make({
-          frozen: A.length(R.keys(pins)),
+          frozen: R.size(pins),
           decisions: A.length(own),
           supersessions: superseded.answered
         })

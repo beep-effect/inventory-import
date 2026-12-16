@@ -380,21 +380,21 @@ jobs:
         env:
           VITEST_MAX_WORKERS: 2
           SLOW_SHARD: 2/2
+      # The data grid's typing, in a real browser: what is typed on a cell is what is stored. The runner image has
+      # Chrome at this path (CHROME_BIN in actions/runner-images). The browser says its version first, so a path that
+      # is wrong fails on that line with the path in it. It runs when the slow tests failed as well, so a red run says
+      # whether the grid still stores what is typed.
+      - name: Install Chromium for browser steps
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && (contains(matrix.partitions, 'slow-grid') || contains(matrix.partitions, 'two-reviewers') || (contains(matrix.partitions, 'rest-docs') && contains(matrix.extras, 'StaticReference'))) }}
+        uses: ./.github/actions/setup-fleet-tools
+        with:
+          chrome: "true"
       # Every other workspace's slow tests, sharing a runner with the browser grid: no `SLOW_SHARD`, which only the app's read.
       - name: The other workspaces' slow tests
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-grid') }}
         run: bunx turbo run test:slow test:live --filter='!@inventory/app' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 2
-      # The data grid's typing, in a real browser: what is typed on a cell is what is stored. The runner image has
-      # Chrome at this path (CHROME_BIN in actions/runner-images). The browser says its version first, so a path that
-      # is wrong fails on that line with the path in it. It runs when the slow tests failed as well, so a red run says
-      # whether the grid still stores what is typed.
-      - name: Install Chromium for browser steps
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && ((contains(matrix.partitions, 'slow-grid') && contains(matrix.extras, 'DataGrid')) || contains(matrix.partitions, 'two-reviewers') || (contains(matrix.partitions, 'rest-docs') && contains(matrix.extras, 'StaticReference'))) }}
-        uses: ./.github/actions/setup-fleet-tools
-        with:
-          chrome: "true"
       - name: Type on the data grid
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-grid') && contains(matrix.extras, 'DataGrid') }}
         run: |

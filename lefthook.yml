@@ -20,6 +20,10 @@ pre-commit:
     # commit changes nothing. It never refuses a commit; hosted CI's `lockfile:check` stays the check.
     - name: lockfile
       run: bun run --silent beep deps lockfile --staged || true
+    # Regenerates docs/commands.md and docs/map.md when committing a resolved merge on Git < 2.54, where Git does not
+    # run configurable hook.beep-resolved-pages.* entries from .git/config.
+    - name: resolved-pages
+      run: git hook list pre-commit >/dev/null 2>&1 || ! git rev-parse -q --verify MERGE_HEAD >/dev/null || test ! -f packages/tooling/tool/cli/src/commands/Conflicts/Regenerate.task.ts || bun run beep conflicts regenerate
 prepare-commit-msg:
   follow: true
   jobs:

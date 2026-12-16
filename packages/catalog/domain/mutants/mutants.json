@@ -5,7 +5,8 @@
     "test/Item.story.test.ts",
     "test/CatalogApi.api.test.ts",
     "test/CatalogApis.api.test.ts",
-    "test/Upload.story.test.ts"
+    "test/Upload.story.test.ts",
+    "test/SuggestionDeadline.story.test.ts"
   ],
   "sample": [
     {
@@ -5565,6 +5566,109 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Upload: a staging finishes the upload and stages its import together, once"]
+    },
+    {
+      "key": "stage-only-finished",
+      "target": "StageImport",
+      "kind": "Nothing",
+      "file": "src/Import/commands/StageImport.command.ts",
+      "anchors": ["Effect.fn(\"Import.StageImport\")"],
+      "old": "      life.record(\n        ImportStaged.Event.make({\n          organizationId: actor.organizationId,\n          fileName: cmd.fileName,\n          rows: cmd.rows,\n          columns: cmd.columns,\n          by: actor.memberId,\n          operator: actor.operator\n        })\n      )\n",
+      "new": "",
+      "proof": "test/Staging.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Upload: a staging finishes the upload and stages its import together, once"]
+    },
+    {
+      "key": "stage-only-staged",
+      "target": "StageImport",
+      "kind": "Nothing",
+      "file": "src/Import/commands/StageImport.command.ts",
+      "anchors": ["Effect.fn(\"Import.StageImport\")"],
+      "old": "      upload.record(UploadFinished.Event.make({ by: actor.memberId })),\n",
+      "new": "",
+      "proof": "test/Staging.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Upload: a staging finishes the upload and stages its import together, once"]
+    },
+    {
+      "key": "deadline-none",
+      "target": "UploadDeadline",
+      "kind": "Nothing",
+      "file": "src/Upload/UploadDeadline.policy.ts",
+      "anchors": ["Effect.fn(\"UploadDeadline.arm\")"],
+      "old": "      yield* uploads.schedule(ExpireUpload.Command.make({ uploadId: source.id }), {\n        after: Duration.toMillis(abandonedAfter),\n        commandId: deadlineId\n      })\n",
+      "new": "",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Upload: an unfinished upload ends 60 minutes after it began, and not a millisecond earlier",
+        "Upload: the deadline's policy run twice for one beginning arms one deadline, which one cancelling ends"
+      ]
+    },
+    {
+      "key": "deadline-unnamed",
+      "target": "UploadDeadline",
+      "kind": "Field",
+      "file": "src/Upload/UploadDeadline.policy.ts",
+      "anchors": ["Effect.fn(\"UploadDeadline.arm\")"],
+      "old": ",\n        commandId: deadlineId\n",
+      "new": "\n",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Upload: the deadline's policy run twice for one beginning arms one deadline, which one cancelling ends"
+      ]
+    },
+    {
+      "key": "actor-pass-ended",
+      "target": "SuggestionPass",
+      "kind": "Check",
+      "file": "src/Suggestion/SuggestionPass.saga.ts",
+      "anchors": ["name: \"SuggestionPass.ended\""],
+      "old": "          actingAs(actor),\n",
+      "new": "",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: a suggestion is recorded as its asker's and changes no number; a viewer's is refused",
+        "Review: a press while a pass runs is refused; the pass's own end frees the next press",
+        "Review: the deadline's command ends the pass it was set for, and the next press is taken",
+        "Review: a suggestion the Suggestions agent asks for names it beside the person; one asked alone names none",
+        "SuggestionDeadline: a pass that never reports is ended ten minutes after its press, and not a millisecond earlier; the next press is taken, and a late report records nothing",
+        "SuggestionDeadline: a pass that reports first is left as it ended when its deadline comes",
+        "SuggestionDeadline: a model that fails is answered by the rules: the pass ends saying why, its run completes with that outcome, and a second start of the same run asks nothing"
+      ]
+    },
+    {
+      "key": "actor-deadline-armed",
+      "target": "SuggestionDeadline",
+      "kind": "Check",
+      "file": "src/Suggestion/SuggestionDeadline.policy.ts",
+      "anchors": ["Effect.fn(\"SuggestionDeadline.arm\")"],
+      "old": "\n        .pipe(actingAs(actor))\n",
+      "new": "\n",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "SuggestionDeadline: a pass that never reports is ended ten minutes after its press, and not a millisecond earlier; the next press is taken, and a late report records nothing"
+      ]
+    },
+    {
+      "key": "suggest-asks-with-no-model",
+      "target": "SuggestionPass",
+      "kind": "Check",
+      "file": "src/Suggestion/Suggestions.handler.ts",
+      "anchors": ["Effect.fn(\"Suggestions.proposeWith\")"],
+      "old": "  const status = input.status\n  if (!ModelAvailability.is.On(status)) return byRules(fallback.ModelFailed.make({ kind: status }))\n",
+      "new": "",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "SuggestionDeadline: a pass that never reports is ended ten minutes after its press, and not a millisecond earlier; the next press is taken, and a late report records nothing"
+      ]
     }
   ]
 }

@@ -73,9 +73,17 @@ const modelPart = ({
  * Fifteen minutes: a merge group forces, so every law runs uncached in a group, and the longest part of the root laws
  * takes about seven minutes of work there once each part has a runner of its own; fifteen is twice that.
  */
-const laws = ({ concurrency, times }: { readonly concurrency: number; readonly times: string }) =>
+const laws = ({
+  concurrency,
+  times,
+  timeoutMinutes = 15
+}: {
+  readonly concurrency: number
+  readonly times: string
+  readonly timeoutMinutes?: number
+}) =>
   RunnerSettings.make({
-    timeoutMinutes: 15,
+    timeoutMinutes,
     concurrency: O.some(concurrency),
     vitestWorkers: O.some(1),
     forced: true,
@@ -325,7 +333,7 @@ export const partitions: ReadonlyArray<Partition> = [
     name: "The documentation laws",
     required: "Check",
     work: PartitionWork.cases.Laws.make({ shard: "Documentation", laws: LawSelection.cases.Rest.make({}) }),
-    runner: laws({ concurrency: 2, times: "turbo-runs-documentation" }),
+    runner: laws({ concurrency: 2, times: "turbo-runs-documentation", timeoutMinutes: 25 }),
     reach: profiled("rest"),
     weight: 459,
     alone: O.some("its compilers would compete with the root laws for the runner's cores")

@@ -205,7 +205,7 @@ const byProfile =
     return Result.fail(LeftOut.make({ partition: input.partition.id, reason }))
   }
 
-const partitionTaskKindMap: Readonly<Record<string, TaskKind>> = {
+const partitionTaskKindMap: R.ReadonlyRecord<string, TaskKind> = {
   check: "Types",
   lint: "Lint",
   test: "Test",
@@ -240,7 +240,7 @@ export const partitionTasks = (partition: Partition): ReadonlyArray<string> =>
     Started: () => A.empty<string>()
   })(partition.work)
 
-const extraRequiredTask: Readonly<Record<PartitionExtra, O.Option<string>>> = {
+const extraRequiredTask: R.ReadonlyRecord<PartitionExtra, O.Option<string>> = {
   StaticReference: O.some("build"),
   StartupCpu: O.some("build"),
   DataGrid: O.some("test:slow"),
@@ -611,7 +611,7 @@ export const allocatedFor = (input: {
   )
 
 /** The job each required name's partitions run in, the root laws' halves apart. */
-const jobOfRequired: { readonly [Name in RequiredName]: MatrixJob } = {
+const jobOfRequired: R.ReadonlyRecord<RequiredName, MatrixJob> = {
   Check: "parts",
   Proofs: "model",
   Itself: "reason",

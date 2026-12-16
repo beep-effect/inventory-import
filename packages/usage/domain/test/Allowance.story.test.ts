@@ -1,10 +1,11 @@
 /**
  * The allowance's days as stories on the model in memory, every call sent as a command with the story's clock set:
  * forty calls in a UTC day, the forty-first refused and nothing recorded, the count back at 1 on the first call after
- * midnight UTC (decision 25), that call closing the day before it, a second organization's own count, a viewer taking only the table assistant's call, and
- * a member of another organization refused, the role asked before the organization. Each story reads `AllowanceToday` too, the count a member's screen would
- * follow. The one thing not to break: a story fails on a rejection no `rejected` names and on an event no `then`
- * names, so a refused take is shown to record nothing.
+ * midnight UTC (decision 25), that call closing the day before it, a second organization's own count, a viewer
+ * taking only the table assistant's call, a member of another organization refused, the role asked before the
+ * organization, and a call stored for the model check still counted against its day. Each story reads
+ * `AllowanceToday` too, the count a member's screen would follow. The one thing not to break: a story fails on a
+ * rejection no `rejected` names and on an event no `then` names, so a refused take is shown to record nothing.
  *
  * @packageDocumentation
  */
@@ -70,10 +71,10 @@ it.effect("a call is taken: it counts one against today and keeps who asked and 
   story(
     Story.provide(CurrentActor, ana),
     Story.clock(morning),
-    Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "Check" })),
+    Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "Suggest" })),
     Story.then(
       prairie,
-      CallTaken.Event.make({ organizationId: ana.organizationId, day: thursday, by: ana.memberId, purpose: "Check" })
+      CallTaken.Event.make({ organizationId: ana.organizationId, day: thursday, by: ana.memberId, purpose: "Suggest" })
     ),
     Story.state(prairie, Counting.make({ organizationId: ana.organizationId, day: thursday, taken: 1 })),
     Story.view(AllowanceToday, prairie, AllowanceTodayState.make({ day: thursday, taken: 1 }))
@@ -131,22 +132,20 @@ it.effect(
     )
 )
 
-it.effect("an administrator takes the check's and the suggestions' calls for their own organization", () =>
+it.effect("an administrator takes the table assistant's and the suggestions' calls for their own organization", () =>
   story(
     Story.provide(CurrentActor, hal),
     Story.clock(morning),
-    ...calls({ by: hal, n: 1, day: thursday, purpose: "Check" }),
+    ...calls({ by: hal, n: 1, day: thursday, purpose: "View" }),
     ...calls({ by: hal, n: 1, day: thursday, purpose: "Suggest" }),
     Story.view(AllowanceToday, harbor, AllowanceTodayState.make({ day: thursday, taken: 2 }))
   )
 )
 
-it.effect("a viewer is refused the check's and the suggestions' call, and takes the table assistant's", () =>
+it.effect("a viewer is refused the suggestions' call, and takes the table assistant's", () =>
   story(
     Story.provide(CurrentActor, vic),
     Story.clock(morning),
-    Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "Check" })),
-    Story.rejected(TakeCall.NotPermitted.make({ required: "editor" })),
     Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "Suggest" })),
     Story.rejected(TakeCall.NotPermitted.make({ required: "editor" })),
     Story.then(prairie),
@@ -168,7 +167,7 @@ it.effect("a member of another organization is refused a call from this one, and
 )
 
 it.effect(
-  "a viewer of another organization asking for the check's call is told the role first, as the catalog asks",
+  "a viewer of another organization asking for the suggestions' call is told the role first, as the catalog asks",
   () =>
     story(
       Story.provide(
@@ -176,12 +175,26 @@ it.effect(
         Actor.make({ organizationId: hal.organizationId, memberId: MemberId.make("wes"), role: "viewer" })
       ),
       Story.clock(morning),
-      Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "Check" })),
+      Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "Suggest" })),
       Story.rejected(TakeCall.NotPermitted.make({ required: "editor" })),
       Story.then(prairie),
       Story.state(prairie, Fresh.make({})),
       Story.view(AllowanceToday, prairie, Story.none)
     )
+)
+
+it.effect("a call stored for the model check still counts against its day", () =>
+  story(
+    Story.provide(CurrentActor, ana),
+    Story.clock(morning),
+    Story.given(
+      prairie,
+      CallTaken.Event.make({ organizationId: ana.organizationId, day: thursday, by: ana.memberId, purpose: "Check" })
+    ),
+    ...calls({ by: ana, n: 1, day: thursday, purpose: "View" }),
+    Story.state(prairie, Counting.make({ organizationId: ana.organizationId, day: thursday, taken: 2 })),
+    Story.view(AllowanceToday, prairie, AllowanceTodayState.make({ day: thursday, taken: 2 }))
+  )
 )
 
 it.effect("a full day still checks the role and organization before its quota", () =>
@@ -190,7 +203,7 @@ it.effect("a full day still checks the role and organization before its quota", 
     Story.clock(morning),
     ...calls({ by: ana, n: dailyModelCalls, day: thursday, purpose: "View" }),
     Story.provide(CurrentActor, vic),
-    Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "Check" })),
+    Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "Suggest" })),
     Story.rejected(TakeCall.NotPermitted.make({ required: "editor" })),
     Story.provide(CurrentActor, hal),
     Story.when(TakeCall.Command.make({ organizationId: ana.organizationId, purpose: "View" })),
