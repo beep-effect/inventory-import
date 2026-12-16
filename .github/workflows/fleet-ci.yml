@@ -51,7 +51,7 @@ jobs:
   plan:
     name: The plan of this run
     if: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     # Fifteen minutes: on a pull request this job runs the first-stage laws before any heavy job takes a runner
     # (Benjamin, 2026-12-10: explorations/check-selection/decisions/2026-12-10-the-plan-job-takes-fifteen-minutes.md).
     timeout-minutes: 15
@@ -184,7 +184,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.laws) }}
     name: ${{ matrix.name }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     # Fifteen minutes, the table's: a merge group forces, so every law runs uncached in a group, about seven minutes of
     # work on the longest part of the root laws, which the room here has to cover or no group ever passes.
     timeout-minutes: ${{ matrix.timeoutMinutes }}
@@ -331,7 +331,7 @@ jobs:
     needs: plan
     if: ${{ contains(fromJSON(needs.plan.outputs.jobs), 'parts') }}
     name: ${{ matrix.name }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.timeoutMinutes }}
     strategy:
       # One runner failing does not stop the others: a red run says everything that is wrong.
@@ -509,7 +509,7 @@ jobs:
   verification:
     name: Domain verification
     needs: plan
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -537,7 +537,7 @@ jobs:
     name: Check, test and build
     if: ${{ always() && ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
     needs: [plan, laws, parts, verification]
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every part passed or was skipped by the plan
@@ -569,7 +569,7 @@ jobs:
     needs: plan
     if: ${{ contains(fromJSON(needs.plan.outputs.jobs), 'model') }}
     name: ${{ matrix.name }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.timeoutMinutes }}
     # A merge group writes the shared cache, through the environment that alone holds the write token and that only
     # main and the queue's own branches (`gh-readonly-queue/main/*`) may use; so does a push to main the queue did not
@@ -642,7 +642,7 @@ jobs:
     name: Proofs and search of the model
     if: ${{ always() && ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
     needs: [plan, model]
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every part passed or was skipped by the plan
@@ -660,7 +660,7 @@ jobs:
   rehearsal:
     name: A night made red on purpose
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.rehearse_red }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Fail, as asked
@@ -674,7 +674,7 @@ jobs:
     name: A red night opens its issue
     if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && contains(needs.*.result, 'failure') }}
     needs: [plan, laws, parts, check, model, proofs, reason, similar-code-review, rehearsal]
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
@@ -708,7 +708,7 @@ jobs:
   relevance:
     name: Weekly CI relevance
     if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
@@ -769,7 +769,7 @@ jobs:
     needs: plan
     if: ${{ contains(fromJSON(needs.plan.outputs.jobs), 'reason') }}
     name: ${{ matrix.name }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.timeoutMinutes }}
     strategy:
       matrix: ${{ fromJSON(needs.plan.outputs.reason) }}
@@ -840,7 +840,7 @@ jobs:
       github.event_name == 'pull_request' && github.event.action != 'closed' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       contains(fromJSON(needs.plan.outputs.started || '[]'), 'preview')
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     # 45 minutes, as staging's in deploy.yml, for the same wait for the model's new views to be filled.
     timeout-minutes: 45
     environment: preview
@@ -903,7 +903,7 @@ jobs:
     name: Fallow audit
     needs: plan
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(fromJSON(needs.plan.outputs.started || '[]'), 'audit') }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
@@ -989,7 +989,7 @@ jobs:
     name: Fallow similar code review
     needs: plan
     if: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
       FALLOW_TELEMETRY_DISABLED: "1"

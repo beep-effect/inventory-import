@@ -20,7 +20,7 @@ jobs:
   proofs:
     name: The proofs, the search and the fold, nothing replayed
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 80
     permissions:
       contents: read
@@ -63,7 +63,7 @@ jobs:
   explore:
     name: More walks over the whole model, a new seed each night
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 80
     permissions:
       contents: read
@@ -100,7 +100,7 @@ jobs:
   mutants:
     name: Every mutant of the model but the slow one, nothing replayed
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 80
     permissions:
       contents: read
@@ -139,7 +139,7 @@ jobs:
   usage-mutants:
     name: Every mutant of the usage model, nothing replayed
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
@@ -175,7 +175,7 @@ jobs:
   story-mutants:
     name: Every mutant of the contracts, the access domain and the review, nothing replayed
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
@@ -219,7 +219,7 @@ jobs:
   slow-mutant:
     name: The slow mutant of the model, alone
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 80
     permissions:
       contents: read
