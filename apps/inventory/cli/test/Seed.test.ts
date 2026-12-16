@@ -390,6 +390,41 @@ it.effect(
   })
 )
 
+// A deployment made moments ago: its model Worker does not answer the founding route yet.
+const notFoundYet: Reply = Effect.sync(() => new Response(null, { status: 404 }))
+
+it.effect(
+  "asks again while a new deployment's founding route answers not found",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandFailed> {
+    const lines = yield* scenario([
+      ...A.flatMap(foundings(conflict), (call) =>
+        call.path === found ? [{ ...call, response: notFoundYet }, { ...call, response: notFoundYet }, call] : [call]
+      ),
+      ...openPrairie(prairieRoster),
+      { ...addMarcus, response: alreadyMember },
+      get({ actor: prairieAdmin.actor, roster: prairieRoster }),
+      addPriya,
+      get({ actor: prairieAdmin.actor, roster: [priya, dana, marcus] }),
+      ...seedNorthline()
+    ]).pipe(withRosterRetries)
+    expect(lines).toContain("Prairie (org_prairie)")
+  })
+)
+
+it.effect(
+  "says the founding was refused when the route still answers not found after thirty asks",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const refused = yield* scenario(
+      conflict.pipe(
+        foundings,
+        A.take(2),
+        A.flatMap((call) => (call.path === found ? A.replicate({ ...call, response: notFoundYet }, 30) : [call]))
+      )
+    ).pipe(withRosterRetries, Effect.result)
+    assertFailure(refused, CommandFailed.make({ message: "Founding Prairie was refused (HTTP 404)." }))
+  })
+)
+
 it.effect(
   "names the person and organization when the final list contradicts an outcome after five retries",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {

@@ -1,7 +1,8 @@
 /**
  * One organization as its own instance, keyed by its id: whether it was founded, and how many of its members are
  * admins. It decides nothing alone: `Founding`, `AddingMember`, `ChangingRole` and `RemovingMember` record its events
- * beside the member's. The one thing not to break: a founded organization always keeps an admin.
+ * beside the member's. {@link OrganizationState.AnOrganizationKeepsAnAdmin} checks that a founded organization
+ * always keeps at least one admin.
  *
  * **Details**
  *
@@ -32,6 +33,7 @@ import * as RoleChangeCounted from "./events/RoleChangeCounted.event.ts"
  *
  * **Details**
  *
+ * The {@link OrganizationState.State} records whether the organization was founded and tracks its admin count.
  * It has no command of its own, so the rules of who may change it are rules of the decisions that record on it.
  *
  * @category models

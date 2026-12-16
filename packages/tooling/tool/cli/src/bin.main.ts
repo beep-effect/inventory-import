@@ -7,7 +7,7 @@
  * `--version` alone loads no command (every package's check starts the CLI so, within a budget). Every other call
  * loads the group its first word names, alone, with the services its commands use, from a table of the groups
  * (`Groups.command.ts`): `hook <name>`, started by Claude Code before every Bash call of an agent, loads `hook` and
- * no repository, and a `laws` command loads no other group. A call that names no group, and `docs` but for
+ * checks for a shared runner only for installed hooks. A `laws` command loads no other group. A call that names no group, and `docs` but for
  * `docs model`, load the whole tree. The one thing not to break: nothing this file imports by name loads a command or the table, so a start pays
  * for what it runs and nothing more.
  *
@@ -28,10 +28,12 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Stdio from "effect/Stdio"
+import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
 
 import { sayEnding } from "./Ending.rules.ts"
+import { hookEnvironment } from "./internal/hookCalls.ts"
 
 /** What `--version` prints, kept equal to the package's own by `version-sync`; a call hands it to `Groups.command.ts`. */
 const runOptions = { version: "0.0.0" }
@@ -43,12 +45,28 @@ const runOptions = { version: "0.0.0" }
 const version = (args: ReadonlyArray<string>) => Command.runWith(Command.make("beep"), runOptions)(args)
 const asksVersionOnly = (args: ReadonlyArray<string>) => args.length === 1 && O.contains(A.head(args), "--version")
 
-/** Every other call: the group its first word names, alone, or the whole tree (`Groups.command.ts`). */
+const local = Effect.promise(() => import("./Groups.command.ts")).pipe(Effect.map(({ run }) => run))
+
+const sharedRunner = Effect.promise(() => import("./commands/Hook/LatestHook.task.ts")).pipe(
+  Effect.flatMap(({ latestHook }) => latestHook)
+)
+
+const runner = Effect.fn("beep.runner")(function* (
+  args: ReadonlyArray<string>
+): Effect.fn.Return<Effect.Success<typeof local>, Config.ConfigError, Effect.Services<typeof sharedRunner>> {
+  const marker = hookEnvironment(args)
+  if (O.isNone(marker)) return yield* local
+  const launched = yield* Config.option(Config.String(marker.value))
+  if (!O.exists(launched, Str.isNonEmpty)) return yield* local
+  if (marker.value === "BEEP_GIT_PRE_PUSH" && !O.contains(launched, "1")) return yield* local
+  const shared = yield* sharedRunner
+  if (O.isSome(shared)) return shared.value
+  return yield* local
+})
+
+/** Start exactly one command with the original arguments, services and standard streams. */
 const call = (args: ReadonlyArray<string>) =>
-  Effect.flatMap(
-    Effect.promise(() => import("./Groups.command.ts")),
-    ({ run }) => run({ args, version: runOptions.version })
-  )
+  Effect.flatMap(runner(args), (run) => run({ args, version: runOptions.version }))
 
 /** Sends this process SIGTERM, which the runtime turns into an interrupt, so every finalizer runs. */
 const terminateSelf = () => {

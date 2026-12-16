@@ -2,7 +2,7 @@
  * The four things done about an organization's people. Reading the list is any member's; adding, changing a role
  * and removing need the admin role, and each writes one audit line with its change or nothing at all. For an
  * organization the access model holds as founded, the three writes are the model's commands instead
- * (`MemberCommands`), and the line is the model's to write: one writer of an organization's people at every commit.
+ * ({@link MemberCommands}), and the model writes the line. Each organization has one writer at every commit.
  *
  * **Details**
  *
@@ -69,7 +69,7 @@ const missingPerson = () => Effect.fail(missingPersonError())
 
 /**
  * The access model's people acts when it holds the actor's organization as founded; none, and the act takes today's
- * path. Writes resolve founding again at the handler. Callers without `MemberCommands` use the stored path.
+ * path. Writes resolve founding again at the handler. Callers without {@link MemberCommands} use the stored path.
  */
 const modelActsFor: {
   (
@@ -343,7 +343,7 @@ export const addStoredAccount = Effect.fnUntraced(function* ({
   return yield* addStored({ actor, store, account, role })
 })
 
-/** The person the address names, or `PersonNotFound`. */
+/** The person the address names, or {@link PersonNotFound}. */
 const personNamed: {
   (
     scope: Parameters<PeopleStoreShape["find"]>[0]
@@ -493,9 +493,9 @@ const removeStored = Effect.fnUntraced(function* ({
 })
 
 /**
- * Removes a member from the organization as today's records hold it, including an admin confirming a held change
- * before founding. Refused with {@link LastAdmin} when it
- * would leave no admin.
+ * Removes a member from the organization as today's records hold it: an admin confirming a held directory change
+ * before the organization's founding, and {@link removePerson} for an organization the model does not hold. Refused
+ * with {@link LastAdmin} when it would leave no admin.
  *
  * @category programs
  */

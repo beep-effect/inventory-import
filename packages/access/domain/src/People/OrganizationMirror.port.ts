@@ -14,7 +14,8 @@ import { $I } from "../internal/identity.ts"
 import type { MemberRowWrite } from "./values/MemberRowWrite.value.ts"
 
 /**
- * Ensures Better Auth can read the organization named by a founding event. A repeated write keeps the stored row.
+ * Ensures Better Auth can read the organization named by a `Founded` {@link MemberRowWrite}.
+ * A repeated write keeps the stored row.
  *
  * @category services
  */

@@ -52,7 +52,7 @@ export class People extends Domain.Query(
 ) {}
 
 /**
- * The handler of `People`: the organization of whoever is signed in, then its people.
+ * The handler of {@link People}: the organization of whoever is signed in, then its people.
  *
  * @see {@link PeopleList} for the read required from the host
  * @category layers

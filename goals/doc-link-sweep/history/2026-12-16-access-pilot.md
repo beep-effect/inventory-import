@@ -83,3 +83,100 @@ requests to Benjamin. Each correction still needs two fresh readings.
 | Access.model header | Both readers requested MemberRows. The link identifies the projection that writes the rows the two queries read. |
 | AccessHandlers | Both readers requested MemberRows, People and AuditTrail. The layer combines their three live implementations. Keep AccessModelPorts for the stores they require. |
 | isAdminIn | Both readers requested In. The predicate checks that state before testing for the admin role. |
+
+## Merge and pending reread
+
+[PR #2024](https://github.com/beep-effect/inventory-import/pull/2024) merged as `79abad4a64`.
+All 36 hosted checks passed on `cbb0253b49`, including the documentation laws. The Access
+domain tree is identical at both commits.
+
+The previous reread on `0a2ee2abae` stopped after 6 minutes 14 seconds because reader two
+did not return one verdict per item for `AccessAdmin.api.ts`. The five saved readings from
+that revision remain available for reuse where the evidence matches. The pilot remains open
+until both readers cover the final inventory and all findings are resolved.
+
+## Follow-up edits awaiting both readers
+
+The last saved pair for each batch identified 28 potential edits in 15 modules whose source
+still matched the reading. Those readings are leads for the next pass. A destination may
+have changed even when the source stayed the same.
+
+The edits connect the memory stores to their readers, the membership commands to their inputs,
+and the organization checks to the state they inspect. The removal handler now explains that
+either a missing team or a missing person can produce `GroupNotFound`.
+
+The people query links to the returned `Person` record. Keep `ConsistencyTimeout` in code
+format here. The port imports it from the model library. The similarly named
+[client schema](../../../packages/client/src/ConsistencyTimeout.schema.ts) recognizes the
+error across package boundaries and is a separate declaration.
+
+## Interrupted verification on the merged source
+
+On `cbb0253b49`, the full-inventory command started at 17:07:54 UTC and stopped after
+3 minutes 7 seconds. The workstation's memory manager ended the process at 12,276 MiB
+resident memory. The command exited with status 137, saved no new readings and left a
+pending report. The last saved response for `AccessAdmin.api.ts` still needs a second reader.
+
+## Receipt recovery checkpoint
+
+The baseline audit compared all 687 block hashes with the original Git blobs at
+`e835f39417` using the recorded UTF-16 ranges. It also checked 168 distinct source and
+destination files and matched both verdicts on each item to the original ballots.
+
+The review worktree's `.data/docs/access-checkpoint-cbb0253.tar.gz` contains the baseline,
+138 batch histories, the pending report and the interrupted run log. Each archived file
+matched the saved bytes on readback. The archive's SHA-256 is
+`a81b79d49371742a2e7476e28c656d9534c41ffae130490b454c47c021268f21`.
+
+Across revisions, 289 input fingerprints have two readings and three have only one.
+A later reading superseded the partial batch for `AccessState.memory.ts`. The latest saved
+batches for `MemberRowStore.memory.ts` (23 items) and `AccessAdmin.api.ts` (two items)
+each have one reader. Resume the full inventory so that changed sources and destinations
+receive fresh pairs. Historical counts cannot establish coverage of the final revision.
+
+## Access verification
+
+[The companion law](../../doc-link-law/SPEC.md) has met its acceptance criteria.
+[PR #2064](https://github.com/beep-effect/inventory-import/pull/2064) follows up on the merged pilot.
+Before starting step 3, reconcile the final inventory with both readers' verdicts on every item,
+including decisions to leave documentation unchanged.
+
+## Reread on 4e00415b54
+
+Both readers requested the same target after three unresolved rounds for each of these blocks.
+
+| Block | Verified purpose |
+| --- | --- |
+| emptyTable | Link AccessMemoryState because its four tables use this constructor and decoding default. |
+| AccessMemoryRef | Link AccessMemoryState because the service shares one reference to that state across the in-memory implementations. |
+| MemberRowsMemory | Link MemberRowsState for the rows, lines and marks a test reads through the service reference. |
+
+The readers split on the operator restriction in `Founding` after the three aggregate links were added.
+Benjamin chose to link `TheFounderIsNotTheOperator` inline because it compares the operator's user ID
+with the proposed first admin's. The three record links and the reference to `FoundOrganization.decide`
+remain in place.
+
+The subscription reached its weekly limit after 29 minutes 55 seconds. The run saved 80 readings
+on this revision and left the report incomplete. The next reader resumed from those receipts on
+the same commit.
+
+Both readers asked for links from `AuditTrailStore` to its query interface and activity entries,
+from the organization overview to its admin invariant, and from the projection to the event
+position and the store that writes it once. On three earlier-round splits, the edits point from
+the account overview to the claim rule and both events, from the groups overview to the team
+and role types, and from `joinedRow` to the adoption check. All targets resolved in a focused
+TypeScript check. These edits still need independent readings.
+
+The next run saved 18 more readings in 12 minutes 5 seconds. Reader 1 returned an invalid set of
+verdicts for a batch in `PeopleStore.port.ts`. The loop rejected it and resumed from 98 saved
+readings on the same revision. The rejected response contributes no verdicts.
+
+After three unresolved rounds on `SetRoleWrite`, both readers requested a link to `lineFor`.
+Its Details now separate the candidate `RoleLine` for each prior role from the selection made
+when the write lands. The link to `SetRoleWrite.Encoded` still describes the representation.
+Other paired findings covered the founding write, command routing, removal and lookup errors,
+the query handler, the founding reads and the in-memory list.
+
+The retry on the same revision stopped after 5 minutes 19 seconds. Both readers had covered
+the first 24 items in `PeopleStore.port.ts`, but reader 1 again returned an invalid ballot
+for the next batch. The saved count stayed at 98. The report remains incomplete.

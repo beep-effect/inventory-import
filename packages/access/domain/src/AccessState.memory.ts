@@ -535,7 +535,7 @@ export declare namespace MemoryMembership {
 }
 
 /**
- * An internal table starts empty when constructed or left out of a seed.
+ * A table in {@link AccessMemoryState} starts empty when constructed or left out of a seed.
  *
  * @category combinators
  */
@@ -588,7 +588,7 @@ export declare namespace AccessMemoryState {
 export interface AccessMemoryRefShape extends Ref.Ref<AccessMemoryState> {}
 
 /**
- * The shared state of the in-memory twins.
+ * The reference through which the in-memory twins share one {@link AccessMemoryState}.
  *
  * @category services
  */

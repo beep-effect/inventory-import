@@ -107,6 +107,40 @@ describe("a window's refusals", () => {
     })
   )
 
+  it.effect(
+    "keeps Antigravity refusals and costs separate from unlabelled edits",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const old = yield* EditRecord.FromJson.decodeEffect(oldLine)
+      const edit = EditRecord.make(
+        Struct.assign(old, {
+          harness: O.some<PressureHarness>("antigravity"),
+          outcome: "Refused",
+          laws: [LawCount.make({ law: "shapes", fixed: 0, refusedLines: 1 })],
+          diagnostic: O.some({
+            written: old.at,
+            delivered: DateTime.addDuration(old.at, Duration.millis(10)),
+            first: O.some("shapes")
+          })
+        } satisfies Partial<EditRecord>)
+      )
+      const line = yield* EditRecord.FromJson.encodeEffect(edit)
+      const decoded = yield* EditRecord.FromJson.decodeEffect(line)
+      const report = reportOf({ records: [old, decoded], jobs: [], told: [], late: () => true })
+      const encoded = yield* PressureTake.FromJson.encodeEffect(pressureTakeOf({ ...week, report }))
+      const take = yield* UnknownValue.FromJson.decodeEffect(encoded)
+      expect(take).toMatchObject({
+        report: {
+          refusals: [{ harness: "antigravity" }],
+          byCheck: [{ check: "shapes", harness: "antigravity", timing: { samples: 1 } }]
+        }
+      })
+      const costs = A.map(report.byHook, (row) => [row.harness, row.editCalls])
+      expect(costs).toHaveLength(2)
+      expect(costs).toContainEqual([O.some("antigravity"), 1])
+      expect(costs).toContainEqual([O.none(), 1])
+    })
+  )
+
   it("takes the 90th percentile at the 27th of 30", () => {
     expect(nearestRank({ sorted: A.range(1, 30), percentile: 90 })).toEqual(O.some(27))
     expect(nearestRank({ sorted: [], percentile: 90 })).toEqual(O.none())

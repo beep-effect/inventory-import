@@ -33,4 +33,7 @@ review agreement only. Package checks, publication and final reconciliation rema
 The [fixture tests](../../../packages/tooling/tool/cli/test/DocSweep.test.ts) use temporary Git
 repositories and scripted readers. They exercise an interruption, a missing answer, agreement on
 unchanged items, a target-only change, a newly added module, an unchanged rerun and escalation.
-Hosted verification is pending. No subscription sessions are required for these fixtures.
+[The hosted CLI job](https://github.com/beep-effect/inventory-import/actions/runs/49728960231/job/153190842990)
+and [the second CLI test group](https://github.com/beep-effect/inventory-import/actions/runs/49728960231/job/153190842966)
+passed on `9e1015d80d` in [PR #1984](https://github.com/beep-effect/inventory-import/pull/1984).
+These fixtures use no subscription sessions.

@@ -1,6 +1,6 @@
 /**
- * The signed-in account is on the stage's named operator list. The host provides it only then. People writes refuse
- * while it is present.
+ * The host provides {@link OperatorMembership} only when the signed-in account is on the stage's named operator
+ * list. People writes refuse while it is present.
  *
  * @packageDocumentation
  */
@@ -23,6 +23,7 @@ export interface OperatorMembershipShape {
 /**
  * The operator account making this request.
  *
+ * @see {@link OperatorMembershipShape} for the flag that identifies a named operator
  * @category services
  */
 export class OperatorMembership extends Context.Service<OperatorMembership, OperatorMembershipShape>()(
