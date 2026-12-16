@@ -17,6 +17,7 @@ import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import * as Utf8 from "@beep/text/Utf8"
 import { getSomesStruct } from "@beep/utils/Option"
 
 import type { NoteWrite, NotesCommit } from "./GitModels.schema.ts"
@@ -2313,7 +2314,7 @@ const notesList = (ref: string): GitInvocation => git(["notes", `--ref=${ref}`, 
 
 const hashObject = (content: string): GitInvocation => git(["hash-object", "--no-filters", "--stdin"], content)
 
-const fastImportData = (content: string): string => `data ${new TextEncoder().encode(content).length}\n${content}\n`
+const fastImportData = (content: string): string => `data ${Utf8.byteLength(content)}\n${content}\n`
 
 const fastImportIdent = (commit: NotesCommit): string => `${commit.name} <${commit.email}> ${commit.timestamp} +0000`
 
