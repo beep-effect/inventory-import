@@ -6,6 +6,8 @@ state: answered
 chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#6
+governs:
+  - packages/access/host/src/MemberRowStore.adapter.ts
 options:
   - "MemberRows writes all"
   - "Organization wholly on D1"

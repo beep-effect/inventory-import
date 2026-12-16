@@ -33,9 +33,9 @@ import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memo
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
-import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
 import { ItemPagesD1 } from "@inventory/catalog-host/ItemPagesD1"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
+import { WritePlace } from "@inventory/kernel/EventPlace"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 

@@ -26,6 +26,7 @@ import {
   OnlyAMemberWhoNeverJoinedJoins,
   OnlyAnAdminInTheRecordAddsAMember,
   TheAdminCountMovesOnlyWithTheMembersRole,
+  TheCountedJoinNamesTheAccountClaimed,
   TheMemberIsInAsTheAccountAndRoleAsked
 } from "./AddingMember.transition.ts"
 import * as AddMember from "./commands/AddMember.command.ts"
@@ -62,7 +63,8 @@ export class AddingMember extends Domain.Decision(
       TheMemberIsInAsTheAccountAndRoleAsked,
       AJoinedMemberIsInTheOrganizationAndIdAsked,
       AJoinedMemberHoldsTheAccountsClaim,
-      TheAdminCountMovesOnlyWithTheMembersRole
+      TheAdminCountMovesOnlyWithTheMembersRole,
+      TheCountedJoinNamesTheAccountClaimed
     }
   },
   $I.named("AddingMember", {

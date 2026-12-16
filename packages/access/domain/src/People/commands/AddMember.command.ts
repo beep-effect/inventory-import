@@ -259,7 +259,9 @@ export const decide: {
           role: cmd.role
         })
       ),
-      reads.organization.record(JoinCounted.Event.make({ memberId: cmd.memberId, role: cmd.role, by: cmd.by })),
+      reads.organization.record(
+        JoinCounted.Event.make({ memberId: cmd.memberId, role: cmd.role, userId: cmd.userId, by: cmd.by })
+      ),
       reads.claim.record(AccountClaimed.Event.make({ memberId: cmd.memberId }))
     ]
   })

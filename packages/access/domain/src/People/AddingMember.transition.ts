@@ -15,6 +15,7 @@ import * as MemberAccountState from "../MemberAccount/MemberAccount.state.ts"
 import type * as AccountClaimed from "../MemberAccount/events/AccountClaimed.event.ts"
 import * as OrganizationState from "../Organization/Organization.state.ts"
 import type * as JoinCounted from "../Organization/events/JoinCounted.event.ts"
+import { OrganizationEvent } from "../Organization/events/OrganizationEvent.union.ts"
 import type { ClaimTransition } from "./Acting.transition.ts"
 import {
   noAgentActs,
@@ -144,3 +145,12 @@ export const AJoinedMemberIsInTheOrganizationAndIdAsked: Rule = ({ after, comman
  * @category properties
  */
 export const TheAdminCountMovesOnlyWithTheMembersRole: Rule = theAdminCountFollowsTheMember
+
+/**
+ * The join the organization counts names the account the command asked, so the member's row is written with the
+ * account that joined.
+ *
+ * @category properties
+ */
+export const TheCountedJoinNamesTheAccountClaimed: Rule = ({ command, events }) =>
+  A.every(events, (e) => !OrganizationEvent.guards.JoinCounted(e) || e.userId === command.userId)

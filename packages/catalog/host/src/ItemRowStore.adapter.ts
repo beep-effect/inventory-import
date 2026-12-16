@@ -37,7 +37,7 @@ import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ItemRowWrite, itemOfWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
-import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+import { WritePlace } from "@inventory/kernel/EventPlace"
 
 import { itemRow } from "./ItemRow.table.ts"
 import { itemRowCopy } from "./ItemRowCopy.table.ts"

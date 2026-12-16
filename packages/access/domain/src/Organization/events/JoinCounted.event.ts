@@ -8,7 +8,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { MemberId } from "@inventory/kernel/Ids"
+import { MemberId, UserId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 
 import { evolveBy } from "../../internal/evolveBy.ts"
@@ -20,6 +20,7 @@ import * as OrganizationState from "../Organization.state.ts"
  *
  * **Details**
  *
+ * `userId` is the account that joined, so the member's row can be written from the organization's events alone;
  * `role` is the role they joined with, so the organization counts one admin more when it is admin; `by` is the admin
  * who added them.
  *
@@ -29,6 +30,7 @@ export class Event extends Domain.Event(
   "JoinCounted",
   {
     memberId: MemberId.pipe(S.annotateKey({ description: "The member added" })),
+    userId: UserId.pipe(S.annotateKey({ description: "The account joined" })),
     role: Role.pipe(S.annotateKey({ description: "The role they joined with" })),
     by: MemberId.pipe(S.annotateKey({ description: "The admin who added them" }))
   },
@@ -45,13 +47,18 @@ export class Event extends Domain.Event(
  * **Example** (Add an admin)
  *
  * ```ts
- * import { MemberId } from "@inventory/kernel/Ids"
+ * import { MemberId, UserId } from "@inventory/kernel/Ids"
  * import * as OrganizationState from "@inventory/access-domain/Organization/Organization.state"
  * import * as JoinCounted from "@inventory/access-domain/Organization/events/JoinCounted.event"
  *
  * const after = JoinCounted.evolve(
  *   OrganizationState.Founded.make({ admins: 1 }),
- *   JoinCounted.Event.make({ memberId: MemberId.make("m2"), role: "admin", by: MemberId.make("m1") })
+ *   JoinCounted.Event.make({
+ *     memberId: MemberId.make("m2"),
+ *     userId: UserId.make("u2"),
+ *     role: "admin",
+ *     by: MemberId.make("m1")
+ *   })
  * )
  *
  * OrganizationState.guards.Founded(after) && after.admins // => 2

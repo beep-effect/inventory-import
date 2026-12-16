@@ -38,6 +38,10 @@
         "kind": "transition",
         "source": "({ after, command }) =>\n  MemberAccountState.guards.Held(after.claim) && after.claim.memberId === command.memberId"
       },
+      "FoundOrganization.TheFoundingNamesItsFounder": {
+        "kind": "transition",
+        "source": "({ command, events }) =>\n  A.every(\n    events,\n    (e) =>\n      !OrganizationEvent.guards.OrganizationFounded(e)\n      || (e.founder === command.memberId && e.account === command.userId)\n  )"
+      },
       "AddMember.NoOperatorAddsAMember": {
         "kind": "transition",
         "source": "noOperatorActs(\"AddingMember.NoOperatorAddsAMember\")"
@@ -77,6 +81,10 @@
       "AddMember.TheAdminCountMovesOnlyWithTheMembersRole": {
         "kind": "transition",
         "source": "theAdminCountFollowsTheMember"
+      },
+      "AddMember.TheCountedJoinNamesTheAccountClaimed": {
+        "kind": "transition",
+        "source": "({ command, events }) =>\n  A.every(events, (e) => !OrganizationEvent.guards.JoinCounted(e) || e.userId === command.userId)"
       },
       "ChangeRole.NoOperatorChangesAMember": {
         "kind": "transition",
