@@ -746,7 +746,7 @@ export const openOutboxDrafts = (records: ReadonlyArray<OutboxAuditRecord>): Rea
  * ```
  *
  * @see {@link OutboxAuditErrorReason.Encoded} for the encoded shape a caller supplies.
- * @category errors
+ * @category models
  */
 export const OutboxAuditErrorReason = LiteralKit(["Directory", "Append", "Read"]).pipe(
   $I.annotate("OutboxAuditErrorReason", { description: "Which outbox audit log step failed." })
@@ -759,7 +759,7 @@ export declare namespace OutboxAuditErrorReason {
    * Encoded representation of {@link OutboxAuditErrorReason}.
    *
    * @see {@link OutboxAuditErrorReason} for the schema that decodes and checks this encoded input.
-   * @category errors
+   * @category models
    */
   export type Encoded = "Directory" | "Append" | "Read"
 }
@@ -795,7 +795,7 @@ export declare namespace OutboxAuditError {
    * Encoded representation of {@link OutboxAuditError}.
    *
    * @see {@link OutboxAuditError} for the schema that decodes and checks this encoded input.
-   * @category errors
+   * @category models
    */
   export interface Encoded {
     readonly _tag: "OutboxAuditError"

@@ -115,11 +115,7 @@ describe("@beep/ffmpeg service", () => {
 
         strictEqual(result.frameCount, 2)
         const names = yield* namesIn(outDir)
-        deepStrictEqual(names, [
-          "extract-frames-manifest.json",
-          "sample_frame_00000.png",
-          "sample_frame_00001.png"
-        ])
+        deepStrictEqual(names, ["extract-frames-manifest.json", "sample_frame_00000.png", "sample_frame_00001.png"])
         const manifestText = yield* fs.readFileString(path.join(outDir, "extract-frames-manifest.json"))
         const manifest = yield* ManifestText.decodeUnknownEffect(manifestText)
         strictEqual(manifest.summary.frameCount, 2)
@@ -224,11 +220,7 @@ describe("@beep/ffmpeg service", () => {
         )
         strictEqual(result.frameCount, 2)
         const names = yield* namesIn(outDir)
-        deepStrictEqual(names, [
-          "extract-frames-at-manifest.json",
-          "sample_at_00000.png",
-          "sample_at_00001.png"
-        ])
+        deepStrictEqual(names, ["extract-frames-at-manifest.json", "sample_at_00000.png", "sample_at_00001.png"])
         const manifestText = yield* fs.readFileString(path.join(outDir, "extract-frames-at-manifest.json"))
         const manifest = yield* AtManifestText.decodeUnknownEffect(manifestText)
         deepStrictEqual(manifest.options.timestampsSeconds, [0, 1])

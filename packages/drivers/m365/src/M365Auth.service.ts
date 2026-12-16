@@ -86,8 +86,11 @@ class M365AuthRuntime extends S.Opaque<M365AuthRuntime, { readonly brand: unique
 ) {}
 
 /**
- * Authorization request passed from the MSAL token provider to the host-owned
- * redirect-capture flow.
+ * Interactive authorization request handed to the host-owned redirect-capture flow.
+ *
+ * **Details**
+ *
+ * Authorization request passed from the MSAL token provider to the host-owned redirect-capture flow.
  *
  * @see {@link M365AuthorizationRequest.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -379,7 +382,38 @@ export class M365Auth extends Context.Service<M365Auth, M365AuthShape>()($I.id("
    * @category layers
    */
   static readonly makeLayer: {
+    /**
+     * Data-last: the auth options first, for a pipe over the configuration.
+     *
+     * **Example** (A token provider in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as Layer from "effect/Layer"
+     *
+     * import { M365Auth } from "@beep/m365/M365Auth"
+     * import { M365ConfigInput } from "@beep/m365/M365Config"
+     *
+     * const auth = pipe(M365ConfigInput.make({ tenantId: "common", clientId: "client-id" }), M365Auth.makeLayer({}))
+     * Layer.isLayer(auth) // => true
+     * ```
+     */
     (options: M365DelegatedAuthOptions): (self: M365ConfigInput) => Layer.Layer<M365Auth, M365Error>
+    /**
+     * Data-first: the configuration and, when needed, the auth options.
+     *
+     * **Example** (A token provider)
+     *
+     * ```ts
+     * import * as Layer from "effect/Layer"
+     *
+     * import { M365Auth } from "@beep/m365/M365Auth"
+     * import { M365ConfigInput } from "@beep/m365/M365Config"
+     *
+     * const auth = M365Auth.makeLayer(M365ConfigInput.make({ tenantId: "common", clientId: "client-id" }))
+     * Layer.isLayer(auth) // => true
+     * ```
+     */
     (self: M365ConfigInput, options?: M365DelegatedAuthOptions): Layer.Layer<M365Auth, M365Error>
   } = dual(
     (args) => M365ConfigInput.is(args[0]),

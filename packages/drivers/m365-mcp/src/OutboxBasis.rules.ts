@@ -506,7 +506,7 @@ export declare namespace OutboxBasisReport {
  *
  * A record written without pins has no such key and decodes to an empty basis, so every such record stays readable.
  *
- * @category constructors
+ * @category models
  */
 export const basisField = emptyByDefault(OutboxBasisPin, "Graph items the draft rested on; empty when unpinned.")
 
@@ -529,7 +529,7 @@ export const basisField = emptyByDefault(OutboxBasisPin, "Graph items the draft 
  * ```
  *
  * @see {@link OutboxBasisErrorReason.Encoded} for the encoded shape a caller supplies.
- * @category errors
+ * @category models
  */
 export const OutboxBasisErrorReason = LiteralKit(["BasisUnreadable", "BasisSeriesMaster", "BasisChanged"]).pipe(
   $I.annotate("OutboxBasisErrorReason", { description: "Why a pin could not be observed." })
@@ -542,7 +542,7 @@ export declare namespace OutboxBasisErrorReason {
    * Encoded representation of {@link OutboxBasisErrorReason}.
    *
    * @see {@link OutboxBasisErrorReason} for the schema that decodes and checks this encoded input.
-   * @category errors
+   * @category models
    */
   export type Encoded = "BasisUnreadable" | "BasisSeriesMaster" | "BasisChanged"
 }
@@ -586,7 +586,7 @@ export declare namespace OutboxBasisError {
    * Encoded representation of {@link OutboxBasisError}.
    *
    * @see {@link OutboxBasisError} for the schema that decodes and checks this encoded input.
-   * @category errors
+   * @category models
    */
   export interface Encoded {
     readonly _tag: "OutboxBasisError"

@@ -145,106 +145,114 @@ const findMarked = Effect.fnUntraced(function* (input: {
 
 describe("@beep/m365 app-only live integration (M365_APP_ONLY_*)", () => {
   layer(liveLane, { excludeTestServices: true, timeout: "60 seconds" })("the scoped mailbox", (it) => {
-  it.effect(
-    "contacts smoke: lists the contact folders of the scoped mailbox",
-    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, M365Error | Config.ConfigError, LiveLane> {
-      yield* whenConfigured({
-        context,
-        optIn: O.none(),
-        body: ({ m365, userId }) =>
-          m365.listContactFolders(M365ListContactFoldersRequest.make({ userId })).pipe(Effect.asVoid)
+    it.effect(
+      "contacts smoke: lists the contact folders of the scoped mailbox",
+      Effect.fnUntraced(function* (
+        context: TestContext
+      ): Effect.fn.Return<void, M365Error | Config.ConfigError, LiveLane> {
+        yield* whenConfigured({
+          context,
+          optIn: O.none(),
+          body: ({ m365, userId }) =>
+            m365.listContactFolders(M365ListContactFoldersRequest.make({ userId })).pipe(Effect.asVoid)
+        })
       })
-    })
-  )
+    )
 
-  it.effect(
-    "contacts smoke: creates one marked synthetic contact, reads it back, and deletes it (M365_LIVE_CONTACTS_WRITE=1)",
-    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, M365Error | Config.ConfigError, LiveLane> {
-      yield* whenConfigured({
-        context,
-        optIn: O.some("M365_LIVE_CONTACTS_WRITE"),
-        body: Effect.fnUntraced(function* ({ m365, userId }): Effect.fn.Return<void, M365Error> {
-          const millis = yield* Clock.currentTimeMillis
-          const marker = `smoke-${millis}`
-          const created = yield* m365.createContact(
-            M365CreateContactRequest.make({
-              userId,
-              contact: M365ContactDraft.make({
-                displayName: "[beep contacts smoke] safe to delete",
-                emailAddresses: [],
-                businessPhones: [],
-                categories: [SEED_CATEGORY],
-                singleValueExtendedProperties: [
-                  GraphContactProperty.make({ id: M365_CONTACT_SEED_PROPERTY_ID, value: marker })
-                ]
+    it.effect(
+      "contacts smoke: creates one marked synthetic contact, reads it back, and deletes it (M365_LIVE_CONTACTS_WRITE=1)",
+      Effect.fnUntraced(function* (
+        context: TestContext
+      ): Effect.fn.Return<void, M365Error | Config.ConfigError, LiveLane> {
+        yield* whenConfigured({
+          context,
+          optIn: O.some("M365_LIVE_CONTACTS_WRITE"),
+          body: Effect.fnUntraced(function* ({ m365, userId }): Effect.fn.Return<void, M365Error> {
+            const millis = yield* Clock.currentTimeMillis
+            const marker = `smoke-${millis}`
+            const created = yield* m365.createContact(
+              M365CreateContactRequest.make({
+                userId,
+                contact: M365ContactDraft.make({
+                  displayName: "[beep contacts smoke] safe to delete",
+                  emailAddresses: [],
+                  businessPhones: [],
+                  categories: [SEED_CATEGORY],
+                  singleValueExtendedProperties: [
+                    GraphContactProperty.make({ id: M365_CONTACT_SEED_PROPERTY_ID, value: marker })
+                  ]
+                })
               })
-            })
-          )
-          const found = yield* findMarked({ m365, userId, id: created.id, marker, nextLink: O.none() }).pipe(
-            Effect.ensuring(
-              m365.deleteContact(M365DeleteContactRequest.make({ userId, contactId: created.id })).pipe(Effect.orDie)
             )
-          )
-
-          assertTrue(found)
-        })
-      })
-    })
-  )
-
-  it.effect(
-    "reads one page of messages and the master categories of the scoped mailbox",
-    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, M365Error | Config.ConfigError, LiveLane> {
-      yield* whenConfigured({
-        context,
-        optIn: O.none(),
-        body: Effect.fnUntraced(function* ({ m365, userId }): Effect.fn.Return<void, M365Error> {
-          yield* m365.listMessages(M365ListMessagesRequest.make({ orderby: O.some("receivedDateTime desc"), userId }))
-          yield* m365.listMasterCategories(M365ListMasterCategoriesRequest.make({ userId }))
-        })
-      })
-    })
-  )
-
-  it.effect(
-    "creates one uniquely keyed test event, finds it by key, and deletes it (M365_LIVE_WRITE=1)",
-    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, M365Error | Config.ConfigError, LiveLane> {
-      yield* whenConfigured({
-        context,
-        optIn: O.some("M365_LIVE_WRITE"),
-        body: Effect.fnUntraced(function* ({ m365, userId }): Effect.fn.Return<void, M365Error> {
-          const today = yield* todayEffect
-          const millis = yield* Clock.currentTimeMillis
-          const idempotencyKey = `beep-live-smoke:${millis}`
-          const window = m365AllDayWindow(addDays(today, 1), "UTC")
-          const created = yield* m365.createEvent(
-            M365CreateEventRequest.make({
-              event: M365EventDraft.make({
-                start: window.start,
-                end: window.end,
-                isAllDay: true,
-                showAs: O.some("free"),
-                subject: "[beep live smoke] safe to delete"
-              }),
-              idempotencyKey: O.some(idempotencyKey),
-              userId
-            })
-          )
-          const found = yield* m365
-            .findEventsByIdempotencyKey(M365FindEventsByIdempotencyKeyRequest.make({ idempotencyKey, userId }))
-            .pipe(
+            const found = yield* findMarked({ m365, userId, id: created.id, marker, nextLink: O.none() }).pipe(
               Effect.ensuring(
-                m365.deleteEvent(M365DeleteEventRequest.make({ eventId: created.id, userId })).pipe(Effect.ignore)
+                m365.deleteContact(M365DeleteContactRequest.make({ userId, contactId: created.id })).pipe(Effect.orDie)
               )
             )
 
-          deepStrictEqual(
-            A.map(found.value, (event) => event.id),
-            [created.id]
-          )
+            assertTrue(found)
+          })
         })
       })
-    })
-  )
+    )
+
+    it.effect(
+      "reads one page of messages and the master categories of the scoped mailbox",
+      Effect.fnUntraced(function* (
+        context: TestContext
+      ): Effect.fn.Return<void, M365Error | Config.ConfigError, LiveLane> {
+        yield* whenConfigured({
+          context,
+          optIn: O.none(),
+          body: Effect.fnUntraced(function* ({ m365, userId }): Effect.fn.Return<void, M365Error> {
+            yield* m365.listMessages(M365ListMessagesRequest.make({ orderby: O.some("receivedDateTime desc"), userId }))
+            yield* m365.listMasterCategories(M365ListMasterCategoriesRequest.make({ userId }))
+          })
+        })
+      })
+    )
+
+    it.effect(
+      "creates one uniquely keyed test event, finds it by key, and deletes it (M365_LIVE_WRITE=1)",
+      Effect.fnUntraced(function* (
+        context: TestContext
+      ): Effect.fn.Return<void, M365Error | Config.ConfigError, LiveLane> {
+        yield* whenConfigured({
+          context,
+          optIn: O.some("M365_LIVE_WRITE"),
+          body: Effect.fnUntraced(function* ({ m365, userId }): Effect.fn.Return<void, M365Error> {
+            const today = yield* todayEffect
+            const millis = yield* Clock.currentTimeMillis
+            const idempotencyKey = `beep-live-smoke:${millis}`
+            const window = m365AllDayWindow(addDays(today, 1), "UTC")
+            const created = yield* m365.createEvent(
+              M365CreateEventRequest.make({
+                event: M365EventDraft.make({
+                  start: window.start,
+                  end: window.end,
+                  isAllDay: true,
+                  showAs: O.some("free"),
+                  subject: "[beep live smoke] safe to delete"
+                }),
+                idempotencyKey: O.some(idempotencyKey),
+                userId
+              })
+            )
+            const found = yield* m365
+              .findEventsByIdempotencyKey(M365FindEventsByIdempotencyKeyRequest.make({ idempotencyKey, userId }))
+              .pipe(
+                Effect.ensuring(
+                  m365.deleteEvent(M365DeleteEventRequest.make({ eventId: created.id, userId })).pipe(Effect.ignore)
+                )
+              )
+
+            deepStrictEqual(
+              A.map(found.value, (event) => event.id),
+              [created.id]
+            )
+          })
+        })
+      })
+    )
   })
 })

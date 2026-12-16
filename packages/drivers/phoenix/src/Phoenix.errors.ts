@@ -149,7 +149,7 @@ export declare namespace PhoenixError {
  * Why a span lookup failed. None of them means the span was not stored.
  *
  * @see {@link PhoenixSpanReadErrorReason.Encoded} for the encoded shape a caller supplies.
- * @category errors
+ * @category models
  */
 export const PhoenixSpanReadErrorReason = LiteralKit([
   "Configuration",
@@ -174,7 +174,7 @@ export declare namespace PhoenixSpanReadErrorReason {
    * Encoded string literal for {@link PhoenixSpanReadErrorReason}.
    *
    * @see {@link PhoenixSpanReadErrorReason} for the schema that decodes and checks this encoded input.
-   * @category errors
+   * @category models
    */
   export type Encoded =
     | "Configuration"
@@ -229,7 +229,7 @@ export declare namespace PhoenixSpanReadError {
    * Encoded representation of {@link PhoenixSpanReadError}.
    *
    * @see {@link PhoenixSpanReadError} for the schema that decodes and checks this encoded input.
-   * @category errors
+   * @category models
    */
   export interface Encoded {
     readonly _tag: "PhoenixSpanReadError"

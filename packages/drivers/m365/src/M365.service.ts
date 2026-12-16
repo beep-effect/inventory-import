@@ -194,9 +194,11 @@ const isGraphPathSegment = (value: string): boolean =>
   !/[\u0000-\u001f\u007f]/u.test(value)
 
 /**
- * A Microsoft Graph id that is safe to put in a URL path.
+ * Microsoft Graph path identifier safe for URL path interpolation, excluding pre-encoded segments.
  *
  * **Details**
+ *
+ * A Microsoft Graph id that is safe to put in a URL path.
  *
  * Every id-bearing request field of the driver uses this schema. A host that
  * takes ids from an untrusted caller can use it for its own input schema, so a
@@ -1059,20 +1061,38 @@ type M365AllDayWindow = { readonly end: M365EventDateTime; readonly start: M365E
  * Graph requires an all-day event to start and end at midnight in the same
  * time zone, with the end on the following day.
  *
- * **Example** (All-day window)
- *
- * ```ts
- * import { m365AllDayWindow } from "@beep/m365/M365"
- * import { LocalDate } from "@beep/schema/LocalDate"
- *
- * const window = m365AllDayWindow(LocalDate.make({ year: 2030, month: 1, day: 31 }), "UTC")
- * window.end.dateTime // => "2030-02-01T00:00:00"
- * ```
- *
  * @category constructors
  */
 export const m365AllDayWindow: {
+  /**
+   * Data-last: the time zone first, for a pipe over the date.
+   *
+   * **Example** (All-day window in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { m365AllDayWindow } from "@beep/m365/M365"
+   * import { LocalDate } from "@beep/schema/LocalDate"
+   *
+   * const window = pipe(LocalDate.make({ year: 2030, month: 1, day: 31 }), m365AllDayWindow("UTC"))
+   * window.start.dateTime // => "2030-01-31T00:00:00"
+   * ```
+   */
   (timeZone: string): (date: LocalDate) => M365AllDayWindow
+  /**
+   * Data-first: the date and the time zone.
+   *
+   * **Example** (All-day window)
+   *
+   * ```ts
+   * import { m365AllDayWindow } from "@beep/m365/M365"
+   * import { LocalDate } from "@beep/schema/LocalDate"
+   *
+   * const window = m365AllDayWindow(LocalDate.make({ year: 2030, month: 1, day: 31 }), "UTC")
+   * window.end.dateTime // => "2030-02-01T00:00:00"
+   * ```
+   */
   (date: LocalDate, timeZone: string): M365AllDayWindow
 } = dual(2, (date: LocalDate, timeZone: string): M365AllDayWindow => ({
   end: M365EventDateTime.make({ dateTime: `${addDays(date, 1).toISOString()}T00:00:00`, timeZone }),
@@ -1155,8 +1175,11 @@ export declare namespace M365EventDraft {
 }
 
 /**
- * Fields to change on an existing Outlook event; absent fields are left as
- * they are.
+ * Fields to change on an existing Outlook event.
+ *
+ * **Details**
+ *
+ * Fields to change on an existing Outlook event; absent fields are left as they are.
  *
  * **Gotchas**
  *
@@ -1280,8 +1303,11 @@ export declare namespace M365UpdateEventRequest {
 }
 
 /**
- * Request for deleting an Outlook calendar event (Outlook moves it to Deleted
- * Items).
+ * Request for deleting an Outlook calendar event.
+ *
+ * **Details**
+ *
+ * Request for deleting an Outlook calendar event (Outlook moves it to Deleted Items).
  *
  * @see {@link M365DeleteEventRequest.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -1375,6 +1401,10 @@ export declare namespace M365ListMasterCategoriesRequest {
 }
 
 /**
+ * A master category to create.
+ *
+ * **Details**
+ *
  * A master category to create: its name and preset color.
  *
  * **Example** (Describe a category)
@@ -1447,8 +1477,12 @@ export declare namespace M365CreateMasterCategoryRequest {
 }
 
 /**
- * Request for making sure a set of master categories exists, creating only
- * the missing ones. Existing categories are never changed or removed.
+ * Request for ensuring a set of Outlook master categories exists.
+ *
+ * **Details**
+ *
+ * Request for making sure a set of master categories exists, creating only the missing ones. Existing categories are
+ * never changed or removed.
  *
  * **Example** (Ensure master categories)
  *
@@ -1494,8 +1528,12 @@ export declare namespace M365EnsureMasterCategoriesRequest {
 }
 
 /**
- * Result of {@link M365EnsureMasterCategoriesRequest}: which requested
- * categories were already present and which were created.
+ * Result of ensuring a set of Outlook master categories exists.
+ *
+ * **Details**
+ *
+ * Result of {@link M365EnsureMasterCategoriesRequest}: which requested categories were already present and which were
+ * created.
  *
  * **Example** (Make an ensure result)
  *
@@ -1599,6 +1637,10 @@ export declare namespace M365UpdateMessageCategoriesRequest {
 }
 
 /**
+ * Request for listing a message's attachment metadata.
+ *
+ * **Details**
+ *
  * Request for listing a message's attachment metadata (no bytes).
  *
  * @see {@link M365ListMessageAttachmentsRequest.Encoded} for the encoded shape a caller supplies.
@@ -1880,10 +1922,11 @@ export declare namespace M365MailDraft {
 }
 
 /**
- * Request for creating a mail draft in the mailbox's Drafts folder. Nothing
- * is sent.
+ * Request for creating a mail draft.
  *
  * **Details**
+ *
+ * Request for creating a mail draft in the mailbox's Drafts folder. Nothing is sent.
  *
  * The create is not replayed after an ambiguous failure. On an
  * `"AmbiguousWrite"` error, list the Drafts folder before creating again.
@@ -2032,6 +2075,10 @@ export declare namespace M365SendDraftMessageRequest {
 }
 
 /**
+ * Request for deleting a draft message.
+ *
+ * **Details**
+ *
  * Request for deleting a draft message (Outlook moves it to Deleted Items).
  *
  * @see {@link M365DeleteDraftMessageRequest.Encoded} for the encoded shape a caller supplies.
@@ -2393,7 +2440,7 @@ export declare namespace M365DeleteContactFolderRequest {
 }
 
 /**
- * A page of `GraphContact` records.
+ * Paged GraphContact records.
  *
  * @see {@link M365ContactCollection.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -2421,7 +2468,7 @@ export declare namespace M365ContactCollection {
 }
 
 /**
- * A page of `GraphContactFolder` records.
+ * Paged GraphContactFolder records.
  *
  * @see {@link M365ContactFolderCollection.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -4312,13 +4359,43 @@ export class M365 extends Context.Service<M365, M365Shape>()($I.id("M365")) {
    *
    * **Details**
    *
-   * Data-first `makeLiveLayer(config, options)` or data-last `makeLiveLayer(options)(config)`; the options may be
-   * left out.
+   * The options may be left out of the data-first form.
    *
    * @category layers
    */
   static readonly makeLiveLayer: {
+    /**
+     * Data-last: the auth options first, for a pipe over the configuration.
+     *
+     * **Example** (A live layer in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as Layer from "effect/Layer"
+     *
+     * import { M365 } from "@beep/m365/M365"
+     * import { M365ConfigInput } from "@beep/m365/M365Config"
+     *
+     * const live = pipe(M365ConfigInput.make({ tenantId: "common", clientId: "client-id" }), M365.makeLiveLayer({}))
+     * Layer.isLayer(live) // => true
+     * ```
+     */
     (options: M365DelegatedAuthOptions): (self: M365ConfigInput) => Layer.Layer<M365, M365Error>
+    /**
+     * Data-first: the configuration and, when needed, the auth options.
+     *
+     * **Example** (A live layer)
+     *
+     * ```ts
+     * import * as Layer from "effect/Layer"
+     *
+     * import { M365 } from "@beep/m365/M365"
+     * import { M365ConfigInput } from "@beep/m365/M365Config"
+     *
+     * const live = M365.makeLiveLayer(M365ConfigInput.make({ tenantId: "common", clientId: "client-id" }))
+     * Layer.isLayer(live) // => true
+     * ```
+     */
     (self: M365ConfigInput, options?: M365DelegatedAuthOptions): Layer.Layer<M365, M365Error>
   } = dual(
     (args) => M365ConfigInput.is(args[0]),

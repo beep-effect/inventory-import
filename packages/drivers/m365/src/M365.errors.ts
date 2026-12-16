@@ -309,23 +309,41 @@ export class M365Error extends S.TaggedError<M365Error, { readonly brand: unique
    *
    * **Details**
    *
-   * Data-first `fromReason(reason, options)` or data-last `fromReason(options)(reason)`; the options may be left
-   * out. A cause is reduced to its label.
-   *
-   * **Example** (A refused status)
-   *
-   * ```ts
-   * import * as O from "effect/Option"
-   *
-   * import { M365Error } from "@beep/m365/M365Error"
-   *
-   * O.contains(M365Error.fromReason("ResponseStatus", { status: 401, resource: "messages" }).status, 401) // => true
-   * ```
+   * The options may be left out of the data-first form. A cause is reduced to its label.
    *
    * @category constructors
    */
   static readonly fromReason: {
+    /**
+     * Data-last: the context first, for a pipe.
+     *
+     * **Example** (A transport failure on the drives)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     *
+     * import type { M365ErrorReason } from "@beep/m365/M365Error"
+     * import { M365Error } from "@beep/m365/M365Error"
+     *
+     * const reason: M365ErrorReason = "Transport"
+     * const error = pipe(reason, M365Error.fromReason({ resource: "drives" }))
+     * error.reason // => "Transport"
+     * ```
+     */
     (options: M365ErrorOptions): (self: M365ErrorReason) => M365Error
+    /**
+     * Data-first: the reason and, when known, its context.
+     *
+     * **Example** (A refused status)
+     *
+     * ```ts
+     * import * as O from "effect/Option"
+     *
+     * import { M365Error } from "@beep/m365/M365Error"
+     *
+     * O.contains(M365Error.fromReason("ResponseStatus", { status: 401, resource: "messages" }).status, 401) // => true
+     * ```
+     */
     (self: M365ErrorReason, options?: M365ErrorOptions): M365Error
   } = dual(
     (args) => P.isString(args[0]),
@@ -358,20 +376,40 @@ export class M365Error extends S.TaggedError<M365Error, { readonly brand: unique
   /**
    * A failed Effect holding the error for a reason and its context.
    *
-   * **Example** (Fail with a transport failure)
-   *
-   * ```ts
-   * import * as Effect from "effect/Effect"
-   *
-   * import { M365Error } from "@beep/m365/M365Error"
-   *
-   * Effect.isEffect(M365Error.failEffectFromReason("Transport")) // => true
-   * ```
-   *
    * @category constructors
    */
   static readonly failEffectFromReason: {
+    /**
+     * Data-last: the context first, for a pipe.
+     *
+     * **Example** (Fail with a throttled failure)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     *
+     * import type { M365ErrorReason } from "@beep/m365/M365Error"
+     * import { M365Error } from "@beep/m365/M365Error"
+     *
+     * const reason: M365ErrorReason = "Throttled"
+     * const failed = pipe(reason, M365Error.failEffectFromReason({ resource: "messages", status: 429 }))
+     * Effect.isEffect(failed) // => true
+     * ```
+     */
     (options: M365ErrorOptions): (self: M365ErrorReason) => Effect.Effect<never, M365Error>
+    /**
+     * Data-first: the reason and, when known, its context.
+     *
+     * **Example** (Fail with a transport failure)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import { M365Error } from "@beep/m365/M365Error"
+     *
+     * Effect.isEffect(M365Error.failEffectFromReason("Transport")) // => true
+     * ```
+     */
     (self: M365ErrorReason, options?: M365ErrorOptions): Effect.Effect<never, M365Error>
   } = dual(
     (args) => P.isString(args[0]),
@@ -385,7 +423,38 @@ export class M365Error extends S.TaggedError<M365Error, { readonly brand: unique
    * @category constructors
    */
   static readonly failEffectFromReasonThunk: {
+    /**
+     * Data-last: the context first, for a pipe.
+     *
+     * **Example** (A thunk for a missing contacts verb)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     *
+     * import type { M365ErrorReason } from "@beep/m365/M365Error"
+     * import { M365Error } from "@beep/m365/M365Error"
+     *
+     * const reason: M365ErrorReason = "RequestEncoding"
+     * const later = pipe(reason, M365Error.failEffectFromReasonThunk({ resource: "contacts" }))
+     * Effect.isEffect(later()) // => true
+     * ```
+     */
     (options: M365ErrorOptions): (self: M365ErrorReason) => () => Effect.Effect<never, M365Error>
+    /**
+     * Data-first: the reason and, when known, its context.
+     *
+     * **Example** (A thunk for a transport failure)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import { M365Error } from "@beep/m365/M365Error"
+     *
+     * const later = M365Error.failEffectFromReasonThunk("Transport")
+     * Effect.isEffect(later()) // => true
+     * ```
+     */
     (self: M365ErrorReason, options?: M365ErrorOptions): () => Effect.Effect<never, M365Error>
   } = dual(
     (args) => P.isString(args[0]),
@@ -501,22 +570,34 @@ export class M365EnvError extends S.TaggedError<M365EnvError, { readonly brand: 
   /**
    * Builds the error for one setting and problem, its message naming the setting only.
    *
-   * **Details**
-   *
-   * Data-first `of(setting, problem)` or data-last `of(problem)(setting)`.
-   *
-   * **Example** (A missing setting)
-   *
-   * ```ts
-   * import { M365EnvError } from "@beep/m365/M365Error"
-   *
-   * M365EnvError.of("M365_OUTBOX_MAILBOX", "Missing").problem // => "Missing"
-   * ```
-   *
    * @category constructors
    */
   static readonly of: {
+    /**
+     * Data-last: the problem first, for a pipe over the setting's name.
+     *
+     * **Example** (An invalid setting)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     *
+     * import { M365EnvError } from "@beep/m365/M365Error"
+     *
+     * pipe("M365_OUTBOX_MAILBOX", M365EnvError.of("Invalid")).problem // => "Invalid"
+     * ```
+     */
     (problem: M365EnvProblem): (self: string) => M365EnvError
+    /**
+     * Data-first: the setting's name and the problem.
+     *
+     * **Example** (A missing setting)
+     *
+     * ```ts
+     * import { M365EnvError } from "@beep/m365/M365Error"
+     *
+     * M365EnvError.of("M365_OUTBOX_MAILBOX", "Missing").problem // => "Missing"
+     * ```
+     */
     (self: string, problem: M365EnvProblem): M365EnvError
   } = dual(2, (self: string, problem: M365EnvProblem): M365EnvError =>
     M365EnvError.make({ setting: self, problem, message: `${self} ${envProblemText(problem)}.` })

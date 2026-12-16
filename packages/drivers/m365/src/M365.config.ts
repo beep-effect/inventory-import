@@ -115,6 +115,10 @@ export const M365_READ_SCOPES = [
 ] as const
 
 /**
+ * The approved delegated read scopes.
+ *
+ * **Details**
+ *
  * Decoded delegated scopes; arbitrary and write scopes are rejected.
  *
  * **Example** (Check an approved scope)
@@ -299,8 +303,12 @@ export declare namespace M365ConfigInput {
 }
 
 /**
- * Resolved Microsoft 365 configuration with defaults applied. Internal model
- * shared by the auth and service layers; absence is modeled as `Option`.
+ * Resolved Microsoft 365 driver configuration with defaults applied.
+ *
+ * **Details**
+ *
+ * Resolved Microsoft 365 configuration with defaults applied. Internal model shared by the auth and service layers;
+ * absence is modeled as `Option`.
  *
  * **Example** (Resolve config with defaults)
  *

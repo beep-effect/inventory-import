@@ -102,11 +102,9 @@ describe("@beep/m365 live integration (M365_*)", () => {
   layer(liveLane, { excludeTestServices: true, timeout: "60 seconds" })("the delegated lane", (it) => {
     it.effect(
       "lists a document library, downloads a file, and reads a message",
-      Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<
-        void,
-        M365Error | Config.ConfigError,
-        LiveLane
-      > {
+      Effect.fnUntraced(function* (
+        context: TestContext
+      ): Effect.fn.Return<void, M365Error | Config.ConfigError, LiveLane> {
         const lane = yield* LiveLane
         const env = yield* liveEnv
         const ready = O.all({ env, found: lane.found })

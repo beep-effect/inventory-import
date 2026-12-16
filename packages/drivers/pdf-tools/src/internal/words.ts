@@ -89,6 +89,8 @@ const firstPage = (xhtml: string): Effect.Effect<Xml.Element, PdfToolsError> =>
 /**
  * Parse the first page of `pdftotext -bbox-layout` output into text blocks, in document order; blocks without words
  * are dropped.
+ *
+ * @category converting
  */
 export const parseBboxLayout = Effect.fnUntraced(function* (
   xhtml: string

@@ -95,7 +95,7 @@ export declare namespace OutboxConfigError {
    * Encoded representation of {@link OutboxConfigError}.
    *
    * @see {@link OutboxConfigError} for the schema that decodes and checks this encoded input.
-   * @category errors
+   * @category models
    */
   export interface Encoded {
     readonly _tag: "OutboxConfigError"

@@ -52,7 +52,7 @@ const ROOT_DIRECTORY_MODE = 0o700
  * ```
  *
  * @see {@link OutboxAttachmentErrorReason.Encoded} for the encoded shape a caller supplies.
- * @category errors
+ * @category models
  */
 export const OutboxAttachmentErrorReason = LiteralKit([
   "NotAbsolute",
@@ -76,7 +76,7 @@ export declare namespace OutboxAttachmentErrorReason {
    * Encoded representation of {@link OutboxAttachmentErrorReason}.
    *
    * @see {@link OutboxAttachmentErrorReason} for the schema that decodes and checks this encoded input.
-   * @category errors
+   * @category models
    */
   export type Encoded =
     | "NotAbsolute"
@@ -124,7 +124,7 @@ export declare namespace OutboxAttachmentError {
    * Encoded representation of {@link OutboxAttachmentError}.
    *
    * @see {@link OutboxAttachmentError} for the schema that decodes and checks this encoded input.
-   * @category errors
+   * @category models
    */
   export interface Encoded {
     readonly _tag: "OutboxAttachmentError"

@@ -27,7 +27,11 @@ interface Cursor {
   readonly at: number
 }
 
-/** The byte at a position, 0 past the end. */
+/**
+ * The byte at a position, 0 past the end.
+ *
+ * @category getters
+ */
 export const byteAt = (cursor: Cursor): number => {
   const byte = cursor.bytes[cursor.at]
   return P.isNumber(byte) ? byte : 0
@@ -72,7 +76,11 @@ const readNumber = (cursor: Cursor): Result.Result<HeaderNumber, PdfToolsError> 
   return at === start ? Result.fail(parseFailure("Malformed PPM header.")) : Result.succeed({ value, next: at })
 }
 
-/** The size of a raster and where its pixels start. */
+/**
+ * The size of a raster and where its pixels start.
+ *
+ * @category models
+ */
 export interface P6Header {
   readonly width: number
   readonly height: number
@@ -92,6 +100,8 @@ const checkPixels = (header: P6Header & { readonly bytes: Uint8Array }): Result.
 /**
  * Parse the P6 header: `P6 <width> <height> <maxval>` with optional `#` comments, then one whitespace byte before the
  * pixel data.
+ *
+ * @category converting
  */
 export const parseP6Header = (bytes: Uint8Array): Result.Result<P6Header, PdfToolsError> =>
   Result.gen(function* () {
@@ -118,10 +128,18 @@ const rgbAt = (cursor: Cursor): Rgb => ({
   b: byteAt({ bytes: cursor.bytes, at: cursor.at + 2 })
 })
 
-/** Rec. 601 luma of one pixel, 0 to 255. */
+/**
+ * Rec. 601 luma of one pixel, 0 to 255.
+ *
+ * @category getters
+ */
 export const rec601Luma = (pixel: Rgb): number => (pixel.r * 299 + pixel.g * 587 + pixel.b * 114) / 1000
 
-/** Whether the pixel at a position is ink: its luma at or below the threshold. */
+/**
+ * Whether the pixel at a position is ink: its luma at or below the threshold.
+ *
+ * @category predicates
+ */
 export const isInkAt = (pixel: Cursor & { readonly blackThreshold: number }): boolean =>
   rec601Luma(rgbAt(pixel)) <= pixel.blackThreshold
 
@@ -235,7 +253,11 @@ const inkBoxOf = (tally: Float64Array): O.Option<PixelBox> => {
       })
 }
 
-/** A raster to measure: its bytes, the resolution it was rendered at, and the ink threshold. */
+/**
+ * A raster to measure: its bytes, the resolution it was rendered at, and the ink threshold.
+ *
+ * @category models
+ */
 export interface MeasureInput {
   readonly bytes: Uint8Array
   readonly dpi: number
@@ -264,7 +286,11 @@ const scanRows = (input: MeasureInput & { readonly header: P6Header; readonly ta
   }
 }
 
-/** Measure the ink bounds, purity counts, and the largest all-ink square of a P6 raster. */
+/**
+ * Measure the ink bounds, purity counts, and the largest all-ink square of a P6 raster.
+ *
+ * @category getters
+ */
 export const measureP6 = (input: MeasureInput): Result.Result<RasterMetrics, PdfToolsError> =>
   Result.map(parseP6Header(input.bytes), (header) => {
     const tally = new Float64Array(8)

@@ -22,9 +22,11 @@ import { GraphPathSegment } from "./M365.service.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * A Graph mail item named by a pasted Outlook link or id.
+ * A Graph message or conversation id decoded from a pasted Outlook link or raw id.
  *
  * **Details**
+ *
+ * A Graph mail item named by a pasted Outlook link or id.
  *
  * Unless the input named the kind (`message:<id>` / `conversation:<id>`),
  * the tag (`Message` or `Conversation`) is a hint taken from the id prefix: `AAQk` ids are conversation

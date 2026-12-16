@@ -35,6 +35,10 @@ const GraphNonNegativeInt = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
 )
 
 /**
+ * A Graph identity actor (user/application/device).
+ *
+ * **Details**
+ *
  * A Graph `identity` (user/application/device actor with optional id, name, email).
  *
  * @see {@link GraphUserIdentity.Encoded} for the encoded shape a caller supplies.
@@ -63,6 +67,10 @@ export declare namespace GraphUserIdentity {
 }
 
 /**
+ * A Graph identitySet of actor facets.
+ *
+ * **Details**
+ *
  * A Graph `identitySet` (the actor facets attached to created/modified events).
  *
  * @see {@link GraphIdentitySet.Encoded} for the encoded shape a caller supplies.
@@ -91,6 +99,10 @@ export declare namespace GraphIdentitySet {
 }
 
 /**
+ * A Graph itemReference parent locator.
+ *
+ * **Details**
+ *
  * A Graph `itemReference` (parent locator for a driveItem/listItem).
  *
  * @see {@link GraphItemReference.Encoded} for the encoded shape a caller supplies.
@@ -283,9 +295,11 @@ export declare namespace GraphSiteCollection {
 }
 
 /**
- * The plain-text attorney-authored portion of a message (Graph `uniqueBody`).
+ * A plain-text Graph uniqueBody.
  *
  * **Details**
+ *
+ * The plain-text attorney-authored portion of a message (Graph `uniqueBody`).
  *
  * `contentType` is the literal `text`: a response carrying an HTML
  * `uniqueBody` fails to decode, so a caller can never fall back to stripping
@@ -316,6 +330,10 @@ export declare namespace GraphUniqueTextBody {
 }
 
 /**
+ * A Graph recipient whose address is required.
+ *
+ * **Details**
+ *
  * A required Graph address wrapper (`{ emailAddress: { address } }`).
  *
  * @see {@link GraphRequiredAddress.Encoded} for the encoded shape a caller supplies.
@@ -340,8 +358,12 @@ export declare namespace GraphRequiredAddress {
 }
 
 /**
- * The fields of a message needed to verify who wrote what: sender addresses,
- * the plain-text `uniqueBody`, and the message identity.
+ * Sender addresses, identity, and plain-text uniqueBody of one message.
+ *
+ * **Details**
+ *
+ * The fields of a message needed to verify who wrote what: sender addresses, the plain-text `uniqueBody`, and the
+ * message identity.
  *
  * @see {@link GraphMessageAuthoredText.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -379,6 +401,10 @@ export declare namespace GraphMessageAuthoredText {
 }
 
 /**
+ * A Graph emailAddress.
+ *
+ * **Details**
+ *
  * A Graph `emailAddress` (name + address pair).
  *
  * @see {@link GraphEmailAddress.Encoded} for the encoded shape a caller supplies.
@@ -429,6 +455,10 @@ export declare namespace GraphRecipient {
 }
 
 /**
+ * A Graph itemBody.
+ *
+ * **Details**
+ *
  * A Graph `itemBody` (mail/event body content + type). Spans never log content.
  *
  * @see {@link GraphItemBody.Encoded} for the encoded shape a caller supplies.
@@ -646,9 +676,12 @@ export declare namespace GraphSite {
 }
 
 /**
- * A OneDrive/SharePoint `driveItem` (file or folder). Carries provenance anchors
- * (`id`, `eTag`/`cTag`), the optional preauthenticated download URL, and the
- * delta `deleted` facet.
+ * A OneDrive/SharePoint driveItem (file or folder).
+ *
+ * **Details**
+ *
+ * A OneDrive/SharePoint `driveItem` (file or folder). Carries provenance anchors (`id`, `eTag`/`cTag`), the optional
+ * preauthenticated download URL, and the delta `deleted` facet.
  *
  * **Example** (Make drive item with id)
  *
@@ -709,6 +742,10 @@ export declare namespace GraphDriveItem {
 }
 
 /**
+ * A driveItem version.
+ *
+ * **Details**
+ *
  * A `driveItem` version (immutable provenance anchor across edits).
  *
  * **Example** (Make version with id)
@@ -750,8 +787,12 @@ export declare namespace GraphDriveItemVersion {
 }
 
 /**
- * A SharePoint `listItem` with its open custom-column `fields` (matter/client/
- * application-number metadata rides here as `driveItem`'s superclass).
+ * A SharePoint listItem with open custom-column fields.
+ *
+ * **Details**
+ *
+ * A SharePoint `listItem` with its open custom-column `fields` (matter/client/ application-number metadata rides here
+ * as `driveItem`'s superclass).
  *
  * **Example** (Make list item with id)
  *
@@ -798,8 +839,11 @@ export declare namespace GraphListItem {
 }
 
 /**
- * A Graph single-value extended property (`id` names the property, `value` is
- * its string form).
+ * A Graph single-value extended property.
+ *
+ * **Details**
+ *
+ * A Graph single-value extended property (`id` names the property, `value` is its string form).
  *
  * **Example** (Make extended property)
  *
@@ -834,6 +878,10 @@ export declare namespace GraphExtendedProperty {
 }
 
 /**
+ * Graph item body content type.
+ *
+ * **Details**
+ *
  * Body content types Graph accepts and returns for message and event bodies.
  *
  * **Example** (Guard a content type)
@@ -978,6 +1026,10 @@ export declare namespace GraphCategoryColor {
 }
 
 /**
+ * An Outlook master category.
+ *
+ * **Details**
+ *
  * An Outlook master category (an entry of the mailbox's category list).
  *
  * @see {@link GraphOutlookCategory.Encoded} for the encoded shape a caller supplies.
@@ -1006,6 +1058,10 @@ export declare namespace GraphOutlookCategory {
 }
 
 /**
+ * Metadata of a message attachment.
+ *
+ * **Details**
+ *
  * Metadata of a message attachment (never its bytes).
  *
  * **Example** (Make attachment metadata)
@@ -1094,8 +1150,11 @@ export declare namespace GraphMailFolder {
 }
 
 /**
- * An Outlook mail message (read subset). Body/preview are decoded but spans
- * never record their content.
+ * An Outlook mail message (read subset).
+ *
+ * **Details**
+ *
+ * An Outlook mail message (read subset). Body/preview are decoded but spans never record their content.
  *
  * **Example** (Make message with id)
  *
@@ -1306,6 +1365,10 @@ export declare namespace GraphEvent {
 }
 
 /**
+ * An Outlook application marker.
+ *
+ * **Details**
+ *
  * A single-value Outlook extended property.
  *
  * @see {@link GraphContactProperty.Encoded} for the encoded shape a caller supplies.

@@ -111,7 +111,11 @@ const coveredCount = (masks: { readonly base: InkMask; readonly marked: InkMask 
   return covered
 }
 
-/** Two rasters to compare, the dilation of the marked one, and the ink threshold of both. */
+/**
+ * Two rasters to compare, the dilation of the marked one, and the ink threshold of both.
+ *
+ * @category models
+ */
 export interface CoverageInput {
   readonly base: Uint8Array
   readonly marked: Uint8Array
@@ -122,6 +126,8 @@ export interface CoverageInput {
 /**
  * Compare two P6 rasters with zero offset from the top-left corner. Base ink outside the marked raster's extent counts
  * as uncovered.
+ *
+ * @category getters
  */
 export const inkCoverageOf = (input: CoverageInput): Result.Result<InkCoverage, PdfToolsError> =>
   Result.gen(function* () {

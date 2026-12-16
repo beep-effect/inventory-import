@@ -51,7 +51,7 @@ const FILE_ATTACHMENT_ODATA_TYPE = "#microsoft.graph.fileAttachment"
  * ```
  *
  * @see {@link OutboxStoredAttachmentErrorReason.Encoded} for the encoded shape a caller supplies.
- * @category errors
+ * @category models
  */
 export const OutboxStoredAttachmentErrorReason = LiteralKit(["Unsupported", "TooMany", "TooLarge", "Unreadable"]).pipe(
   $I.annotate("OutboxStoredAttachmentErrorReason", {
@@ -66,7 +66,7 @@ export declare namespace OutboxStoredAttachmentErrorReason {
    * Encoded representation of {@link OutboxStoredAttachmentErrorReason}.
    *
    * @see {@link OutboxStoredAttachmentErrorReason} for the schema that decodes and checks this encoded input.
-   * @category errors
+   * @category models
    */
   export type Encoded = "Unsupported" | "TooMany" | "TooLarge" | "Unreadable"
 }
@@ -108,7 +108,7 @@ export declare namespace OutboxStoredAttachmentError {
    * Encoded representation of {@link OutboxStoredAttachmentError}.
    *
    * @see {@link OutboxStoredAttachmentError} for the schema that decodes and checks this encoded input.
-   * @category errors
+   * @category models
    */
   export interface Encoded {
     readonly _tag: "OutboxStoredAttachmentError"

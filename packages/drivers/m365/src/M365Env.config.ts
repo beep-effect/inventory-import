@@ -37,6 +37,10 @@ const CertThumbprintSha256 = S.String.check(
 ).pipe(withStatics((schema) => ({ is: S.is(schema) })))
 
 /**
+ * Prefix of the Microsoft 365 app-only environment variables.
+ *
+ * **Details**
+ *
  * Prefix of the app-only environment variables, such as `M365_OUTBOX`.
  *
  * **Example** (Check a prefix)
@@ -76,6 +80,10 @@ export declare namespace M365EnvPrefix {
 }
 
 /**
+ * Names of the environment variables of one Microsoft 365 app-only prefix.
+ *
+ * **Details**
+ *
  * Names of the five environment variables one prefix stands for.
  *
  * **Example** (Name the variables of a prefix)
@@ -146,6 +154,10 @@ export const m365AppOnlyEnvNames = (prefix: M365EnvPrefix): M365AppOnlyEnvNames 
   })
 
 /**
+ * Microsoft 365 app-only lane settings and mailbox loaded from prefixed environment variables.
+ *
+ * **Details**
+ *
  * App-only lane settings and the one mailbox they address.
  *
  * **Example** (Assemble settings by hand)
