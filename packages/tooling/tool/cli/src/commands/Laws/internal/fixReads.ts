@@ -79,7 +79,7 @@ export interface ImportUse {
 }
 
 /** The fields of a declaration that declare a name, by the declaration's type: a value, a parameter or a type. */
-const declaringFields: Readonly<Record<string, ReadonlyArray<string>>> = {
+const declaringFields: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
   VariableDeclarator: ["id"],
   FunctionDeclaration: ["id", "params"],
   FunctionExpression: ["id", "params"],
@@ -101,7 +101,7 @@ const declaringFields: Readonly<Record<string, ReadonlyArray<string>>> = {
 }
 
 /** The fields of a pattern that declare a name; a default's value is read, never declared. */
-const patternFields: Readonly<Record<string, ReadonlyArray<string>>> = {
+const patternFields: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
   ObjectPattern: ["properties"],
   ArrayPattern: ["elements"],
   Property: ["value"],
@@ -112,7 +112,7 @@ const patternFields: Readonly<Record<string, ReadonlyArray<string>>> = {
 
 /** The nodes under the fields `table` names for a node's type: a list's nodes, or the one node a field holds. */
 const fieldNodes =
-  (table: Readonly<Record<string, ReadonlyArray<string>>>) =>
+  (table: R.ReadonlyRecord<string, ReadonlyArray<string>>) =>
   (node: Node): ReadonlyArray<Node> =>
     A.flatMap(
       O.getOrElse(R.get(table, node.type), () => A.empty<string>()),

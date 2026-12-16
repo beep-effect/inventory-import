@@ -7,15 +7,15 @@ description: Prove a key count, migrate confirmed sites by file owner, then use 
 # Plan for adopting effect/Record
 
 Seeded 2026-12-15 from the [signed brief](../../explorations/effect-record/BRIEF.md).
-Implementation has not started. No current blocker. The [specification](SPEC.md)
+Launched 2026-12-15. No current blocker. The [specification](SPEC.md)
 owns acceptance. Benjamin's approval of the exact trait is required at step 8.
 
 | # | Step | Status |
 | --- | --- | --- |
-| 1 | Reconcile the pinned census with the launch revision. Verify export drift and scope, assign each file to one writer and open the [migration and pattern inventories](inventory.md). | todo |
-| 2 | Prove REC-3554 end to end. Replace the ledger key count with R.size, add regression coverage, verify the inferred count type and record the first migration and pattern. | todo |
-| 3 | Resolve the 827 reviews and adjudicate new findings with their owners. Read every related row with its lead. Test uncertain assumptions, preserve representative controls and record the separate example review. | todo |
-| 4 | Migrate all confirmed sites in file-disjoint batches, including type-only and isolated changes. Update both inventories with each batch. Recheck callers and package boundaries before merging. | todo |
+| 1 | Reconcile the pinned census with the launch revision. Verify export drift and scope, assign each file to one writer and open the [migration and pattern inventories](inventory.md). | done [proof](history/2026-12-15-launch.md) |
+| 2 | Prove REC-3554 end to end. Replace the ledger key count with R.size, add regression coverage, verify the inferred count type and record the first migration and pattern. | done [proof](history/2026-12-15-launch.md) |
+| 3 | Resolve the 827 reviews and adjudicate new findings with their owners. Read every related row with its lead. Test uncertain assumptions, preserve representative controls and record the separate example review. | doing |
+| 4 | Migrate all confirmed sites in file-disjoint batches, including type-only and isolated changes. Update both inventories with each batch. Recheck callers and package boundaries before merging. | doing |
 | 5 | Repeat every export search on current source. Reconcile changed sites, newly introduced opportunities and remaining exceptions. Return new confirmations to step 4. Audit the pattern inventory before implementing a rule. | todo |
 | 6 | Replay fixtures against existing diagnostics. Probe type-aware Oxlint. Implement and document the new blocking law for proven gaps, using a typed repository check if needed. Measure cost and coverage. | todo |
 | 7 | Integrate the check into local quality commands, change selection and hosted CI. Demonstrate the failing regression and passing restoration in both environments. | todo |

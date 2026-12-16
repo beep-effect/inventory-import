@@ -399,6 +399,7 @@ export const decisionPointersSentence = listedSentence(decisionPointersSpec([]))
  * It wrote the ledger, found main holding it, or could not list the
  * files.
  *
+ * @see {@link LedgerWritten.Encoded} for the fields a caller supplies for each outcome.
  * @category models
  */
 export const LedgerWritten = S.TaggedUnion({
@@ -439,6 +440,7 @@ export declare namespace LedgerWritten {
   /**
    * The encoded form accepted by the `LedgerWritten` schema.
    *
+   * @see {@link LedgerWritten} for the schema that reads the outcome and validates its counts.
    * @category models
    */
   export type Encoded =
@@ -496,7 +498,7 @@ export const firstLedger = Effect.fn("Comments.firstLedger")(function* (
   return LedgerWritten.cases.Wrote.make({
     check: spec.check,
     ledger: shard,
-    files: A.length(R.keys(ledger)),
+    files: R.size(ledger),
     places: Num.sumAll(R.values(ledger))
   })
 })

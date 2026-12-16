@@ -62,7 +62,7 @@ reconcile all 4,564 rows and track subsequent findings.
   drift, exclusions and new IDs. Reconcile every baseline ID and new finding using
   the [inventory checks](inventory.md). No orphan IDs, unresolved reviews or confirmed
   migrations outstanding. Document the separate example review.
-- [ ] Run the repo CLI's Comments tests and package check for REC-3554. Show equal
+- [x] Run the repo CLI's Comments tests and package check for REC-3554. Show equal
   file counts for empty and populated ledgers, unchanged place totals and preserved
   numeric typing. Link the change and proof to the first pattern.
 - [ ] For every migration batch, record the affected package check and focused test
