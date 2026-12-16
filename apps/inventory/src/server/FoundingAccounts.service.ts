@@ -25,6 +25,8 @@ import { $I } from "../internal/identity.ts"
 /**
  * A stored organization and the ids of its earliest eligible admin
  *
+ * @see {@link StoredFounding.Encoded} for the roster row it is read from.
+ *
  * @category models
  */
 export class StoredFounding extends S.Opaque<StoredFounding, { readonly brand: unique symbol }>()(
@@ -42,6 +44,8 @@ export class StoredFounding extends S.Opaque<StoredFounding, { readonly brand: u
 export declare namespace StoredFounding {
   /**
    * The row read from the D1 roster.
+   *
+   * @see {@link StoredFounding} for the organization and admin ids it decodes to.
    *
    * @category models
    */
