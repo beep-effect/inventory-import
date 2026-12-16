@@ -149,3 +149,8 @@ Both readers requested the same target after three unresolved rounds for each of
 | --- | --- |
 | emptyTable | Link AccessMemoryState because its four tables use this constructor and decoding default. |
 | AccessMemoryRef | Link AccessMemoryState because the service shares one reference to that state across the in-memory implementations. |
+
+The readers split on the operator restriction in `Founding` after the three aggregate links were added.
+Benjamin chose to link `TheFounderIsNotTheOperator` inline because it compares the operator's user ID
+with the proposed first admin's. The three record links and the reference to `FoundOrganization.decide`
+remain in place.
