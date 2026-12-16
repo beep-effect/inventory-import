@@ -14,9 +14,9 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import { MemberId } from "@inventory/kernel/Ids"
 
-import { served } from "../../../src/server/MemberSocket.layer.ts"
+import { served } from "../../../src/server/MemberSocket.rules.ts"
 import type { ModelsShape } from "../../../src/server/Models.service.ts"
-import { socketEnds } from "../../../src/server/WorkerSocket.layer.ts"
+import { socketEnds } from "../../../src/server/WorkerSocket.rules.ts"
 
 const words = Effect.runSync(Queue.unbounded<string>())
 

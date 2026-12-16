@@ -30,7 +30,7 @@ import { throwInTest } from "@beep/test-throw"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { onOwnTurns, served } from "../../src/server/MemberSocket.layer.ts"
+import { onOwnTurns, served } from "../../src/server/MemberSocket.rules.ts"
 import type { ModelsShape } from "../../src/server/Models.service.ts"
 import { testOrigin } from "./support/app.ts"
 

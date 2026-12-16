@@ -28,12 +28,13 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { AddressLimit, CounterFailed } from "./AddressLimit.service.ts"
 import { makeApp, toTracedServe } from "./App.layer.ts"
+import { liveReadsOn } from "./MemberSocket.layer.ts"
 import { Models, inMemoryHost } from "./Models.service.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
 import { collector } from "./Telemetry.layer.ts"
 import { turnstileFrame } from "./TurnstileFrame.rules.ts"
 import { UsernameDirectoryMemory, usernameDirectoryOver } from "./UsernameDirectory.layer.ts"
-import { workerLiveReads } from "./WorkerSocket.layer.ts"
+import { socketEnds } from "./WorkerSocket.rules.ts"
 
 /**
  * Keeps the request alive until its post-response work settles.
@@ -45,7 +46,7 @@ export const afterResponse = waitUntil
 /** The models in this Worker's memory, their live reads served on workerd's sockets. */
 const modelsHere = () => {
   const { models, settled } = inMemoryHost()
-  return { models: workerLiveReads.pipe(Layer.provide(models)), settled }
+  return { models: liveReadsOn(socketEnds).pipe(Layer.provide(models)), settled }
 }
 
 /**

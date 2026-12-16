@@ -16,6 +16,7 @@ supersedes:
   - "explorations/ideal-architecture/decisions/2026-11-30-bun-run-dev-starts-alchemys-stack-and-keeps-its-data#nothing is pushed live under plain Vite"
 governs:
   - apps/inventory/src/server/MemberSocket.layer.ts
+  - apps/inventory/src/server/MemberSocket.rules.ts
 ---
 
 # Plain Vite answers live reads
