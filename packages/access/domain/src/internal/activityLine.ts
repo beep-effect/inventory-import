@@ -14,7 +14,7 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
 /**
- * The line recorded for `actor` doing `action`, stamped now.
+ * The {@link Activity} recorded for `actor` doing `action`, stamped now.
  *
  * @category constructors
  */

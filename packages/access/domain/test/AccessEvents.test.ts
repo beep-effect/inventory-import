@@ -1,8 +1,8 @@
 /**
- * What the access model records holds ids and roles, never a person's name or email: no field of any event of its
- * aggregates is the kernel's `DisplayName` or the contract's `AccountEmail`, told by each schema's own identifier. The
- * one thing not to break: a name or an email added to an event would have to be erased from history when a person
- * leaves, and this test fails first.
+ * What the {@link Access} model records holds ids and roles, never a person's name or email: no field of any event
+ * of its aggregates is the kernel's {@link DisplayName} or the contract's {@link AccountEmail}, told by each
+ * schema's own identifier. The one thing not to break: a name or an email added to an event would have to be erased
+ * from history when a person leaves, and this test fails first.
  *
  * @packageDocumentation
  */

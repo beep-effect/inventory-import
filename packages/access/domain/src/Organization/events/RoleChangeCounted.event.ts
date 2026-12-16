@@ -23,6 +23,7 @@ import * as OrganizationState from "../Organization.state.ts"
  * The organization counts its admins from it: `from` and `to` are the member's role before and after, and `by` is the
  * admin who changed it.
  *
+ * @see {@link evolve} for how the old and new roles affect the administrator count
  * @category models
  */
 export class Event extends Domain.Event(
@@ -41,7 +42,7 @@ export class Event extends Domain.Event(
  *
  * **Details**
  *
- * Only a founded organization takes it.
+ * The event applies only in the {@link OrganizationState.Founded} state. Otherwise the state stays unchanged.
  *
  * **Example** (Make an editor an admin)
  *
@@ -58,6 +59,7 @@ export class Event extends Domain.Event(
  * OrganizationState.guards.Founded(after) && after.admins // => 2
  * ```
  *
+ * @see {@link Event} for the RoleChangeCounted event applied to the prior state
  * @category combinators
  */
 export const evolve = evolveBy((s: OrganizationState.State, e: Event): OrganizationState.State =>

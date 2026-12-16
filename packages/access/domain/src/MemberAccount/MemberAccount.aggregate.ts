@@ -11,6 +11,9 @@
  * evolves, the `.transition.ts` rule and the `.state.ts` cases. The state is the union itself, not a suspended one,
  * because the prover reads the state's schema as it is written.
  *
+ * Each event updates {@link MemberAccountState.State}. It records the difference between an available account and
+ * one claimed by a member.
+ *
  * @packageDocumentation
  */
 

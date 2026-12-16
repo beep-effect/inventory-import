@@ -1,7 +1,7 @@
 /**
- * What the access model's Prove tests share: each rule of a decision's report that is not proved, by its verdict and
- * its name, so a failure names the rule; the names of the rules it keeps, each once, in order; and what else its report
- * says is wrong. The report itself is the message printed beside a failure.
+ * How {@link decisionFailures} reports a failed proof: each rule of a decision's report that is not proved, by its
+ * verdict and its name, so a failure names the rule; the names of the rules it keeps, each once, in order; and what
+ * else its report says is wrong. The report itself is the message printed beside a failure.
  *
  * @packageDocumentation
  */

@@ -1,8 +1,8 @@
 /**
- * Where `MemberRows` writes what one organization's events say of its people: the organization's row and its first
- * admin, a member who joined, a member's role, a member's removal, and the people line each names. Each write carries
- * the place of the event it came from, so a write handed twice is written once: on D1 a marker row keyed by that
- * place, every other statement conditional on its absence (decision 18).
+ * Where the projection applies each {@link MemberRowWrite}: the organization's row and its first admin, a member
+ * who joined, a member's role, a member's removal, and the people line each names. Each write carries the place of
+ * the event it came from, so a write handed twice is written once: on D1 a marker row keyed by that place, every
+ * other statement conditional on its absence (decision 18).
  *
  * @packageDocumentation
  */
@@ -21,6 +21,7 @@ import type { MemberRowWrite } from "./values/MemberRowWrite.value.ts"
 /**
  * What `MemberRowStore` does.
  *
+ * @see {@link MemberRowStore} for the service a projection requests
  * @category services
  */
 export interface MemberRowStoreShape {
@@ -39,9 +40,10 @@ export interface MemberRowStoreShape {
    *
    * **Gotchas**
    *
-   * A change of role or a removal of a member whose row is gone, a founding or a join whose stored row is linked to
-   * another account, and any write but a founding whose admin has no row, dies: the write is handed again, and the organization's rows stop there until the row is repaired, so no change is
-   * stored without its line.
+   * A role change or removal requires the member's row. For a founding or join, {@link adoptable} rejects a
+   * stored row that was removed or linked to another account. Every write except a founding requires an admin row.
+   * A failed check stops the write. The projection retries the event and cannot advance for that organization
+   * until the row is repaired, so no change is stored without its line.
    */
   readonly write: (write: MemberRowWrite) => Effect.Effect<void, StorageUnavailable>
 }
@@ -60,6 +62,7 @@ export interface MemberRowStoreShape {
  * (decision 19). An account that cannot be read for a founding or a join, a stored row linked to another account than
  * the one a founding or a join adds, a member row that is gone for a change of role or a removal, and an id the store cannot make for a line are defects too.
  *
+ * @see {@link MemberRowStoreShape.write} for the atomic write contract
  * @category services
  */
 export class MemberRowStore extends Context.Service<MemberRowStore, MemberRowStoreShape>()($I.id("MemberRowStore")) {}
@@ -73,6 +76,7 @@ export class MemberRowStore extends Context.Service<MemberRowStore, MemberRowSto
  * added. Any other stored row is a defect: the write dies, so nothing of it is stored. The memory twin and D1's
  * adapter both ask here, so the two refuse the same rows.
  *
+ * @see {@link MemberRowStoreShape.write} for when a write may adopt an existing row
  * @category programs
  */
 export const adoptable = Effect.fnUntraced(function* ({

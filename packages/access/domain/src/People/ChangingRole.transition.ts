@@ -29,6 +29,7 @@ type Asked = (transition: Transition) => Effect.Effect<boolean, never, CurrentAc
 /**
  * No operator changes a member's role, whether acting as a member or under their own membership.
  *
+ * @see {@link noOperatorActs} for the shared restriction on operator sessions
  * @category properties
  */
 export const NoOperatorChangesAMember: Asked = noOperatorActs("ChangingRole.NoOperatorChangesAMember")
@@ -36,6 +37,7 @@ export const NoOperatorChangesAMember: Asked = noOperatorActs("ChangingRole.NoOp
 /**
  * No agent changes a member's role.
  *
+ * @see {@link noAgentActs} for the shared restriction on agent runs
  * @category properties
  */
 export const NoAgentChangesAMember: Asked = noAgentActs("ChangingRole.NoAgentChangesAMember")
@@ -44,6 +46,7 @@ export const NoAgentChangesAMember: Asked = noAgentActs("ChangingRole.NoAgentCha
  * Only an admin changes a member's role: an admin's session, sent as themselves, in the command's organization, and
  * held by the record as an admin who is in.
  *
+ * @see {@link onlyAnAdminInTheRecord} for the joint check on session and recorded role
  * @category properties
  */
 export const OnlyAnAdminInTheRecordChangesAMember: Asked = onlyAnAdminInTheRecord(
@@ -53,6 +56,7 @@ export const OnlyAnAdminInTheRecordChangesAMember: Asked = onlyAnAdminInTheRecor
 /**
  * Only a member who is in, in a founded organization, has their role changed.
  *
+ * @see {@link wasInAFoundedOrganization} for the membership and organization preconditions
  * @category properties
  */
 export const OnlyAMemberWhoIsInIsChanged: Rule = wasInAFoundedOrganization
@@ -60,6 +64,7 @@ export const OnlyAMemberWhoIsInIsChanged: Rule = wasInAFoundedOrganization
 /**
  * The organization's count of admins moves exactly as the member's adminship does.
  *
+ * @see {@link theAdminCountFollowsTheMember} for how the before and after roles determine the count
  * @category properties
  */
 export const TheAdminCountMovesOnlyWithTheMembersRole: Rule = theAdminCountFollowsTheMember
@@ -67,6 +72,7 @@ export const TheAdminCountMovesOnlyWithTheMembersRole: Rule = theAdminCountFollo
 /**
  * The member is in with the role the command asks.
  *
+ * @see {@link MemberState.In} for the role held after the change
  * @category properties
  */
 export const TheMemberHoldsTheRoleAsked: Rule = ({ after, command }) =>

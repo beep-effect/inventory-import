@@ -16,6 +16,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * The account that can use this username for sign-in
  *
+ * @see {@link UserId} for the stable identifier returned for a claimed name
  * @category models
  */
 export class UsernameOwner extends Domain.Query(

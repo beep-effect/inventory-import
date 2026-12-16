@@ -23,6 +23,7 @@ import * as OrganizationState from "../Organization.state.ts"
  * `role` is the role the member held when removed, so the organization counts one admin fewer when it was admin; `by`
  * is the admin who removed them.
  *
+ * @see {@link evolve} for when leaving reduces the administrator count
  * @category models
  */
 export class Event extends Domain.Event(
@@ -40,7 +41,7 @@ export class Event extends Domain.Event(
  *
  * **Details**
  *
- * Only a founded organization takes it.
+ * The event applies only in the {@link OrganizationState.Founded} state. Otherwise the state stays unchanged.
  *
  * **Example** (Remove an admin)
  *
@@ -57,6 +58,7 @@ export class Event extends Domain.Event(
  * OrganizationState.guards.Founded(after) && after.admins // => 1
  * ```
  *
+ * @see {@link Event} for the LeaveCounted event applied to the prior state
  * @category combinators
  */
 export const evolve = evolveBy((s: OrganizationState.State, e: Event): OrganizationState.State =>

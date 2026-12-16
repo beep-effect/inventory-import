@@ -1,5 +1,5 @@
 /**
- * The last-admin rule, by property and by case, and the purity type that keeps handlers on the ports.
+ * Properties and examples for {@link keepsAnAdmin} and the dependency limits imposed by {@link handlersOf}.
  *
  * @packageDocumentation
  */
@@ -95,7 +95,7 @@ describe("handlersOf", () => {
     const elsewhere = yield* Elsewhere
     return elsewhere.n
   })
-  /** Whether `handlersOf` takes these handlers, decided by the compiler. */
+  /** Whether {@link handlersOf} takes these handlers, decided by the compiler. */
   type Fits<Handlers> = [Handlers] extends [Parameters<typeof handlersOf>[0]] ? "fits" : "refused"
 
   it("takes a handler that stays on the ports, and refuses one that reaches for another service", () => {

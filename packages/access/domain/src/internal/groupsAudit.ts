@@ -17,6 +17,7 @@ import { $I } from "./identity.ts"
 /**
  * The action recorded for a team or a defined role
  *
+ * @see {@link GroupAction.Encoded} for the action codes stored for teams and defined roles
  * @category models
  */
 export const GroupAction = LiteralKit([
@@ -34,6 +35,7 @@ export declare namespace GroupAction {
   /**
    * The action code as the audit line stores it.
    *
+   * @see {@link GroupAction} for the schema that recognizes group audit actions
    * @category models
    */
   export type Encoded =
@@ -53,6 +55,7 @@ export declare namespace GroupAction {
  *
  * What the audit line says, and the fact the Activity screen reads.
  *
+ * @see {@link GroupRecord.Encoded} for the fields persisted for a group audit entry
  * @category models
  */
 export class GroupRecord extends S.Opaque<GroupRecord, { readonly brand: unique symbol }>()(
@@ -69,6 +72,7 @@ export declare namespace GroupRecord {
   /**
    * The audit line as it is stored.
    *
+   * @see {@link GroupRecord} for the schema that reads a group audit entry
    * @category models
    */
   export interface Encoded {
@@ -81,6 +85,7 @@ export declare namespace GroupRecord {
 /**
  * A team or defined-role change the audit records
  *
+ * @see {@link GroupChange.Encoded} for the inputs used to describe a team or role change
  * @category models
  */
 export const GroupChange = LiteralKit([
@@ -123,6 +128,7 @@ export declare namespace GroupChange {
   /**
    * The change as plain words before decoding.
    *
+   * @see {@link GroupChange} for the schema that interprets the change for the audit log
    * @category models
    */
   export type Encoded =
@@ -138,6 +144,7 @@ export declare namespace GroupChange {
 /**
  * The stored action, the English detail, and the fact, in the same words as the Activity catalog.
  *
+ * @see {@link GroupChange} for the team and role changes that produce these records
  * @category formatting
  */
 export const recordedOf = GroupChange.match({

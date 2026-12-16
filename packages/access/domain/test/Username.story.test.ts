@@ -1,5 +1,5 @@
 /**
- * The sign-in name of a member through claims, collisions and replacement.
+ * How {@link Usernames} handles claims, collisions and replacement, checked through {@link UsernameReads}.
  *
  * @packageDocumentation
  */

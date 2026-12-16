@@ -23,6 +23,7 @@ import * as UsernameReleased from "../events/UsernameReleased.event.ts"
 /**
  * Replace the account's expected sign-in name
  *
+ * @see {@link decide} for the ownership checks before releasing the old name
  * @category models
  */
 export class Command extends Domain.Command(
@@ -36,8 +37,10 @@ export class Command extends Domain.Command(
 ) {}
 
 /**
- * Check the expected owner before releasing the old name and taking its replacement.
+ * Check the owner expected by {@link Command} before releasing the old name and taking its replacement.
  *
+ * @see {@link UsernameTaken} for the refusal when another account holds the requested name
+ * @see {@link UsernameChanged} for what happens when the account no longer matches the request
  * @category getters
  */
 export const decide = ({

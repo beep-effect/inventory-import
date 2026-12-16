@@ -1,6 +1,6 @@
 /**
- * Teams and admin-defined roles of one organization. A team is a group of that organization's members. A defined
- * role sits under the member's stored role and is not written into `member.role`.
+ * Teams and admin-defined roles of one organization. A {@link Team} groups members of that organization.
+ * A {@link DefinedRole} sits under the member's stored role and is not written into `member.role`.
  *
  * @packageDocumentation
  */
@@ -39,7 +39,7 @@ const refused = (reason: string) => DefinedRoleRefused.make({ reason: Sentence.m
 const teamOf = (row: StoredTeam): Team => TeamSchema.make({ id: row.id, name: row.name, members: row.members })
 
 /**
- * What the group store does for one organization.
+ * What {@link GroupStore} does for one organization.
  *
  * @category services
  */
@@ -139,10 +139,11 @@ const inOrganization = (organization: OrganizationId) => (row: { readonly organi
 /**
  * Teams and defined roles.
  *
+ * @see {@link GroupStoreShape} for the operations available within an organization
  * @category services
  */
 export class GroupStore extends Context.Service<GroupStore, GroupStoreShape>()($I.id("GroupStore")) {
-  /** Teams and defined roles over the shared memberships, with their own rows. */
+  /** Teams and roles with their own rows and memberships from {@link AccessMemoryRef}. */
   static readonly memory: Layer.Layer<GroupStore, never, AccessMemoryRef> = Layer.effect(
     GroupStore,
     Effect.gen(function* () {

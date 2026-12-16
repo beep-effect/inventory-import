@@ -1,8 +1,8 @@
 /**
- * A member removed, decided across the organization, the member, the sender and the claim of the member's account, and
- * recorded on the member, the organization and the claim or on none. The one thing not to break: every check in `RemoveMember.decide`
- * (`RemoveMember.command.ts`) and `openMembership` that refuses a removal has its rule in
- * `RemovingMember.transition.ts`, so a check that is removed breaks a named rule under Verify.
+ * A member removed, decided across the organization, the member, the sender and the claim of the member's account,
+ * and recorded on the member, the organization and the claim or on none. The one thing not to break: every check in
+ * {@link RemoveMember.decide} (`RemoveMember.command.ts`) and `openMembership` that refuses a removal has its rule
+ * in `RemovingMember.transition.ts`, so a check that is removed breaks a named rule under Verify.
  *
  * @packageDocumentation
  */
@@ -35,6 +35,7 @@ import * as RemoveMember from "./commands/RemoveMember.command.ts"
  * the claim of the account the command names, keyed `<organizationId>/<userId>`. An admin removing themselves names
  * one member instance twice, and both names read its one state.
  *
+ * @see {@link RemoveMember.decide} for the checks and events for this decision
  * @category models
  */
 export class RemovingMember extends Domain.Decision(

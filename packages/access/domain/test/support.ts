@@ -1,5 +1,5 @@
 /**
- * Two organizations and five people, as the app's seed has them, for the tests over the in-memory twins.
+ * The two organizations and five people in {@link seed}, for the tests over the in-memory twins.
  *
  * @packageDocumentation
  */
@@ -106,7 +106,7 @@ export const seed = {
   memberships: [dana, marcus, priya, elena, danaAtSupply]
 } satisfies AccessSeedInput.Encoded
 
-/** A signed-in fixture with an optional organization selection. */
+/** A {@link SignedInUser} fixture with an optional organization selection. */
 export const signedIn = ({
   userId,
   email,
@@ -118,8 +118,8 @@ export const signedIn = ({
 }): SignedInUser => SignedInUser.make({ userId, email, active: O.fromUndefinedOr(active) })
 
 /**
- * Runs an effect as one of the seeded members, as the directory has them now: after a change of role the next
- * request acts with the new one, as a real request does.
+ * Runs an effect as one of the seeded members, as {@link MemberDirectory} returns them now: after a change of role
+ * the next request acts with the new one, as a real request does.
  */
 export const as =
   (who: MemoryMembership) =>

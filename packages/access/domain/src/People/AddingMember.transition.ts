@@ -40,6 +40,7 @@ type Asked = (transition: Transition) => Effect.Effect<boolean, never, CurrentAc
 /**
  * No operator adds a member, whether acting as a member or under their own membership.
  *
+ * @see {@link noOperatorActs} for the shared restriction on operator sessions
  * @category properties
  */
 export const NoOperatorAddsAMember: Asked = noOperatorActs("AddingMember.NoOperatorAddsAMember")
@@ -47,6 +48,7 @@ export const NoOperatorAddsAMember: Asked = noOperatorActs("AddingMember.NoOpera
 /**
  * No agent adds a member.
  *
+ * @see {@link noAgentActs} for the shared restriction on agent runs
  * @category properties
  */
 export const NoAgentAddsAMember: Asked = noAgentActs("AddingMember.NoAgentAddsAMember")
@@ -55,6 +57,7 @@ export const NoAgentAddsAMember: Asked = noAgentActs("AddingMember.NoAgentAddsAM
  * Only an admin adds a member: an admin's session, sent as themselves, in the command's organization, and held by the
  * record as an admin who is in.
  *
+ * @see {@link onlyAnAdminInTheRecord} for the joint check on session and recorded role
  * @category properties
  */
 export const OnlyAnAdminInTheRecordAddsAMember: Asked = onlyAnAdminInTheRecord(
@@ -64,6 +67,7 @@ export const OnlyAnAdminInTheRecordAddsAMember: Asked = onlyAnAdminInTheRecord(
 /**
  * A member is added only to a founded organization.
  *
+ * @see {@link OrganizationState.Founded} for the organization state required for joining
  * @category properties
  */
 export const OnlyAFoundedOrganizationIsAddedTo: Rule = ({ before }) =>
@@ -77,6 +81,7 @@ export const OnlyAFoundedOrganizationIsAddedTo: Rule = ({ before }) =>
  * `Prove` checks a decision's rules only on a step that records, so it reads the empty case as never taken; the
  * empty case is there for `Verify`, whose search walks every step.
  *
+ * @see {@link MemberState.Absent} for the only state from which a member can join
  * @category properties
  */
 export const OnlyAMemberWhoNeverJoinedJoins: Rule = ({ before, events }) =>
@@ -91,6 +96,7 @@ export const OnlyAMemberWhoNeverJoinedJoins: Rule = ({ before, events }) =>
  * `Prove` checks a decision's rules only on a step that records, so it reads the empty case as never taken; the
  * empty case is there for `Verify`, whose search walks every step.
  *
+ * @see {@link MemberAccountState.Held} for the claim that prevents another join
  * @category properties
  */
 export const AnAccountJoinsAnOrganizationOnce: Rule = ({ before, events }) =>
@@ -104,6 +110,7 @@ export const AnAccountJoinsAnOrganizationOnce: Rule = ({ before, events }) =>
  * `Prove` checks a decision's rules only on a step that records, so it reads the empty case as never taken; the
  * empty case is there for `Verify`, whose search walks every step.
  *
+ * @see {@link MemberAccountState.Held} for the member ID recorded by the claim
  * @category properties
  */
 export const AJoinedMemberHoldsTheAccountsClaim: Rule = ({ after, command, events }) =>
@@ -118,6 +125,7 @@ export const AJoinedMemberHoldsTheAccountsClaim: Rule = ({ after, command, event
  * `Prove` checks a decision's rules only on a step that records, so an add that records nothing (the same add again,
  * or a refusal) is held by its stories, not by this rule.
  *
+ * @see {@link MemberState.In} for the account and role stored after joining
  * @category properties
  */
 export const TheMemberIsInAsTheAccountAndRoleAsked: Rule = ({ after, command }) =>
@@ -131,6 +139,7 @@ export const TheMemberIsInAsTheAccountAndRoleAsked: Rule = ({ after, command }) 
  * `Prove` checks a decision's rules only on a step that records, so it reads the empty case as never taken; the
  * empty case is there for `Verify`, whose search walks every step.
  *
+ * @see {@link MemberState.In} for the identifiers checked against the request
  * @category properties
  */
 export const AJoinedMemberIsInTheOrganizationAndIdAsked: Rule = ({ after, command, events }) =>
@@ -142,6 +151,7 @@ export const AJoinedMemberIsInTheOrganizationAndIdAsked: Rule = ({ after, comman
 /**
  * The organization's count of admins moves exactly as the member's adminship does: up one for an admin added.
  *
+ * @see {@link theAdminCountFollowsTheMember} for how the before and after roles determine the count
  * @category properties
  */
 export const TheAdminCountMovesOnlyWithTheMembersRole: Rule = theAdminCountFollowsTheMember
@@ -150,6 +160,7 @@ export const TheAdminCountMovesOnlyWithTheMembersRole: Rule = theAdminCountFollo
  * The join the organization counts names the account the command asked, so the member's row is written with the
  * account that joined.
  *
+ * @see {@link JoinCounted.Event} for the account recorded by the organization
  * @category properties
  */
 export const TheCountedJoinNamesTheAccountClaimed: Rule = ({ command, events }) =>
