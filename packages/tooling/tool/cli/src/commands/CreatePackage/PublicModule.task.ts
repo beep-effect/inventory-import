@@ -13,6 +13,8 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
+import { FileType } from "@beep/schema/FileType"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import type { Workspace } from "../../Repo.service.ts"
@@ -48,9 +50,9 @@ const sources = Effect.fn("PublicModule.sources")(function* (input: {
   const files = A.empty<string>()
   for (const entry of entries) {
     const path = repo.join(input.dir, entry.name)
-    if (entry.type === "Directory") {
+    if (FileType.is.Directory(entry.type)) {
       files.push(...(yield* sources({ dir: path, base: input.base })))
-    } else if (entry.type === "File") {
+    } else if (FileType.is.File(entry.type)) {
       files.push(repo.relative(path, input.base))
     } else
       return yield* refuse(path)(
@@ -138,7 +140,7 @@ export const publicModule = Effect.fn("PublicModule.publicModule")(function* (
   const children = yield* fs.readDirectoryEntries(base).pipe(RepoError.mapReadError({ path: base, root }))
   if (
     (yield* fs.realPath(manifestPath).pipe(RepoError.mapReadError({ path: manifestPath, root }))) !== manifestPath ||
-    A.some(children, (entry) => entry.name === "src" && entry.type !== "Directory")
+    A.some(children, (entry) => entry.name === "src" && !FileType.is.Directory(entry.type))
   )
     return yield* refuse(base)("Use a real workspace, manifest and source directory without links")
   if (A.some(children, (entry) => entry.name === "vendor.json"))
