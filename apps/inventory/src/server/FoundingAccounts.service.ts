@@ -40,7 +40,11 @@ export class StoredFounding extends S.Opaque<StoredFounding, { readonly brand: u
 ) {}
 
 export declare namespace StoredFounding {
-  /** The row read from the D1 roster. */
+  /**
+   * The row read from the D1 roster.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly name: OrganizationName.Encoded
     readonly memberId: MemberId.Encoded | null
