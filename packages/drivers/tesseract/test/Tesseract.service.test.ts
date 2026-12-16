@@ -70,18 +70,21 @@ const pageOutput = (args: ReadonlyArray<string>): string =>
 /** A scripted tesseract: the version, the language list, script detection, and a page chosen by its `-l` value. */
 const tesseractScript =
   (setup: { readonly version: string; readonly listLangsExit: number }): SpawnScript =>
-  (spawn) =>
-    A.contains(spawn.args, "--version")
-      ? { stdout: setup.version }
-      : A.contains(spawn.args, "--list-langs")
-        ? { exit: setup.listLangsExit, stdout: listLangsOutput }
-        : A.contains(spawn.args, "--psm")
-          ? { stdout: "Page number: 0\nOrientation in degrees: 0\nScript: Han\nScript confidence: 3.10\n" }
-          : languageIs("crash")(spawn.args)
-            ? { exit: 134 }
-            : languageIs("hang")(spawn.args)
-              ? { hang: true }
-              : { stdout: pageOutput(spawn.args) }
+  (spawn) => {
+    const answers: ReadonlyArray<readonly [(args: ReadonlyArray<string>) => boolean, ReturnType<SpawnScript>]> = [
+      [A.contains("--version"), { stdout: setup.version }],
+      [A.contains("--list-langs"), { exit: setup.listLangsExit, stdout: listLangsOutput }],
+      [
+        A.contains("--psm"),
+        { stdout: "Page number: 0\nOrientation in degrees: 0\nScript: Han\nScript confidence: 3.10\n" }
+      ],
+      [languageIs("crash"), { exit: 134 }],
+      [languageIs("hang"), { hang: true }]
+    ]
+    return A.findFirst(answers, ([calls]) => calls(spawn.args)).pipe(
+      O.match({ onNone: () => ({ stdout: pageOutput(spawn.args) }), onSome: ([, answer]) => answer })
+    )
+  }
 
 const standardScript = tesseractScript({ version: "tesseract 5.5.3\n leptonica-1.85.0\n", listLangsExit: 0 })
 

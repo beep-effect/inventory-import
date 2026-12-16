@@ -30,21 +30,18 @@ const ATTRIBUTE = /([A-Za-z]+)="([^"]*)"/g
 const ENTITY = /&(#x[0-9A-Fa-f]+|#[0-9]+|amp|lt|gt|quot|apos);/
 const XML_INVALID_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g
 
-/** The text an entity body stands for; the entity pattern admits no other name. */
+/** The five named entities XML defines, each with the text it stands for. */
+const NAMED_ENTITIES: Readonly<Record<string, string>> = { amp: "&", apos: "'", gt: ">", lt: "<", quot: '"' }
+
+/** The code point of a numeric entity body: hexadecimal after `#x`, decimal after `#`. */
+const codePointOf = (body: string): number =>
+  Str.startsWith("#x")(body) ? Number.parseInt(Str.slice(2)(body), 16) : Number.parseInt(Str.slice(1)(body), 10)
+
+/** The text an entity body stands for; the entity pattern admits no other name, so an unknown one stays as written. */
 const decodeEntity = (body: string): string =>
-  Str.startsWith("#x")(body)
-    ? String.fromCodePoint(Number.parseInt(Str.slice(2)(body), 16))
-    : Str.startsWith("#")(body)
-      ? String.fromCodePoint(Number.parseInt(Str.slice(1)(body), 10))
-      : body === "amp"
-        ? "&"
-        : body === "lt"
-          ? "<"
-          : body === "gt"
-            ? ">"
-            : body === "quot"
-              ? '"'
-              : "'"
+  Str.startsWith("#")(body)
+    ? String.fromCodePoint(codePointOf(body))
+    : R.get(NAMED_ENTITIES, body).pipe(O.match({ onNone: () => body, onSome: (text) => text }))
 
 /** A text with its entities decoded: splitting on the captured entity puts each body at an odd index. */
 const decodeText = (text: string): string =>
