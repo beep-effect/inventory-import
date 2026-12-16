@@ -228,6 +228,13 @@ const inspect =
       return /(?:^|\/)@types\/node\/buffer\.d\.ts$/.test(declaration.getSourceFile().fileName) && takesUtf8(call)
     }
 
+    const referencedValue = (node: ts.Identifier): ts.Symbol | undefined => {
+      const { parent } = node
+      if (ts.isExportSpecifier(parent)) return checker.getExportSpecifierLocalTargetSymbol(parent)
+      if (ts.isShorthandPropertyAssignment(parent)) return checker.getShorthandAssignmentValueSymbol(parent)
+      return checker.getSymbolAtLocation(node)
+    }
+
     // Follow a private const through all its uses, including nested functions. Any use of the bytes
     // themselves (including a shorthand object property or an alias) makes the encode a binary operation.
     const localLengthUses = (declaration: ts.VariableDeclaration): ReadonlyArray<ts.Node> => {
@@ -241,14 +248,7 @@ const inspect =
       let usesBytes = false
       const use = (node: ts.Identifier): void => {
         if (node.text !== name.text || node === name || ts.isPartOfTypeNode(node)) return
-        if (ts.isExportSpecifier(node.parent)) {
-          if (checker.getExportSpecifierLocalTargetSymbol(node.parent) === symbol) usesBytes = true
-          return
-        }
-        const used = ts.isShorthandPropertyAssignment(node.parent)
-          ? checker.getShorthandAssignmentValueSymbol(node.parent)
-          : checker.getSymbolAtLocation(node)
-        if (used !== symbol) return
+        if (referencedValue(node) !== symbol) return
         if (isLengthUse(node)) lengths.push(node)
         else usesBytes = true
       }
