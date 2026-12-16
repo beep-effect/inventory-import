@@ -1550,12 +1550,6 @@ export const ItemCommandsOverCatalog = Layer.effect(
 /** A people read the model's rows did not catch up for in time: the act stands, and the handler says so. */
 const isConsistencyTimeout = S.is(ConsistencyTimeout)
 
-/** The refusals the access model answers an add with; anything else is the records not reached. */
-const AddRefused = S.Union([...AddMember.Command.rejects]).pipe(
-  S.toTaggedUnion("_tag"),
-  withStatics((schema) => ({ is: S.is(schema) }))
-)
-
 /**
  * The refusals the access model answers a change of role or a removal with (the two declare the same); anything else
  * is the records not reached.
@@ -1621,7 +1615,13 @@ export const MemberCommandsOverAccess = Layer.effect(
       const server = yield* models.accessServer
       const receipt = yield* server
         .AddMember(command, { headers })
-        .pipe(Effect.catchIf(AddRefused.is, Effect.fail, workerFailed({ step: "MemberCommands.add", during: "Write" })))
+        .pipe(
+          Effect.catchIf(
+            AddMember.Refused.is,
+            Effect.fail,
+            workerFailed({ step: "MemberCommands.add", during: "Write" })
+          )
+        )
       return receipt.commits
     }, Effect.scoped)
     const changeRole: MemberCommandsShape["changeRole"] = Effect.fn("MemberCommands.changeRole")(function* (

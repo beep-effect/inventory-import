@@ -103,12 +103,6 @@ const MemberActRefusal = S.Union([
   withStatics((schema) => ({ is: S.is(schema) }))
 )
 
-/** The refusals the access model answers an add with, read by their tag. */
-const AddRefusal = S.Union([...AddMember.Command.rejects]).pipe(
-  S.toTaggedUnion("_tag"),
-  withStatics((schema) => ({ is: S.is(schema) }))
-)
-
 /**
  * A sender the record no longer holds as an admin, in the record's words: the role they hold now, or that they are no
  * longer a member. The session said admin, so today's words would name a role they no longer have.
@@ -184,6 +178,21 @@ const listedAfter = (
   )
 
 /**
+ * A change of role or a removal sent to the access model: its refusal in the handler's words, then the list read at
+ * the commits it left, or none when the list is behind.
+ */
+const listedAfterAct = (act: {
+  readonly model: MemberCommandsShape
+  readonly actor: Member
+  readonly person: Person
+  readonly sent: ReturnType<MemberCommandsShape["changeRole"]>
+}): Effect.Effect<O.Option<ReadonlyArray<Person>>, Forbidden | PersonNotFound | LastAdmin | StorageUnavailable> =>
+  act.sent.pipe(
+    Effect.catchIf(MemberActRefusal.is, memberActRefused({ actor: act.actor, person: act.person })),
+    Effect.flatMap((commits) => act.model.people(commits).pipe(listedAfter))
+  )
+
+/**
  * The add on the access model: under a fresh member id, and, when another admin added the account a moment before,
  * once more under the id that admin's add made, so the two settle on the first. That member removed between the two
  * sends is held and shown, never minted again: the admin decides whether to add them anew.
@@ -211,8 +220,8 @@ const addOnModel = Effect.fnUntraced(function* (add: {
   const joined = yield* sent(add.member).pipe(
     Effect.catchTag("AddedUnderAnotherId", (holder) => sent(holder.memberId)),
     Effect.map(Result.succeed),
-    Effect.catchIf(AddRefusal.is, (refusal) =>
-      AddRefusal.match(refusal, {
+    Effect.catchIf(AddMember.Refused.is, (refusal) =>
+      AddMember.Refused.match(refusal, {
         NotPermitted: notPermittedNow(add.actor),
         OperatorNotPermitted: () => operatorRefused(add.actor),
         PersonNotFound: () => recordsDisagree("People.add"),
@@ -386,8 +395,11 @@ export const changeRole = Effect.fnUntraced(function* (change: {
   const to = change.command.role
   const model = yield* modelActsFor(actor, store)
   if (O.isSome(model)) {
-    const commits = yield* model.value
-      .changeRole(
+    const listed = yield* listedAfterAct({
+      model: model.value,
+      actor,
+      person: before,
+      sent: model.value.changeRole(
         ChangeRoleCommand.Command.make({
           organizationId: actor.organizationId,
           memberId: change.member,
@@ -395,8 +407,7 @@ export const changeRole = Effect.fnUntraced(function* (change: {
           role: to
         })
       )
-      .pipe(Effect.catchIf(MemberActRefusal.is, memberActRefused({ actor, person: before })))
-    const listed = yield* model.value.people(commits).pipe(listedAfter)
+    })
     if (O.isNone(listed)) {
       return ListBehind.make({
         person: Person.make(Struct.assign(before, { role: to })),
@@ -497,8 +508,11 @@ export const removePerson = Effect.fnUntraced(function* (
   // The account the member signs in with, so the model releases it with the membership.
   const account = yield* store.accountOf({ organization: actor.organizationId, member })
   if (O.isNone(account)) return yield* missingPerson()
-  const commits = yield* model.value
-    .remove(
+  const listed = yield* listedAfterAct({
+    model: model.value,
+    actor,
+    person: before,
+    sent: model.value.remove(
       RemoveMember.Command.make({
         organizationId: actor.organizationId,
         memberId: member,
@@ -506,7 +520,6 @@ export const removePerson = Effect.fnUntraced(function* (
         userId: account.value
       })
     )
-    .pipe(Effect.catchIf(MemberActRefusal.is, memberActRefused({ actor, person: before })))
-  const listed = yield* model.value.people(commits).pipe(listedAfter)
+  })
   if (O.isNone(listed)) return ListBehind.make({ person: before, reason: removedBeforeTheList(before.name) })
 })
