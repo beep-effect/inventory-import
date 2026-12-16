@@ -67,6 +67,7 @@ import { readerSettings } from "@inventory/data-table/Formatted.rules"
 import type { HeldTableProps } from "@inventory/data-table/HeldTable.component"
 import { Drawn } from "@inventory/data-table/Kit.rules"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import { DisplayName, Sentence } from "@inventory/kernel/Text"
@@ -124,7 +125,7 @@ const sam = Person.make({
   joinedAt: O.none()
 })
 const reconciledSam = Person.make(Struct.assign(sam, { name: "Samuel Okafor" }))
-const danaAsEditor = Person.make({ ...dana, role: "editor" })
+const danaAsEditor = Person.make(Struct.assign(dana, { role: "editor" as const }))
 const admin = Member.make({
   id: dana.memberId,
   name: DisplayName.make(dana.name),
@@ -147,6 +148,13 @@ const receipt = {
 
 const acceptWrite: ModelClient["ChangeRole"] & ModelClient["RemoveMember"] = () => Effect.succeed(receipt)
 const listPeople: ModelClient["People"] = () => Effect.succeed([dana, sam])
+const adminActor = Actor.make({
+  organizationId: admin.organizationId,
+  memberId: admin.id,
+  role: admin.role,
+  operator: "None",
+  agent: O.none()
+})
 const emptyAuditTrail: ModelClient["AuditTrail"] = () => Effect.succeed([])
 
 it.effect(
@@ -157,21 +165,7 @@ it.effect(
     const hosted = Access.layer(AccessHandlers).pipe(
       Layer.provide(AccessModelStoresMemory),
       Layer.provide(Domain.InMemory),
-      Layer.merge(
-        Layer.succeed(Session, (effect) =>
-          Effect.provideService(
-            effect,
-            CurrentActor,
-            Actor.make({
-              organizationId: admin.organizationId,
-              memberId: admin.id,
-              role: admin.role,
-              operator: "None",
-              agent: O.none()
-            })
-          )
-        )
-      )
+      Layer.merge(Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, adminActor)))
     )
     const clients = AccessMemberApi.layerClientInProcess.pipe(Layer.provide(hosted))
     const access = yield* Layer.build(clients)
@@ -322,7 +316,7 @@ it.effect.each(["role", "removal"] as const)(
       operation === "role"
         ? [
             { person: dana, saving: false },
-            { person: Person.make({ ...sam, role: "editor" }), saving: true }
+            { person: Person.make(Struct.assign(sam, { role: "editor" as const })), saving: true }
           ]
         : [{ person: dana, saving: false }]
     )
@@ -457,8 +451,10 @@ it.effect(
   > {
     const waits: Array<ReadonlyArray<Query.AtLeast>> = []
     const requests: Array<string> = []
-    const changeRoleCall: ModelClient["ChangeRole"] = () => Effect.die("Add must not call ChangeRole")
-    const removeMemberCall: ModelClient["RemoveMember"] = () => Effect.die("Add must not call RemoveMember")
+    const changeRoleCall: ModelClient["ChangeRole"] = () =>
+      Effect.die(Invariant.make({ message: "Add must not call ChangeRole" }))
+    const removeMemberCall: ModelClient["RemoveMember"] = () =>
+      Effect.die(Invariant.make({ message: "Add must not call RemoveMember" }))
     const readPeople: ModelClient["People"] = (_input, options) =>
       Effect.sync(() => {
         const commits = Query.receiptsOf(options?.atLeast)
