@@ -76,8 +76,8 @@ it.prop("13. composed and decomposed text have different digests", { claim: Prop
 it("rejects lone surrogates before hashing and accepts complete Unicode pairs", () => {
   for (const goal of ["\uD800", "\uDC00", "step-\u{1F600}"]) {
     const valid = Str.isWellFormed(goal)
-    expect(S.is(Reason)({ _tag: "WaitsOnGoal", goal })).toBe(valid)
-    expect(S.is(Probe)({ _tag: "GoalDone", goal })).toBe(valid)
-    expect(S.is(Pointer)({ _tag: "PlanRow", goal, step: 1, commit: Str.repeat("a", 40) })).toBe(valid)
+    expect(S.is(Reason.cases.WaitsOnGoal.fields.goal)(goal)).toBe(valid)
+    expect(S.is(Probe.cases.GoalDone.fields.goal)(goal)).toBe(valid)
+    expect(S.is(Pointer.cases.PlanRow.fields.goal)(goal)).toBe(valid)
   }
 })

@@ -31,7 +31,7 @@ type Ruling = {
 )
 
 const claimFields = ["item", "state", "reason", "validFrom", "correction", "support", "probes"] as const
-const Claim = S.Struct(Struct.pick(Proposal.fields, claimFields))
+const Claim = Proposal.mapFields(Struct.pick(claimFields))
 const encodeClaim = S.encodeResult(Claim)
 
 const fingerprint = (value: unknown) =>
