@@ -6,15 +6,20 @@
  */
 
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
+import { purchasingAvailable } from "@inventory/client/Purchasing.atoms"
 import { PageHeaderActions } from "@inventory/ui/PageHeader.component"
 import { navigate } from "@inventory/ui/Route.browser"
 import { Button } from "@inventory/ui/components/button"
 
 import { reopenImport } from "../Import/Imports.atoms.ts"
+import { openPurchasing } from "./Purchasing.atoms.ts"
 import { saveNotImported } from "./ResultStep.atoms.ts"
 import { ResultTakeBack } from "./ResultTakeBack.component.tsx"
 
@@ -65,6 +70,30 @@ function TakenBackActions(props: TakenBackActionsProps) {
  */
 type ImportedActionsProps = Omit<ResultActionsProps, "canImport"> & { readonly canFix: boolean }
 
+function PurchaseSample({ view, ready }: Pick<ResultActionsProps, "view" | "ready">) {
+  const available = useAtomValue(purchasingAvailable)
+  const opening = useAtomValue(openPurchasing)
+  const open = useAtomSet(openPurchasing)
+  const last = A.last(view.takeBack.confirms)
+  if (!available || O.isNone(last)) return null
+  return (
+    <>
+      <Button
+        variant="outline"
+        disabled={!ready || opening.waiting}
+        onClick={() => open({ importId: view.id, batchId: last.value })}
+      >
+        {opening.waiting ? "Opening Purchasing" : "Open in Purchasing"}
+      </Button>
+      {AsyncResult.isFailure(opening) && !opening.waiting ? (
+        <span className="text-sm text-destructive" role="alert">
+          Refresh the result and check that the three sample items are unchanged.
+        </span>
+      ) : null}
+    </>
+  )
+}
+
 function ImportedActions(props: ImportedActionsProps) {
   const reopening = useAtomValue(reopenImport).waiting
   const saveNow = useAtomSet(saveNotImported)
@@ -82,6 +111,15 @@ function ImportedActions(props: ImportedActionsProps) {
         </Button>
       ) : null}
       {props.offered ? <ResultTakeBack view={props.view} ready={props.ready} onTakeBack={props.onTakeBack} /> : null}
+      {props.offered &&
+      !props.view.legacyReview &&
+      ImportStatus.is.Imported(props.view.status) &&
+      props.view.fileName === "food_suppliers.csv" &&
+      props.view.rowCount === 3 &&
+      props.result.created === 3 &&
+      props.view.takeBack.removable === 3 ? (
+        <PurchaseSample view={props.view} ready={props.ready} />
+      ) : null}
       <Button onClick={viewItems}>View items</Button>
     </>
   )

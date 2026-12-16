@@ -1064,6 +1064,37 @@ layer(declarationLayer({ stage: "prod", env: { DEPLOY_WITHOUT_MODEL_KEY: "true" 
 
 layer(
   declarationLayer({
+    stage: "pr-43",
+    env: {
+      PREVIEW_ACCESS: previewEmailList,
+      PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
+      GITHUB_HEAD_REF: "feat/purchasing-demo"
+    }
+  })
+)("purchasing preview", (it) => {
+  it.effect(
+    "binds only the private service on the preview Website and keeps the model key out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<typeof inventoryForStage>,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+    > {
+      yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      expect(A.flatten(R.values(stack.bindings))).toContainEqual({
+        sid: "purchasing-preview",
+        data: { bindings: [{ type: "service", name: "PURCHASING", service: "inventory-purchasing-preview" }] }
+      })
+      expect(websiteEnv(stack)).not.toHaveProperty("OPENROUTER_API_KEY")
+      expect(resourceProps(stack, "Website")).toMatchObject({
+        assets: { runWorkerFirst: expect.arrayContaining(["/purchasing", "/purchasing/*"]) }
+      })
+    })
+  )
+})
+
+layer(
+  declarationLayer({
     stage: "pr-42",
     env: {
       PREVIEW_ACCESS: previewEmailList,
@@ -1101,6 +1132,9 @@ layer(
       expect(resourceProps(stack, "Website")).toMatchObject({ workersDev: true })
       expect(resourceProps(stack, "Website")).toHaveProperty("vite.mode", "qa-preview")
       expect(websiteEnv(stack)).toMatchObject({ APP_HISTORY: { namespace: "inventory-history-pr-42" } })
+      expect(A.flatten(R.values(stack.bindings))).not.toContainEqual(
+        expect.objectContaining({ sid: "purchasing-preview" })
+      )
       expect(websiteEnv(stack)).toHaveProperty("APP_LOADER")
       expect(resourceProps(stack, "AppLoader")).toMatchObject({
         workersDev: false,

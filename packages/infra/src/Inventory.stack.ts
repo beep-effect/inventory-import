@@ -609,7 +609,7 @@ export const inventory = Effect.gen(function* () {
   yield* refuseSwitches({ integration: StagePlan.guards.AuthIntegration(plan), bindings: websiteProps.env })
   const assets = {
     notFoundHandling: "single-page-application" as const,
-    runWorkerFirst: ["/api/*", "/.well-known/*", "/mcp"]
+    runWorkerFirst: ["/api/*", "/.well-known/*", "/mcp", "/purchasing", "/purchasing/*"]
   }
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {
@@ -627,6 +627,14 @@ export const inventory = Effect.gen(function* () {
         main: "src/server/worker.main.ts",
         assets
       })
+
+  // Only the access-controlled preview of the exercise gets this service. The target is managed
+  // independently in the preview account. Neither its source nor a provider key enters the stack.
+  if (StagePlan.guards.Preview(plan) && O.contains(yield* textOf("GITHUB_HEAD_REF"), "feat/purchasing-demo")) {
+    yield* website.bind("purchasing-preview", {
+      bindings: [{ type: "service", name: "PURCHASING", service: "inventory-purchasing-preview" }]
+    })
+  }
 
   yield* httpsRedirect
 
