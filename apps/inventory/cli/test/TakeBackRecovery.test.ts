@@ -19,7 +19,7 @@ import { runEvidence } from "../src/commands/Journey/ImportSample.command.ts"
 import type { StepThrew } from "../src/commands/Journey/Journey.errors.ts"
 import { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
 import { settledItems } from "../src/commands/Journey/Sample.task.ts"
-import { prepareSample } from "../src/commands/Journey/TakeBackSample.task.ts"
+import { ownRecovery, prepareSample } from "../src/commands/Journey/TakeBackSample.task.ts"
 import { built } from "./support/folder.ts"
 
 const origin = "https://preview.example.test"
@@ -212,4 +212,49 @@ it.effect(
       expect(attempts).toBe(test.attempts)
     }
   })
+)
+
+it.effect(
+  "excludes competing receipt recovery and unlocks after failure, interruption and success",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    PlatformError.PlatformError | JourneyFailed,
+    FileSystem.FileSystem | Scope.Scope
+  > {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.makeTempDirectoryScoped()
+    const marker = `${root}/take-back.lock`
+    const receipt = `${root}/pending-take-back.json`
+    yield* fs.writeFileString(receipt, "pending")
+    const busy = JourneyFailed.make({
+      message: `Take-back is locked at ${marker}. Wait for the owner. After a hard stop, verify it has exited before removing only the lock.`
+    })
+    const enter = ownRecovery(root)
+    const owner = Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      JourneyFailed | PlatformError.PlatformError,
+      FileSystem.FileSystem | Scope.Scope
+    > {
+      yield* enter
+      const denied = yield* enter.pipe(Effect.scoped, Effect.result)
+      assertFailure(denied, busy)
+      const held = yield* fs.exists(marker)
+      expect(held).toBe(true)
+      return yield* unfinished
+    })
+    const failed = yield* owner().pipe(Effect.scoped, Effect.result)
+    assertFailure(failed, unfinished)
+    const task = yield* enter.pipe(Effect.andThen(Effect.interrupt), Effect.scoped, Effect.forkChild())
+    yield* Fiber.await(task)
+    yield* Effect.scoped(enter)
+    const released = yield* fs.exists(marker)
+    expect(released).toBe(false)
+    yield* fs.writeFileString(marker, "unknown owner")
+    const stale = yield* enter.pipe(Effect.scoped, Effect.result)
+    assertFailure(stale, busy)
+    const kept = yield* fs.readFileString(receipt)
+    expect(kept).toBe("pending")
+    const untouched = yield* fs.readFileString(marker)
+    expect(untouched).toBe("unknown owner")
+  }, built(NodeServices.layer))
 )

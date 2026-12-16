@@ -46,7 +46,7 @@ import {
   tookBackLines,
   tookBackPassed
 } from "./TakeBack.rules.ts"
-import { prepareSample, recoverySite } from "./TakeBackSample.task.ts"
+import { ownRecovery, prepareSample, recoverySite } from "./TakeBackSample.task.ts"
 
 /** How long the Activity page has to show the take-back's line before the journey says it shows none. */
 const activityLimit = 15_000
@@ -244,6 +244,7 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   })
   yield* step(() => page.goto(input.origin))
   yield* step(() => page.getByText(sampleFile.firstScreen).first().waitFor({ timeout: stepLimit }))
+  yield* ownRecovery(input.folder)
   const upload = yield* prepareSample({
     ...recoverySite({ ...input, page, headers, folder }),
     evidenceRoot: input.folder,
