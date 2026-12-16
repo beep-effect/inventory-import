@@ -123,17 +123,19 @@ const valueImport = (statement: ts.Statement) => {
 
 const importsOf = (source: ts.SourceFile): ApiOf => {
   const names = MutableHashMap.empty<string, string>()
-  for (const statement of source.statements) {
+  const register = (statement: ts.Statement) => {
     const imported = valueImport(statement)
-    if (imported === undefined) continue
+    if (imported === undefined) return
     const { name, bindings } = imported
-    if (ts.isNamespaceImport(bindings)) MutableHashMap.set(names, bindings.name.text, name)
-    else {
-      for (const binding of bindings.elements) {
-        if (!binding.isTypeOnly) MutableHashMap.set(names, binding.name.text, `${name}.${importedName(binding)}`)
-      }
+    if (ts.isNamespaceImport(bindings)) {
+      MutableHashMap.set(names, bindings.name.text, name)
+      return
+    }
+    for (const binding of bindings.elements) {
+      if (!binding.isTypeOnly) MutableHashMap.set(names, binding.name.text, `${name}.${importedName(binding)}`)
     }
   }
+  for (const statement of source.statements) register(statement)
   return (expression) => {
     const node = parentheses(expression)
     if (ts.isIdentifier(node))
@@ -333,6 +335,10 @@ const readConfig = (path: string) => {
 
 const projectsIn = (root: string) => {
   const configs = MutableHashMap.empty<string, ts.ParsedCommandLine | undefined>()
+  const configAt = (path: string) => {
+    if (!MutableHashMap.has(configs, path)) MutableHashMap.set(configs, path, readConfig(path))
+    return configs.pipe(MutableHashMap.get(path), O.getOrUndefined)
+  }
   const fallback: ts.CompilerOptions = {
     target: ts.ScriptTarget.ESNext,
     module: ts.ModuleKind.ESNext,
@@ -344,9 +350,7 @@ const projectsIn = (root: string) => {
     let dir = folderOf(file)
     while (dir === root || Str.startsWith(`${root}/`)(dir)) {
       for (const name of ["tsconfig.json", "tsconfig.test.json", "tsconfig.config.json"]) {
-        const path = `${dir}/${name}`
-        if (!MutableHashMap.has(configs, path)) MutableHashMap.set(configs, path, readConfig(path))
-        const config = configs.pipe(MutableHashMap.get(path), O.getOrUndefined)
+        const config = configAt(`${dir}/${name}`)
         if (config !== undefined && A.contains(config.fileNames, file)) return config.options
       }
       dir = folderOf(dir)
@@ -366,9 +370,10 @@ const strictNullChecks = (options: ts.CompilerOptions) => options.strictNullChec
 const candidatesByProject = ({ root, files, excluded }: ScanInput) => {
   const projectOf = projectsIn(root)
   const projects: Array<readonly [ts.CompilerOptions, Array<string>]> = []
+  const eligible = (file: string) =>
+    readsRecordCounts(file) && !HashSet.has(excluded, file) && hasCandidate(`${root}/${file}`)
   for (const file of files) {
-    if (!readsRecordCounts(file) || HashSet.has(excluded, file)) continue
-    if (!hasCandidate(`${root}/${file}`)) continue
+    if (!eligible(file)) continue
     const options = projectOf(`${root}/${file}`)
     if (strictNullChecks(options) !== true) continue
     const project = A.findFirst(projects, ([key]) => key === options)
