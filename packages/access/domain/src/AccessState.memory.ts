@@ -108,6 +108,7 @@ export declare namespace MemoryAccount {
 /**
  * A seeded account, preserving its email and deriving its normalized lookup key
  *
+ * @see {@link SeedAccount.Encoded} for the fields to supply when seeding an account
  * @category models
  */
 export const SeedAccount = MemoryAccount.pipe(
@@ -130,6 +131,7 @@ export declare namespace SeedAccount {
   /**
    * The supplied account fields before its email lookup key is derived.
    *
+   * @see {@link SeedAccount} for the schema that derives the email lookup key
    * @category models
    */
   export type Encoded = Pick<MemoryAccount.Encoded, "userId" | "name" | "email">

@@ -109,6 +109,9 @@ It uploads a run-specific copy of the sample, takes it back on the Result step, 
 returns to its starting value and that the Result step and Activity record this file's take-back
 ([feature](features/take-back.md)). Its evidence goes to `.scratch/shots/verify-import/take-back/`.
 
+For the [changed-item case](features/take-back.md#keeping-a-changed-item), run
+`bun run beep app journey take-back-kept`. It starts and stops its own disposable stack.
+
 ## Evidence
 
 The journey writes to `.scratch/shots/verify-import/` (git-ignored; from the checkout's root):

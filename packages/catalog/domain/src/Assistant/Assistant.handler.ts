@@ -14,14 +14,11 @@ import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { withStatics } from "@beep/schema/SchemaUtils"
-
-import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
+import type { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { ViewAnswer, ViewOutcome, ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
-import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
+import type { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
 /** What an answer says when there is no key; the panel says once what the rules read (`rulesRead`). */
 import { AnsweredBy } from "@inventory/catalog-contract/values/AnsweredBy.value"
 import { Activity } from "@inventory/kernel/Activity"
@@ -30,17 +27,15 @@ import { CurrentActor } from "@inventory/kernel/Actor"
 import { asAgent } from "@inventory/kernel/Agent"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ActivityId } from "@inventory/kernel/Ids"
-import { ownValue } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { Answerer } from "../Answer/Answerer.port.ts"
 import { ModelAllowance } from "../Answer/ModelAllowance.port.ts"
 import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
-import { ModelQuestion } from "../Answer/values/ModelQuestion.value.ts"
-import { $I } from "../internal/identity.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import { AssistantLog } from "./AssistantLog.port.ts"
 import { checkCommand, readByRules } from "./TableView.rules.ts"
+import { viewQuestion } from "./ViewQuestion.rules.ts"
+import { ViewReader } from "./ViewReader.port.ts"
 /**
  * The explanation given when the rules answer because no model key is set.
  *
@@ -103,31 +98,6 @@ export const answerByRules = (input: { readonly request: ViewRequest; readonly w
  * @category constants
  */
 export const viewReader = AgentRun.make({ agent: "Table assistant", maxRole: "viewer" })
-
-class PromptCatalog extends S.Opaque<PromptCatalog, { readonly brand: unique symbol }>()(
-  S.Struct({
-    table: ViewRequest.fields.table,
-    searchable: ViewRequest.fields.searchable,
-    columns: ViewRequest.fields.columns
-  }).pipe($I.annotate("PromptCatalog", { description: "The table and columns supplied to the assistant" }))
-) {
-  static readonly FromJson = S.fromJsonString(this).pipe(
-    withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
-  )
-}
-
-/** Whether a prompt is short enough for the model service to take. */
-
-// What the model is told. The catalog travels as JSON in the prompt; the answer's Schema says the rest.
-const system = A.join(
-  [
-    "You turn what a person wants to see in a table into changes to the table's view: sort, filter, search, show or hide a column, or clear.",
-    "When the table is searchable and the person asks to find rows by words (part of a name, a code, a note), use one search change with just those words, without filler like 'the' or 'all'; its box finds every word in any order and forgives one wrong letter. Use a column filter only when they name the column.",
-    'Use only the column ids, operators and values in the catalog you are given. Never invent a column. A select column\'s filter values must be copied from its values list; a boolean filter is eq with "true" or "false"; a number is compared in the units the person reads.',
-    "You change only the view, never the data. Anything asked that these changes cannot do (a column the table does not have, grouping, totals, charts, editing rows) goes in cannot, in one plain sentence, and you do the rest."
-  ],
-  "\n"
-)
 
 /**
  * The audit line a model's answer leaves. The person's words stay out of the trail: the line says what kind of thing
@@ -196,19 +166,16 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
 ): Effect.fn.Return<
   ViewOutcome,
   StorageUnavailable,
-  Answerer | AssistantLog | CurrentActor | ModelAllowance | SecureRandom.SecureRandom
+  ViewReader | AssistantLog | CurrentActor | ModelAllowance | SecureRandom.SecureRandom
 > {
-  const answerer = yield* Answerer
+  const reader = yield* ViewReader
   const allowance = yield* ModelAllowance
-  if (!ModelAvailability.is.On(answerer.status)) {
-    return answerByRules({ request, why: ModelAvailability.is.Off(answerer.status) ? turnedOff : noKey })
+  if (!ModelAvailability.is.On(reader.status)) {
+    return answerByRules({ request, why: ModelAvailability.is.Off(reader.status) ? turnedOff : noKey })
   }
-  const catalog = yield* PromptCatalog.FromJson.encodeEffect(
-    PromptCatalog.make({ table: request.table, searchable: request.searchable, columns: request.columns })
-  ).pipe(ownValue("TableAssistant.view: the table's catalog did not encode"))
-  const prompt = `The table and its columns:\n${catalog}\n\nThe person asks: ${request.prompt}`
   // A prompt the model service would refuse is refused here, before a call is taken from the day's allowance.
-  if (!ModelQuestion.isPrompt(prompt)) {
+  const question = yield* viewQuestion(request)
+  if (O.isNone(question)) {
     return answerByRules({ request, why: tooLarge })
   }
   // One call from the day's allowance, taken before the call is made, so a call that fails still counts.
@@ -220,23 +187,12 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
   if (AllowanceAnswer.guards.Uncounted(call)) {
     return answerByRules({ request, why: call.reason })
   }
-  const asked = yield* answerer
-    .ask(
-      ModelQuestion.make({
-        name: "view",
-        prompt,
-        system: O.some(system),
-        maxOutputTokens: O.some(1200)
-      }),
-      ViewCommand
-    )
-    .pipe(asAgent(viewReader), Effect.result)
+  const asked = yield* reader.read(request).pipe(asAgent(viewReader), Effect.result)
   if (Result.isFailure(asked)) {
     return answerByRules({ request, why: `${asked.failure.reason} The rules answered instead.` })
   }
-  const answeredBy = asked.success.answeredBy
+  const { command, answeredBy } = asked.success
   const model = answeredBy.model
-  const command = asked.success.value
   const checked = checkCommand({
     changes: command.changes,
     columns: request.columns,
@@ -252,8 +208,8 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
  * @category programs
  */
 export const assistantEndpoints = Effect.gen(function* () {
-  const ports = yield* Effect.context<Answerer | ModelAllowance | AssistantLog | SecureRandom.SecureRandom>().pipe(
-    Effect.map(Context.pick(Answerer, ModelAllowance, AssistantLog, SecureRandom.SecureRandom))
+  const ports = yield* Effect.context<ViewReader | ModelAllowance | AssistantLog | SecureRandom.SecureRandom>().pipe(
+    Effect.map(Context.pick(ViewReader, ModelAllowance, AssistantLog, SecureRandom.SecureRandom))
   )
   const view = Effect.fn("assistant.view")(function* ({
     payload

@@ -71,7 +71,7 @@ export const loosenedProfile = Effect.fn("TypedRule.loosenedProfile")(function* 
   const written = yield* repo.text(repo.join(repo.root, input.profile))
   return yield* OneRuleProfile.FromJson.decodeEffect(written, { onExcessProperty: "error", errors: "all" }).pipe(
     Effect.map(({ rules }) =>
-      A.length(R.keys(rules)) === A.length(input.rules) && A.every(input.rules, (rule) => R.has(rules, rule))
+      R.size(rules) === A.length(input.rules) && A.every(input.rules, (rule) => R.has(rules, rule))
         ? O.none<string>()
         : O.some(`its rules are not ${A.join(input.rules, ", ")} alone`)
     ),

@@ -18,7 +18,6 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import * as RecordSuggestion from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
 import { PassOutcome } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
 import { registryOf } from "@inventory/client/Api.atoms"
-import { press } from "@inventory/client/Api.runtime"
 import { readerWording } from "@inventory/client/Reader.atoms"
 import type { RefusalWords } from "@inventory/client/SayError.runtime"
 import { toastCause } from "@inventory/client/Toast.browser"
@@ -26,7 +25,7 @@ import { Button } from "@inventory/ui/components/button"
 import { Spinner } from "@inventory/ui/components/spinner"
 
 import { importRefusalFor } from "../Import/ImportWords.rules.ts"
-import { sendSuggestionAskOf, suggestionPassOf } from "../Import/Imports.atoms.ts"
+import { askSuggestions, sendSuggestionAskOf, suggestionPassOf } from "../Import/Imports.atoms.ts"
 import type { ColumnSuggestion } from "./ReviewBody.rules.ts"
 import { reviewLocalOf } from "./ReviewDraft.atoms.ts"
 import { ReviewScreen, reviewFieldLabel, reviewScreen } from "./ReviewScreen.catalog.ts"
@@ -74,7 +73,10 @@ function PassOutcomeStatus(props: { readonly outcome: PassOutcome; readonly read
   )
 }
 
-/** The button that asks for suggestions, reading "Suggesting fixes" while a pass runs; a refused press says why. */
+/**
+ * The button that asks for suggestions, reading "Suggesting fixes" while a pass runs; a press the model would refuse
+ * says why at once, unsent, in the same words as the server's refusal.
+ */
 function SuggestButton(props: {
   readonly importId: ImportId
   readonly suggesting: boolean
@@ -84,7 +86,6 @@ function SuggestButton(props: {
   const say = reader.say(reviewScreen)
   const c = ReviewScreen.cases
   const registry = useAtomValue(registryOf)
-  const write = sendSuggestionAskOf(importId)
   const setAsked = useAtomSet(passAskedOf(importId))
   const refused = <A, E>(exit: Exit.Exit<A, E>): void => {
     if (Exit.isSuccess(exit)) return
@@ -97,7 +98,7 @@ function SuggestButton(props: {
   }
   const suggest = () => {
     setAsked(true)
-    press({ registry, write, value: RecordSuggestion.Command.make({ importId }), ended: refused })
+    askSuggestions({ registry, importId, ended: refused })
   }
   return (
     <Button variant="outline" size="xs" disabled={suggesting} onClick={suggest}>

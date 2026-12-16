@@ -39,20 +39,20 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@alchemy.run/1password": "2.0.0-beta.88-f01970b",
-    "@alchemy.run/cloudflare": "2.0.0-beta.88-f01970b",
-    "@alchemy.run/domain": "2.0.0-beta.88-f01970b",
-    "@alchemy.run/github": "2.0.0-beta.88-f01970b",
-    "@alchemy.run/neon": "2.0.0-beta.88-f01970b",
-    "@alchemy.run/stripe": "2.0.0-beta.88-f01970b",
+    "@alchemy.run/1password": "2.0.0-beta.88-6f7c0aa",
+    "@alchemy.run/cloudflare": "2.0.0-beta.88-6f7c0aa",
+    "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
+    "@alchemy.run/github": "2.0.0-beta.88-6f7c0aa",
+    "@alchemy.run/neon": "2.0.0-beta.88-6f7c0aa",
+    "@alchemy.run/stripe": "2.0.0-beta.88-6f7c0aa",
     "@beep/identity": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/utils": "workspace:*",
     "@beep/workflow": "workspace:*",
     "@cloudflare/workers-types": "catalog:",
-    "@distilled.cloud/stripe": "1.0.0-rc.23-f01970b",
+    "@distilled.cloud/stripe": "1.0.0-rc.23-6f7c0aa",
     "@inventory/model-app": "workspace:*",
-    "alchemy": "2.0.0-beta.88-f01970b",
+    "alchemy": "2.0.0-beta.88-6f7c0aa",
     "effect": "catalog:"
   },
   "devDependencies": {
