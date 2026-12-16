@@ -21,6 +21,7 @@ import { Digest } from "@inventory/knowledge-contract/values/Digest.value"
 import { EvidenceRef } from "@inventory/knowledge-contract/values/EvidenceRef.value"
 import { Pointer } from "@inventory/knowledge-contract/values/Pointer.value"
 import { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
+import { Span } from "@inventory/knowledge-contract/values/Span.value"
 import { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
 import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
 import type { Actor } from "@inventory/knowledge-domain/Actor/Actor.context"
@@ -161,11 +162,13 @@ export const evidenceStory = Effect.gen(function* () {
     })
   }
   yield* commit({ ...report("missing"), evidence: plan })
+  yield* commit(report("unverified"))
+  const unverified = yield* open({ reader: admin, id: "unverified", pointer: evidence.pointer })
   const matching = yield* open({ reader: admin, id: "intact", pointer: evidence.pointer })
   const edited = yield* open({ reader: admin, id: "edited", pointer: evidence.pointer })
   const unreadable = yield* open({ reader: admin, id: "missing", pointer: plan.pointer })
   const denied = yield* open({ reader: agent, id: "intact", pointer: evidence.pointer })
-  return { matching, changed: edited, unreadable, agent: denied }
+  return { matching, unverified, changed: edited, unreadable, agent: denied }
 })
 
 export const versionStory = Effect.gen(function* () {
@@ -264,5 +267,40 @@ export const measureStory = Effect.gen(function* () {
   yield* commit({ ...report("waiting-1"), item: step(2), now: 30 * minute })
   yield* commit({ ...report("waiting-2"), ...second, item: step(2), now: 40 * minute })
   yield* commit({ ...report("waiting-3"), ...second, item: step(2), now: 50 * minute })
+  return yield* admin.GetReviewMeasures(period).pipe(Effect.orDie)
+})
+
+export const spanStory = Effect.gen(function* () {
+  const { admin, commit } = yield* story
+  for (const start of [1, 3]) {
+    const pointer = Pointer.cases.GitRange.make({
+      commit: Str.repeat("a", 40),
+      path: "src/index.ts",
+      span: Span.make({ unit: "Line", start, end: start + 1 })
+    })
+    yield* commit({
+      ...report(`range-${start}`),
+      evidence: EvidenceRef.make({ pointer, digest: O.some(currentDigest), authorship: "Independent" })
+    })
+  }
+  const queue = yield* admin.ListReviewQueue({}).pipe(Effect.orDie)
+  return queue.entries
+})
+
+export const closureStory = Effect.gen(function* () {
+  const { admin, commit } = yield* story
+  const minute = 60000
+  yield* commit({ ...submit, now: minute })
+  yield* commit({ ...report("duplicate"), now: 2 * minute })
+  yield* commit({ ...accept, now: 5 * minute, openedAt: 3 * minute })
+  yield* commit({ ...report("explicit"), item: step(2), now: 6 * minute })
+  yield* commit({
+    ...reject,
+    item: step(2),
+    proposalId: "explicit",
+    returnReason: "AlreadyPublished",
+    now: 11 * minute,
+    openedAt: 7 * minute
+  })
   return yield* admin.GetReviewMeasures(period).pipe(Effect.orDie)
 })

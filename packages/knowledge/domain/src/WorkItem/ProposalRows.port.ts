@@ -28,6 +28,7 @@ export interface ReviewRow {
   readonly proposal: Proposal
   readonly status: ProposalStatus
   readonly returnReason: O.Option<ReturnReason>
+  readonly settledAt: O.Option<DateTime.Utc>
   readonly ruling: O.Option<{ readonly openedAt: DateTime.Utc; readonly at: DateTime.Utc }>
 }
 

@@ -27,6 +27,7 @@ import * as ProposalAccepted from "../events/ProposalAccepted.event.ts"
 import * as ProposalRejected from "../events/ProposalRejected.event.ts"
 import * as PublicationVersionPublished from "../events/PublicationVersionPublished.event.ts"
 import { Proposal } from "../values/Proposal.value.ts"
+import { RejectionOrigin } from "../values/RejectionOrigin.value.ts"
 import { Ruler } from "../values/Ruler.value.ts"
 import { Version } from "../values/Version.value.ts"
 
@@ -109,9 +110,7 @@ export const decide = Effect.fn("WorkItem.AcceptProposal")(function* ({
   const closed = A.map(duplicates, (other) =>
     ProposalRejected.Event.make({
       proposalId: other.proposalId,
-      ruler: cmd.ruler,
-      openedAt: cmd.openedAt,
-      returnReason: "AlreadyPublished"
+      origin: RejectionOrigin.cases.AlreadyPublished.make({ acceptedProposalId: cmd.proposalId })
     })
   )
   return [

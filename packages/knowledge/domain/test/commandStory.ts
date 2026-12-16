@@ -31,6 +31,7 @@ import type { ProbeAnswer } from "@inventory/knowledge-contract/values/ProbeAnsw
 import { ProbeResult } from "@inventory/knowledge-contract/values/ProbeResult.value"
 import { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
 import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
+import type { ReturnReason } from "@inventory/knowledge-contract/values/ReturnReason.value"
 import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
 import { Actor, CurrentActor } from "@inventory/knowledge-domain/Actor/Actor.context"
 import { knowledgeMemory } from "@inventory/knowledge-domain/Knowledge.memory"
@@ -82,6 +83,7 @@ interface Request {
   readonly recheck?: number
   readonly now: number
   readonly openedAt: number
+  readonly returnReason: ReturnReason
   readonly ruler: Identity
   readonly wrongDigest?: boolean
   readonly signature?: "missing" | "head" | "digest" | "organization" | "ruling" | "command" | "item"
@@ -127,6 +129,7 @@ export const submit = {
   pullRequest: 704,
   now: 18,
   openedAt: 12,
+  returnReason: "WrongStep",
   ruler: "Benjamin",
   id: "submit",
   head: 0,
@@ -300,7 +303,7 @@ const ruling = (request: Request) => (digest: Digest) => {
   const review = { ...base, proposalId: ProposalId.make(request.proposalId), digest }
   return request.action === "AcceptProposal"
     ? Accept.Command.make({ ...review, probes: probesFor(request) })
-    : Reject.Command.make({ ...review, returnReason: "WrongStep" })
+    : Reject.Command.make({ ...review, returnReason: request.returnReason })
 }
 
 // Each story owns its host, clock and submission receipts. Only the model remembers command ids.

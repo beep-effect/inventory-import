@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
@@ -26,6 +27,7 @@ import * as ProposalSubmitted from "./events/ProposalSubmitted.event.ts"
 import * as PublicationVersionPublished from "./events/PublicationVersionPublished.event.ts"
 import * as PublicationWithdrawn from "./events/PublicationWithdrawn.event.ts"
 import { Proposal } from "./values/Proposal.value.ts"
+import { RejectionOrigin } from "./values/RejectionOrigin.value.ts"
 
 /**
  * Track proposal outcomes, head changes and withdrawals per step.
@@ -47,13 +49,38 @@ export class ProposalRowsProjection extends Domain.Projection(
   },
   $I.named("ProposalRowsProjection", { description: "Track proposal outcomes, head changes and withdrawals per step." })
 ) {}
+const outcome = (
+  event: ProposalAccepted.Event | ProposalRejected.Event
+): Pick<ReviewRow, "status" | "returnReason"> & { readonly openedAt: O.Option<DateTime.Utc> } => {
+  if (S.is(ProposalAccepted.Event)(event))
+    return { status: "Accepted", returnReason: O.none(), openedAt: O.some(event.openedAt) }
+  return RejectionOrigin.match(event.origin, {
+    Reviewed: (review) => ({
+      status: "Rejected" as const,
+      returnReason: O.some(review.returnReason),
+      openedAt: O.some(review.openedAt)
+    }),
+    AlreadyPublished: () => ({
+      status: "Rejected" as const,
+      returnReason: O.some("AlreadyPublished" as const),
+      openedAt: O.none<DateTime.Utc>()
+    })
+  })
+}
+
 type Input = Projection.InputOf<typeof ProposalRowsProjection>
 const change =
   ({ event, envelope }: Input) =>
   (previous: O.Option<ReviewStream>): ReviewStream => {
     if (S.is(ProposalSubmitted.Event)(event)) {
       const proposal = Proposal.make(Struct.assign(event.proposal, { submittedAt: envelope.at }))
-      const row: ReviewRow = { proposal, status: "Pending", returnReason: O.none(), ruling: O.none() }
+      const row: ReviewRow = {
+        proposal,
+        status: "Pending",
+        returnReason: O.none(),
+        settledAt: O.none(),
+        ruling: O.none()
+      }
       const stream: ReviewStream = O.isSome(previous)
         ? previous.value
         : {
@@ -70,14 +97,15 @@ const change =
     if (S.is(PublicationWithdrawn.Event)(event))
       return { ...stream, withdrawnAt: O.some(envelope.at), head: event.withdrawal.revision }
     if (S.is(PublicationVersionPublished.Event)(event)) return { ...stream, head: event.version.revision }
-    const reason = S.is(ProposalRejected.Event)(event) ? O.some(event.returnReason) : O.none()
+    const { status, returnReason, openedAt } = outcome(event)
     return {
       ...stream,
       proposals: HashMap.modify(stream.proposals, event.proposalId, (row): ReviewRow => ({
         ...row,
-        status: O.isSome(reason) ? "Rejected" : "Accepted",
-        returnReason: reason,
-        ruling: O.some({ openedAt: event.openedAt, at: envelope.at })
+        status,
+        returnReason,
+        settledAt: O.some(envelope.at),
+        ruling: O.map(openedAt, (start) => ({ openedAt: start, at: envelope.at }))
       }))
     }
   }

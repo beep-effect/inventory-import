@@ -39,7 +39,9 @@ export class OpenEvidence extends Domain.Query(
     },
     success: S.Struct({
       excerpt: S.String.annotateKey({ description: "Current source excerpt." }),
-      changed: S.Boolean.annotateKey({ description: "Whether the cited content changed." }),
+      changed: S.Boolean.annotateKey({
+        description: "Whether the cited content changed, when a cited digest exists."
+      }).pipe(S.OptionFromOptionalKey),
       sentence: S.String.annotateKey({ description: "Change notice or excerpt." })
     }),
     middleware: [Session],
@@ -73,8 +75,12 @@ export const OpenEvidenceLive = OpenEvidence.toLayer(
       const found = yield* reader.open({ organizationId: actor.organizationId, pointer: input.pointer })
       if (O.isNone(found)) return yield* EvidenceNotFound.make({})
       const { digest, excerpt } = found.value
-      const changed = O.exists(source.value.digest, (cited) => digest !== cited)
-      return { excerpt, changed, sentence: changed ? "Changed since it was cited" : excerpt }
+      const changed = O.map(source.value.digest, (cited) => digest !== cited)
+      const sentence = O.match(changed, {
+        onNone: () => "No cited digest to compare",
+        onSome: (different) => (different ? "Changed since it was cited" : excerpt)
+      })
+      return { excerpt, changed, sentence }
     })
   })
 )

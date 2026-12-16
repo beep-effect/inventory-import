@@ -5,18 +5,21 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 
 import {
   blockerStory,
+  closureStory,
   evidenceStory,
   measureStory,
   ownStory,
   privacyStory,
   pulseStory,
   queueStory,
+  spanStory,
   versionStory
 } from "./readStory.ts"
 
@@ -84,6 +87,7 @@ it.effect(
     const opened = yield* evidenceStory
     expect(opened).toEqual({
       matching: "The dependency merged.",
+      unverified: "No cited digest to compare",
       changed: "Changed since it was cited",
       unreadable: "EvidenceNotFound",
       agent: "NotPermitted"
@@ -140,5 +144,29 @@ it.effect(
         { harness: "Claude", model: "B", proposed: 3, accepted: 0, rejected: 1 }
       ])
     )
+  })
+)
+
+it.effect(
+  "two ranges of one file at one commit count as one independent source",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const rows = yield* spanStory
+    expect(rows).toMatchObject([{ sources: 1, independentSources: 1 }])
+    const proposals = A.flatMap(rows, (row) => row.proposals)
+    const pointers = A.flatMap(proposals, (proposal) => A.map(proposal.support, (ref) => ref.pointer))
+    expect(pointers).toHaveLength(2)
+    expect(pointers).toEqual(
+      expect.arrayContaining(
+        A.map([1, 3], (start) => expect.objectContaining({ span: expect.objectContaining({ start }) }))
+      )
+    )
+  })
+)
+
+it.effect(
+  "only the signed AlreadyPublished return contributes a second review duration",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const measures = yield* closureStory
+    expect(measures).toMatchObject({ minutesPerRuling: 3, groups: [{ proposed: 3, accepted: 1, rejected: 2 }] })
   })
 )

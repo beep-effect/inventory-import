@@ -11,10 +11,13 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
 import { Authorship } from "@inventory/knowledge-contract/values/Authorship.value"
+import type { EvidenceRef } from "@inventory/knowledge-contract/values/EvidenceRef.value"
+import { Pointer } from "@inventory/knowledge-contract/values/Pointer.value"
 import { ProbeAnswer } from "@inventory/knowledge-contract/values/ProbeAnswer.value"
 
 import type { CurrentActor } from "../Actor/Actor.context.ts"
@@ -62,6 +65,9 @@ export class ListReviewQueue extends Domain.Query(
   })
 ) {}
 
+const sourceTarget = ({ pointer }: EvidenceRef) =>
+  Pointer.isAnyOf(["GitRange", "SessionSegment"])(pointer) ? Struct.omit(pointer, ["span"]) : pointer
+
 /**
  * Serve ListReviewQueue under the authenticated session.
  *
@@ -91,8 +97,8 @@ export const ListReviewQueueLive = ListReviewQueue.toLayer(
           state: group[0].proposal.state,
           proposals,
           sessions: A.dedupe(sessions).length,
-          sources: A.dedupe(A.map(evidence, (x) => x.pointer)).length,
-          independentSources: A.dedupe(A.map(independent, (x) => x.pointer)).length,
+          sources: A.dedupe(A.map(evidence, sourceTarget)).length,
+          independentSources: A.dedupe(A.map(independent, sourceTarget)).length,
           oldestSubmittedAt: A.min(
             A.map(group, (r) => DateTime.toEpochMillis(r.proposal.submittedAt)),
             Order.Number

@@ -16,7 +16,6 @@ import * as S from "effect/Schema"
 import * as Domain from "@alchemy.run/domain"
 
 import { ProposalStatus } from "@inventory/knowledge-contract/values/ProposalStatus.value"
-import { ReturnReason } from "@inventory/knowledge-contract/values/ReturnReason.value"
 
 import type { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
@@ -90,16 +89,14 @@ export const GetReviewMeasuresLive = GetReviewMeasures.toLayer(
       const ages = A.sort(
         A.flatMap(rows, (r) =>
           !O.exists(r.withdrawnAt, (t) => DateTime.isLessThan(t, input.until)) &&
-          !O.exists(r.ruling, (d) => DateTime.isLessThan(d.at, input.until)) &&
+          !O.exists(r.settledAt, (at) => DateTime.isLessThan(at, input.until)) &&
           DateTime.isLessThan(r.proposal.submittedAt, input.until)
             ? [minutes(r.proposal.submittedAt)(input.until)]
             : []
         ),
         Order.Number
       )
-      const decisions = A.flatMap(rows, (r) =>
-        O.exists(r.returnReason, ReturnReason.is.AlreadyPublished) ? [] : O.toArray(r.ruling)
-      )
+      const decisions = A.flatMap(rows, (r) => O.toArray(r.ruling))
       const withdrawals = A.flatMap(historiesOf(actor.organizationId)(histories), (s) =>
         WorkItemState.guards.Withdrawn(s) ? [s.withdrawal] : []
       )
@@ -109,7 +106,7 @@ export const GetReviewMeasuresLive = GetReviewMeasures.toLayer(
         const who = r.proposal.proposer
         if (!Proposer.guards.Agent(who) || O.isNone(who.session) || O.isNone(who.model)) return []
         const proposed = within(r.proposal.submittedAt),
-          ruled = O.exists(r.ruling, (d) => within(d.at))
+          ruled = O.exists(r.settledAt, within)
         return proposed || ruled
           ? [{ harness: who.session.value.harness, model: who.model.value, status: r.status, proposed, ruled }]
           : []
