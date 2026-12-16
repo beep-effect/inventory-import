@@ -4,7 +4,6 @@
  */
 
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -35,22 +34,18 @@ const MemberActRefusal = S.Union([
  *
  * @category programs
  */
-export const notPermittedNow: {
-  /** Data-last. The sender first, for the handler of a refusal a pipeline caught. */
-  (actor: Member): (refusal: Membership.NotPermitted) => Effect.Effect<never, Forbidden>
-  /** Data-first. The refusal and the sender it was given to. */
-  (refusal: Membership.NotPermitted, actor: Member): Effect.Effect<never, Forbidden>
-} = dual(2, (refusal: Membership.NotPermitted, actor: Member): Effect.Effect<never, Forbidden> =>
-  Effect.fail(
-    Forbidden.make({
-      detail: O.match(Role.decodeUnknownOption(refusal.held), {
-        onNone: () => AccessReason.cases.LeftNow.make({ organization: actor.organizationName }),
-        onSome: (held) => AccessReason.cases.RoleNow.make({ held, organization: actor.organizationName })
-      }),
-      required: refusal.required
-    })
-  )
-)
+export const notPermittedNow =
+  (actor: Member) =>
+  (refusal: Membership.NotPermitted): Effect.Effect<never, Forbidden> =>
+    Effect.fail(
+      Forbidden.make({
+        detail: O.match(Role.decodeUnknownOption(refusal.held), {
+          onNone: () => AccessReason.cases.LeftNow.make({ organization: actor.organizationName }),
+          onSome: (held) => AccessReason.cases.RoleNow.make({ held, organization: actor.organizationName })
+        }),
+        required: refusal.required
+      })
+    )
 
 /** An operator refused by the model, in today's words for it.
  *
