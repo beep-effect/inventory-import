@@ -251,30 +251,25 @@ const configError = HubSpotError.make({
 })
 
 /** The live layer's configuration, read from the environment, its origins defaulting to HubSpot's own. */
-const configuredLayer = Effect.fnUntraced(function* (): Effect.fn.Return<
-  Layer.Layer<HubSpot, HubSpotError, HttpClient.HttpClient>,
-  HubSpotError
-> {
-  const accountId = yield* Config.option(Config.String("HUBSPOT_ACCOUNT_ID")).pipe(Effect.mapError(() => configError))
-  const accessToken = yield* Config.option(Config.String("HUBSPOT_SERVICE_KEY")).pipe(
-    Effect.mapError(() => configError)
-  )
-  const crmApiUrl = yield* Config.String("HUBSPOT_CRM_API_URL").pipe(
-    Config.withDefault(HUBSPOT_CRM_API_URL),
-    Effect.mapError(() => configError)
-  )
-  const formsApiUrl = yield* Config.String("HUBSPOT_FORMS_API_URL").pipe(
-    Config.withDefault(HUBSPOT_FORMS_API_URL),
-    Effect.mapError(() => configError)
-  )
-  const config = yield* HubSpotConfigInput.decodeEffect({
-    crmApiUrl,
-    formsApiUrl,
-    ...O.match(accountId, { onNone: () => ({}), onSome: (value) => ({ accountId: value }) }),
-    ...O.match(accessToken, { onNone: () => ({}), onSome: (value) => ({ accessToken: value }) })
-  }).pipe(Effect.mapError(() => configError))
-  return HubSpot.makeLayer(config)
-})
+const configuredLayer = Effect.fnUntraced(
+  function* (): Effect.fn.Return<
+    Layer.Layer<HubSpot, HubSpotError, HttpClient.HttpClient>,
+    Config.ConfigError | S.SchemaError
+  > {
+    const accountId = yield* Config.option(Config.String("HUBSPOT_ACCOUNT_ID"))
+    const accessToken = yield* Config.option(Config.String("HUBSPOT_SERVICE_KEY"))
+    const crmApiUrl = yield* Config.String("HUBSPOT_CRM_API_URL").pipe(Config.withDefault(HUBSPOT_CRM_API_URL))
+    const formsApiUrl = yield* Config.String("HUBSPOT_FORMS_API_URL").pipe(Config.withDefault(HUBSPOT_FORMS_API_URL))
+    const config = yield* HubSpotConfigInput.decodeEffect({
+      crmApiUrl,
+      formsApiUrl,
+      ...O.match(accountId, { onNone: () => ({}), onSome: (value) => ({ accountId: value }) }),
+      ...O.match(accessToken, { onNone: () => ({}), onSome: (value) => ({ accessToken: value }) })
+    })
+    return HubSpot.makeLayer(config)
+  },
+  Effect.mapError(() => configError)
+)
 
 /**
  * Submits HubSpot forms and creates or updates HubSpot contacts.

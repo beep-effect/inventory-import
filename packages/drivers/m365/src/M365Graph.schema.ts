@@ -533,7 +533,7 @@ export declare namespace GraphContentTypeInfo {
 }
 
 /**
- * Generic Microsoft Graph OData collection envelope (`{ value, @odata.* }`).
+ * Generic Microsoft Graph OData collection envelope: a `value` page with its `@odata.*` annotations.
  *
  * **Details**
  *
@@ -1112,11 +1112,14 @@ export declare namespace GraphMailFolder {
 export class GraphMessage extends S.Opaque<GraphMessage, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.String.annotateKey({ description: "Message id." }),
-    bccRecipients: opt(S.Array(GraphRecipient), "Blind-carbon-copy recipients (present on drafts and sent items)."),
+    bccRecipients: GraphRecipient.pipe(
+      S.Array,
+      opt("Blind-carbon-copy recipients (present on drafts and sent items).")
+    ),
     body: opt(GraphItemBody, "Message body (never logged)."),
     bodyPreview: opt(S.String, "Truncated body preview (never logged)."),
-    categories: opt(S.Array(S.String), "Outlook category display names applied to the message."),
-    ccRecipients: opt(S.Array(GraphRecipient), "Carbon-copy recipients."),
+    categories: S.String.pipe(S.Array, opt("Outlook category display names applied to the message.")),
+    ccRecipients: GraphRecipient.pipe(S.Array, opt("Carbon-copy recipients.")),
     changeKey: opt(S.String, "Version tag; changes on every edit (optimistic concurrency)."),
     conversationId: opt(S.String, "Owning conversation id."),
     from: opt(GraphRecipient, "Originating sender."),
@@ -1130,7 +1133,7 @@ export class GraphMessage extends S.Opaque<GraphMessage, { readonly brand: uniqu
     sender: opt(GraphRecipient, "Actual sending mailbox."),
     sentDateTime: opt(S.String, "Sent timestamp."),
     subject: opt(S.String, "Message subject."),
-    toRecipients: opt(S.Array(GraphRecipient), "Primary recipients."),
+    toRecipients: GraphRecipient.pipe(S.Array, opt("Primary recipients.")),
     webLink: opt(S.String, "Browser URL for the message.")
   }).pipe($I.annotate("GraphMessage", { description: "An Outlook mail message (read subset)." }))
 ) {}
@@ -1231,10 +1234,10 @@ export declare namespace GraphEventAttendee {
 export class GraphEvent extends S.Opaque<GraphEvent, { readonly brand: unique symbol }>()(
   S.Struct({
     id: S.String.annotateKey({ description: "Event id." }),
-    attendees: opt(S.Array(GraphEventAttendee), "Attendees; Graph mails each of them when a meeting changes."),
+    attendees: GraphEventAttendee.pipe(S.Array, opt("Attendees; Graph mails each of them when a meeting changes.")),
     body: opt(GraphItemBody, "Event body (never logged)."),
     bodyPreview: opt(S.String, "Truncated body preview (never logged)."),
-    categories: opt(S.Array(S.String), "Outlook category display names applied to the event."),
+    categories: S.String.pipe(S.Array, opt("Outlook category display names applied to the event.")),
     changeKey: opt(S.String, "Version tag; changes on every edit (optimistic concurrency)."),
     end: opt(GraphDateTimeTimeZone, "End date-time."),
     iCalUId: opt(S.String, "Calendar-wide unique id shared by all instances of the event."),
@@ -1248,9 +1251,9 @@ export class GraphEvent extends S.Opaque<GraphEvent, { readonly brand: unique sy
     reminderMinutesBeforeStart: opt(GraphNonNegativeInt, "Minutes before the start at which the reminder fires."),
     seriesMasterId: opt(S.String, "Series master id for recurring events."),
     showAs: opt(S.String, "Free/busy status."),
-    singleValueExtendedProperties: opt(
-      S.Array(GraphExtendedProperty),
-      "Single-value extended properties, present only when expanded."
+    singleValueExtendedProperties: GraphExtendedProperty.pipe(
+      S.Array,
+      opt("Single-value extended properties, present only when expanded.")
     ),
     start: opt(GraphDateTimeTimeZone, "Start date-time."),
     subject: opt(S.String, "Event subject."),
@@ -1342,16 +1345,16 @@ export class GraphContact extends S.Opaque<GraphContact, { readonly brand: uniqu
     givenName: opt(S.String, "Given name."),
     surname: opt(S.String, "Surname."),
     companyName: opt(S.String, "Company name."),
-    emailAddresses: opt(S.Array(GraphEmailAddress), "Email addresses."),
-    businessPhones: opt(S.Array(S.String), "Business phones."),
-    homePhones: opt(S.Array(S.String), "Home phones."),
+    emailAddresses: GraphEmailAddress.pipe(S.Array, opt("Email addresses.")),
+    businessPhones: S.String.pipe(S.Array, opt("Business phones.")),
+    homePhones: S.String.pipe(S.Array, opt("Home phones.")),
     mobilePhone: opt(S.String, "Mobile phone."),
-    categories: opt(S.Array(S.String), "Rollback category and existing categories."),
+    categories: S.String.pipe(S.Array, opt("Rollback category and existing categories.")),
     parentFolderId: opt(S.String, "Parent folder id."),
     createdDateTime: opt(S.String, "Creation time."),
     lastModifiedDateTime: opt(S.String, "Last modification time."),
     changeKey: opt(S.String, "Optimistic concurrency version."),
-    singleValueExtendedProperties: opt(S.Array(GraphContactProperty), "Expanded application markers.")
+    singleValueExtendedProperties: GraphContactProperty.pipe(S.Array, opt("Expanded application markers."))
   }).pipe(
     $I.annotate("GraphContact", { description: "A personal mailbox contact with null-safe optional Graph fields." })
   )

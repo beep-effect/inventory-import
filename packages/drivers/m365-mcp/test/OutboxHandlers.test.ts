@@ -22,6 +22,7 @@ import type * as Tool from "effect/ai/Tool"
 
 import { OutboxAuditRecord } from "@beep/m365-mcp/OutboxAuditLog"
 import type { OutboxBasisPinRef, OutboxBasisReport } from "@beep/m365-mcp/OutboxBasis"
+import { OutboxBasisStatus } from "@beep/m365-mcp/OutboxBasis"
 import { makeOutboxToolkitHandlers } from "@beep/m365-mcp/OutboxHandlers"
 import {
   OutboxDraftCreated,
@@ -175,7 +176,14 @@ const createWithBasis = Effect.fnUntraced(function* (
 
 const verdictAndPins = (report: OutboxBasisReport) => [
   report.verdict,
-  A.map(report.pins, ({ status }) => (status._tag === "Changed" ? status.fields : status._tag))
+  A.map(report.pins, ({ status }) =>
+    OutboxBasisStatus.match(status, {
+      Changed: (changed): ReadonlyArray<string> | string => changed.fields,
+      Current: (current) => current._tag,
+      Gone: (gone) => gone._tag,
+      Unreadable: (unreadable) => unreadable._tag
+    })
+  )
 ]
 
 const basisOfDraft = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -459,9 +467,10 @@ describe("@beep/m365-mcp outbox handlers", () => {
         assert.deepStrictEqual(yield* world.calls, [])
         assert.deepStrictEqual(
           A.map(records, (record) =>
-            record._tag === "SendOutcome" ? [record._tag, record.outcome, record.mismatches] : [record._tag]
+            OutboxAuditRecord.guards.SendOutcome(record) ? [record.outcome, record.mismatches] : []
           ),
-          [["SendOutcome", "Refused", ["NotCreatedHere"]]]
+          [["Refused", ["NotCreatedHere"]]],
+          "the one record is the send's refused outcome"
         )
 
         yield* world.script({ records: [draftCreatedRecord([])] })
@@ -522,10 +531,7 @@ describe("@beep/m365-mcp outbox handlers", () => {
         assertSome((yield* failureOf(alreadySent)).reason, "NotADraft")
         assert.isFalse(own.isFailure)
         assertSome(A.last(yield* world.calls), "deleteDraftMessage")
-        assertSome(
-          O.map(A.last(yield* world.records), (record) => record._tag),
-          "DraftDeleted"
-        )
+        assertTrue(A.last(yield* world.records).pipe(O.exists(OutboxAuditRecord.guards.DraftDeleted)))
       })
     )
   })

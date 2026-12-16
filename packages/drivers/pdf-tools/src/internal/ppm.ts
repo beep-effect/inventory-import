@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
@@ -36,7 +37,7 @@ const parseFailure = (message: string): PdfToolsError => PdfToolsError.make({ re
 
 const isWhitespace = (byte: number): boolean => byte === 0x20 || byte === NEWLINE || byte === 0x0d || byte === 0x09
 
-const isDigit = (byte: number): boolean => byte >= ZERO && byte <= NINE
+const isDigit = (byte: number): boolean => Num.between(byte, { minimum: ZERO, maximum: NINE })
 
 const skipComment = (cursor: Cursor): number => {
   let at = cursor.at

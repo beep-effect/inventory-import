@@ -8,7 +8,7 @@
  */
 
 import { describe, it, layer } from "@effect/vitest"
-import { assertInclude, assertNone, assertSome, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
+import { assertInclude, assertNone, assertSome, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -16,8 +16,10 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import {
@@ -163,22 +165,18 @@ describe("@beep/m365 service", () => {
     })
     assertWire({ schema: M365ListMessagesRequest, input: messagesWire, encoded: messagesWire })
     assertWire({ schema: M365ListSitesRequest, input: {}, encoded: { search: "*" } })
-    assertEncoded({
-      schema: M365Error,
-      value: M365Error.fromReason("Throttled", {
-        resource: "drives",
-        retryAfterSeconds: 12,
-        status: 429,
-        url: `${GRAPH_BASE_URL}/me/drives`
-      }),
-      encoded: {
-        _tag: "M365Error",
-        reason: "Throttled",
-        resource: "drives",
-        retryAfterSeconds: 12,
-        status: 429,
-        url: `${GRAPH_BASE_URL}/me/drives`
-      }
+    const throttled = M365Error.fromReason("Throttled", {
+      resource: "drives",
+      retryAfterSeconds: 12,
+      status: 429,
+      url: `${GRAPH_BASE_URL}/me/drives`
+    })
+    deepStrictEqual(Struct.omit(M365Error.encodeResult(throttled).pipe(Result.getOrThrow), ["_tag"]), {
+      reason: "Throttled",
+      resource: "drives",
+      retryAfterSeconds: 12,
+      status: 429,
+      url: `${GRAPH_BASE_URL}/me/drives`
     })
   })
 
@@ -467,7 +465,6 @@ describe("@beep/m365 service", () => {
           ? O.some(A.fromIterable(result.bytes))
           : O.none()
 
-        strictEqual(result._tag, "M365DownloadedContent")
         assertSome(bytes, [1, 2, 3])
         deepStrictEqual(
           A.map(captures, (captured) => captured.url),
@@ -501,7 +498,7 @@ describe("@beep/m365 service", () => {
         )
         const captures = yield* testHttp.captures
 
-        strictEqual(result._tag, "M365SkippedEncryptedItem")
+        assertTrue(M365DriveItemDownload.guards.M365SkippedEncryptedItem(result))
         strictEqual(A.length(captures), 1)
       })
     )

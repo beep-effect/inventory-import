@@ -1,6 +1,6 @@
 /**
  * The read-only Microsoft 365 server: its schemas' wire shapes, its tool list, a call through the mounted toolkit,
- * a conversation over stdio through the production server layer, and the 2026-07-28 conformance suite.
+ * a conversation over stdio through the production server layer, and the conformance suite of the protocol version it pins.
  *
  * @packageDocumentation
  */

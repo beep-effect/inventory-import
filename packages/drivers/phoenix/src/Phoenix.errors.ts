@@ -215,6 +215,13 @@ export class PhoenixSpanReadError extends S.TaggedError<PhoenixSpanReadError, { 
   }
 ) {
   static readonly equivalence = S.toEquivalence(PhoenixSpanReadError)
+
+  /**
+   * Whether a value is a failed span lookup.
+   *
+   * @category predicates
+   */
+  static readonly is = S.is(PhoenixSpanReadError)
 }
 
 export declare namespace PhoenixSpanReadError {

@@ -208,9 +208,10 @@ export declare namespace TesseractLanguagePlan {
  * ```ts
  * import * as O from "effect/Option"
  *
+ * import { UnitInterval } from "@beep/schema/UnitInterval"
  * import { TesseractPageReading } from "@beep/tesseract/TesseractModels"
  *
- * const reading = TesseractPageReading.make({ meanConfidence: O.some(0.91), text: "Synthetic page", wordCount: 2 })
+ * const reading = TesseractPageReading.make({ meanConfidence: O.some(UnitInterval.make(0.91)), text: "Synthetic page", wordCount: 2 })
  * reading.wordCount // => 2
  * ```
  *

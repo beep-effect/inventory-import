@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import * as Num from "effect/Number"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 
@@ -130,6 +132,6 @@ export const inkCoverageOf = (input: CoverageInput): Result.Result<InkCoverage, 
       baseInkPixels: base.count,
       coveredPixels: covered,
       markedInkPixels: markedInk.count,
-      coverage: base.count === 0 ? 0 : covered / base.count
+      coverage: O.match(Num.divide(covered, base.count), { onNone: () => 0, onSome: (ratio) => ratio })
     })
   })

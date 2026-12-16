@@ -30,7 +30,7 @@ import * as TestClock from "effect/testing/TestClock"
 import type { SpawnScript } from "@beep/commands/ScriptedSpawner"
 import { ScriptedSpawner } from "@beep/commands/ScriptedSpawner"
 import type { PageOcrError } from "@beep/file-processing/PageOcr/PageOcr"
-import type { PageImageMediaType } from "@beep/file-processing/PageOcr/PageOcrSchema"
+import type { PageImageMediaType, PageOcrResult } from "@beep/file-processing/PageOcr/PageOcrSchema"
 import { PageImage, PageOcrRequest } from "@beep/file-processing/PageOcr/PageOcrSchema"
 import { decodeTestOperationIdentifiers } from "@beep/file-processing/test"
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
@@ -93,14 +93,13 @@ const engineOver = Effect.fnUntraced(function* (setup: {
   readonly spawner: ScriptedSpawner
   readonly config: TesseractConfig
   readonly files: typeof memoryFiles
-}): Effect.fn.Return<TesseractEngineShape, PageOcrError> {
-  return yield* makeTesseractPageOcrEngine(setup.config).pipe(
-    Effect.provide(Layer.merge(setup.spawner.layer, setup.files))
-  )
+}): Effect.fn.Return<TesseractEngineShape, PageOcrError, Scope.Scope> {
+  const services = yield* Layer.build(Layer.merge(setup.spawner.layer, setup.files))
+  return yield* makeTesseractPageOcrEngine(setup.config).pipe(Effect.provideContext(services))
 })
 
 /** The engine over the standard scripted tesseract and an empty in-memory volume. */
-const standardEngine = (config: TesseractConfig): Effect.Effect<TesseractEngineShape, PageOcrError> =>
+const standardEngine = (config: TesseractConfig): Effect.Effect<TesseractEngineShape, PageOcrError, Scope.Scope> =>
   engineOver({ spawner: ScriptedSpawner.make(standardScript), config, files: memoryFiles })
 
 /** A page image whose bytes the scripted tesseract never reads. */
@@ -139,7 +138,7 @@ const pngRequest = (languages: ReadonlyArray<string>): Effect.Effect<PageOcrRequ
 describe("makeTesseractPageOcrEngine", () => {
   it.effect(
     "probes the binary for its version and installed language models",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, PageOcrError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PageOcrError, Scope.Scope> {
       const engine = yield* standardEngine(TesseractConfig.make({}))
       const unversioned = yield* engineOver({
         spawner: ScriptedSpawner.make(tesseractScript({ version: "", listLangsExit: 0 })),
@@ -157,7 +156,7 @@ describe("makeTesseractPageOcrEngine", () => {
 
   it.effect(
     "fails construction when the binary is missing or cannot list its models",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, PageOcrError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, TesseractEngineShape, Scope.Scope> {
       const missing = yield* engineOver({
         spawner: ScriptedSpawner.make(() => ScriptedSpawner.notFound("tesseract")),
         config: TesseractConfig.make({}),
@@ -178,24 +177,28 @@ describe("makeTesseractPageOcrEngine", () => {
 
   it.effect(
     "reads a page with the requested languages and reports its mean confidence",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, PageOcrError | S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PageOcrError | S.SchemaError, Scope.Scope> {
       const spawner = ScriptedSpawner.make(standardScript)
       const engine = yield* engineOver({ spawner, config: TesseractConfig.make({}), files: memoryFiles })
 
-      const result = yield* engine.recognizePage(yield* pngRequest(["chi_sim", "eng"]))
-      yield* engine.recognizePage(
-        yield* pageRequest({ languages: [], mediaType: "image/jpeg", maxOutputChars: O.none() })
-      )
-      yield* engine.recognizePage(
-        yield* pageRequest({ languages: [englishModel], mediaType: "image/tiff", maxOutputChars: O.none() })
-      )
+      const pngPage = yield* pngRequest(["chi_sim", "eng"])
+      const jpegPage = yield* pageRequest({ languages: [], mediaType: "image/jpeg", maxOutputChars: O.none() })
+      const tiffPage = yield* pageRequest({
+        languages: [englishModel],
+        mediaType: "image/tiff",
+        maxOutputChars: O.none()
+      })
+      const result = yield* engine.recognizePage(pngPage)
+      yield* engine.recognizePage(jpegPage)
+      yield* engine.recognizePage(tiffPage)
+      const { digest } = yield* decodeTestOperationIdentifiers()
       const calls = A.filter(spawner.spawns, (spawn) => A.contains(spawn.args, "tsv"))
 
       strictEqual(result.text, "Synthetic page")
       assertTrue(O.fromUndefinedOr(result.confidence).pipe(O.exists((value) => Math.abs(value - 0.85) < 1e-10)))
       deepStrictEqual(result.warnings, [])
       strictEqual(result.engine.engineId, TESSERACT_ENGINE_ID)
-      strictEqual(result.imageDigest, (yield* decodeTestOperationIdentifiers()).digest)
+      strictEqual(result.imageDigest, digest)
       strictEqual(result.textFormat, "PlainText")
       deepStrictEqual(
         A.map(calls, (call) => A.drop(call.args, 1)),
@@ -214,11 +217,13 @@ describe("makeTesseractPageOcrEngine", () => {
 
   it.effect(
     "flags blank and low-confidence pages instead of failing them",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, PageOcrError | S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PageOcrError | S.SchemaError, Scope.Scope> {
       const engine = yield* standardEngine(TesseractConfig.make({}))
+      const blankPage = yield* pngRequest(["blank"])
+      const faintPage = yield* pngRequest(["faint"])
 
-      const blank = yield* engine.recognizePage(yield* pngRequest(["blank"]))
-      const faint = yield* engine.recognizePage(yield* pngRequest(["faint"]))
+      const blank = yield* engine.recognizePage(blankPage)
+      const faint = yield* engine.recognizePage(faintPage)
 
       strictEqual(blank.text, "")
       assertUndefined(blank.confidence)
@@ -231,7 +236,7 @@ describe("makeTesseractPageOcrEngine", () => {
 
   it.effect(
     "fails only the page on a crash, an output limit or an image it cannot stage",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, PageOcrError | S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PageOcrError | S.SchemaError | PageOcrResult, Scope.Scope> {
       const engine = yield* standardEngine(TesseractConfig.make({}))
       const unstageable = yield* engineOver({
         spawner: ScriptedSpawner.make(standardScript),
@@ -252,17 +257,24 @@ describe("makeTesseractPageOcrEngine", () => {
         )
       })
 
-      const crashed = yield* engine.recognizePage(yield* pngRequest(["crash"])).pipe(Effect.flip)
-      const overLimit = yield* engine
-        .recognizePage(
-          yield* pageRequest({ languages: [englishModel], mediaType: "image/png", maxOutputChars: O.some(3) })
-        )
-        .pipe(Effect.flip)
-      const withinLimit = yield* engine.recognizePage(
-        yield* pageRequest({ languages: [englishModel], mediaType: "image/png", maxOutputChars: O.some(200) })
-      )
-      const unstaged = yield* unstageable.recognizePage(yield* pngRequest(["eng"])).pipe(Effect.flip)
-      const afterCrash = yield* engine.recognizePage(yield* pngRequest(["eng"]))
+      const crashPage = yield* pngRequest(["crash"])
+      const shortLimitPage = yield* pageRequest({
+        languages: [englishModel],
+        mediaType: "image/png",
+        maxOutputChars: O.some(3)
+      })
+      const longLimitPage = yield* pageRequest({
+        languages: [englishModel],
+        mediaType: "image/png",
+        maxOutputChars: O.some(200)
+      })
+      const englishPage = yield* pngRequest(["eng"])
+
+      const crashed = yield* engine.recognizePage(crashPage).pipe(Effect.flip)
+      const overLimit = yield* engine.recognizePage(shortLimitPage).pipe(Effect.flip)
+      const withinLimit = yield* engine.recognizePage(longLimitPage)
+      const unstaged = yield* unstageable.recognizePage(englishPage).pipe(Effect.flip)
+      const afterCrash = yield* engine.recognizePage(englishPage)
 
       strictEqual(crashed.reason, "RecognitionFailed")
       assertInclude(crashed.message, "status 134")
@@ -277,7 +289,7 @@ describe("makeTesseractPageOcrEngine", () => {
 
   it.effect(
     "fails a page that outlives the per-page timeout",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, PageOcrError | S.SchemaError, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PageOcrError | S.SchemaError | PageOcrResult, Scope.Scope> {
       const impatient = yield* standardEngine(TesseractConfig.make({ pageTimeoutMillis: 300 }))
       const request = yield* pngRequest(["hang"])
 
@@ -291,7 +303,7 @@ describe("makeTesseractPageOcrEngine", () => {
 
   it.effect(
     "detects the script of a page and yields none when detection fails",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, PageOcrError | S.SchemaError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PageOcrError | S.SchemaError, Scope.Scope> {
       const engine = yield* standardEngine(TesseractConfig.make({}))
       const failing = yield* engineOver({
         spawner: ScriptedSpawner.make((spawn) =>
@@ -302,8 +314,11 @@ describe("makeTesseractPageOcrEngine", () => {
       })
       const image = yield* pageImage("image/png")
 
-      assertSome(yield* engine.detectScript(image), "Han")
-      assertNone(yield* failing.detectScript(image))
+      const detected = yield* engine.detectScript(image)
+      const undetected = yield* failing.detectScript(image)
+
+      assertSome(detected, "Han")
+      assertNone(undetected)
     })
   )
 })

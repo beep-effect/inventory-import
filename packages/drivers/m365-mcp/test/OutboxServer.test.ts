@@ -1,6 +1,6 @@
 /**
  * The outbox server: its tool names and hints, its instructions, a client's initialize handshake on both servers,
- * and the 2026-07-28 conformance suite.
+ * and the conformance suite of the protocol version it pins.
  *
  * @packageDocumentation
  */

@@ -8,6 +8,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
@@ -16,6 +17,7 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Stream from "effect/Stream"
 import * as Struct from "effect/Struct"
+import type * as AiError from "effect/ai/AiError"
 import type * as Tool from "effect/ai/Tool"
 
 import {
@@ -107,7 +109,7 @@ const countOf = (verb: string) => (calls: ReadonlyArray<string>) => A.length(A.f
 
 const check = Effect.fnUntraced(function* (): Effect.fn.Return<
   OutboxDraftsChecked,
-  unknown,
+  AiError.AiError | Cause.NoSuchElementError,
   Tool.HandlersFor<typeof OutboxToolkit.tools>
 > {
   const toolkit = yield* OutboxToolkit

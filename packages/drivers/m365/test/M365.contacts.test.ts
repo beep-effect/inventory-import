@@ -318,7 +318,7 @@ describe("contact verbs", () => {
         )
         const captures = yield* testHttp.captures
 
-        deepStrictEqual(reasons, A.replicate(O.some("RequestEncoding"), 7))
+        deepStrictEqual<ReadonlyArray<O.Option<M365ErrorReason>>>(reasons, A.replicate(O.some("RequestEncoding"), 7))
         strictEqual(A.length(captures), 0)
       })
     )

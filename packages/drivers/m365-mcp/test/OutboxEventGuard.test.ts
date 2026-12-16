@@ -106,15 +106,15 @@ describe("@beep/m365-mcp outbox event update guard", () => {
           : O.none()
       const refusal = checkEventUpdate(check)
 
-      assert.strictEqual(count, A.length(A.flatten(O.toArray(input.attendees))))
+      assert.strictEqual(count, input.attendees.pipe(O.toArray, A.flatten, A.length))
       assert.deepStrictEqual(
         O.map(refusal, (found) => found.reason),
         expected
       )
       assert.isTrue(
-        A.every(
-          O.toArray(refusal),
-          (found) => found.attendeeCount === count && OutboxEventUpdateRefusalReason.is(found.reason)
+        refusal.pipe(
+          O.toArray,
+          A.every((found) => found.attendeeCount === count && OutboxEventUpdateRefusalReason.is(found.reason))
         )
       )
     },

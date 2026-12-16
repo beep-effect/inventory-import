@@ -227,7 +227,7 @@ const projectPage = Effect.fnUntraced(function* (input: {
   }
   return yield* O.match(A.head(page.data), {
     onNone: () => Effect.succeedNone,
-    onSome: (row) => Effect.map(projectRow({ row, lookup }), O.some)
+    onSome: (row) => projectRow({ row, lookup }).pipe(Effect.asSome)
   })
 })
 
@@ -262,10 +262,7 @@ const reader = Effect.fnUntraced(function* (
       Effect.timeoutOrElse({ duration: LOOKUP_DEADLINE, orElse: () => Effect.fail(failure("TimedOut")) }),
       permit.withPermitsIfAvailable(1)
     )
-    return yield* O.match(answered, {
-      onNone: () => Effect.fail(failure("Busy")),
-      onSome: (span) => Effect.succeed(span)
-    })
+    return yield* Effect.fromOption(answered, () => failure("Busy"))
   })
 
   return { lookup }

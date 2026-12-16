@@ -89,6 +89,7 @@ const makeWritingSpawner = Effect.fnUntraced(function* (
         ? outputsOf(A.map(command.args, wordText))
         : []
     return Effect.forEach(outputs, (output) => Effect.orDie(fs.writeFileString(output, "staged bytes")), {
+      concurrency: 1,
       discard: true
     }).pipe(Effect.andThen(scripted.spawn(command)))
   })
@@ -106,7 +107,8 @@ export const fixtureOf = (
 } => {
   const scripted = ScriptedSpawner.make(scriptFor(exit))
   const spawner = Layer.effect(ChildProcessSpawner.ChildProcessSpawner, makeWritingSpawner(exit)).pipe(
-    Layer.provide(Layer.merge(scripted.layer, NodeServices.layer))
+    Layer.provide(scripted.layer),
+    Layer.provide(NodeServices.layer)
   )
   const layer = FFmpeg.makeLayer().pipe(Layer.provide(spawner), Layer.provideMerge(NodeServices.layer))
   return { layer, scripted }

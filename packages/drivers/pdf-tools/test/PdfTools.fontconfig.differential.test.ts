@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
 import * as Xml from "effect/encoding/Xml"
 
+import type { PdfToolsError } from "@beep/pdf-tools/PdfToolsError"
 import { FontFamilyAlias, PinnedFontconfigRequest, PinnedFonts } from "@beep/pdf-tools/PdfToolsModels"
 import { pinnedFontconfig } from "@beep/pdf-tools/PinnedFontconfig"
 import { escapeHtml } from "@beep/utils/Html"
@@ -88,7 +89,7 @@ describe("pinnedFontconfig against the string template", () => {
   it.effect("decodes to the template's elements when names need escaping", () =>
     Effect.forEach(
       escapedRequests,
-      Effect.fnUntraced(function* (input): Effect.fn.Return<void, unknown> {
+      Effect.fnUntraced(function* (input): Effect.fn.Return<void, PdfToolsError | Xml.XmlError> {
         const document = yield* pinnedFontconfig(input)
         const actual = yield* documentElement(document)
         const expected = yield* documentElement(templateFontconfig(input))

@@ -19,9 +19,10 @@ import * as Str from "effect/String"
 import { ScriptedSpawner } from "@beep/commands/ScriptedSpawner"
 import { PdfTools } from "@beep/pdf-tools/PdfTools"
 import type { PdfToolsError } from "@beep/pdf-tools/PdfToolsError"
+import type { TextBlock } from "@beep/pdf-tools/PdfToolsModels"
 import { PageTextRequest, PdfToolsConfig } from "@beep/pdf-tools/PdfToolsModels"
 
-const PAGE = /<page\b[^>]*>([\s\S]*?)<\/page>/
+const PAGE = /<page\b[^>]*>([\s\S]*?)<\/page>/g
 const BLOCK = /<block\b([^>]*)>([\s\S]*?)<\/block>/g
 const LINE = /<line\b[^>]*>([\s\S]*?)<\/line>/g
 const WORD = /<word\b[^>]*>([\s\S]*?)<\/word>/g
@@ -94,7 +95,7 @@ const blockWithRegex = ([attributeText, body]: readonly [string, string]) => {
 
 /** The blocks of the first page as the regex parser read them, or the message it failed with. */
 const blocksWithRegex = (xhtml: string) =>
-  O.match(firstGroups(PAGE)(xhtml).pipe(A.head), {
+  O.match(A.head(firstGroups(PAGE)(xhtml)), {
     onNone: () => "pdftotext -bbox-layout output has no page.",
     onSome: (page) =>
       Result.match(Result.all(A.map(groupPairs(BLOCK)(page), blockWithRegex)), {
@@ -192,7 +193,9 @@ const large = [
 /** The fixture whose name the PDF path argument (second from last) carries. */
 const fixtureOf = (args: ReadonlyArray<string>) =>
   A.get(args, A.length(args) - 2).pipe(
-    O.flatMap((pdfPath) => A.findFirst([...fixtures, malformed, large], ([name]) => pdfPath === `${name}.pdf`))
+    O.flatMap((pdfPath) =>
+      A.findFirst([...fixtures, malformed, large], ([name]) => Str.endsWith(`${name}.pdf`)(pdfPath))
+    )
   )
 
 const tools = PdfTools.makeLayer(PdfToolsConfig.make({})).pipe(
@@ -228,7 +231,7 @@ describe("pageWords differential against the regex bbox parser", () => {
 
     it.effect(
       "fails with a parse error on output that is not well-formed XML",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PdfTools> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<TextBlock>, PdfTools> {
         const pdfTools = yield* PdfTools
         const error = yield* Effect.flip(
           pdfTools.pageWords(PageTextRequest.make({ pdfPath: `${malformed[0]}.pdf`, page: 1 }))

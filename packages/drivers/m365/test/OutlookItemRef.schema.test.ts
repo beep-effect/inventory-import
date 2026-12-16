@@ -7,7 +7,7 @@
  */
 
 import { describe, it } from "@effect/vitest"
-import { deepStrictEqual, strictEqual } from "@effect/vitest/utils"
+import { assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as S from "effect/Schema"
@@ -18,9 +18,8 @@ import { OutlookItemRef, OutlookItemRefFromInput } from "@beep/m365/OutlookItemR
 const decode = (input: string): Effect.Effect<OutlookItemRef, S.SchemaError> =>
   OutlookItemRefFromInput.decodeEffect(input)
 
-/** The tag of the failure a refused text decodes to. */
-const refuses = (input: string): Effect.Effect<string, OutlookItemRef> =>
-  Effect.flip(decode(input)).pipe(Effect.map((error) => error._tag))
+/** Whether a pasted text is refused by the decode. */
+const refuses = (input: string): Effect.Effect<boolean> => decode(input).pipe(Effect.isFailure)
 
 describe("OutlookItemRefFromInput", () => {
   it.effect(
@@ -60,8 +59,8 @@ describe("OutlookItemRefFromInput", () => {
       const unknownPrefix = yield* decode("ZZZ-not-a-known-prefix")
 
       strictEqual(padded.id, "AAQkAGI2-Conv=")
-      strictEqual(plain._tag, "Conversation")
-      strictEqual(unknownPrefix._tag, "Message")
+      assertTrue(OutlookItemRef.guards.Conversation(plain))
+      assertTrue(OutlookItemRef.guards.Message(unknownPrefix))
     })
   )
 
@@ -102,7 +101,7 @@ describe("OutlookItemRefFromInput", () => {
         { concurrency: 1 }
       )
 
-      deepStrictEqual(tags, A.replicate("SchemaError", 7))
+      deepStrictEqual(tags, A.replicate(true, 7))
     })
   )
 })

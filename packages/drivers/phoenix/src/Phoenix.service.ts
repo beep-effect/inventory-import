@@ -18,7 +18,9 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
+import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { PhoenixClient } from "@arizeai/phoenix-client"
@@ -48,7 +50,6 @@ import type {
   PhoenixDatasetAppendInput,
   PhoenixDatasetCreateInput,
   PhoenixDatasetExample,
-  PhoenixDatasetSelector,
   PhoenixExperimentCreateInput,
   PhoenixPromptCreateInput
 } from "./PhoenixModels.schema.ts"
@@ -59,6 +60,7 @@ import {
   PhoenixDatasetCreateResult,
   PhoenixDatasetExamplesResult,
   PhoenixDatasetInfoResult,
+  PhoenixDatasetSelector,
   PhoenixDatasetSelectorKind,
   PhoenixDoctorResult,
   PhoenixExperimentInfoResult,
@@ -126,7 +128,7 @@ const optionalKey =
   <V>(value: O.Option<V>): Partial<Record<K, V>> =>
     O.match(value, {
       onNone: (): Partial<Record<K, V>> => ({}),
-      onSome: (present): Partial<Record<K, V>> => ({ [key]: present }) satisfies Partial<Record<string, V>>
+      onSome: (present): Partial<Record<K, V>> => R.singleton(key, present)
     })
 
 /** A split assignment as the SDK takes it: one split, or a list of them. */
@@ -139,7 +141,7 @@ const datasetSelectorToSdk = (selector: PhoenixDatasetSelector): SdkDatasetSelec
     DatasetId: () => ({ datasetId: selector.value }),
     DatasetName: () => ({ datasetName: selector.value })
   }),
-  ...optionalKey("splits")(O.map(selector.splits, A.fromIterable)),
+  ...selector.splits.pipe(O.map(A.fromIterable), optionalKey("splits")),
   ...optionalKey("versionId")(selector.versionId)
 })
 
@@ -150,7 +152,7 @@ const datasetExampleToSdk = (example: PhoenixDatasetExample): SdkDatasetExample 
   ...optionalKey("metadata")(example.metadata),
   ...optionalKey("output")(example.output),
   ...optionalKey("spanId")(example.spanId),
-  ...optionalKey("splits")(O.map(example.splits, splitsToSdk))
+  ...example.splits.pipe(O.map(splitsToSdk), optionalKey("splits"))
 })
 
 /** A prompt selector as the SDK takes it. */
@@ -291,7 +293,7 @@ const service = (config: PhoenixConfigInput): PhoenixShape => {
         try: () =>
           PhoenixDatasets.appendDatasetExamples({
             client,
-            dataset: datasetSelectorToSdk(input.dataset),
+            dataset: datasetSelectorToSdk(PhoenixDatasetSelector.make(input.dataset)),
             examples: A.map(input.examples, datasetExampleToSdk)
           }),
         catch: transport("AppendDatasetExamples")
@@ -332,7 +334,7 @@ const service = (config: PhoenixConfigInput): PhoenixShape => {
             ...optionalKey("datasetVersionId")(input.datasetVersionId),
             ...optionalKey("experimentDescription")(input.experimentDescription),
             ...optionalKey("experimentName")(input.experimentName),
-            ...optionalKey("splits")(O.map(input.splits, A.fromIterable))
+            ...input.splits.pipe(O.map(A.fromIterable), optionalKey("splits"))
           }),
         catch: transport("CreateExperiment")
       })
@@ -452,18 +454,18 @@ const configError = PhoenixError.make({
 })
 
 /** The live layer's configuration, read from the environment, its origin defaulting to a local Phoenix. */
-const configuredLayer = Effect.fnUntraced(function* (): Effect.fn.Return<Layer.Layer<Phoenix>, PhoenixError> {
-  const apiKey = yield* Config.option(Config.String("PHOENIX_API_KEY")).pipe(Effect.mapError(() => configError))
-  const baseUrl = yield* Config.String("PHOENIX_HOST").pipe(
-    Config.withDefault(PHOENIX_API_URL),
-    Effect.mapError(() => configError)
-  )
-  const config = yield* PhoenixConfigInput.decodeEffect({
-    baseUrl,
-    ...O.match(apiKey, { onNone: () => ({}), onSome: (value) => ({ apiKey: value }) })
-  }).pipe(Effect.mapError(() => configError))
-  return Phoenix.makeLayer(config)
-})
+const configuredLayer = Effect.fnUntraced(
+  function* (): Effect.fn.Return<Layer.Layer<Phoenix>, Config.ConfigError | S.SchemaError> {
+    const apiKey = yield* Config.option(Config.String("PHOENIX_API_KEY"))
+    const baseUrl = yield* Config.String("PHOENIX_HOST").pipe(Config.withDefault(PHOENIX_API_URL))
+    const config = yield* PhoenixConfigInput.decodeEffect({
+      baseUrl,
+      ...O.match(apiKey, { onNone: () => ({}), onSome: (value) => ({ apiKey: value }) })
+    })
+    return Phoenix.makeLayer(config)
+  },
+  Effect.mapError(() => configError)
+)
 
 /** A member of a test double that no override stubbed: it dies naming itself. */
 const notStubbed = (member: keyof PhoenixShape): Effect.Effect<never> =>

@@ -21,6 +21,7 @@ import { ScriptedSpawner } from "@beep/commands/ScriptedSpawner"
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 import { PdfTools } from "@beep/pdf-tools/PdfTools"
 import type { PdfToolsError } from "@beep/pdf-tools/PdfToolsError"
+import type { InkCoverage, RasterMetrics, TextBlock } from "@beep/pdf-tools/PdfToolsModels"
 import {
   InkCoverageRequest,
   PageTextRequest,
@@ -64,7 +65,7 @@ describe("@beep/pdf-tools measurePage", () => {
 
     it.effect(
       "rejects an invalid raster request before spawning",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PdfTools> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RasterMetrics, PdfTools> {
         const before = A.length(tools.scripted.spawns)
         const error = yield* Effect.flip(
           (yield* PdfTools).measurePage(
@@ -117,7 +118,7 @@ describe("@beep/pdf-tools pageWords", () => {
 
     it.effect(
       "reports Parse when the output has no page",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PdfTools> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<TextBlock>, PdfTools> {
         const error = yield* Effect.flip(
           (yield* PdfTools).pageWords(PageTextRequest.make({ pdfPath: "broken.pdf", page: 1 }))
         )
@@ -128,7 +129,7 @@ describe("@beep/pdf-tools pageWords", () => {
 
     it.effect(
       "refuses a block with a nonnumeric coordinate instead of returning a malformed rectangle",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PdfTools> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ReadonlyArray<TextBlock>, PdfTools> {
         const error = yield* Effect.flip(
           (yield* PdfTools).pageWords(PageTextRequest.make({ pdfPath: "invalid-coordinate.pdf", page: 1 }))
         )
@@ -204,7 +205,7 @@ describe("@beep/pdf-tools inkCoverage", () => {
 
     it.effect(
       "rejects a negative dilation before spawning",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PdfTools> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, InkCoverage, PdfTools> {
         const before = A.length(tools.scripted.spawns)
         const error = yield* Effect.flip(
           (yield* PdfTools).inkCoverage(
@@ -251,7 +252,7 @@ describe("@beep/pdf-tools when the tool never exits", () => {
   it.layer(hanging, { timeout: "30 seconds" })((it) => {
     it.effect(
       "stops the run at the configured timeout and reports ToolFailed",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PdfTools> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, string, PdfTools> {
         const fiber = yield* (yield* PdfTools)
           .pageText(PageTextRequest.make({ pdfPath: "sheets.pdf", page: 1 }))
           .pipe(Effect.flip, Effect.forkChild)

@@ -12,7 +12,6 @@ import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 
-import type { PhoenixShape } from "@beep/phoenix/Phoenix"
 import { Phoenix } from "@beep/phoenix/Phoenix"
 import { PhoenixConfigInput } from "@beep/phoenix/PhoenixConfig"
 import { PhoenixError } from "@beep/phoenix/PhoenixError"
@@ -30,35 +29,28 @@ const experiment = PhoenixExperimentInfoResult.make({
   missingRunCount: 3
 })
 
-/** The service the test layer provides. */
-const phoenix = Effect.fnUntraced(function* (): Effect.fn.Return<PhoenixShape, never, Phoenix> {
-  return yield* Phoenix
-})
-
 describe("Phoenix.layerTest", () => {
-  it.effect(
-    "answers a stubbed member with its stub",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, PhoenixError> {
-      const service = yield* phoenix().pipe(
-        Effect.provide(Phoenix.layerTest({ getExperimentInfo: () => Effect.succeed(experiment) }))
-      )
-      const read = yield* service.getExperimentInfo("experiment-id")
+  it.layer(Phoenix.layerTest({ getExperimentInfo: () => Effect.succeed(experiment) }))((it) => {
+    it.effect(
+      "answers a stubbed member with its stub",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, PhoenixError, Phoenix> {
+        const service = yield* Phoenix
+        const read = yield* service.getExperimentInfo("experiment-id")
 
-      deepStrictEqual(read, experiment)
-    })
-  )
+        deepStrictEqual(read, experiment)
+      })
+    )
 
-  it.effect(
-    "dies when an unstubbed member is used",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const service = yield* phoenix().pipe(
-        Effect.provide(Phoenix.layerTest({ getExperimentInfo: () => Effect.succeed(experiment) }))
-      )
-      const exit = yield* Effect.exit(service.getPrompt(PhoenixPromptByName.make({ name: "review-evaluator" })))
+    it.effect(
+      "dies when an unstubbed member is used",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Phoenix> {
+        const service = yield* Phoenix
+        const exit = yield* service.getPrompt(PhoenixPromptByName.make({ name: "review-evaluator" })).pipe(Effect.exit)
 
-      assertTrue(Exit.hasDies(exit))
-    })
-  )
+        assertTrue(exit.pipe(Exit.hasDies))
+      })
+    )
+  })
 
   it.effect(
     "lets a stub fail with a driver failure",
@@ -86,7 +78,7 @@ describe("Phoenix.layerTest", () => {
 
 describe("Phoenix.makeLayer", () => {
   it("is a layer for a held configuration", () => {
-    assertTrue(Layer.isLayer(Phoenix.makeLayer(PhoenixConfigInput.make({}))))
+    assertTrue(Phoenix.makeLayer(PhoenixConfigInput.make({})).pipe(Layer.isLayer))
   })
 })
 

@@ -67,7 +67,7 @@ describe("@beep/m365-mcp outbox basis reader", () => {
   it.layer(OutboxWorldServices, { timeout: "10 seconds" })("events", (it) => {
     it.effect(
       "pins an event with its change key, and refuses one without a start or end",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, OutboxWorld | OutboxBasisReader> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, OutboxBasisPin, OutboxWorld | OutboxBasisReader> {
         const world = yield* OutboxWorld
         const reader = yield* OutboxBasisReader
         yield* world.script({
@@ -103,7 +103,7 @@ describe("@beep/m365-mcp outbox basis reader", () => {
   it.layer(OutboxWorldServices, { timeout: "10 seconds" })("the caller's view", (it) => {
     it.effect(
       "refuses a view that differs from the read with BasisChanged, naming the fields and no values",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, OutboxWorld | OutboxBasisReader> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, OutboxBasisPin, OutboxWorld | OutboxBasisReader> {
         const world = yield* OutboxWorld
         const reader = yield* OutboxBasisReader
         yield* world.script({
@@ -129,7 +129,7 @@ describe("@beep/m365-mcp outbox basis reader", () => {
   it.layer(OutboxWorldServices, { timeout: "10 seconds" })("messages", (it) => {
     it.effect(
       "lists the conversation by its id with the quote doubled, and refuses what it cannot read",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, OutboxWorld | OutboxBasisReader> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, OutboxBasisPin, OutboxWorld | OutboxBasisReader> {
         const world = yield* OutboxWorld
         const reader = yield* OutboxBasisReader
         const observe = reader.observe(messageRef)

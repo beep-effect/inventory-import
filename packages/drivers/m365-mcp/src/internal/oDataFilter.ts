@@ -21,7 +21,7 @@ export const odataEquals: {
    * ```ts
    * import { pipe } from "effect/Function"
    *
-   * import { odataEquals } from "./odataFilter.ts"
+   * import { odataEquals } from "./oDataFilter.ts"
    *
    * pipe("internetMessageId", odataEquals("<a'b@example.org>"))
    * // => "internetMessageId eq '<a''b@example.org>'"
@@ -34,7 +34,7 @@ export const odataEquals: {
    * **Example** (Filtering on a conversation)
    *
    * ```ts
-   * import { odataEquals } from "./odataFilter.ts"
+   * import { odataEquals } from "./oDataFilter.ts"
    *
    * odataEquals("conversationId", "conversation-1")
    * // => "conversationId eq 'conversation-1'"

@@ -89,7 +89,9 @@ describe("@beep/ffmpeg service", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, CaseFailure, CaseNeeds> {
         const { tmpDir } = yield* seedVideo("clip.mp4")
         const ffmpeg = yield* FFmpeg
-        const error = yield* Effect.flip(ffmpeg.probeVideo(ProbeVideoRequest.make({ videoPath: tmpDir })))
+        const error = yield* ffmpeg
+          .probeVideo(ProbeVideoRequest.make({ videoPath: tmpDir }))
+          .pipe(Effect.flip, Effect.orDie)
         assertInclude(error.message, "Expected video input to be a file")
       }, Effect.scoped)
     )
@@ -112,7 +114,8 @@ describe("@beep/ffmpeg service", () => {
         })
 
         strictEqual(result.frameCount, 2)
-        deepStrictEqual(yield* namesIn(outDir), [
+        const names = yield* namesIn(outDir)
+        deepStrictEqual(names, [
           "extract-frames-manifest.json",
           "sample_frame_00000.png",
           "sample_frame_00001.png"
@@ -121,8 +124,9 @@ describe("@beep/ffmpeg service", () => {
         const manifest = yield* ManifestText.decodeUnknownEffect(manifestText)
         strictEqual(manifest.summary.frameCount, 2)
         strictEqual(manifest.options.prefix, "sample_frame")
+        const reported = yield* Ref.get(events)
         deepStrictEqual(
-          A.map(yield* Ref.get(events), (event) => event.kind),
+          A.map(reported, (event) => event.kind),
           ["Started", "Progress", "Progress", "Completed"]
         )
       }, Effect.scoped)
@@ -138,10 +142,13 @@ describe("@beep/ffmpeg service", () => {
         yield* fs.makeDirectory(outDir, { recursive: true })
         yield* fs.writeFileString(path.join(outDir, "sample_frame_00000.png"), "existing")
         const ffmpeg = yield* FFmpeg
-        const error = yield* Effect.flip(ffmpeg.extractFrames(ExtractFramesRequest.make({ fps: 1, outDir, videoPath })))
+        const error = yield* ffmpeg
+          .extractFrames(ExtractFramesRequest.make({ fps: 1, outDir, videoPath }))
+          .pipe(Effect.flip, Effect.orDie)
         assertTrue(FFmpegError.is(error))
         assertInclude(error.message, "Refusing to overwrite existing frame output")
-        strictEqual(yield* fs.readFileString(path.join(outDir, "sample_frame_00000.png")), "existing")
+        const kept = yield* fs.readFileString(path.join(outDir, "sample_frame_00000.png"))
+        strictEqual(kept, "existing")
       }, Effect.scoped)
     )
 
@@ -151,8 +158,8 @@ describe("@beep/ffmpeg service", () => {
         const path = yield* Path.Path
         const { tmpDir, videoPath } = yield* seedVideo("sample.mp4")
         const ffmpeg = yield* FFmpeg
-        const error = yield* Effect.flip(
-          ffmpeg.extractFrames(
+        const error = yield* ffmpeg
+          .extractFrames(
             ExtractFramesRequest.make({
               fps: 1,
               manifestPath: O.some(path.join(tmpDir, "elsewhere.json")),
@@ -160,7 +167,7 @@ describe("@beep/ffmpeg service", () => {
               videoPath
             })
           )
-        )
+          .pipe(Effect.flip, Effect.orDie)
         assertInclude(error.message, "Refusing manifest path outside the frame output directory")
       }, Effect.scoped)
     )
@@ -174,9 +181,9 @@ describe("@beep/ffmpeg service", () => {
         const path = yield* Path.Path
         const { tmpDir, videoPath } = yield* seedVideo("sample.mp4")
         const ffmpeg = yield* FFmpeg
-        const error = yield* Effect.flip(
-          ffmpeg.extractFrames(ExtractFramesRequest.make({ fps: 1, outDir: path.join(tmpDir, "frames"), videoPath }))
-        )
+        const error = yield* ffmpeg
+          .extractFrames(ExtractFramesRequest.make({ fps: 1, outDir: path.join(tmpDir, "frames"), videoPath }))
+          .pipe(Effect.flip, Effect.orDie)
         assertInclude(error.message, "ffmpeg could not extract frames")
         assertSome(error.exitCode, 7)
         assertSome(error.stderr, "ffmpeg stderr")
@@ -199,7 +206,8 @@ describe("@beep/ffmpeg service", () => {
         )
         strictEqual(frame.fileName, "still.png")
         strictEqual(frame.requestedTimestampSeconds, 1.5)
-        strictEqual(yield* fs.readFileString(outPath), "staged bytes")
+        const written = yield* fs.readFileString(outPath)
+        strictEqual(written, "staged bytes")
       }, Effect.scoped)
     )
 
@@ -215,7 +223,8 @@ describe("@beep/ffmpeg service", () => {
           ExtractFramesAtRequest.make({ outDir, timestampsSeconds: [0, 1], videoPath })
         )
         strictEqual(result.frameCount, 2)
-        deepStrictEqual(yield* namesIn(outDir), [
+        const names = yield* namesIn(outDir)
+        deepStrictEqual(names, [
           "extract-frames-at-manifest.json",
           "sample_at_00000.png",
           "sample_at_00001.png"
@@ -278,7 +287,7 @@ describe("@beep/ffmpeg service", () => {
           })
         )
         const lastArgs = O.map(A.last(captureFixture.scripted.spawns), (spawn) => spawn.args)
-        assertTrue(O.exists(lastArgs, A.contains("use_metadata_tags")))
+        assertTrue(lastArgs.pipe(O.exists(A.contains("use_metadata_tags"))))
       }, Effect.scoped)
     )
 

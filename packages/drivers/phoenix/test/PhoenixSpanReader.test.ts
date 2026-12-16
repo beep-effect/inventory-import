@@ -8,11 +8,13 @@
 import { describe, it } from "@effect/vitest"
 import { assertNone, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
@@ -78,14 +80,11 @@ const readerFor = Effect.fnUntraced(function* (input: {
   readonly config: PhoenixConfigInput
   readonly client: HttpClient.HttpClient
 }): Effect.fn.Return<PhoenixSpanReaderShape, PhoenixSpanReadError> {
-  const service = Effect.fnUntraced(function* (): Effect.fn.Return<PhoenixSpanReaderShape, never, PhoenixSpanReader> {
-    return yield* PhoenixSpanReader
-  })
-  return yield* service().pipe(
-    Effect.provide(
-      PhoenixSpanReader.makeLayer(input.config).pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, input.client)))
-    )
+  const layer = PhoenixSpanReader.makeLayer(input.config).pipe(
+    Layer.provide(Layer.succeed(HttpClient.HttpClient, input.client))
   )
+  const services = yield* Layer.build(layer).pipe(Effect.scoped)
+  return Context.get(services, PhoenixSpanReader)
 })
 
 /** A double that gives every request the same answer. */
@@ -97,8 +96,13 @@ const lookupAnswered = Effect.fnUntraced(function* (input: {
   readonly body: unknown
   readonly status: number
 }): Effect.fn.Return<O.Option<PhoenixStoredSpan>, PhoenixSpanReadError | S.SchemaError> {
-  const response = yield* jsonAnswer(input)
-  const reader = yield* readerFor({ config: local, client: answering(() => response.clone()) })
+  const text = yield* encodeJson(input.body)
+  const reader = yield* readerFor({
+    config: local,
+    client: answering(
+      () => new Response(text, { status: input.status, headers: { "content-type": "application/json" } })
+    )
+  })
   return yield* reader.lookup(lookup)
 })
 
@@ -112,11 +116,12 @@ interface SentQuery {
 const refusedAs =
   (reason: PhoenixSpanReadErrorReason) =>
   (exit: Exit.Exit<unknown, unknown>): boolean =>
-    O.exists(
-      Exit.findErrorOption(exit),
-      (error) =>
-        S.is(PhoenixSpanReadError)(error) &&
-        PhoenixSpanReadError.equivalence(error, PhoenixSpanReadError.make({ reason }))
+    Exit.findErrorOption(exit).pipe(
+      O.exists(
+        (error) =>
+          PhoenixSpanReadError.is(error) &&
+          PhoenixSpanReadError.equivalence(error, PhoenixSpanReadError.make({ reason }))
+      )
     )
 
 describe("PhoenixSpanReader", () => {
@@ -137,7 +142,8 @@ describe("PhoenixSpanReader", () => {
         O.map(found, (span) => span.attributes),
         O.some({ "ai_metrics.event_id": "synthetic-id" })
       )
-      deepStrictEqual(yield* Ref.get(sent), [
+      const sentQueries = yield* Ref.get(sent)
+      deepStrictEqual(sentQueries, [
         {
           url: "http://127.0.0.1:6006/v1/projects/synthetic/spans",
           params: { limit: "2", trace_id: traceId, span_id: spanId }
@@ -149,9 +155,12 @@ describe("PhoenixSpanReader", () => {
   it.effect(
     "returns None for an empty page and fails as NotFound for an unknown project",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PhoenixSpanReadError | S.SchemaError> {
-      assertNone(yield* lookupAnswered({ body: { data: [], next_cursor: null }, status: 200 }))
-      const missing = yield* Effect.exit(lookupAnswered({ body: { detail: "private-server-content" }, status: 404 }))
-      assertTrue(refusedAs("NotFound")(missing))
+      const empty = yield* lookupAnswered({ body: { data: [], next_cursor: null }, status: 200 })
+      assertNone(empty)
+      const missing = yield* lookupAnswered({ body: { detail: "private-server-content" }, status: 404 }).pipe(
+        Effect.exit
+      )
+      assertTrue(missing.pipe(refusedAs("NotFound")))
     })
   )
 
@@ -175,7 +184,8 @@ describe("PhoenixSpanReader", () => {
         [{ data: [row], next_cursor: null }, 401, "Http"]
       ]
       for (const [body, status, reason] of refusals) {
-        assertTrue(refusedAs(reason)(yield* Effect.exit(lookupAnswered({ body, status }))))
+        const outcome = yield* lookupAnswered({ body, status }).pipe(Effect.exit)
+        assertTrue(outcome.pipe(refusedAs(reason)))
       }
     })
   )
@@ -183,8 +193,10 @@ describe("PhoenixSpanReader", () => {
   it.effect(
     "refuses an answer larger than 256 KiB",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const oversize = yield* Effect.exit(lookupAnswered({ body: { private: Str.repeat(262_145)("x") }, status: 200 }))
-      assertTrue(refusedAs("Oversize")(oversize))
+      const oversize = yield* lookupAnswered({ body: { private: Str.repeat(262_145)("x") }, status: 200 }).pipe(
+        Effect.exit
+      )
+      assertTrue(oversize.pipe(refusedAs("Oversize")))
     })
   )
 
@@ -194,11 +206,13 @@ describe("PhoenixSpanReader", () => {
       const reached = yield* Deferred.make<void>()
       const client = HttpClient.make(() => Deferred.succeed(reached, undefined).pipe(Effect.andThen(Effect.never)))
       const reader = yield* readerFor({ config: local, client })
-      const first = yield* Effect.forkChild(Effect.exit(reader.lookup(lookup)))
+      const first = yield* reader.lookup(lookup).pipe(Effect.exit, Effect.forkChild)
       yield* Deferred.await(reached)
-      assertTrue(refusedAs("Busy")(yield* Effect.exit(reader.lookup(lookup))))
+      const second = yield* reader.lookup(lookup).pipe(Effect.exit)
+      assertTrue(second.pipe(refusedAs("Busy")))
       yield* TestClock.adjust("6 seconds")
-      assertTrue(refusedAs("TimedOut")(yield* Fiber.join(first)))
+      const firstOutcome = yield* Fiber.join(first)
+      assertTrue(firstOutcome.pipe(refusedAs("TimedOut")))
     })
   )
 
@@ -206,9 +220,7 @@ describe("PhoenixSpanReader", () => {
     "refuses an unsafe origin before any request is sent",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const requests = yield* Ref.make(0)
-      const client = HttpClient.make(() =>
-        Ref.update(requests, (count) => count + 1).pipe(Effect.andThen(Effect.never))
-      )
+      const client = HttpClient.make(() => Ref.update(requests, Num.increment).pipe(Effect.andThen(Effect.never)))
       const origins = [
         "http://phoenix.example",
         "https://user:secret@phoenix.example",
@@ -218,9 +230,11 @@ describe("PhoenixSpanReader", () => {
       ]
       for (const baseUrl of origins) {
         const config = yield* PhoenixConfigInput.decodeEffect({ baseUrl })
-        assertTrue(refusedAs("Configuration")(yield* Effect.exit(readerFor({ config, client }))))
+        const outcome = yield* readerFor({ config, client }).pipe(Effect.exit)
+        assertTrue(outcome.pipe(refusedAs("Configuration")))
       }
-      strictEqual(yield* Ref.get(requests), 0)
+      const requested = yield* Ref.get(requests)
+      strictEqual(requested, 0)
     })
   )
 
@@ -253,7 +267,8 @@ describe("PhoenixSpanReader", () => {
         client
       })
       const found = yield* reader.lookup(lookup)
-      const headers = A.map(yield* Ref.get(sent), (sentHeaders) =>
+      const sentRequests = yield* Ref.get(sent)
+      const headers = A.map(sentRequests, (sentHeaders) =>
         A.map(["authorization", "x-synthetic", "accept", "accept-encoding"], (name) => Headers.get(sentHeaders, name))
       )
 
@@ -278,7 +293,8 @@ describe("PhoenixSpanReader", () => {
         )
       )
       const offline = yield* readerFor({ config: local, client: broken })
-      assertTrue(refusedAs("Transport")(yield* Effect.exit(offline.lookup(lookup))))
+      const offlineOutcome = yield* offline.lookup(lookup).pipe(Effect.exit)
+      assertTrue(offlineOutcome.pipe(refusedAs("Transport")))
 
       const answers: ReadonlyArray<() => Response> = [
         () => new Response("private-not-json", { headers: { "content-type": "text/plain" } }),
@@ -291,7 +307,8 @@ describe("PhoenixSpanReader", () => {
       ]
       for (const respond of answers) {
         const reader = yield* readerFor({ config: local, client: answering(respond) })
-        assertTrue(refusedAs("InvalidResponse")(yield* Effect.exit(reader.lookup(lookup))))
+        const outcome = yield* reader.lookup(lookup).pipe(Effect.exit)
+        assertTrue(outcome.pipe(refusedAs("InvalidResponse")))
       }
     })
   )
@@ -302,7 +319,7 @@ describe("PhoenixSpanReader", () => {
       const text = yield* encodeJson({ data: [row], next_cursor: null })
       const requests = yield* Ref.make(0)
       const client = HttpClient.make((request) =>
-        Ref.getAndUpdate(requests, (count) => count + 1).pipe(
+        Ref.getAndUpdate(requests, Num.increment).pipe(
           Effect.map((count) =>
             HttpClientResponse.fromWeb(
               request,
@@ -319,14 +336,16 @@ describe("PhoenixSpanReader", () => {
         )
       )
       const reader = yield* readerFor({ config: local, client })
-      assertTrue(refusedAs("Transport")(yield* Effect.exit(reader.lookup(lookup))))
+      const failed = yield* reader.lookup(lookup).pipe(Effect.exit)
+      assertTrue(failed.pipe(refusedAs("Transport")))
       const found = yield* reader.lookup(lookup)
 
       deepStrictEqual(
         O.map(found, (span) => [span.traceId, span.spanId]),
         O.some([traceId, spanId])
       )
-      strictEqual(yield* Ref.get(requests), 2)
+      const requested = yield* Ref.get(requests)
+      strictEqual(requested, 2)
     })
   )
 })

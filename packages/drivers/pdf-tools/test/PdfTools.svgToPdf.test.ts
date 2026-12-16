@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertNone, assertSome, assertTrue, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
@@ -21,6 +22,7 @@ import * as Str from "effect/String"
 import type { SpawnRecord } from "@beep/commands/ScriptedSpawner"
 import { PdfTools } from "@beep/pdf-tools/PdfTools"
 import type { PdfToolsError } from "@beep/pdf-tools/PdfToolsError"
+import type { SvgToPdfResult } from "@beep/pdf-tools/PdfToolsModels"
 import {
   FontFamilyAlias,
   PdfFont,
@@ -98,7 +100,7 @@ describe("@beep/pdf-tools svgToPdf", () => {
         assertDefined(run)
         strictEqual(run.command, "rsvg-convert")
         expect(A.take(run.args, 3)).toEqual(["--format", "pdf", "--output"])
-        assertTrue(O.exists(A.get(run.args, 3), Str.endsWith("converted.pdf")))
+        assertTrue(A.get(run.args, 3).pipe(O.exists(Str.endsWith("converted.pdf"))))
         expect(A.drop(run.args, 4)).toEqual(svgPaths)
         assertSome(envOf(run)("SOURCE_DATE_EPOCH"), "0")
         strictEqual(run.extendEnv, true)
@@ -134,7 +136,11 @@ describe("@beep/pdf-tools svgToPdf", () => {
 
     it.effect(
       "refuses several SVGs at PDF 1.4 before any tool runs",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Needs> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Failure | SvgToPdfResult | Cause.NoSuchElementError,
+        Needs
+      > {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
         const dir = yield* fs.makeTempDirectoryScoped()
@@ -147,14 +153,15 @@ describe("@beep/pdf-tools svgToPdf", () => {
           )
         )
         strictEqual(error.reason, "InvalidRequest")
-        assertTrue(O.isSome(error.cause), "the refusal carries the schema's own words as its cause")
+        const refusal = yield* Effect.fromOption(error.cause)
+        assertTrue(Str.isNonEmpty(refusal), "the refusal carries the schema's own words as its cause")
         expect(runsInOwnTempDir(dir)).toEqual([])
       })
     )
 
     it.effect(
       "reports Parse and writes nothing when rsvg-convert output has no PDF header",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Needs> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure | SvgToPdfResult, Needs> {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
         const dir = yield* fs.makeTempDirectoryScoped()
@@ -169,7 +176,8 @@ describe("@beep/pdf-tools svgToPdf", () => {
         )
         strictEqual(error.reason, "Parse")
         strictEqual(error.message, "rsvg-convert wrote no %PDF-1.x header.")
-        strictEqual(yield* fs.exists(out), false)
+        const written = yield* fs.exists(out)
+        strictEqual(written, false)
       })
     )
   })
@@ -204,21 +212,19 @@ describe("@beep/pdf-tools svgToPdf with pinned fonts", () => {
         strictEqual(A.length(runs), 1)
         const [run] = runs
         assertDefined(run)
-        assertTrue(O.exists(envOf(run)("FONTCONFIG_FILE"), Str.endsWith("fonts.conf")))
+        assertTrue(envOf(run)("FONTCONFIG_FILE").pipe(O.exists(Str.endsWith("fonts.conf"))))
         assertSome(envOf(run)("SOURCE_DATE_EPOCH"), "0")
         const pinnedDir = `<dir>${Str.replace("&", "&amp;")(fontDir)}</dir>`
         const config = A.findFirst(tools.fontconfigs, Str.includes(pinnedDir))
-        assertSome(
-          O.map(config, countOf(/<dir>/g)),
-          1,
-          "the only <dir> is the pinned one, XML-escaped; no <include> pulls in the system config"
-        )
-        assertTrue(O.exists(config, (text) => !Str.includes("<include")(text)))
+        // The only <dir> is the pinned one, XML-escaped; no <include> pulls in the system config.
+        assertSome(O.map(config, countOf(/<dir>/g)), 1)
+        assertTrue(config.pipe(O.exists((text) => !Str.includes("<include")(text))))
         assertTrue(
-          O.exists(
-            config,
-            Str.includes(
-              `<test name="family" qual="any"><string>Arial</string></test><edit name="family" mode="assign" binding="strong"><string>Liberation Sans</string></edit>`
+          config.pipe(
+            O.exists(
+              Str.includes(
+                `<test name="family" qual="any"><string>Arial</string></test><edit name="family" mode="assign" binding="strong"><string>Liberation Sans</string></edit>`
+              )
             )
           )
         )
@@ -227,7 +233,7 @@ describe("@beep/pdf-tools svgToPdf with pinned fonts", () => {
 
     it.effect(
       "refuses a pinned font directory that does not exist, before any tool runs",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Needs> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure | SvgToPdfResult, Needs> {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
         const dir = yield* fs.makeTempDirectoryScoped()
@@ -277,13 +283,13 @@ describe("@beep/pdf-tools svgToPdf when the tool exits non-zero", () => {
   it.layer(tools.layer, { timeout: "30 seconds" })((it) => {
     it.effect(
       "reports ToolFailed with stderr",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PdfTools> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, SvgToPdfResult, PdfTools> {
         const error = yield* Effect.flip(
           (yield* PdfTools).svgToPdf(SvgToPdfRequest.make({ svgPaths: ["a.svg"], outputPath: "out.pdf" }))
         )
         strictEqual(error.reason, "ToolFailed")
         assertSome(error.cause, "tool stderr")
-        assertNone(O.filter(error.cause, Str.isEmpty))
+        assertNone(error.cause.pipe(O.filter(Str.isEmpty)))
       })
     )
   })

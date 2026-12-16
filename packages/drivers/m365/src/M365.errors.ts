@@ -298,6 +298,13 @@ export class M365Error extends S.TaggedError<M365Error, { readonly brand: unique
   static readonly is = S.is(this)
 
   /**
+   * Encodes an {@link M365Error} to its wire shape, as a `Result`.
+   *
+   * @category converting
+   */
+  static readonly encodeResult = S.encodeResult(this)
+
+  /**
    * Builds the error for a reason and the context known about the failure.
    *
    * **Details**

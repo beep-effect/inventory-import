@@ -158,7 +158,8 @@ export declare namespace OutboxEventUpdateCheck {
  *
  * @category getters
  */
-export const storedAttendeeCount = (event: GraphEvent): number => A.length(A.flatten(O.toArray(event.attendees)))
+export const storedAttendeeCount = (event: Pick<GraphEvent, "attendees">): number =>
+  event.attendees.pipe(O.toArray, A.flatten, A.length)
 
 /**
  * Decide whether an event may be updated.

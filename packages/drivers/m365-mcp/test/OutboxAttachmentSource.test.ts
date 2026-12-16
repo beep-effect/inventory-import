@@ -26,7 +26,7 @@ const encoder = new TextEncoder()
 
 // A temporary attachment root with files inside and outside it.
 interface StagedRoot {
-  readonly at: (name: string) => string
+  readonly inRoot: (name: string) => string
   readonly outside: string
   readonly root: string
   readonly sibling: string
@@ -56,7 +56,7 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
   yield* fs.writeFile(path.join(sibling, "sibling.txt"), encoder.encode("synthetic"))
   yield* fs.symlink(path.join(outside, "secret.txt"), path.join(root, "escape"))
   yield* fs.symlink(path.join(root, "abc.txt"), path.join(root, "alias"))
-  return { at: (name: string) => path.join(root, name), outside, root, sibling }
+  return { inRoot: (name: string) => path.join(root, name), outside, root, sibling }
 })
 
 const resolveWith = Effect.fnUntraced(function* (request: {
@@ -103,7 +103,7 @@ describe("@beep/m365-mcp outbox attachment source", () => {
         const policy = OutboxAttachmentPolicy.make({ roots: [staged.root] })
 
         const attachments = yield* resolveWith({
-          paths: [staged.at("abc.txt"), staged.at("alias"), staged.at("big.bin")],
+          paths: [staged.inRoot("abc.txt"), staged.inRoot("alias"), staged.inRoot("big.bin")],
           policy
         })
 
@@ -143,19 +143,33 @@ describe("@beep/m365-mcp outbox attachment source", () => {
           FileSystem.FileSystem | Path.Path | Digest.Digest | Scope.Scope
         > => reasonWith({ paths: [candidate], policy })
 
-        assert.strictEqual(yield* reason("abc.txt"), "NotAbsolute")
-        assert.strictEqual(yield* reason(`${staged.outside}/secret.txt`), "OutsideRoots")
-        assert.strictEqual(yield* reason(`${staged.root}/../outside/secret.txt`), "OutsideRoots")
-        assert.strictEqual(
-          yield* reason(`${staged.sibling}/sibling.txt`),
-          "OutsideRoots",
-          "a sibling sharing the root's name prefix is not under it"
+        const reasons = yield* Effect.forEach(
+          [
+            "abc.txt",
+            `${staged.outside}/secret.txt`,
+            `${staged.root}/../outside/secret.txt`,
+            staged.inRoot("escape"),
+            staged.inRoot("folder"),
+            staged.root,
+            staged.inRoot("empty.txt"),
+            staged.inRoot("missing.pdf")
+          ],
+          reason,
+          { concurrency: 1 }
         )
-        assert.strictEqual(yield* reason(staged.at("escape")), "OutsideRoots")
-        assert.strictEqual(yield* reason(staged.at("folder")), "NotAFile")
-        assert.strictEqual(yield* reason(staged.root), "OutsideRoots")
-        assert.strictEqual(yield* reason(staged.at("empty.txt")), "Empty")
-        assert.strictEqual(yield* reason(staged.at("missing.pdf")), "Unreadable")
+        const sibling = yield* reason(`${staged.sibling}/sibling.txt`)
+
+        assert.deepStrictEqual(reasons, [
+          "NotAbsolute",
+          "OutsideRoots",
+          "OutsideRoots",
+          "OutsideRoots",
+          "NotAFile",
+          "OutsideRoots",
+          "Empty",
+          "Unreadable"
+        ])
+        assert.strictEqual(sibling, "OutsideRoots", "a sibling sharing the root's name prefix is not under it")
       })
     )
 
@@ -168,39 +182,33 @@ describe("@beep/m365-mcp outbox attachment source", () => {
       > {
         const staged = yield* stage()
         const roots = [staged.root] as const
-        const abc = staged.at("abc.txt")
+        const abc = staged.inRoot("abc.txt")
 
-        assert.strictEqual(
-          yield* reasonWith({
-            paths: [staged.at("big.bin")],
-            policy: OutboxAttachmentPolicy.make({ maxAttachmentBytes: 63, roots })
-          }),
-          "TooLarge"
-        )
-        assert.strictEqual(
-          yield* reasonWith({
-            paths: [abc, abc, abc],
-            policy: OutboxAttachmentPolicy.make({ maxAttachments: 2, roots })
-          }),
-          "TooMany"
-        )
-        assert.strictEqual(
-          yield* reasonWith({
-            paths: [abc, staged.at("big.bin")],
-            policy: OutboxAttachmentPolicy.make({ maxMessageAttachmentBytes: 66, roots })
-          }),
-          "TotalTooLarge"
-        )
+        const tooLarge = yield* reasonWith({
+          paths: [staged.inRoot("big.bin")],
+          policy: OutboxAttachmentPolicy.make({ maxAttachmentBytes: 63, roots })
+        })
+        const tooMany = yield* reasonWith({
+          paths: [abc, abc, abc],
+          policy: OutboxAttachmentPolicy.make({ maxAttachments: 2, roots })
+        })
+        const totalTooLarge = yield* reasonWith({
+          paths: [abc, staged.inRoot("big.bin")],
+          policy: OutboxAttachmentPolicy.make({ maxMessageAttachmentBytes: 66, roots })
+        })
+        assert.strictEqual(tooLarge, "TooLarge")
+        assert.strictEqual(tooMany, "TooMany")
+        assert.strictEqual(totalTooLarge, "TotalTooLarge")
         const resolved = yield* resolveWith({
-          paths: [abc, staged.at("big.bin")],
+          paths: [abc, staged.inRoot("big.bin")],
           policy: OutboxAttachmentPolicy.make({ maxMessageAttachmentBytes: 67, roots })
         })
         assert.lengthOf(resolved, 2)
-        assert.strictEqual(
-          yield* reasonWith({ paths: [abc, staged.at("escape")], policy: OutboxAttachmentPolicy.make({ roots }) }),
-          "OutsideRoots",
-          "one bad path refuses the whole list"
-        )
+        const oneBad = yield* reasonWith({
+          paths: [abc, staged.inRoot("escape")],
+          policy: OutboxAttachmentPolicy.make({ roots })
+        })
+        assert.strictEqual(oneBad, "OutsideRoots", "one bad path refuses the whole list")
       })
     )
 
@@ -217,8 +225,9 @@ describe("@beep/m365-mcp outbox attachment source", () => {
 
         const missingRoot = yield* buildRefusal(OutboxAttachmentPolicy.make({ roots: [missing] }))
         const relativeRoot = yield* buildRefusal(OutboxAttachmentPolicy.make({ roots: ["staging"] }))
-        const fileRoot = yield* buildRefusal(OutboxAttachmentPolicy.make({ roots: [staged.at("abc.txt")] }))
-        assert.isFalse(yield* fs.exists(missing))
+        const fileRoot = yield* buildRefusal(OutboxAttachmentPolicy.make({ roots: [staged.inRoot("abc.txt")] }))
+        const existedBefore = yield* fs.exists(missing)
+        assert.isFalse(existedBefore)
         yield* Layer.build(
           OutboxAttachmentSource.layer(OutboxAttachmentPolicy.make({ createMissingRoots: true, roots: [missing] }))
         )

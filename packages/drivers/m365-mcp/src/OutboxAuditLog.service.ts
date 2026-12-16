@@ -725,7 +725,7 @@ export const openOutboxDrafts = (records: ReadonlyArray<OutboxAuditRecord>): Rea
     A.filter((created) => !HashSet.has(closed, created.draftId)),
     A.map((created) =>
       OutboxOpenDraft.make({
-        basisMarked: O.contains(HashMap.get(marked, created.draftId), true),
+        basisMarked: marked.pipe(HashMap.get(created.draftId), O.contains(true)),
         created,
         internetMessageId: O.orElse(created.internetMessageId, () => HashMap.get(learned, created.draftId))
       })
@@ -838,12 +838,12 @@ export class OutboxAuditIds extends Context.Service<OutboxAuditIds, OutboxAuditI
    *
    * @category layers
    */
-  static readonly layer: Layer.Layer<OutboxAuditIds, never, SecureRandom.SecureRandom> = Layer.effect(
-    OutboxAuditIds,
-    Effect.map(SecureRandom.SecureRandom, (random) => {
+  static readonly layer: Layer.Layer<OutboxAuditIds, never, SecureRandom.SecureRandom> = SecureRandom.SecureRandom.pipe(
+    Effect.map((random) => {
       const next: OutboxAuditIdsShape["next"] = random.randomBytes(AUDIT_ID_BYTES).pipe(Effect.map(Hex.encode))
       return OutboxAuditIds.of({ next })
-    })
+    }),
+    Layer.effect(OutboxAuditIds)
   )
 }
 

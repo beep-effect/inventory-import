@@ -10,9 +10,12 @@ import { describe, it } from "@effect/vitest"
 import { assertNone, assertTrue, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import type * as Path from "effect/Path"
 import type * as S from "effect/Schema"
 import * as Base64 from "effect/encoding/Base64"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { TestContext } from "vitest"
 
@@ -31,11 +34,17 @@ const notAvailable = "Tesseract is not available on this host."
 const RED_8X8_PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAACXBIWXMAAAABAAAAAQBPJcTWAAAAEklEQVR4nGP8y4AdsOAQH6QSANErARssm0F5AAAAAElFTkSuQmCC"
 
+/** The platform services a live engine runs over. */
+type LiveServices = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path
+
 /** The engine over the real Node platform, none when tesseract cannot be started here; any other failure fails. */
-const installedEngine = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<TesseractEngineShape>, PageOcrError> {
+const installedEngine = Effect.fnUntraced(function* (): Effect.fn.Return<
+  O.Option<TesseractEngineShape>,
+  PageOcrError,
+  LiveServices
+> {
   return yield* makeTesseractPageOcrEngine(TesseractConfig.make({})).pipe(
-    Effect.provide(NodeServices.layer),
-    Effect.map(O.some),
+    Effect.asSome,
     Effect.catchIf(
       (error) => error.message === notAvailable,
       () => Effect.succeed(O.none<TesseractEngineShape>())
@@ -47,7 +56,7 @@ const installedEngine = Effect.fnUntraced(function* (): Effect.fn.Return<O.Optio
 const whenInstalled = Effect.fnUntraced(function* (live: {
   readonly context: TestContext
   readonly body: (engine: TesseractEngineShape) => Effect.Effect<void, PageOcrError | S.SchemaError>
-}): Effect.fn.Return<void, PageOcrError | S.SchemaError> {
+}): Effect.fn.Return<void, PageOcrError | S.SchemaError, LiveServices> {
   const engine = yield* installedEngine()
   yield* O.match(engine, {
     onNone: () => Effect.sync(() => live.context.skip(SKIP_MESSAGE)),
@@ -56,33 +65,41 @@ const whenInstalled = Effect.fnUntraced(function* (live: {
 })
 
 describe("Tesseract (live)", () => {
-  it.effect(
-    "reports its identity and at least one installed language model",
-    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, PageOcrError | S.SchemaError> {
-      yield* whenInstalled({
-        context,
-        body: (engine) =>
-          Effect.sync(() => {
-            strictEqual(engine.identity.engineId, TESSERACT_ENGINE_ID)
-            strictEqual(engine.identity.family, "Tesseract")
-            assertTrue(A.isReadonlyArrayNonEmpty(engine.installedLanguages))
-          })
-      })
-    })
-  )
-
-  it.effect(
-    "answers none for the script of a page too small to read",
-    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, PageOcrError | S.SchemaError> {
-      yield* whenInstalled({
-        context,
-        body: Effect.fnUntraced(function* (engine: TesseractEngineShape): Effect.fn.Return<void, S.SchemaError> {
-          const { digest } = yield* decodeTestOperationIdentifiers()
-          const bytes = yield* Base64.decode(RED_8X8_PNG_BASE64).pipe(Effect.fromResult, Effect.orDie)
-          const script = yield* engine.detectScript(PageImage.make({ bytes, digest, dpi: 72, mediaType: "image/png" }))
-          assertNone(script)
+  it.layer(NodeServices.layer)((it) => {
+    it.effect(
+      "reports its identity and at least one installed language model",
+      Effect.fnUntraced(function* (
+        context: TestContext
+      ): Effect.fn.Return<void, PageOcrError | S.SchemaError, LiveServices> {
+        yield* whenInstalled({
+          context,
+          body: (engine) =>
+            Effect.sync(() => {
+              strictEqual(engine.identity.engineId, TESSERACT_ENGINE_ID)
+              strictEqual(engine.identity.family, "Tesseract")
+              assertTrue(A.isReadonlyArrayNonEmpty(engine.installedLanguages))
+            })
         })
       })
-    })
-  )
+    )
+
+    it.effect(
+      "answers none for the script of a page too small to read",
+      Effect.fnUntraced(function* (
+        context: TestContext
+      ): Effect.fn.Return<void, PageOcrError | S.SchemaError, LiveServices> {
+        yield* whenInstalled({
+          context,
+          body: Effect.fnUntraced(function* (engine: TesseractEngineShape): Effect.fn.Return<void, S.SchemaError> {
+            const { digest } = yield* decodeTestOperationIdentifiers()
+            const bytes = yield* Base64.decode(RED_8X8_PNG_BASE64).pipe(Effect.fromResult, Effect.orDie)
+            const script = yield* engine.detectScript(
+              PageImage.make({ bytes, digest, dpi: 72, mediaType: "image/png" })
+            )
+            assertNone(script)
+          })
+        })
+      })
+    )
+  })
 })

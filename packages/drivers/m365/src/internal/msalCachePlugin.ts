@@ -79,14 +79,14 @@ export type TokenCacheStore = {
  */
 export const storePlugin = (store: TokenCacheStore): ICachePlugin => ({
   beforeCacheAccess: (context) =>
-    Effect.runPromise(
+    store.load.pipe(
       Effect.map(
-        store.load,
         O.match({
           onNone: () => undefined,
           onSome: (contents) => context.tokenCache.deserialize(contents)
         })
-      )
+      ),
+      Effect.runPromise
     ),
   afterCacheAccess: (context) =>
     Effect.runPromise(context.cacheHasChanged ? store.save(context.tokenCache.serialize()) : Effect.void)

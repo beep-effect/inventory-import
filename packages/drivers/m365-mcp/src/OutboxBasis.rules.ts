@@ -417,7 +417,7 @@ export declare namespace OutboxBasisStatus {
   export type Encoded =
     | {
         readonly _tag: "Changed"
-        readonly fields: readonly [OutboxBasisChangedField.Encoded, ...Array<OutboxBasisChangedField.Encoded>]
+        readonly fields: readonly [OutboxBasisChangedField.Encoded, ...ReadonlyArray<OutboxBasisChangedField.Encoded>]
         readonly now: OutboxBasisObservation.Encoded
       }
     | { readonly _tag: "Current" }

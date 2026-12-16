@@ -90,7 +90,7 @@ const enterFont =
     if (MutableHashSet.has(graph.visiting, visit.font)) {
       return Result.fail(fontGraphFailure("Cyclic PDF descendant-font graph."))
     }
-    const visited = MutableRef.get(MutableRef.increment(graph.visited))
+    const visited = graph.visited.pipe(MutableRef.increment, MutableRef.get)
     return visit.depth > MAX_FONT_GRAPH_DEPTH || visited > MAX_FONT_GRAPH_NODES
       ? Result.fail(fontGraphFailure("PDF descendant-font graph exceeds inspection limits."))
       : Result.succeed(visit.font)

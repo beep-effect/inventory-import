@@ -177,7 +177,7 @@ export declare namespace OutboxSendMismatch {
    * @category models
    */
   export interface Encoded {
-    readonly fields: readonly [OutboxSendMismatchField.Encoded, ...Array<OutboxSendMismatchField.Encoded>]
+    readonly fields: readonly [OutboxSendMismatchField.Encoded, ...ReadonlyArray<OutboxSendMismatchField.Encoded>]
   }
 }
 
@@ -266,14 +266,24 @@ const addressSet = (addresses: ReadonlyArray<string>): ReadonlyArray<string> =>
  * @category getters
  */
 export const storedRecipientAddresses = (recipients: O.Option<ReadonlyArray<GraphRecipient>>): ReadonlyArray<string> =>
-  A.map(A.flatten(O.toArray(recipients)), (recipient) =>
-    textOrEmpty(O.flatMap(recipient.emailAddress, (emailAddress) => emailAddress.address))
+  recipients.pipe(
+    O.toArray,
+    A.flatten,
+    A.map((recipient) =>
+      recipient.emailAddress.pipe(
+        O.flatMap((emailAddress) => emailAddress.address),
+        textOrEmpty
+      )
+    )
   )
 
 const sameAddressSet = (pair: {
   readonly stored: O.Option<ReadonlyArray<GraphRecipient>>
   readonly expected: ReadonlyArray<string>
-}): boolean => sameStrings(addressSet(storedRecipientAddresses(pair.stored)), addressSet(pair.expected))
+}): boolean => {
+  const stored = pair.stored.pipe(storedRecipientAddresses, addressSet)
+  return sameStrings(stored, addressSet(pair.expected))
+}
 
 const sizeAndName = (attachment: OutboxAttachmentDigest): string => `${attachment.size}\u0000${attachment.name}`
 
@@ -300,12 +310,13 @@ export const sameAttachments: {
    *
    * ```ts
    * import { pipe } from "effect/Function"
+   * import * as Str from "effect/String"
    *
    * import { OutboxAttachmentDigest } from "@beep/m365-mcp/OutboxAttachmentSource"
    * import { sameAttachments } from "@beep/m365-mcp/OutboxSendGuard"
    * import { Sha256Hex } from "@beep/schema/Sha256"
    *
-   * const receipt = OutboxAttachmentDigest.make({ name: "receipt.pdf", sha256: Sha256Hex.make("0".repeat(64)), size: 4 })
+   * const receipt = OutboxAttachmentDigest.make({ name: "receipt.pdf", sha256: Sha256Hex.make(Str.repeat("0", 64)), size: 4 })
    * pipe([receipt, receipt], sameAttachments([receipt]))
    * // => false
    * ```
@@ -317,11 +328,13 @@ export const sameAttachments: {
    * **Example** (Comparing attachment lists)
    *
    * ```ts
+   * import * as Str from "effect/String"
+   *
    * import { OutboxAttachmentDigest } from "@beep/m365-mcp/OutboxAttachmentSource"
    * import { sameAttachments } from "@beep/m365-mcp/OutboxSendGuard"
    * import { Sha256Hex } from "@beep/schema/Sha256"
    *
-   * const receipt = OutboxAttachmentDigest.make({ name: "receipt.pdf", sha256: Sha256Hex.make("0".repeat(64)), size: 4 })
+   * const receipt = OutboxAttachmentDigest.make({ name: "receipt.pdf", sha256: Sha256Hex.make(Str.repeat("0", 64)), size: 4 })
    * sameAttachments([receipt], [receipt])
    * // => true
    * ```
@@ -350,6 +363,7 @@ export const sameAttachments: {
  * **Example** (Refusing a draft whose subject changed)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import * as O from "effect/Option"
  *
  * import { GraphMessage } from "@beep/m365/M365Graph"
@@ -362,8 +376,8 @@ export const sameAttachments: {
  *     stored: []
  *   })
  * )
- * O.map(mismatch, (found) => found.fields)
- * // => O.some(["Subject"])
+ * O.map(mismatch, (found) => A.join(found.fields, ", "))
+ * // => O.some("Subject")
  * ```
  *
  * @category predicates
@@ -376,7 +390,7 @@ export const checkSendExpectation = (check: OutboxSendCheck): O.Option<OutboxSen
     [OutboxSendMismatchField.Enum.To, !sameAddressSet({ expected: expect.to, stored: draft.toRecipients })],
     [OutboxSendMismatchField.Enum.Cc, !sameAddressSet({ expected: expect.cc, stored: draft.ccRecipients })],
     [OutboxSendMismatchField.Enum.Bcc, !sameAddressSet({ expected: expect.bcc, stored: draft.bccRecipients })],
-    [OutboxSendMismatchField.Enum.Subject, trimmedText(textOrEmpty(draft.subject)) !== trimmedText(expect.subject)],
+    [OutboxSendMismatchField.Enum.Subject, draft.subject.pipe(textOrEmpty, trimmedText) !== trimmedText(expect.subject)],
     [OutboxSendMismatchField.Enum.Attachments, !sameNamesAndSizes],
     [OutboxSendMismatchField.Enum.AttachmentDigest, sameNamesAndSizes && !sameAttachments(stored, expect.attachments)]
   ]

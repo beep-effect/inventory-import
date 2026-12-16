@@ -325,14 +325,16 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
       stdout: Stream.Stream<Uint8Array, PlatformError.PlatformError>
     ) => Effect.Effect<string, PlatformError.PlatformError>
   }): Effect.Effect<ProcessResult, FFmpegError> =>
-    Effect.scoped(
-      Effect.flatMap(spawner.spawn(run.command), (handle) =>
+    spawner.spawn(run.command).pipe(
+      Effect.flatMap((handle) =>
         Effect.all(
           { exitCode: handle.exitCode, stderr: collectText(handle.stderr), stdout: run.readStdout(handle.stdout) },
           { concurrency: "unbounded" }
         )
-      )
-    ).pipe(Effect.mapError((cause) => FFmpegError.fromUnknown(run.operation, run.message, { cause })))
+      ),
+      Effect.scoped,
+      Effect.mapError((cause) => FFmpegError.fromUnknown(run.operation, run.message, { cause }))
+    )
 
   const onPath = <A>(step: {
     readonly check: PathCheck
@@ -462,12 +464,15 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
           ),
         (tempDir) => staging.use({ tempDir, preserveStaging: Ref.set(preserved, true) }),
         (tempDir) =>
-          Effect.flatMap(Ref.get(preserved), (preserve) =>
-            preserve
-              ? Effect.void
-              : fs
-                  .remove(tempDir, { recursive: true, force: true })
-                  .pipe(Effect.ignore({ log: "Debug", message: "The ffmpeg staging directory was not removed" }))
+          preserved.pipe(
+            Ref.get,
+            Effect.flatMap((preserve) =>
+              preserve
+                ? Effect.void
+                : fs
+                    .remove(tempDir, { recursive: true, force: true })
+                    .pipe(Effect.ignore({ log: "Debug", message: "The ffmpeg staging directory was not removed" }))
+            )
           )
       )
     )
@@ -508,7 +513,7 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
           )
         ),
         Effect.matchCauseEffect({
-          onFailure: (restoreCause) => Effect.failCause(Cause.combine(restoreCause, cause)),
+          onFailure: (restoreCause) => restoreCause.pipe(Cause.combine(cause), Effect.failCause),
           onSuccess: () => Effect.failCause(cause)
         })
       )
@@ -530,7 +535,7 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
           operation: commit.operation,
           overwrite: commit.overwrite
         }),
-      { discard: true }
+      { concurrency: 1, discard: true }
     )
     const restoreManifest = yield* parkPreviousManifest({
       manifestPath: commit.manifestPath,
@@ -549,7 +554,7 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
           ),
           Effect.catchCause(position === 0 ? restoreManifest : onlyFail)
         ),
-      { discard: true }
+      { concurrency: 1, discard: true }
     )
   })
 
@@ -627,7 +632,9 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
                 expectedFrames: watch.expectedFrames
               })
               return [events, next]
-            }).pipe(Effect.flatMap((events) => Effect.forEach(events, watch.onEvent, { discard: true })))
+            }).pipe(
+              Effect.flatMap((events) => Effect.forEach(events, watch.onEvent, { concurrency: 1, discard: true }))
+            )
           ),
           Effect.andThen(Ref.get(state)),
           Effect.map((final) => final.stdout)

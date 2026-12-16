@@ -17,6 +17,7 @@ import * as Redacted from "effect/Redacted"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import { M365AppOnlyCredential } from "@beep/m365/M365Config"
 import type { M365AppOnlyEnvSettings } from "@beep/m365/M365Env"
 import { M365AppOnlyEnvNames, loadM365AppOnlyEnv, m365AppOnlyEnvNames } from "@beep/m365/M365Env"
 import { M365EnvError } from "@beep/m365/M365Error"
@@ -61,13 +62,13 @@ describe("loadM365AppOnlyEnv", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, M365EnvError> {
       const settings = yield* loadWith({ env: complete, prefix: "LANE_TEST" })
       const credential = settings.appOnly.credential
-      const privateKey =
-        credential._tag === "M365CertificateCredential" ? O.some(Redacted.value(credential.privateKey)) : O.none()
+      const privateKey = M365AppOnlyCredential.guards.M365CertificateCredential(credential)
+        ? O.some(Redacted.value(credential.privateKey))
+        : O.none()
 
       strictEqual(settings.mailbox, "drawings@example.test")
       strictEqual(settings.appOnly.tenantId, complete.LANE_TEST_TENANT_ID)
       strictEqual(settings.appOnly.clientId, complete.LANE_TEST_CLIENT_ID)
-      strictEqual(credential._tag, "M365CertificateCredential")
       assertSome(privateKey, complete.LANE_TEST_CERT_PRIVATE_KEY)
     })
   )

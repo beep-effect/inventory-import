@@ -47,7 +47,7 @@ import {
   messageViewOf
 } from "./OutboxBasis.rules.ts"
 import { $I } from "./internal/identity.ts"
-import { odataEquals } from "./internal/odataFilter.ts"
+import { odataEquals } from "./internal/oDataFilter.ts"
 
 const NOT_FOUND_STATUS = 404
 const CONVERSATION_PAGE_SIZE = 500

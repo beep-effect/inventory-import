@@ -34,7 +34,7 @@ import {
   M365_ATTACHMENT_SINGLE_REQUEST_MAX_BYTES,
   M365_ATTACHMENT_UPLOAD_CHUNK_BYTES
 } from "@beep/m365/M365"
-import type { M365Error } from "@beep/m365/M365Error"
+import type { M365Error, M365ErrorReason } from "@beep/m365/M365Error"
 
 import { assertRoundTrip } from "./support/codec.ts"
 import { fcRuns } from "./support/fcRuns.ts"
@@ -465,7 +465,7 @@ describe("@beep/m365 mail outbound verbs", () => {
         )
         const captures = yield* testHttp.captures
 
-        deepStrictEqual(reasons, A.replicate(O.some("RequestEncoding"), 5))
+        deepStrictEqual<ReadonlyArray<O.Option<M365ErrorReason>>>(reasons, A.replicate(O.some("RequestEncoding"), 5))
         strictEqual(A.length(captures), 0)
       })
     )

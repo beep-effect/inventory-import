@@ -84,10 +84,10 @@ const exchange = Effect.fnUntraced(function* <A>(input: {
     const hubspot = yield* HubSpot
     return yield* input.use(hubspot)
   })
-  const exit = yield* program().pipe(
-    Effect.provide(
-      HubSpot.makeLayer(input.config).pipe(Layer.provide(double.pipe(Layer.succeed(HttpClient.HttpClient))))
-    ),
+  const layer = HubSpot.makeLayer(input.config).pipe(Layer.provide(double.pipe(Layer.succeed(HttpClient.HttpClient))))
+  const exit = yield* Layer.build(layer).pipe(
+    Effect.flatMap((services) => program().pipe(Effect.provideContext(services))),
+    Effect.scoped,
     Effect.exit
   )
   return { exit, seen: yield* Ref.get(seen) }

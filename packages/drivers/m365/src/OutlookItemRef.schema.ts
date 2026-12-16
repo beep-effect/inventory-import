@@ -94,7 +94,10 @@ const refOfKind =
     })
 
 const kindOfRef = (ref: OutlookItemRef): OutlookItemKind =>
-  OutlookItemRef.match(ref, { Message: () => "message", Conversation: () => "conversation" })
+  OutlookItemRef.match(ref, {
+    Message: (): OutlookItemKind => "message",
+    Conversation: (): OutlookItemKind => "conversation"
+  })
 
 const issue = (message: string) => new SchemaIssue.InvalidValue({ message })
 
@@ -154,8 +157,9 @@ const classify =
   (kind: O.Option<OutlookItemKind>) =>
   (id: string): Result.Result<OutlookItemRef, SchemaIssue.Issue> =>
     REST_ID_PATTERN.test(id) && GraphPathSegment.is(id)
-      ? Result.succeed(
-          O.match(kind, { onNone: () => refOfKind(hintedKind(id))(id), onSome: (named) => refOfKind(named)(id) })
+      ? kind.pipe(
+          O.match({ onNone: () => refOfKind(hintedKind(id))(id), onSome: (named) => refOfKind(named)(id) }),
+          Result.succeed
         )
       : Result.fail(issue("Expected an Outlook web link or a Graph message or conversation id."))
 
@@ -191,11 +195,12 @@ const decodeInput = (input: string): Effect.Effect<OutlookItemRef, SchemaIssue.I
  * **Example** (Decode a conversation link)
  *
  * ```ts
- * import { OutlookItemRefFromInput } from "@beep/m365/OutlookItemRef"
- * import * as S from "effect/Schema"
+ * import * as Effect from "effect/Effect"
  *
- * const ref = S.decodeUnknownSync(OutlookItemRefFromInput)(
- *   "https://outlook.cloud.microsoft/mail/inbox/id/AAQkAGI2%2FAb%2Bc%3D"
+ * import { OutlookItemRefFromInput } from "@beep/m365/OutlookItemRef"
+ *
+ * const ref = Effect.runSync(
+ *   OutlookItemRefFromInput.decodeEffect("https://outlook.cloud.microsoft/mail/inbox/id/AAQkAGI2%2FAb%2Bc%3D")
  * )
  * ref.id // => "AAQkAGI2-Ab_c="
  * ```

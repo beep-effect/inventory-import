@@ -36,7 +36,7 @@ const MAILBOX = "mailbox@example.test"
 const SHOUTED_MAILBOX = "MAILBOX@EXAMPLE.TEST"
 const OBSERVED_AT = DateTime.makeUnsafe("2030-01-10T12:00:00Z")
 
-const graphInstant = (instant: OutboxEventInstant): O.Option<GraphDateTimeTimeZone> =>
+const graphInstant = (instant: OutboxEventView["start"]): O.Option<GraphDateTimeTimeZone> =>
   O.some(GraphDateTimeTimeZone.make({ dateTime: O.some(instant.dateTime), timeZone: O.some(instant.timeZone) }))
 
 class BasisStoredOutsideView extends S.Opaque<BasisStoredOutsideView, { readonly brand: unique symbol }>()(
@@ -106,7 +106,7 @@ const changedFields = (status: OutboxBasisStatus): ReadonlyArray<OutboxBasisChan
     Unreadable: () => []
   })
 
-const later = (instant: OutboxEventInstant): OutboxEventInstant =>
+const later = (instant: OutboxEventView["start"]): OutboxEventInstant =>
   OutboxEventInstant.make({ dateTime: `${instant.dateTime}1`, timeZone: instant.timeZone })
 
 // The fields of an event view a test changes.
@@ -143,7 +143,7 @@ const message = (fields: {
     from: O.flatMap(O.fromUndefinedOr(fields.from), sender),
     id: fields.id,
     internetMessageId: O.some(`<${fields.id}@example.test>`),
-    isDraft: O.some(O.contains(O.fromUndefinedOr(fields.isDraft), true)),
+    isDraft: O.some(O.fromUndefinedOr(fields.isDraft).pipe(O.contains(true))),
     receivedDateTime: O.fromUndefinedOr(fields.received)
   })
 
@@ -165,8 +165,9 @@ const noiseOf = (noise: ReadonlyArray<BasisLaterNonReply>): ReadonlyArray<GraphM
       from: entry.draft ? "counsel@example.test" : entry.shouting ? SHOUTED_MAILBOX : MAILBOX,
       id: `noise-${index}`,
       isDraft: entry.draft,
-      received: DateTime.formatIso(
-        DateTime.add(DateTime.makeUnsafe("2030-01-10T09:00:00Z"), { minutes: entry.minutesLater })
+      received: DateTime.makeUnsafe("2030-01-10T09:00:00Z").pipe(
+        DateTime.add({ minutes: entry.minutesLater }),
+        DateTime.formatIso
       )
     })
   )

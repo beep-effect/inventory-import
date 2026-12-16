@@ -114,7 +114,9 @@ export const makePopplerRasterizer = Effect.fn("Poppler.makeRasterizer")(functio
       Effect.provideContext(services),
       Effect.catchTags({
         CommandOutputError: () =>
-          Effect.fail(PopplerError.make({ message: `${call.tool} printed more than it may.`, reason: "OutputInvalid" })),
+          Effect.fail(
+            PopplerError.make({ message: `${call.tool} printed more than it may.`, reason: "OutputInvalid" })
+          ),
         CommandFailedError: (error) =>
           Effect.fail(
             CommandFailureKind.is.Timeout(error.kind)

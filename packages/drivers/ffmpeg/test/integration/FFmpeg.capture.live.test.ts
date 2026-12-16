@@ -137,7 +137,8 @@ describe("@beep/ffmpeg live capture", () => {
           const still = yield* ffmpeg.extractFrameAt(
             ExtractFrameAtRequest.make({ outPath: path.join(tmpDir, "still.png"), timestampSeconds: 1, videoPath })
           )
-          assertTrue(yield* fs.exists(still.path))
+          const stillWritten = yield* fs.exists(still.path)
+          assertTrue(stillWritten)
           const gif = yield* ffmpeg.renderGif(
             RenderGifRequest.make({
               durationSeconds: 1,

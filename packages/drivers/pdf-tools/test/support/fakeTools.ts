@@ -16,6 +16,7 @@ import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -192,7 +193,8 @@ export const fakeTools = (setup: { readonly exit: number; readonly config: PdfTo
       return ChildProcessSpawner.make(
         Effect.fnUntraced(function* (command): Effect.fn.Return<
           ChildProcessSpawner.ChildProcessHandle,
-          PlatformError.PlatformError
+          PlatformError.PlatformError,
+          Scope.Scope
         > {
           if (ChildProcess.isStandardCommand(command)) {
             const fontconfig = O.fromNullishOr(command.options.env).pipe(

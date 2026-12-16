@@ -100,7 +100,7 @@ const encodeScopesCsv = (scopes: ReadonlyArray<string>): string => A.join(scopes
 const M365ScopesFromCsv = S.String.pipe(
   S.decodeTo(M365ConfigInput.fields.scopes, {
     decode: SchemaGetter.transformEffect((value) =>
-      S.decodeUnknownEffect(S.Array(S.Trim))(Str.split(",")(value)).pipe(
+      S.decodeEffect(S.Array(S.Trim))(Str.split(",")(value)).pipe(
         Effect.map(A.filter(Str.isNonEmpty)),
         Effect.flatMap(S.decodeUnknownEffect(M365ConfigInput.fields.scopes)),
         Effect.mapError((error) => error.issue)
@@ -114,7 +114,7 @@ const M365ScopesFromCsv = S.String.pipe(
   withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
 )
 
-const RetryAfterSeconds = S.NumberFromString.pipe(
+const RetryAfterSeconds = S.FiniteFromString.pipe(
   S.decodeTo(S.Natural),
   $I.annotate("RetryAfterSeconds", {
     description: "A `Retry-After` header given as a whole number of seconds; an HTTP-date form does not decode."
@@ -758,7 +758,7 @@ export declare namespace M365GetMailFolderRequest {
  * import * as O from "effect/Option"
  *
  * const request = M365GetMessageRequest.make({ messageId: "message-id", select: O.some("subject,webLink") })
- * request.select // => Some("subject,webLink")
+ * request.select // => O.some("subject,webLink")
  * ```
  *
  * @see {@link M365GetMessageRequest.Encoded} for the encoded shape a caller supplies.
@@ -1179,7 +1179,7 @@ export declare namespace M365EventDraft {
 export class M365EventPatch extends S.Opaque<M365EventPatch, { readonly brand: unique symbol }>()(
   S.Struct({
     body: eventOpt(M365EventBody, "Replacement event body."),
-    categories: eventOpt(S.Array(S.NonEmptyString), "Replacement for the whole category list."),
+    categories: S.NonEmptyString.pipe(S.Array, eventOpt("Replacement for the whole category list.")),
     end: eventOpt(M365EventDateTime, "Replacement event end."),
     isAllDay: eventOpt(S.Boolean, "Whether the event spans whole days."),
     isReminderOn: eventOpt(S.Boolean, "Whether a reminder alert is set."),
@@ -2521,18 +2521,18 @@ export interface M365Shape {
   ) => Effect.Effect<GraphMessage, M365Error>
 }
 
-const decodeRequest = <Sch extends S.Top>({
+const decodeRequest = <A, RD>({
   rawRequest,
   resource,
   schema
 }: {
   readonly rawRequest: unknown
   readonly resource: string
-  readonly schema: Sch
-}): Effect.Effect<Sch["Type"], M365Error, Sch["DecodingServices"]> =>
+  readonly schema: S.Decoder<A, RD>
+}): Effect.Effect<A, M365Error, RD> =>
   S.is(schema)(rawRequest)
     ? Effect.succeed(rawRequest)
-    : S.decodeUnknownEffect(schema)(rawRequest).pipe(
+    : S.decodeEffect(schema)(rawRequest).pipe(
         Effect.mapError((cause) => M365Error.fromReason("RequestEncoding", { cause, resource }))
       )
 
@@ -2722,7 +2722,7 @@ const executeWithRetry = Effect.fnUntraced(function* (
   )
 })
 
-const decodeJsonResponse = Effect.fnUntraced(function* <Schema extends S.Top>({
+const decodeJsonResponse = Effect.fnUntraced(function* <A, RD>({
   resource,
   response,
   schema,
@@ -2730,15 +2730,15 @@ const decodeJsonResponse = Effect.fnUntraced(function* <Schema extends S.Top>({
 }: {
   readonly resource: string
   readonly response: HttpClientResponse.HttpClientResponse
-  readonly schema: Schema
+  readonly schema: S.Decoder<A, RD>
   readonly url: string
-}): Effect.fn.Return<Schema["Type"], M365Error, Schema["DecodingServices"]> {
+}): Effect.fn.Return<A, M365Error, RD> {
   const body = yield* response.json.pipe(
     Effect.mapError((cause) =>
       M365Error.fromReason("ResponseDecoding", { cause, resource, status: response.status, url })
     )
   )
-  return yield* S.decodeUnknownEffect(schema)(body).pipe(
+  return yield* S.decodeEffect(schema)(body).pipe(
     Effect.mapError((cause) =>
       M365Error.fromReason("ResponseDecoding", { cause, resource, status: response.status, url })
     )
@@ -2799,20 +2799,20 @@ const executeBodilessWrite = ({
     runtime
   })
 
-const executeJsonWrite = Effect.fnUntraced(function* <Schema extends S.Top>({
+const executeJsonWrite = Effect.fnUntraced(function* <A, RD>({
   call,
   runtime,
   schema
 }: {
   readonly call: M365WriteCall
   readonly runtime: M365Runtime
-  readonly schema: Schema
-}): Effect.fn.Return<Schema["Type"], M365Error, Schema["DecodingServices"]> {
+  readonly schema: S.Decoder<A, RD>
+}): Effect.fn.Return<A, M365Error, RD> {
   const response = yield* executeWrite({ call, runtime })
   return yield* decodeJsonResponse({ resource: call.resource, response, schema, url: call.url })
 })
 
-const executeJson = Effect.fnUntraced(function* <Schema extends S.Top>({
+const executeJson = Effect.fnUntraced(function* <A, RD>({
   headers,
   resource,
   runtime,
@@ -2822,9 +2822,9 @@ const executeJson = Effect.fnUntraced(function* <Schema extends S.Top>({
   readonly headers: RequestHeaders
   readonly resource: string
   readonly runtime: M365Runtime
-  readonly schema: Schema
+  readonly schema: S.Decoder<A, RD>
   readonly url: string
-}): Effect.fn.Return<Schema["Type"], M365Error, Schema["DecodingServices"]> {
+}): Effect.fn.Return<A, M365Error, RD> {
   const response = yield* executeWithRetry({
     client: runtime.client,
     isRetryable: isThrottled,
@@ -3335,7 +3335,7 @@ const contactPageUrl = Effect.fnUntraced(function* ({
 })
 
 // A contact create is never replayed: a decode failure after the write may hide a created contact.
-const createContactResource = Effect.fnUntraced(function* <Sch extends S.Top>({
+const createContactResource = Effect.fnUntraced(function* <A, RD>({
   body,
   runtime,
   schema,
@@ -3343,9 +3343,9 @@ const createContactResource = Effect.fnUntraced(function* <Sch extends S.Top>({
 }: {
   readonly body: unknown
   readonly runtime: M365Runtime
-  readonly schema: Sch
+  readonly schema: S.Decoder<A, RD>
   readonly url: string
-}): Effect.fn.Return<Sch["Type"], M365Error, Sch["DecodingServices"]> {
+}): Effect.fn.Return<A, M365Error, RD> {
   const noReplay = M365Runtime.make({
     auth: runtime.auth,
     client: runtime.client,
@@ -4201,14 +4201,68 @@ export class M365 extends Context.Service<M365, M365Shape>()($I.id("M365")) {
         O.fromUndefinedOr(self.deleteContactFolder),
         O.match({ onNone: unavailable, onSome: (given) => given(request) })
       )
-    return Struct.assign(self, {
+    const addMessageAttachment: M365Shape["addMessageAttachment"] = self.addMessageAttachment
+    const createDraftMessage: M365Shape["createDraftMessage"] = self.createDraftMessage
+    const createEvent: M365Shape["createEvent"] = self.createEvent
+    const createMasterCategory: M365Shape["createMasterCategory"] = self.createMasterCategory
+    const deleteDraftMessage: M365Shape["deleteDraftMessage"] = self.deleteDraftMessage
+    const deleteEvent: M365Shape["deleteEvent"] = self.deleteEvent
+    const deltaDriveItems: M365Shape["deltaDriveItems"] = self.deltaDriveItems
+    const downloadDriveItemContent: M365Shape["downloadDriveItemContent"] = self.downloadDriveItemContent
+    const downloadMessageAttachment: M365Shape["downloadMessageAttachment"] = self.downloadMessageAttachment
+    const ensureMasterCategories: M365Shape["ensureMasterCategories"] = self.ensureMasterCategories
+    const findEventsByIdempotencyKey: M365Shape["findEventsByIdempotencyKey"] = self.findEventsByIdempotencyKey
+    const getEvent: M365Shape["getEvent"] = self.getEvent
+    const getListItem: M365Shape["getListItem"] = self.getListItem
+    const getMailFolder: M365Shape["getMailFolder"] = self.getMailFolder
+    const getMessage: M365Shape["getMessage"] = self.getMessage
+    const getMessageAuthoredText: M365Shape["getMessageAuthoredText"] = self.getMessageAuthoredText
+    const getSite: M365Shape["getSite"] = self.getSite
+    const listDriveItemVersions: M365Shape["listDriveItemVersions"] = self.listDriveItemVersions
+    const listDrives: M365Shape["listDrives"] = self.listDrives
+    const listEvents: M365Shape["listEvents"] = self.listEvents
+    const listMasterCategories: M365Shape["listMasterCategories"] = self.listMasterCategories
+    const listMessageAttachments: M365Shape["listMessageAttachments"] = self.listMessageAttachments
+    const listMessages: M365Shape["listMessages"] = self.listMessages
+    const listSites: M365Shape["listSites"] = self.listSites
+    const sendDraftMessage: M365Shape["sendDraftMessage"] = self.sendDraftMessage
+    const updateEvent: M365Shape["updateEvent"] = self.updateEvent
+    const updateMessageCategories: M365Shape["updateMessageCategories"] = self.updateMessageCategories
+    return {
+      addMessageAttachment,
       createContact,
       createContactFolder,
+      createDraftMessage,
+      createEvent,
+      createMasterCategory,
       deleteContact,
       deleteContactFolder,
+      deleteDraftMessage,
+      deleteEvent,
+      deltaDriveItems,
+      downloadDriveItemContent,
+      downloadMessageAttachment,
+      ensureMasterCategories,
+      findEventsByIdempotencyKey,
+      getEvent,
+      getListItem,
+      getMailFolder,
+      getMessage,
+      getMessageAuthoredText,
+      getSite,
       listContactFolders,
-      listContacts
-    })
+      listContacts,
+      listDriveItemVersions,
+      listDrives,
+      listEvents,
+      listMasterCategories,
+      listMessageAttachments,
+      listMessages,
+      listSites,
+      sendDraftMessage,
+      updateEvent,
+      updateMessageCategories
+    }
   }
 
   /**

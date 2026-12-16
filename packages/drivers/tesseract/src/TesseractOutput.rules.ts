@@ -11,6 +11,8 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
+import { UnitInterval } from "@beep/schema/UnitInterval"
+
 import { TesseractLanguagePlan, TesseractPageReading, TesseractScript } from "./TesseractModels.schema.ts"
 
 const englishModel = "eng"
@@ -190,11 +192,13 @@ const groupAdjacentBy =
     })
 
 /** The mean confidence of the words on the zero-to-one scale; a word with no readable score counts as zero. */
-const meanConfidenceOf = (words: ReadonlyArray<TsvWord>): O.Option<number> =>
+const meanConfidenceOf = (words: ReadonlyArray<TsvWord>): O.Option<UnitInterval> =>
   A.isReadonlyArrayNonEmpty(words)
     ? O.some(
-        Num.clamp({ maximum: 1, minimum: 0 })(
-          Num.sumAll(A.getSomes(A.map(words, (word) => word.confidence))) / A.length(words) / 100
+        UnitInterval.make(
+          Num.clamp({ maximum: 1, minimum: 0 })(
+            Num.sumAll(A.getSomes(A.map(words, (word) => word.confidence))) / A.length(words) / 100
+          )
         )
       )
     : O.none()
@@ -236,11 +240,13 @@ export const parseTesseractTsv = (tsv: string): TesseractPageReading => {
       " "
     )
   }))
-  const paragraphs = A.map(groupAdjacentBy((line: { readonly paragraph: string }) => line.paragraph)(lines), (group) =>
-    A.join(
-      A.map(group, (line) => line.text),
-      "\n"
-    )
+  const paragraphs = A.map(
+    groupAdjacentBy((line: { readonly paragraph: string; readonly text: string }) => line.paragraph)(lines),
+    (group) =>
+      A.join(
+        A.map(group, (line) => line.text),
+        "\n"
+      )
   )
   return TesseractPageReading.make({
     text: A.join(paragraphs, "\n\n"),

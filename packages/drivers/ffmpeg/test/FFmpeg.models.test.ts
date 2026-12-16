@@ -61,21 +61,16 @@ describe("@beep/ffmpeg optional fields", () => {
   it.effect(
     "encode a field without a value as an omitted key",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      deepStrictEqual(
-        yield* VideoProbeCodec.encodeEffect(
-          VideoProbe.make({ videoPath: "./clip.mp4", durationSeconds: O.some(2), fps: O.some(30), width: O.some(1920) })
-        ),
-        { videoPath: "./clip.mp4", durationSeconds: 2, fps: 30, width: 1920 }
+      const full = yield* VideoProbeCodec.encodeEffect(
+        VideoProbe.make({ videoPath: "./clip.mp4", durationSeconds: O.some(2), fps: O.some(30), width: O.some(1920) })
       )
-      deepStrictEqual(yield* VideoProbeCodec.encodeEffect(VideoProbe.make({ videoPath: "./clip.mp4" })), {
-        videoPath: "./clip.mp4"
-      })
-      deepStrictEqual(
-        yield* ProgressEventCodec.encodeEffect(
-          FFmpegProgressEvent.make({ frameCount: 1, kind: "Progress", percent: 50, progress: "continue" })
-        ),
-        { frameCount: 1, kind: "Progress", percent: 50, progress: "continue" }
+      deepStrictEqual(full, { videoPath: "./clip.mp4", durationSeconds: 2, fps: 30, width: 1920 })
+      const bare = yield* VideoProbeCodec.encodeEffect(VideoProbe.make({ videoPath: "./clip.mp4" }))
+      deepStrictEqual(bare, { videoPath: "./clip.mp4" })
+      const progress = yield* ProgressEventCodec.encodeEffect(
+        FFmpegProgressEvent.make({ frameCount: 1, kind: "Progress", percent: 50, progress: "continue" })
       )
+      deepStrictEqual(progress, { frameCount: 1, kind: "Progress", percent: 50, progress: "continue" })
     })
   )
 })

@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -232,7 +233,8 @@ describe("@beep/pdf-tools live tools", () => {
             const out = path.join(dir, "sheets.pdf")
             const result = yield* tools.svgToPdf(SvgToPdfRequest.make({ svgPaths, outputPath: out }))
             strictEqual(result.pageCount, 2)
-            strictEqual(headerOf(yield* fs.readFile(out)), "%PDF-1.6")
+            const written = yield* fs.readFile(out)
+            strictEqual(headerOf(written), "%PDF-1.6")
 
             const structure = yield* tools.inspect(out)
             strictEqual(structure.headerVersion, "1.6")
@@ -278,12 +280,11 @@ describe("@beep/pdf-tools live tools", () => {
             const shortenedPerPage = yield* Effect.forEach(pages, pdfLibShortenedIndirectFlateStreams, {
               concurrency: 1
             })
-            const shortened = A.reduce(shortenedPerPage, 0, (total, count) => total + count)
+            const shortened = Num.sumAll(shortenedPerPage)
             if (shortened === 0) {
-              context.skip(
+              return context.skip(
                 "This rsvg-convert/cairo build ends no per-page FlateDecode stream under an indirect /Length in 0x0D, so the merge truncates nothing here (it depends on the cairo build and the host's fonts); the unit test of an indirect /Length covers the read"
               )
-              return
             }
             const mergedDoc = yield* Effect.promise(() => PDFDocument.create({ updateMetadata: false }))
             yield* Effect.forEach(
@@ -328,7 +329,8 @@ describe("@beep/pdf-tools live tools", () => {
             yield* fs.writeFile(sheet, sheetBytes)
             yield* fs.writeFile(reviewed, reviewedBytes)
 
-            expect(yield* tools.pageWords(PageTextRequest.make({ pdfPath: sheet, page: 1 }))).toEqual([])
+            const sheetBlocks = yield* tools.pageWords(PageTextRequest.make({ pdfPath: sheet, page: 1 }))
+            expect(sheetBlocks).toEqual([])
             const blocks = yield* tools.pageWords(PageTextRequest.make({ pdfPath: reviewed, page: 1 }))
             expect(A.map(blocks, (block) => block.text)).toEqual(["Make the box taller"])
             const [note] = blocks
@@ -356,7 +358,8 @@ describe("@beep/pdf-tools live tools", () => {
               })
             )
             expect(reverse.coverage, "the reverse direction leaves the note's ink uncovered").toBeLessThan(1)
-            expect(yield* tools.annotations(reviewed)).toEqual([])
+            const reviewedAnnotations = yield* tools.annotations(reviewed)
+            expect(reviewedAnnotations).toEqual([])
           })
         })
       })

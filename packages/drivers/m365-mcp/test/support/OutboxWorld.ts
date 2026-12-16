@@ -500,8 +500,7 @@ const StubM365Layer = Layer.effect(
         messages: A.map(latest.messages, (message) => (message.id === request.messageId ? updated(message) : message))
       }))
       return yield* Effect.fromOption(stored).pipe(
-        Effect.mapError(() => M365Error.fromReason("Transport")),
-        Effect.map(updated)
+        Effect.mapBoth({ onFailure: () => M365Error.fromReason("Transport"), onSuccess: updated })
       )
     })
 

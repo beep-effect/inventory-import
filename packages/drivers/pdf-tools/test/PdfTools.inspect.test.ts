@@ -24,6 +24,7 @@ import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFRef, PDFS
 
 import { PdfTools } from "@beep/pdf-tools/PdfTools"
 import type { PdfToolsError } from "@beep/pdf-tools/PdfToolsError"
+import type { PdfAnnotation } from "@beep/pdf-tools/PdfToolsModels"
 import { PdfStructure, PdfToolsConfig, UndecodableStream } from "@beep/pdf-tools/PdfToolsModels"
 
 import { fakeTools } from "./support/fakeTools.ts"
@@ -279,7 +280,7 @@ describe("@beep/pdf-tools inspect", () => {
           undecodableStreams: [],
           streamCheck: "Complete"
         } as const
-        const structure = yield* S.decodeUnknownEffect(PdfStructure)(input)
+        const structure = yield* S.decodeEffect(PdfStructure)(input)
         strictEqual(structure.containerDiscovery, "Complete")
         strictEqual(PdfStructure.make(input).containerDiscovery, "Complete")
       })
@@ -356,7 +357,7 @@ describe("@beep/pdf-tools inspect", () => {
 
     it.effect(
       "rejects cyclic descendant-font graphs",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Needs> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure | PdfStructure, Needs> {
         const bytes = yield* helveticaDocument((doc, fontRef) => {
           doc.context.lookup(fontRef, PDFDict).set(PDFName.of("DescendantFonts"), doc.context.obj([fontRef]))
         })
@@ -477,7 +478,8 @@ describe("@beep/pdf-tools annotations", () => {
         page.node.addAnnot(doc.context.register(note))
         page.node.addAnnot(doc.context.register(noRect))
         page.node.addAnnot(doc.context.register(highlight))
-        yield* fs.writeFile(file, yield* Effect.promise(() => doc.save({ useObjectStreams: false })))
+        const saved = yield* Effect.promise(() => doc.save({ useObjectStreams: false }))
+        yield* fs.writeFile(file, saved)
         const annotations = yield* (yield* PdfTools).annotations(file)
         expect(A.map(annotations, (annotation) => [annotation.page, annotation.subtype])).toEqual([
           [2, "Text"],
@@ -496,7 +498,7 @@ describe("@beep/pdf-tools annotations", () => {
 
     it.effect(
       "reports Parse for a file pdf-lib cannot read",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Needs> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure | ReadonlyArray<PdfAnnotation>, Needs> {
         const fs = yield* FileSystem.FileSystem
         const path = yield* Path.Path
         const dir = yield* fs.makeTempDirectoryScoped()

@@ -77,12 +77,7 @@ import type {
 } from "./OutboxBasis.rules.ts"
 import { OutboxBasisStatus, makeBasisReport } from "./OutboxBasis.rules.ts"
 import { OutboxBasisReader } from "./OutboxBasisReader.service.ts"
-import {
-  OutboxEventUpdateCheck,
-  OutboxEventUpdateRefusalReason,
-  checkEventUpdate,
-  storedAttendeeCount
-} from "./OutboxEventGuard.rules.ts"
+import { OutboxEventUpdateCheck, OutboxEventUpdateRefusalReason, checkEventUpdate } from "./OutboxEventGuard.rules.ts"
 import type { OutboxSendMismatchField } from "./OutboxSendGuard.rules.ts"
 import {
   OutboxSendCheck,
@@ -111,7 +106,7 @@ import {
   OutboxVerdictCounts
 } from "./OutboxTools.schema.ts"
 import { $I } from "./internal/identity.ts"
-import { odataEquals } from "./internal/odataFilter.ts"
+import { odataEquals } from "./internal/oDataFilter.ts"
 
 const NOT_FOUND_STATUS = 404
 
@@ -664,16 +659,19 @@ export const makeOutboxToolkitHandlers = (
           return yield* closed("Sent")
         }
         if (O.isNone(open.internetMessageId)) {
-          yield* O.match(nonEmpty(message.internetMessageId), {
-            onNone: () => Effect.void,
-            onSome: (internetMessageId) =>
-              appendIdentified({ draftId, internetMessageId }).pipe(
-                Effect.ignore({
-                  log: "Debug",
-                  message: "The draft message id could not be recorded; the next check tries again"
-                })
-              )
-          })
+          yield* message.internetMessageId.pipe(
+            nonEmpty,
+            O.match({
+              onNone: () => Effect.void,
+              onSome: (internetMessageId) =>
+                appendIdentified({ draftId, internetMessageId }).pipe(
+                  Effect.ignore({
+                    log: "Debug",
+                    message: "The draft message id could not be recorded; the next check tries again"
+                  })
+                )
+            })
+          )
         }
         const statuses = yield* Effect.forEach(basis, reader.recheck, { concurrency: 1 })
         const report = makeBasisReport(basis, statuses)
@@ -716,7 +714,9 @@ export const makeOutboxToolkitHandlers = (
               userId
             })
           )
-          const internetMessageId = yield* O.match(nonEmpty(message.internetMessageId), {
+          const internetMessageId = yield* message.internetMessageId.pipe(
+            nonEmpty,
+            O.match({
             onNone: () =>
               m365
                 .getMessage(
@@ -731,7 +731,8 @@ export const makeOutboxToolkitHandlers = (
                   Effect.orElseSucceed(O.none<string>)
                 ),
             onSome: Effect.succeedSome
-          })
+            })
+          )
           const digests = A.map(attachments, (attachment) => attachment.digest)
           const attachAndRecord = Effect.fnUntraced(function* (): Effect.fn.Return<void, OutboxFailure> {
             yield* Effect.forEach(

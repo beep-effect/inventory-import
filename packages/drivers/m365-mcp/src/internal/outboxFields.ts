@@ -53,11 +53,13 @@ export const emptyByDefault: {
    * **Example** (Decoding a missing list)
    *
    * ```ts
+   * import * as Effect from "effect/Effect"
    * import * as S from "effect/Schema"
    *
    * import { emptyByDefault } from "./outboxFields.ts"
    *
-   * S.decodeUnknownSync(S.Struct({ to: emptyByDefault(S.String, "The addresses.") }))({}).to
+   * const decoded = S.decodeEffect(S.Struct({ to: emptyByDefault(S.String, "The addresses.") }))({}).pipe(Effect.runSync)
+   * decoded.to
    * // => []
    * ```
    */
@@ -99,7 +101,7 @@ const OutboxLowerCased = S.String.pipe(
  *
  * @category getters
  */
-export const textOrEmpty = (text: O.Option<string>): string => A.join(A.fromOption(text), "")
+export const textOrEmpty = (text: O.Option<string>): string => text.pipe(A.fromOption, A.join(""))
 
 /**
  * A text without the whitespace at its edges.

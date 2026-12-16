@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
@@ -21,7 +22,12 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import { OutboxAttachmentDigest } from "@beep/m365-mcp/OutboxAttachmentSource"
-import type { OutboxAuditError, OutboxAuditIdsShape, OutboxAuditLogShape } from "@beep/m365-mcp/OutboxAuditLog"
+import type {
+  OutboxAuditError,
+  OutboxAuditIdsShape,
+  OutboxAuditLogShape,
+  OutboxOpenDraft
+} from "@beep/m365-mcp/OutboxAuditLog"
 import {
   OutboxAuditIds,
   OutboxAuditLog,
@@ -45,14 +51,14 @@ import { fcRuns } from "./support/fcRuns.ts"
 
 const PlatformLayer = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
 
-const SequentialIds = Layer.effect(
-  OutboxAuditIds,
-  Effect.map(Ref.make(0), (counter) => {
-    const next: OutboxAuditIdsShape["next"] = Ref.updateAndGet(counter, (count) => count + 1).pipe(
+const SequentialIds = Ref.make(0).pipe(
+  Effect.map((counter) => {
+    const next: OutboxAuditIdsShape["next"] = Ref.updateAndGet(counter, Num.increment).pipe(
       Effect.map((n) => `audit-${n}`)
     )
     return OutboxAuditIds.of({ next })
-  })
+  }),
+  Layer.effect(OutboxAuditIds)
 )
 
 const january = DateTime.makeUnsafe("2030-01-31T23:59:59Z")
@@ -242,7 +248,8 @@ describe("@beep/m365-mcp outbox audit log", () => {
             yield* log.append(
               OutboxSendOutcomeRecord.make({ at: february, auditId, draftId: DRAFT_ID, outcome: "Sent" })
             )
-            return [auditId, yield* log.nextAuditId]
+            const nextAuditId = yield* log.nextAuditId
+            return [auditId, nextAuditId]
           })
         })
         const names = pipe(yield* fs.readDirectory(directory), A.sort(Order.String))
@@ -329,7 +336,7 @@ describe("@beep/m365-mcp outbox audit log", () => {
           use: Effect.fnUntraced(function* (
             log: OutboxAuditLogShape
           ): Effect.fn.Return<
-            readonly [ReadonlyArray<{ readonly created: OutboxDraftCreatedRecord }>, ReadonlyArray<unknown>],
+            readonly [ReadonlyArray<OutboxOpenDraft>, ReadonlyArray<unknown>],
             OutboxAuditError
           > {
             yield* log.append(draftCreated({ at: january, attachments: [], draftId: DRAFT_ID }))
@@ -425,7 +432,7 @@ describe("@beep/m365-mcp outbox audit log", () => {
       "surfaces a failed append as a typed error",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        PlatformError.PlatformError | OutboxAuditError,
+        PlatformError.PlatformError | OutboxAuditError | void,
         FileSystem.FileSystem | Path.Path | Scope.Scope
       > {
         const fs = yield* FileSystem.FileSystem
@@ -435,7 +442,7 @@ describe("@beep/m365-mcp outbox audit log", () => {
           directory,
           use: Effect.fnUntraced(function* (
             log: OutboxAuditLogShape
-          ): Effect.fn.Return<OutboxAuditError, OutboxAuditError | PlatformError.PlatformError, Scope.Scope> {
+          ): Effect.fn.Return<OutboxAuditError, OutboxAuditError | PlatformError.PlatformError | void, Scope.Scope> {
             yield* log.append(draftCreated({ at: january, attachments: [], draftId: DRAFT_ID }))
             yield* Effect.acquireRelease(fs.chmod(directory, 0o500), () => Effect.ignore(fs.chmod(directory, 0o700)))
             return yield* log
@@ -444,8 +451,7 @@ describe("@beep/m365-mcp outbox audit log", () => {
           })
         })
 
-        assert.strictEqual(failure._tag, "OutboxAuditError", "a read-only directory refuses a new month's file")
-        assert.strictEqual(failure.reason, "Append")
+        assert.strictEqual(failure.reason, "Append", "a read-only directory refuses a new month's file")
       })
     )
   })

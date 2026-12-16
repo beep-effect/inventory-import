@@ -46,7 +46,7 @@ import {
   m365AppOnlyScope,
   resolveM365AppOnlyAuthority
 } from "@beep/m365/M365Config"
-import type { M365Error } from "@beep/m365/M365Error"
+import type { M365Error, M365ErrorReason } from "@beep/m365/M365Error"
 import { GraphEvent } from "@beep/m365/M365Graph"
 import { LocalDate, addDays, diffInDays } from "@beep/schema/LocalDate"
 
@@ -242,7 +242,7 @@ describe("@beep/m365 app-only lane and write verbs", () => {
         )
         const captures = yield* testHttp.captures
 
-        deepStrictEqual(reasons, A.replicate(O.some("RequestEncoding"), 4))
+        deepStrictEqual<ReadonlyArray<O.Option<M365ErrorReason>>>(reasons, A.replicate(O.some("RequestEncoding"), 4))
         strictEqual(A.length(captures), 0)
       })
     )

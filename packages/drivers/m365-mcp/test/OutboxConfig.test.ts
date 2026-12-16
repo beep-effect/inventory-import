@@ -32,13 +32,13 @@ describe("@beep/m365-mcp outbox configuration", () => {
   it.effect(
     "defaults to the single staging root and the XDG audit directory",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, OutboxConfigError> {
-      const config = yield* load({ ...credentials, HOME: "/home/fixture", XDG_DATA_HOME: "/data/fixture" })
+      const config = yield* load({ ...credentials, HOME: "/var/lib/fixture", XDG_DATA_HOME: "/data/fixture" })
 
       assert.deepStrictEqual(config.attachments.roots, ["/data/fixture/beep/m365-outbox/attachments"])
       assert.isTrue(config.attachments.createMissingRoots)
       assert.strictEqual(config.attachments.maxAttachmentBytes, OUTBOX_DEFAULT_MAX_ATTACHMENT_BYTES)
       assert.strictEqual(config.attachments.maxAttachments, 20)
-      assert.strictEqual(config.auditDirectory, "/home/fixture/.local/state/beep/m365-outbox/audit")
+      assert.strictEqual(config.auditDirectory, "/var/lib/fixture/.local/state/beep/m365-outbox/audit")
       assert.strictEqual(config.mailbox, "mailbox@example.test")
     })
   )
@@ -73,10 +73,10 @@ describe("@beep/m365-mcp outbox configuration", () => {
     "names the missing or unresolved setting and never its value",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const withoutTenant = R.remove(credentials, "M365_OUTBOX_TENANT_ID")
-      const missing = yield* failureMessage({ ...withoutTenant, HOME: "/home/fixture" })
+      const missing = yield* failureMessage({ ...withoutTenant, HOME: "/var/lib/fixture" })
       const unresolved = yield* failureMessage({
         ...credentials,
-        HOME: "/home/fixture",
+        HOME: "/var/lib/fixture",
         M365_OUTBOX_CERT_PRIVATE_KEY: "op://vault/item/field"
       })
 
@@ -89,7 +89,7 @@ describe("@beep/m365-mcp outbox configuration", () => {
   it.effect(
     "rejects relative roots, non-positive limits and a mailbox that is not one path segment",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const base = { ...credentials, HOME: "/home/fixture" }
+      const base = { ...credentials, HOME: "/var/lib/fixture" }
       const relative = yield* failureMessage({ ...base, M365_OUTBOX_ATTACHMENT_ROOTS: "/srv/one:staging" })
       const zero = yield* failureMessage({ ...base, M365_OUTBOX_MAX_ATTACHMENTS: "0" })
       const words = yield* failureMessage({ ...base, M365_OUTBOX_MAX_ATTACHMENT_BYTES: "lots" })

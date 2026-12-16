@@ -176,8 +176,10 @@ const importMsalNode = Effect.tryPromise({
   catch: (cause) => M365Error.fromReason("Config", { cause })
 })
 
-const nullAuthenticationResultCause = { _tag: "NullAuthenticationResult" }
-const ambiguousCachedAccountsCause = { _tag: "AmbiguousCachedAccounts" }
+/** A cause the error reduces to its label, `NullAuthenticationResult`. */
+const nullAuthenticationResultCause = { name: "NullAuthenticationResult" }
+/** A cause the error reduces to its label, `AmbiguousCachedAccounts`. */
+const ambiguousCachedAccountsCause = { name: "AmbiguousCachedAccounts" }
 
 const requireAuthenticationResult = (
   result: AuthenticationResult | null

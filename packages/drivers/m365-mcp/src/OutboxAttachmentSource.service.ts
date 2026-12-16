@@ -18,6 +18,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
@@ -27,6 +28,7 @@ import * as Digest from "effect/crypto/Digest"
 
 import catalog from "mime-db/db.json" with { type: "json" }
 
+import { FileType } from "@beep/schema/FileType"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { PosInt } from "@beep/schema/PosInt"
 import { Sha256Hex } from "@beep/schema/Sha256"
@@ -141,10 +143,12 @@ export declare namespace OutboxAttachmentError {
  * **Example** (Describing an attached file)
  *
  * ```ts
+ * import * as Str from "effect/String"
+ *
  * import { OutboxAttachmentDigest } from "@beep/m365-mcp/OutboxAttachmentSource"
  * import { Sha256Hex } from "@beep/schema/Sha256"
  *
- * OutboxAttachmentDigest.make({ name: "receipt.pdf", sha256: Sha256Hex.make("0".repeat(64)), size: 4 }).name
+ * OutboxAttachmentDigest.make({ name: "receipt.pdf", sha256: Sha256Hex.make(Str.repeat("0", 64)), size: 4 }).name
  * // => "receipt.pdf"
  * ```
  *
@@ -179,6 +183,8 @@ export declare namespace OutboxAttachmentDigest {
  * **Example** (Constructing a resolved attachment)
  *
  * ```ts
+ * import * as Str from "effect/String"
+ *
  * import { OutboxAttachment } from "@beep/m365-mcp/OutboxAttachmentSource"
  * import { Sha256Hex } from "@beep/schema/Sha256"
  *
@@ -186,7 +192,7 @@ export declare namespace OutboxAttachmentDigest {
  *   content: new Uint8Array([37, 80, 68, 70]),
  *   contentType: "application/pdf",
  *   name: "receipt.pdf",
- *   sha256: Sha256Hex.make("0".repeat(64)),
+ *   sha256: Sha256Hex.make(Str.repeat("0", 64)),
  *   size: 4
  * }).digest.size
  * // => 4
@@ -321,15 +327,21 @@ export class OutboxAttachmentPolicy extends S.Opaque<OutboxAttachmentPolicy, { r
    * **Example** (Decoding a policy)
    *
    * ```ts
+   * import * as Effect from "effect/Effect"
+   *
    * import { OutboxAttachmentPolicy } from "@beep/m365-mcp/OutboxAttachmentSource"
    *
-   * const policy = OutboxAttachmentPolicy.decodeUnknownEffect({
-   *   createMissingRoots: false,
-   *   maxAttachmentBytes: 1_048_576,
-   *   maxAttachments: 3,
-   *   maxMessageAttachmentBytes: 3_145_728,
-   *   roots: ["/srv/outbox"]
-   * })
+   * const policy = Effect.runSync(
+   *   OutboxAttachmentPolicy.decodeUnknownEffect({
+   *     createMissingRoots: false,
+   *     maxAttachmentBytes: 1_048_576,
+   *     maxAttachments: 3,
+   *     maxMessageAttachmentBytes: 3_145_728,
+   *     roots: ["/srv/outbox"]
+   *   })
+   * )
+   * policy.maxAttachments
+   * // => 3
    * ```
    *
    * @category converting
@@ -349,7 +361,7 @@ export declare namespace OutboxAttachmentPolicy {
     readonly maxAttachmentBytes?: number
     readonly maxAttachments?: number
     readonly maxMessageAttachmentBytes?: number
-    readonly roots: readonly [string, ...Array<string>]
+    readonly roots: readonly [string, ...ReadonlyArray<string>]
   }
 }
 
@@ -369,8 +381,10 @@ export interface OutboxAttachmentSourceShape {
 
 // What mime-db records of one media type; its source and its extensions are what is read.
 type MimeCatalogEntry = {
-  readonly source?: string
+  readonly charset?: string
+  readonly compressible?: boolean
   readonly extensions?: ReadonlyArray<string>
+  readonly source?: string
 }
 
 const mimeCatalog: R.ReadonlyRecord<string, MimeCatalogEntry> = catalog
@@ -402,15 +416,19 @@ const MIME_BY_EXTENSION: HashMap.HashMap<string, MimeChoice> = A.reduce(
   (table, [mediaType, entry]) => {
     const rank = sourceRank(O.fromUndefinedOr(entry.source))
     const choice: MimeChoice = [mediaType, rank]
-    return A.reduce(A.flatten(O.toArray(O.fromUndefinedOr(entry.extensions))), table, (byExtension, extension) =>
-      HashMap.set(
-        byExtension,
-        extension,
-        O.match(HashMap.get(byExtension, extension), {
-          onNone: () => choice,
-          onSome: (held) => (keepsHeld({ held, rank }) ? held : choice)
-        })
-      )
+    return O.fromUndefinedOr(entry.extensions).pipe(
+      O.toArray,
+      A.flatten,
+      A.reduce(table, (byExtension, extension) => {
+        const kept = byExtension.pipe(
+          HashMap.get(extension),
+          O.match({
+            onNone: () => choice,
+            onSome: (held) => (keepsHeld({ held, rank }) ? held : choice)
+          })
+        )
+        return HashMap.set(byExtension, extension, kept)
+      })
     )
   }
 )
@@ -425,7 +443,7 @@ const refuse = (refused: {
   readonly message: string
 }): Effect.Effect<never, OutboxAttachmentError> => Effect.fail(refusal(refused))
 
-const totalSize = (sizes: ReadonlyArray<number>): number => A.reduce(sizes, 0, (total, size) => total + size)
+const totalSize = (sizes: ReadonlyArray<number>): number => Num.sumAll(sizes)
 
 // A file found under a root: the path the caller named, its real path and its size.
 type LocatedFile = { readonly candidate: string; readonly real: string; readonly size: number }
@@ -442,11 +460,16 @@ const makeSource = Effect.fnUntraced(function* (
   const crypto = yield* Digest.Digest
 
   // The content type of a file name, by its extension as mime-db names it.
-  const contentTypeOf = (name: string): string =>
-    O.match(HashMap.get(MIME_BY_EXTENSION, Str.slice(1)(lowerCased(path.extname(`x.${name}`)))), {
-      onNone: () => FALLBACK_CONTENT_TYPE,
-      onSome: ([mediaType]) => mediaType
-    })
+  const contentTypeOf = (name: string): string => {
+    const extension = Str.slice(1)(lowerCased(path.extname(`x.${name}`)))
+    return MIME_BY_EXTENSION.pipe(
+      HashMap.get(extension),
+      O.match({
+        onNone: () => FALLBACK_CONTENT_TYPE,
+        onSome: ([mediaType]) => mediaType
+      })
+    )
+  }
 
   const realRoot = Effect.fnUntraced(function* (root: string): Effect.fn.Return<string, OutboxAttachmentError> {
     if (!path.isAbsolute(root)) {
@@ -473,7 +496,7 @@ const makeSource = Effect.fnUntraced(function* (
       .pipe(
         Effect.mapError(() => refusal({ message: `Attachment root cannot be read: ${root}`, reason: "Unreadable" }))
       )
-    return info.type === "Directory"
+    return FileType.is.Directory(info.type)
       ? real
       : yield* refuse({ message: `Attachment root is not a directory: ${root}`, reason: "NotAFile" })
   })
@@ -514,7 +537,7 @@ const makeSource = Effect.fnUntraced(function* (
       .pipe(
         Effect.mapError(() => refusal({ message: `Attachment cannot be read: ${candidate}`, reason: "Unreadable" }))
       )
-    if (info.type !== "File") {
+    if (!FileType.is.File(info.type)) {
       return yield* refuse({ message: `Attachment is not a regular file: ${candidate}`, reason: "NotAFile" })
     }
     const size = Number(ByteSize.toBigInt(info.size))

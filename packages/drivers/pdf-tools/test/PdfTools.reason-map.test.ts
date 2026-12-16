@@ -92,7 +92,7 @@ describe("@beep/pdf-tools process reason map", () => {
     (it) => {
       it.effect(
         "maps to ToolUnavailable with the platform message as its cause",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PdfTools> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, string, PdfTools> {
           const error = yield* Effect.flip(pageText)
           strictEqual(error.reason, "ToolUnavailable")
           strictEqual(error.message, "Failed to run pdftotext; is it installed?")
@@ -107,7 +107,7 @@ describe("@beep/pdf-tools process reason map", () => {
     (it) => {
       it.effect(
         "maps to ToolUnavailable with the read failure message as its cause",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PdfTools> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, string, PdfTools> {
           const error = yield* Effect.flip(pageText)
           strictEqual(error.reason, "ToolUnavailable")
           strictEqual(error.message, "Failed to run pdftotext; is it installed?")
@@ -122,7 +122,7 @@ describe("@beep/pdf-tools process reason map", () => {
   })("when the process exits non-zero", (it) => {
     it.effect(
       "maps to ToolFailed with the trimmed stderr as its cause",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PdfTools> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, string, PdfTools> {
         const error = yield* Effect.flip(pageText)
         strictEqual(error.reason, "ToolFailed")
         strictEqual(error.message, `pdftotext exited 4 while ${PAGE_TEXT}.`)
@@ -136,7 +136,7 @@ describe("@beep/pdf-tools process reason map", () => {
     (it) => {
       it.effect(
         "maps to ToolFailed with the timeout message and no cause",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PdfTools> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, string, PdfTools> {
           const fiber = yield* Effect.flip(pageText).pipe(Effect.forkChild)
           yield* TestClock.adjust("50 millis")
           const error: PdfToolsError = yield* Fiber.join(fiber)
@@ -166,7 +166,7 @@ describe("@beep/pdf-tools process reason map", () => {
     (it) => {
       it.effect(
         "maps to ToolFailed",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, PdfTools> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, string, PdfTools> {
           const error = yield* Effect.flip(pageText)
           strictEqual(error.reason, "ToolFailed")
           strictEqual(error.message, `pdftotext produced more output than the capture limit while ${PAGE_TEXT}.`)
