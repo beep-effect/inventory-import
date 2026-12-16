@@ -28,7 +28,7 @@ export interface Excerpt {
 /**
  * Readable excerpts and current content digests for cited pointers.
  *
- * @category models
+ * @category services
  */
 export interface EvidenceReaderShape {
   readonly open: (request: {

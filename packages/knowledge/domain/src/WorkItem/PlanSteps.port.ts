@@ -15,7 +15,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * Open numbered steps in the organization's current plans.
  *
- * @category models
+ * @category services
  */
 export interface PlanStepsShape {
   readonly list: (organizationId: OrganizationId) => Effect.Effect<ReadonlyArray<WorkItemRef>>

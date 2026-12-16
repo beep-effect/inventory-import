@@ -13,7 +13,7 @@ import type { WorkItemState } from "./WorkItem.state.ts"
 /**
  * Publication histories by work item.
  *
- * @category models
+ * @category services
  */
 export interface VersionRowsShape extends RowStore<WorkItemState> {}
 

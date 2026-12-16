@@ -13,7 +13,7 @@ import { $I } from "../../internal/identity.ts"
 import { Ruler } from "./Ruler.value.ts"
 
 /**
- * A review or publication settled a pending claim.
+ * A signed return or the acceptance that closed a duplicate.
  *
  * @see {@link RejectionOrigin.Encoded} for the recorded decision.
  * @category models

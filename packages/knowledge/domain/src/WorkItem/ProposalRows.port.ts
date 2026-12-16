@@ -47,7 +47,7 @@ export interface ReviewStream {
 /**
  * Proposals and their review outcomes by work item.
  *
- * @category models
+ * @category services
  */
 export interface ProposalRowsShape extends RowStore<ReviewStream> {}
 

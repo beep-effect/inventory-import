@@ -16,7 +16,7 @@ import { $I } from "../internal/identity.ts"
 /**
  * Fresh observations for a requested probe.
  *
- * @category models
+ * @category services
  */
 export interface ProbeReaderShape {
   readonly observe: (probe: Probe) => Effect.Effect<O.Option<ProbeResult>>

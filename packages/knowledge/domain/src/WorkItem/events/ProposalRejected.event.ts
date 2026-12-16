@@ -13,7 +13,7 @@ import { settle } from "../Ruling.rules.ts"
 import { RejectionOrigin } from "../values/RejectionOrigin.value.ts"
 
 /**
- * Record how a pending proposal was closed.
+ * A review or publication settled a pending claim.
  *
  * @category models
  */
