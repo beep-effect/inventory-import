@@ -2,9 +2,9 @@
 type: Exploration
 title: Auth screens
 description: Which pieces of better-auth-ui are ported into Inventory's own sign-in, account, organization and outside-caller screens, built to this repository's standards on the ui-sdk kit, and the goal that builds them.
-status: active
-stage: research
-next: "Benjamin answers the first round of decisions: which capabilities get a screen, where account settings live, how a fresh sign-in is proved, and what a person who forgot their password does where no mail is sent."
+status: graduated
+stage: graduated
+next: "Graduated to the goal auth-screens, seeded and not yet begun; its first pull request is the driver and the sign-in card."
 ---
 
 # Auth screens
@@ -38,3 +38,6 @@ them.
 
 - 2026-12-16. Opened from Benjamin's request. Cloned better-auth-ui (11c508b, 1.7.36) and ui-sdk (21c2516) to the
   references folder; eight research reports and a sceptic's check written.
+- 2026-12-16. Benjamin answered every question by dialog in seven rounds (decisions in `decisions/` and the root
+  `decisions/2026-12-16-*`), and [confirmed the brief matches](decisions/2026-12-16-the-auth-screens-brief-matches.md).
+  Graduated to [auth-screens](../../goals/auth-screens/SPEC.md).
