@@ -24,6 +24,7 @@ import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { Stream, err, out } from "../../Report.schema.ts"
+import { gitHooksDir } from "../../internal/gitHooks.ts"
 import { DriverKind } from "./Conflicts.schema.ts"
 import { driverCommand, driverKindOf, driverName, driverWords } from "./Driver.data.ts"
 import { KeepaliveStep, keepaliveCommand, keepaliveKey, keepaliveStepOf } from "./Keepalive.schema.ts"
@@ -143,6 +144,22 @@ export const failsTheMerge = (line: Line): boolean => line.to === "Err"
 const regenerate =
   "test ! -f packages/tooling/tool/cli/src/commands/Conflicts/Regenerate.task.ts || bun run beep conflicts regenerate"
 
+const preMergeHookMarker = "# beep-merge-pages"
+
+const preMergeFallbackScript = A.join(
+  [
+    "#!/bin/sh",
+    preMergeHookMarker,
+    "set -eu",
+    "if git hook list pre-merge-commit >/dev/null 2>&1; then",
+    "  exit 0",
+    "fi",
+    `${regenerate} --automatic`,
+    ""
+  ],
+  "\n"
+)
+
 /**
  * The clean-up of orphaned package folders as git's `post-checkout` and `post-merge` hooks run it. It does nothing
  * where nothing is installed, as in a worktree just added, or in a worktree on a commit without the command, and it
@@ -215,6 +232,56 @@ const setKeepalive = Effect.fn("Driver.setKeepalive")(function* (): Effect.fn.Re
   return [KeepaliveStep.keepaliveClause(step), A.empty<Line>()] as const
 })
 
+/** Installs the pinned Lefthook git hook shims when `lefthook.yml` is present at the repository root. */
+const installLefthookHooks = Effect.fn("Driver.installLefthookHooks")(function* (): Effect.fn.Return<
+  void,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const hasLefthook = yield* repo.exists(repo.join(repo.root, "lefthook.yml"))
+  if (!hasLefthook) return
+  const hook = yield* repo.run("bun", [
+    "run",
+    "--silent",
+    "lefthook",
+    "install",
+    "pre-push",
+    "pre-commit",
+    "prepare-commit-msg"
+  ])
+  if (hook.code !== 0)
+    return yield* RepoError.make({
+      path: "lefthook",
+      message: `Could not install the publication, lint:fix and commit message hooks: ${hook.stderr || hook.stdout}`
+    })
+})
+
+/**
+ * Ensures `pre-merge-commit` page regeneration is active via Git 2.54+ configurable hooks or a managed classic fallback
+ * hook script on older Git.
+ */
+const ensurePreMergeHook = Effect.fn("Driver.ensurePreMergeHook")(function* (): Effect.fn.Return<
+  boolean,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const hooks = yield* repo.run("git", ["hook", "list", "pre-merge-commit"])
+  if (hooks.code === 0) return true
+  const hooksDir = yield* gitHooksDir
+  if (O.isNone(hooksDir)) return false
+  const file = repo.join(hooksDir.value, "pre-merge-commit")
+  const exists = yield* repo.exists(file)
+  if (exists) {
+    const text = yield* repo.text(file)
+    if (!Str.includes(preMergeHookMarker)(text)) return false
+  }
+  yield* repo.write(file, preMergeFallbackScript)
+  const mode = yield* repo.run("chmod", ["755", file])
+  return mode.code === 0
+})
+
 /**
  * Registers the driver in this clone's git configuration, the same values each time, and the SSH keepalive a push
  * needs where no configuration git reads has an SSH command; outside a git clone it says so and writes nothing.
@@ -248,24 +315,9 @@ export const installDriver = Effect.fn("Driver.install")(function* (): Effect.fn
     })
   const [clause, troubles] = yield* setKeepalive()
   const said = (head: string): string => O.match(clause, { onNone: () => head, onSome: (words) => `${head}; ${words}` })
-  if (yield* repo.exists(repo.join(repo.root, "lefthook.yml"))) {
-    const hook = yield* repo.run("bun", [
-      "run",
-      "--silent",
-      "lefthook",
-      "install",
-      "pre-push",
-      "pre-commit",
-      "prepare-commit-msg"
-    ])
-    if (hook.code !== 0)
-      return yield* RepoError.make({
-        path: "lefthook",
-        message: `Could not install the publication, lint:fix and commit message hooks: ${hook.stderr || hook.stdout}`
-      })
-  }
-  const hooks = yield* repo.run("git", ["hook", "list", "pre-merge-commit"])
-  if (hooks.code !== 0)
+  yield* installLefthookHooks()
+  const hasPreMerge = yield* ensurePreMergeHook()
+  if (!hasPreMerge)
     return [
       out(
         `${said("conflicts install: driver registered")}. Automatic page regeneration needs Git with configurable hooks (2.54+). Use git merge --no-commit and bun run beep conflicts regenerate before committing on older Git.`

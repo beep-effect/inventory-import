@@ -24,6 +24,7 @@
     // - `LEDGER_BASE`: the commit CI names for the laws with a ledger, which are never replayed.
     // - `JAVA_HOME` and `XDG_CACHE_HOME`: where the reasoner finds Java and keeps its jar; `reason` is never replayed.
     // - `MISE_*`: the version manager's own, so its shims find the Node `.tool-versions` pins.
+    // - `CHROME_PATH`: points browser slow tests (`@beep/app-map#test:slow`) to Chromium on runners without `/usr/bin/google-chrome`.
     "passThroughEnv": [
       "CI",
       "GITHUB_ACTIONS",
@@ -31,7 +32,8 @@
       "LEDGER_BASE",
       "JAVA_HOME",
       "XDG_CACHE_HOME",
-      "MISE_*"
+      "MISE_*",
+      "CHROME_PATH"
     ]
   },
   "tasks": {
@@ -129,6 +131,8 @@
         "@inventory/docs#doc-findings",
         "@inventory/form#doc-findings",
         "@inventory/kernel#doc-findings",
+        "@inventory/knowledge-contract#doc-findings",
+        "@inventory/knowledge-domain#doc-findings",
         "@inventory/model-app#doc-findings",
         "@inventory/ontology#doc-findings",
         "@inventory/review#doc-findings",
@@ -362,6 +366,8 @@
         "@inventory/docs#docs:model",
         "@inventory/form#docs:model",
         "@inventory/kernel#docs:model",
+        "@inventory/knowledge-contract#docs:model",
+        "@inventory/knowledge-domain#docs:model",
         "@inventory/model-app#docs:model",
         "@inventory/ontology#docs:model",
         "@inventory/review#docs:model",

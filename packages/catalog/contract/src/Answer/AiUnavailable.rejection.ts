@@ -128,13 +128,17 @@ export class AiUnavailable extends S.TaggedError<AiUnavailable, { readonly brand
     return English.words.say(this.kind, modelTroubles)
   }
 
-  /** Translate the model port's failure to the fields the contract exposes. */
+  /**
+   * Translate the model port's failure to the fields the contract exposes, through `aiUnavailable`, so a bad answer is
+   * retryable whatever the driver says: the driver marks it not retryable, so its retry policy (`isTransient`) does
+   * not ask again, but the person may ask again and the next answer may fit.
+   */
   static readonly mapError = Effect.mapError(
     (error: {
       readonly _tag: "ModelUnavailable"
       readonly trouble: AiTrouble
       readonly retryable: boolean
-    }): AiUnavailable => AiUnavailable.make({ kind: error.trouble, retryable: error.retryable })
+    }): AiUnavailable => aiUnavailable({ kind: error.trouble, retryable: error.retryable })
   )
 
   static readonly is = S.is(this)
@@ -155,6 +159,11 @@ export declare namespace AiUnavailable {
 /**
  * The failure of a model call of this kind, worded by `modelSentences`.
  *
+ * **Details**
+ *
+ * A bad answer is always retryable, whatever `retryable` is given: the next answer may fit, and its sentence says try
+ * again. Every adapter of a model port, live or scripted, makes its failure here, so they all say the same.
+ *
  * **Example** (The failure of a model call of this kind, worded by modelSentences)
  *
  * ```ts
@@ -166,4 +175,4 @@ export declare namespace AiUnavailable {
  * @category constructors
  */
 export const aiUnavailable = (input: { readonly kind: AiTrouble; readonly retryable: boolean }): AiUnavailable =>
-  AiUnavailable.make(input)
+  AiUnavailable.make({ kind: input.kind, retryable: AiTrouble.is.BadAnswer(input.kind) || input.retryable })
