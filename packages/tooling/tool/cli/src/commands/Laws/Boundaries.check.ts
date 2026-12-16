@@ -1327,6 +1327,20 @@ export const allowed =
     })
   }
 
+/**
+ * Whether the workspace row permits this named dependency, including the documentation model exception.
+ *
+ * @category predicates
+ */
+export const allowedDependency = (input: {
+  readonly from: WorkspaceKind
+  readonly to: WorkspaceKind
+  readonly caller: string
+  readonly target: string
+}): boolean =>
+  ((input.caller === "@beep/repo-cli" || input.caller === "@inventory/docs") && input.target === "@beep/doc-model") ||
+  allowed(input.from)(input.to)
+
 /** The package name of `target` when `source` cannot depend on it according to `allowed`. */
 const isDeniedTarget =
   (input: { readonly source: Workspace; readonly sourceKind: WorkspaceKind }) =>
@@ -1475,8 +1489,12 @@ class ImportsMap extends S.Opaque<ImportsMap, { readonly brand: unique symbol }>
 const unread = (name: string): boolean =>
   name === "node_modules" || name === "dist" || name === "coverage" || Str.startsWith(".")(name)
 
-/** Where in an app Drizzle may be imported, from the app's folder: its server, its CLI, and drizzle-kit's file. */
-const drizzleInApp = (path: string): boolean =>
+/**
+ * Where in an app Drizzle may be imported, from the app's folder: its server, its CLI, and drizzle-kit's file.
+ *
+ * @category predicates
+ */
+export const drizzleInApp = (path: string): boolean =>
   Str.startsWith("src/server/")(path) || Str.startsWith("cli/")(path) || path === "drizzle.config.ts"
 
 /**
@@ -1503,8 +1521,13 @@ export const drizzleAppPlaces: ReadonlyArray<string> = ["apps/inventory/test/ser
  */
 export const hostAppPlaces: ReadonlyArray<string> = ["apps/inventory/test/server/", "apps/model/"]
 
-/** Whether a workspace is a context's host. */
-const isHost = (kind: WorkspaceKind): boolean => WorkspaceKind.guards.Context(kind) && ContextLayer.is.host(kind.layer)
+/**
+ * Whether a workspace is a context's host.
+ *
+ * @category predicates
+ */
+export const isHost = (kind: WorkspaceKind): boolean =>
+  WorkspaceKind.guards.Context(kind) && ContextLayer.is.host(kind.layer)
 
 /**
  * Whether the registry closes the file an entry of a context's package names to an importer: the finding's parts when
@@ -1828,10 +1851,11 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
       })
       const kindIn = (other: string): O.Option<WorkspaceKind> =>
         O.flatMap(R.get(byName, other), (found) => Result.getSuccess(kindOf(found)))
-      const readsDocModel = name === "@beep/repo-cli" || name === "@inventory/docs"
       const may = (other: string): boolean =>
-        (readsDocModel && other === "@beep/doc-model") ||
-        !O.exists(O.all([kind, kindIn(other)]), ([a, b]) => !allowed(a)(b))
+        !O.exists(
+          O.all([kind, kindIn(other)]),
+          ([from, to]) => !allowedDependency({ from, to, caller: name, target: other })
+        )
       // What its code may import (dependencies and peerDependencies), and what its tests may import besides
       // (devDependencies).
       const forCode = R.keys(

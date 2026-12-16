@@ -18,6 +18,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@inventory/ui/compone
 import { Input } from "@inventory/ui/components/input"
 import { Spinner } from "@inventory/ui/components/spinner"
 
+import { organizationOnboardingWords } from "../Access/AuthWords.data.ts"
 import { createOrganization, organizationName } from "./SignIn.atoms.ts"
 import { refusalOf, reloadOffered } from "./SignIn.rules.ts"
 
@@ -86,7 +87,7 @@ export function CreateOrganization(props: CreateOrganizationProps) {
                 </Button>
               )}
               <Button type="button" variant="ghost" onClick={props.onSignOut}>
-                Sign out
+                {organizationOnboardingWords.signOut}
               </Button>
             </Field>
           </FieldGroup>

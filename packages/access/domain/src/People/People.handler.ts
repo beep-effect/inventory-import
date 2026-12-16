@@ -46,6 +46,7 @@ import { addedBeforeTheList, removedBeforeTheList, roleChangedBeforeTheList } fr
 import type { MemberCommandsShape } from "./MemberCommands.port.ts"
 import { MemberCommands } from "./MemberCommands.port.ts"
 import * as Membership from "./Membership.rejection.ts"
+import { peopleFounded } from "./PeopleFounding.rules.ts"
 import type { PeopleStoreShape } from "./PeopleStore.port.ts"
 import { AddPersonWrite, PeopleStore, RemovePersonWrite, RoleLine, SetRoleWrite } from "./PeopleStore.port.ts"
 import * as AddMember from "./commands/AddMember.command.ts"
@@ -65,10 +66,7 @@ const missingPerson = () => Effect.fail(PersonNotFound.make({ reason: personNotF
 
 /**
  * The access model's people acts when it holds the actor's organization as founded; none, and the act takes today's
- * path. Founded is the model's `MemberRows` having written the organization's rows (a marker stands), or else the
- * model's own record of the founding: the rows can land before that record's view has, and an act sent to today's
- * path then would write beside the model. Absent `MemberCommands` (a test of today's path, the directory's handoff),
- * every organization is today's.
+ * path. Writes resolve founding again at the handler. Callers without `MemberCommands` use the stored path.
  */
 const modelActsFor: {
   (
@@ -86,8 +84,7 @@ const modelActsFor: {
   ): Effect.fn.Return<O.Option<MemberCommandsShape>, StorageUnavailable> {
     const commands = yield* Effect.serviceOption(MemberCommands)
     if (O.isNone(commands)) return O.none()
-    if (yield* store.rowsWritten(actor.organizationId)) return commands
-    const founded = yield* commands.value.founded(actor.organizationId)
+    const founded = yield* peopleFounded({ store, commands: commands.value })(actor.organizationId)
     return O.filter(commands, () => founded)
   })
 )
@@ -275,6 +272,7 @@ const addOnModel = Effect.fnUntraced(function* (add: {
     return ListBehind.make({
       person: Person.make({
         memberId: joined.success.member,
+        userId: O.some(add.account.userId),
         name: add.account.name,
         email: O.some(add.email),
         role: add.role,

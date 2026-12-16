@@ -446,7 +446,8 @@ const withRouter = HttpRouter.use
 
 /**
  * The route on the app's router. Calls and upgrades reach `/api/model/:model/member`. A legacy address can still
- * supply the member as a suffix. A named operator's founding reaches `/api/model/access/admin`, using stored or derived ids.
+ * supply the member as a suffix. Access member calls use the same forwarding route. A named operator's founding
+ * reaches `/api/model/access/admin`, using stored or derived ids.
  *
  * @category layers
  */

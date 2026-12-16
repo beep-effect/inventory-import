@@ -38,6 +38,16 @@ export const signUpClosed =
   "New accounts are not open here. Ask the person who runs this app to add your email, then try again."
 
 /**
+ * Words for the account that is waiting for its first membership.
+ *
+ * @category constants
+ */
+export const organizationOnboardingWords = {
+  waiting: "An operator or an admin adds you to an organization",
+  signOut: "Sign out"
+}
+
+/**
  * Shown when switching to a test account fails. The person chose an account from a menu and entered no credentials.
  *
  * **Details**

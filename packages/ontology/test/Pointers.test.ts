@@ -105,6 +105,7 @@ const table: ReadonlyArray<readonly [string, string, S.Annotations.Key<string>]>
   [activity, "reference", noTerm("Error")],
   [activity, "createdAt", aboutProperty("inv:recordedAt")],
   [person, "memberId", aboutClass("inv:Member")],
+  [person, "userId", noTerm("Screen")],
   [person, "name", personName],
   [person, "role", roleGrant],
   [
@@ -443,9 +444,9 @@ describe("gate 5, record pointers", () => {
     })
   )
 
-  it("states sixty-four placements, every field of the eight records once", () => {
-    expect(placements).toHaveLength(64)
-    expect(A.dedupe(A.map(placements, (row) => `${row.entry}#${row.field}`))).toHaveLength(64)
+  it("states sixty-five placements, every field of the eight records once", () => {
+    expect(placements).toHaveLength(65)
+    expect(A.dedupe(A.map(placements, (row) => `${row.entry}#${row.field}`))).toHaveLength(65)
   })
 })
 
