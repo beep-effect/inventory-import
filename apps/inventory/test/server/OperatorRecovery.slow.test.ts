@@ -12,6 +12,7 @@ import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -94,11 +95,13 @@ const trialBrowser = (auth: BetterAuthShape) => {
 
 const requests = (auth: BetterAuthShape) => ({
   mine: (cookie: string) =>
-    auth.handle(new Request(testOrigin + "/api/auth/account-recovery/activity", { headers: { cookie } })),
+    auth.handle(
+      new Request(testOrigin + "/api/auth/account-recovery/activity", { headers: R.singleton("cookie", cookie) })
+    ),
   activity: (input: { readonly target: string; readonly cookie: string }) =>
     auth.handle(
       new Request(testOrigin + "/api/auth/account-recovery/activity?target=" + encodeURIComponent(input.target), {
-        headers: { cookie: input.cookie }
+        headers: R.singleton("cookie", input.cookie)
       })
     ),
   review: (input: { readonly email: string; readonly cookie: string }) =>

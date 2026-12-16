@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -123,7 +124,7 @@ export declare namespace FieldInfo {
  *
  * @category constants
  */
-export const fieldLabels: Readonly<Record<Field, string>> = {
+export const fieldLabels: R.ReadonlyRecord<Field, string> = {
   sku: "SKU",
   name: "Name",
   description: "Description",
@@ -146,7 +147,7 @@ export const fieldLabels: Readonly<Record<Field, string>> = {
  *
  * @category constants
  */
-export const fieldWords: Readonly<Record<Field, string>> = {
+export const fieldWords: R.ReadonlyRecord<Field, string> = {
   sku: "SKU",
   name: "name",
   description: "description",

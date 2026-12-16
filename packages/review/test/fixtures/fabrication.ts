@@ -704,8 +704,8 @@ export function makeRows(input: {
     )
     const { m, pcs } = Iterable.reduce(comparable, { m: 0, pcs: 0 }, (tally, row) => {
       const unit = row.cells.unit
-      if (unit === "m") return { ...tally, m: tally.m + 1 }
-      if (unit === "pcs") return { ...tally, pcs: tally.pcs + 1 }
+      if (unit === "m") return R.set(tally, "m", tally.m + 1)
+      if (unit === "pcs") return R.set(tally, "pcs", tally.pcs + 1)
       return tally
     })
     const [to, other] = m >= pcs ? (["m", "pcs"] as const) : (["pcs", "m"] as const)
@@ -799,7 +799,7 @@ export const weakNameRows: ReadonlyArray<ReviewRow> = A.map(
 /** The gallery's pure check of one row after the person typed a value. Copies need the whole file, so not here. */
 export function recheck(input: {
   readonly row: ReviewRow
-  readonly cells: Readonly<Record<string, string>>
+  readonly cells: R.ReadonlyRecord<string, string>
 }): O.Option<Problem> {
   const { cells } = input
   if (O.match(R.get(cells, "name"), { onNone: () => true, onSome: (name) => Str.isEmpty(ReviewText.comparison(name)) }))

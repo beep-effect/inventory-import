@@ -1570,7 +1570,7 @@ export const resolveExport = ({
   exports,
   subpath
 }: {
-  readonly exports: Readonly<Record<string, unknown>>
+  readonly exports: R.ReadonlyRecord<string, unknown>
   readonly subpath: string
 }): O.Option<unknown> =>
   O.orElse(R.get(exports, subpath), () =>
@@ -1631,7 +1631,7 @@ export const keysAgainstKinds = ({
 }: {
   readonly where: string
   readonly layer: Layer
-  readonly exports: Readonly<Record<string, unknown>>
+  readonly exports: R.ReadonlyRecord<string, unknown>
 }): ReadonlyArray<BoundariesFinding> =>
   A.contains(patterned, layer)
     ? A.flatMap(R.toEntries(exports), ([key, target]) => {
@@ -1796,7 +1796,7 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
   const rootManifestFile = repo.join(repo.root, "package.json")
   const rootManifestText = yield* repo.text(rootManifestFile)
   const rootAliases = (yield* repo.json(ImportsMap)(rootManifestFile)).imports
-  const rootDeclared = R.keys({ ...root.dependencies, ...root.devDependencies })
+  const rootDeclared = R.keys(R.union(root.dependencies, root.devDependencies, (_, next) => next))
   const fromRootManifest = A.flatten([
     A.map(
       A.filter(rootDeclared, (dependency) => O.contains(scratchName, dependency)),
@@ -1832,7 +1832,9 @@ export const boundaries = Effect.fn("Boundaries.boundaries")(function* (): Effec
         !O.exists(O.all([kind, kindIn(other)]), ([a, b]) => !allowed(a)(b))
       // What its code may import (dependencies and peerDependencies), and what its tests may import besides
       // (devDependencies).
-      const forCode = R.keys({ ...workspace.manifest.dependencies, ...workspace.manifest.peerDependencies })
+      const forCode = R.keys(
+        R.union(workspace.manifest.dependencies, workspace.manifest.peerDependencies, (_, next) => next)
+      )
       const forTests = A.appendAll(forCode, R.keys({ ...workspace.manifest.devDependencies }))
       const declared = A.filter(forTests, (dependency) => R.has(byName, dependency))
       // The stack test's exception (`localStackEntry`): an infra package, declared by an app for its tests only.

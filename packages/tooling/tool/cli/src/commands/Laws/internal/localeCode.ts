@@ -596,7 +596,7 @@ const countChoicePlaces = (node: Node): ReadonlyArray<number> => {
 }
 
 /** Where a word is chosen by a count, by the node's type. */
-const pluralByType: Readonly<Record<string, (node: Node) => ReadonlyArray<number>>> = {
+const pluralByType: R.ReadonlyRecord<string, (node: Node) => ReadonlyArray<number>> = {
   // A helper can call its string parameters anything. Their annotations distinguish them from numeric alternatives.
   FunctionDeclaration: wordChoicePlaces,
   ArrowFunctionExpression: wordChoicePlaces,

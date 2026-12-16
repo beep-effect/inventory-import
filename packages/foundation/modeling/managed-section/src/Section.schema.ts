@@ -7,6 +7,7 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { CommentStyle } from "./CommentStyle.schema.ts"
@@ -141,7 +142,7 @@ export class SectionId extends S.Class<SectionId, { readonly brand: unique symbo
    *
    * @category constructors
    */
-  section(...args: readonly [content: string, attributes?: Readonly<Record<string, string>>]): Section {
+  section(...args: readonly [content: string, attributes?: R.ReadonlyRecord<string, string>]): Section {
     const [content, attributes] = args
     return O.match(O.fromUndefinedOr(attributes), {
       onNone: () => Section.make({ key: this.key, commentStyle: this.commentStyle, content }),
@@ -196,7 +197,7 @@ export declare namespace SectionId {
  * import { Section } from "@beep/managed-section/Section"
  *
  * const section = Section.make({ key: "tool", commentStyle: CommentStyle.hash, content: "echo hello" })
- * R.isEmptyRecord(section.attributes) // => true
+ * R.isEmptyReadonlyRecord(section.attributes) // => true
  * ```
  *
  * @category models

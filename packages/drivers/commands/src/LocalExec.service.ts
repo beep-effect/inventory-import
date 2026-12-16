@@ -12,6 +12,7 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as ChildProcess from "effect/process/ChildProcess"
 
@@ -89,7 +90,7 @@ export declare namespace LauncherPrefixes {
  * The prefixes of each launcher. npm's exec prefix ends in `--` and carries `--no`, so `npx` neither installs a
  * missing binary nor reads the command's own flags as its own.
  */
-const PREFIXES: Readonly<Record<Launcher, LauncherPrefixes>> = {
+const PREFIXES: R.ReadonlyRecord<Launcher, LauncherPrefixes> = {
   npm: LauncherPrefixes.make({ prefix: ["npx", "--no", "--"], dlxPrefix: ["npx"], scriptPrefix: ["npm", "run", "--"] }),
   pnpm: LauncherPrefixes.make({ prefix: ["pnpm", "exec"], dlxPrefix: ["pnpm", "dlx"], scriptPrefix: ["pnpm", "run"] }),
   yarn: LauncherPrefixes.make({ prefix: ["yarn", "exec"], dlxPrefix: ["yarn", "dlx"], scriptPrefix: ["yarn", "run"] }),

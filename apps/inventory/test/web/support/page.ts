@@ -15,6 +15,7 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
@@ -49,7 +50,7 @@ interface Page {
   readonly locks: ReadonlyArray<string>
   /** The requests that asked who is signed in, oldest first: each is answered when the test says. */
   readonly asked: ReadonlyArray<{
-    readonly headers: Readonly<Record<string, string>>
+    readonly headers: R.ReadonlyRecord<string, string>
     readonly answer: { (status: number): (body: string) => void; (body: string, status: number): void }
     readonly fail: () => void
   }>
@@ -72,7 +73,7 @@ vi.mock("effect/http/FetchHttpClient", () => ({
               Effect.succeed(
                 HttpClientResponse.fromWeb(
                   request,
-                  new Response(body, { status, headers: { "content-type": "application/json" } })
+                  new Response(body, { status, headers: R.singleton("content-type", "application/json") })
                 )
               )
             )

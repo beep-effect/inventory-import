@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { render } from "../src/Report.schema.ts"
@@ -77,7 +78,7 @@ export const i = "new Map() in a string"
       }
       const law = (run: { readonly spec: ListedSpec; readonly body: string }) =>
         inTree(
-          { [file]: `${header}${run.body}` },
+          R.singleton(file, `${header}${run.body}`),
           Effect.gen(function* () {
             yield* onMain()
             const found = yield* listedLawOf({ spec: run.spec, only: [] })

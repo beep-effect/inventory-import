@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:78b0c222dd316e6f2e8b5855a5ab7d97da5cc14edd517b2d8eaba61645340a45",
+  "review_key": "similar-code:review:v1:92a8d2b669ae3ae4f68676a735b0f1cab91bea00a517a0c03f9463126e655b9b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Rematch changedComparisons computes which questions' columns changed; answeredAcrossTries merges this try's answers with earlier tries' and keeps only rows still changed."
+}

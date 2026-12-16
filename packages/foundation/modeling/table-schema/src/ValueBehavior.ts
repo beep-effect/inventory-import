@@ -9,6 +9,7 @@ import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
@@ -86,7 +87,7 @@ export type DecodedValue = {
  */
 export type AdmittedValue = Omit<DecodedValue, "Struct"> & { readonly Struct: object }
 
-const isFields = (input: unknown): input is { readonly [field: string]: unknown } =>
+const isFields = (input: unknown): input is R.ReadonlyRecord<string, unknown> =>
   P.isReadonlyObject(input) &&
   !A.isArray(input) &&
   !BigDecimal.isBigDecimal(input) &&

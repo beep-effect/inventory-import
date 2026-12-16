@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
@@ -28,9 +29,9 @@ const json = (value: unknown): string => O.getOrElse(UnknownValue.FromJson.encod
 
 /** A lock as bun writes it, trailing commas and all, from its workspaces, packages and catalog. */
 const lock = (options: {
-  readonly workspaces: Readonly<Record<string, unknown>>
-  readonly packages: Readonly<Record<string, unknown>>
-  readonly catalog?: Readonly<Record<string, string>>
+  readonly workspaces: R.ReadonlyRecord<string, unknown>
+  readonly packages: R.ReadonlyRecord<string, unknown>
+  readonly catalog?: R.ReadonlyRecord<string, string>
 }): string =>
   `{\n  "lockfileVersion": 2,\n  "workspaces": ${json(options.workspaces)},\n  "catalog": ${json(
     options.catalog ?? { effect: "4.2.0" }

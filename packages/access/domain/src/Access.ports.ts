@@ -7,6 +7,7 @@
  */
 
 import type * as Effect from "effect/Effect"
+import type * as R from "effect/Record"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { CurrentActor } from "@inventory/kernel/Actor"
@@ -40,6 +41,6 @@ type PureHandler = (...args: ReadonlyArray<never>) => Effect.Effect<unknown, unk
  *
  * @category constructors
  */
-export const handlersOf = <const Handlers extends Readonly<Record<string, PureHandler>>>(
+export const handlersOf = <const Handlers extends R.ReadonlyRecord<string, PureHandler>>(
   handlers: Handlers
 ): Handlers => handlers

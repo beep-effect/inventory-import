@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -209,7 +210,7 @@ type Serving = { readonly commands: ReadonlyArray<{ readonly tag: string }> }
  * Each hosted model's two Apis as declared: one entry for each name of `HostedModel`, so a model that joins the list
  * fails the type-check here until its Apis are named.
  */
-const declared: { readonly [model in HostedModel]: { readonly [segment in ApiSegment]: Serving } } = {
+const declared: R.ReadonlyRecord<HostedModel, R.ReadonlyRecord<ApiSegment, Serving>> = {
   usage: { member: UsageMemberApi, server: UsageServerApi },
   catalog: { member: CatalogMemberApi, server: CatalogServerApi }
 }

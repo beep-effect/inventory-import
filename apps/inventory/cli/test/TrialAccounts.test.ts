@@ -38,14 +38,14 @@ const Lowercase = S.String.pipe(
   withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
 )
 
-const userIdByEmail: Readonly<Record<string, string>> = {
+const userIdByEmail: R.ReadonlyRecord<string, string> = {
   "reviewer@inventory-trial.invalid": "usr_reviewer",
   "northline-member@inventory-trial.invalid": "usr_northline_only",
   "operator@inventory-trial.invalid": "usr_operator",
   "operator-two@inventory-trial.invalid": "usr_operator_two"
 }
 
-const orgsByUser: Readonly<Record<string, ReadonlyArray<string>>> = {
+const orgsByUser: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
   usr_reviewer: ["org_prairie", "org_northline"],
   usr_northline_only: ["org_northline"],
   usr_operator: [],
@@ -55,7 +55,7 @@ const orgsByUser: Readonly<Record<string, ReadonlyArray<string>>> = {
 const isOperator = (userId: string): boolean => userId === "usr_operator" || userId === "usr_operator_two"
 
 const parseCookies = (header: string): Record<string, string> => {
-  const out: Record<string, string> = {}
+  const out: Record<string, string> = R.empty<string, string>()
   return O.match(O.fromUndefinedOr(header), {
     onNone: () => out,
     onSome: (line) => {
@@ -83,7 +83,7 @@ interface InterceptInput {
   readonly method: string
   readonly pathname: string
   readonly search: string
-  readonly body: Readonly<Record<string, unknown>>
+  readonly body: R.ReadonlyRecord<string, unknown>
 }
 
 interface SessionRecord {
@@ -109,8 +109,8 @@ interface RouteContext {
   readonly request: Request
   readonly url: URL
   readonly pathname: string
-  readonly body: Readonly<Record<string, unknown>>
-  readonly cookies: Readonly<Record<string, string>>
+  readonly body: R.ReadonlyRecord<string, unknown>
+  readonly cookies: R.ReadonlyRecord<string, string>
   readonly activeToken: O.Option<string>
   readonly activeSession: O.Option<SessionRecord>
 }
@@ -121,7 +121,7 @@ interface BrowserAccountMatch {
 }
 
 const jsonResponse = (input: { readonly text: string; readonly status: number }): Response =>
-  new Response(input.text, { status: input.status, headers: { "content-type": "application/json" } })
+  new Response(input.text, { status: input.status, headers: R.singleton("content-type", "application/json") })
 
 const jsonWithCookies = (input: {
   readonly body: unknown
@@ -140,7 +140,7 @@ const activeOrgOf = (userId: string): string =>
   )
 
 const textField = (input: {
-  readonly body: Readonly<Record<string, unknown>>
+  readonly body: R.ReadonlyRecord<string, unknown>
   readonly key: string
 }): O.Option<string> => O.fromUndefinedOr(input.body[input.key]).pipe(O.filter(P.isString))
 
@@ -171,13 +171,13 @@ const makeStageFetch = (intercept: (input: InterceptInput) => O.Option<Response>
     seq += 1
     return `${prefix}-${seq}`
   }
-  const sessions: Record<string, SessionRecord> = {}
-  const trustGrants: Record<string, string> = {}
-  const handoffs: Record<string, HandoffRecord> = {}
-  const usernameOwner: Record<string, string> = {}
-  const ownerUsername: Record<string, string> = {}
-  const twoFactorActive: Record<string, boolean> = {}
-  const consumedBackupCodes: Record<string, boolean> = {}
+  const sessions: Record<string, SessionRecord> = R.empty<string, SessionRecord>()
+  const trustGrants: Record<string, string> = R.empty<string, string>()
+  const handoffs: Record<string, HandoffRecord> = R.empty<string, HandoffRecord>()
+  const usernameOwner: Record<string, string> = R.empty<string, string>()
+  const ownerUsername: Record<string, string> = R.empty<string, string>()
+  const twoFactorActive: Record<string, boolean> = R.empty<string, boolean>()
+  const consumedBackupCodes: Record<string, boolean> = R.empty<string, boolean>()
   const recoveryLog: Record<string, ReadonlyArray<RecoveryEntry>> = {
     usr_reviewer: [],
     usr_northline_only: [],
@@ -185,7 +185,7 @@ const makeStageFetch = (intercept: (input: InterceptInput) => O.Option<Response>
     usr_operator_two: []
   }
 
-  const isTrustedDevice = (input: { readonly userId: string; readonly cookies: Readonly<Record<string, string>> }) =>
+  const isTrustedDevice = (input: { readonly userId: string; readonly cookies: R.ReadonlyRecord<string, string> }) =>
     O.fromUndefinedOr(input.cookies[trustCookieName]).pipe(O.exists((token) => trustGrants[token] === input.userId))
 
   const issueTwoFactorRedirect = (userId: string): Response =>
@@ -207,7 +207,7 @@ const makeStageFetch = (intercept: (input: InterceptInput) => O.Option<Response>
 
   const completeSignIn = (input: {
     readonly userId: string
-    readonly cookies: Readonly<Record<string, string>>
+    readonly cookies: R.ReadonlyRecord<string, string>
   }): Response =>
     twoFactorActive[input.userId] === true && !isTrustedDevice(input)
       ? issueTwoFactorRedirect(input.userId)
@@ -378,7 +378,7 @@ const makeStageFetch = (intercept: (input: InterceptInput) => O.Option<Response>
 
   const collectAccounts = (ctx: RouteContext): ReadonlyArray<BrowserAccountMatch> => {
     const items: Array<BrowserAccountMatch> = []
-    const seen: Record<string, boolean> = {}
+    const seen: Record<string, boolean> = R.empty<string, boolean>()
     const addToken = (tok: string) => {
       const rec = sessions[tok]
       if (!P.isUndefined(rec) && seen[tok] !== true) {
@@ -623,7 +623,7 @@ const makeStageFetch = (intercept: (input: InterceptInput) => O.Option<Response>
         Response.json({ enabled: twoFactorActive[session.userId] === true, hasPassword: true }, { status: 200 })
     })
 
-  const routes: Readonly<Record<string, (ctx: RouteContext) => Response>> = {
+  const routes: R.ReadonlyRecord<string, (ctx: RouteContext) => Response> = {
     "POST /api/auth/sign-in/email": handleSignIn,
     "POST /api/auth/sign-in/username": handleSignIn,
     "GET /api/auth/get-session": handleGetSession,
@@ -655,11 +655,11 @@ const makeStageFetch = (intercept: (input: InterceptInput) => O.Option<Response>
     readonly request: Request
     readonly url: URL
     readonly pathname: string
-    readonly body: Readonly<Record<string, unknown>>
+    readonly body: R.ReadonlyRecord<string, unknown>
   }): Response => {
     const cookies = O.fromNullOr(input.request.headers.get("cookie")).pipe(
       O.map(parseCookies),
-      O.getOrElse((): Readonly<Record<string, string>> => ({}))
+      O.getOrElse((): R.ReadonlyRecord<string, string> => R.empty())
     )
     const activeToken = O.fromUndefinedOr(cookies[sessionCookieName])
     const activeSession = activeToken.pipe(O.flatMap((token) => O.fromUndefinedOr(sessions[token])))
@@ -680,7 +680,7 @@ const makeStageFetch = (intercept: (input: InterceptInput) => O.Option<Response>
 
   const routeRequest = (input: {
     readonly request: Request
-    readonly body: Readonly<Record<string, unknown>>
+    readonly body: R.ReadonlyRecord<string, unknown>
   }): Response => {
     const url = new URL(input.request.url)
     const pathname = url.pathname

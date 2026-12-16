@@ -113,7 +113,7 @@ export const integrationSwitches = {
  */
 export const integrationSwitchRefusal = (input: {
   readonly integration: boolean
-  readonly bindings: Readonly<Record<string, unknown>>
+  readonly bindings: R.ReadonlyRecord<string, unknown>
 }): O.Option<string> =>
   !input.integration && A.some(switchNames, (name) => R.has(input.bindings, name))
     ? O.some("Only the integration stage's own config may bind the Turnstile test keys or the plugin routes.")

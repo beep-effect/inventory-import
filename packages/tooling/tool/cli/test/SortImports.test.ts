@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -44,7 +45,7 @@ describe("sort-imports:check", () => {
   it.effect(
     "refuses names in braces that are out of order, and names the import (IM-3)",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const said = yield* inTree({ [file]: lines("OrganizationId, MemberId") }, checked())
+      const said = yield* inTree(R.singleton(file, lines("OrganizationId, MemberId")), checked())
       expect(said.code).not.toBe(0)
       expect(said.output).toContain("sort-imports")
       expect(said.output).toContain(`${file}:3`)
@@ -54,10 +55,10 @@ describe("sort-imports:check", () => {
   it.effect(
     "passes the names in order, whatever the order of the lines",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const sorted = yield* inTree({ [file]: lines("MemberId, OrganizationId") }, checked())
+      const sorted = yield* inTree(R.singleton(file, lines("MemberId, OrganizationId")), checked())
       expect(sorted.code).toBe(0)
       const linesSwapped = `import { MemberId } from "@inventory/kernel/Ids"\nimport * as Effect from "effect/Effect"\n\nexport const uses = [Effect, MemberId]\n`
-      const swapped = yield* inTree({ [file]: linesSwapped }, checked())
+      const swapped = yield* inTree(R.singleton(file, linesSwapped), checked())
       expect(swapped.code).toBe(0)
     })
   )

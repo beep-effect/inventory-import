@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -298,7 +299,7 @@ describe("laws try", () => {
     "refuses every try statement: a catch, a finally, both, nested, in a method and an arrow, each at its line",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/catalog/domain/src/Forms.ts"
-      const report = yield* inTree({ [file]: forms }, inRepository)
+      const report = yield* inTree(R.singleton(file, forms), inRepository)
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
         refused,
@@ -346,7 +347,7 @@ describe("laws try", () => {
     "refuses a try statement in a doc comment's example: under a tag, fenced, and in one that is no module",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/foundation/modeling/identity/src/Id.ts"
-      const report = yield* inTree({ [file]: examples }, inRepository)
+      const report = yield* inTree(R.singleton(file, examples), inRepository)
       expect(printed(report)).toEqual([
         refused,
         `err: ${file}:5  ${inExample}`,
@@ -361,7 +362,7 @@ describe("laws try", () => {
     "refuses a try statement in every fence and every part of an example; a regular expression holds no statement",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/a/src/Fences.ts"
-      const report = yield* inTree({ [file]: everyFence }, inRepository)
+      const report = yield* inTree(R.singleton(file, everyFence), inRepository)
       expect(printed(report)).toEqual([
         refused,
         ...A.map([5, 9, 13, 19, 26, 30], (line) => `err: ${file}:${line}  ${inExample}`)
@@ -373,7 +374,7 @@ describe("laws try", () => {
     "reads an example as its own code: a fragment's strings and comments, JSX, a fence's own mark",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/a/src/Own.ts"
-      const report = yield* inTree({ [file]: ownCode }, inRepository)
+      const report = yield* inTree(R.singleton(file, ownCode), inRepository)
       expect(printed(report)).toEqual([
         refused,
         `err: ${file}:5  ${inExample}`,
@@ -429,7 +430,7 @@ try { go() } catch {}
 // try:check-ignore-next-line
 try { go() } catch {}
 `
-      const report = yield* inTree({ [file]: silenced }, inRepository)
+      const report = yield* inTree(R.singleton(file, silenced), inRepository)
       expect(printed(report)).toEqual([
         refused,
         `err: ${file}:1  a comment that turns a rule against try off (eslint-disable-next-line): no comment does. Remove it`,
@@ -448,7 +449,7 @@ try { go() } catch {}
       const report = yield* inTree(
         {
           [file]: script,
-          "try-ledger.json": json({ files: { [file]: 1 } }),
+          "try-ledger.json": json({ files: R.singleton(file, 1) }),
           ".oxlintrc.json": json({ ignorePatterns: [file], rules: { "no-restricted-syntax": "off" } }),
           "beep.json": json({ laws: { try: false } })
         },

@@ -39,7 +39,7 @@ class AccessProjectionMarkerRow extends S.Opaque<AccessProjectionMarkerRow, { re
  *
  * @category constructors
  */
-export const markerChecks = (columns: Readonly<Record<string, AnySQLiteColumn>>) =>
+export const markerChecks = (columns: R.ReadonlyRecord<string, AnySQLiteColumn>) =>
   columnChecks(
     A.map(
       encodedRules({ table: "accessProjectionMarker", columns: R.values(columns), row: AccessProjectionMarkerRow }),

@@ -392,12 +392,7 @@ const leafStrings = function* (target: unknown): Iterable<string> {
     else if (A.isArray(next)) left.push(...next)
     // The `types` condition names what the type-check reads, never the file that is loaded.
     else if (P.isObject(next)) {
-      left.push(
-        ...A.map(
-          A.filter(R.toEntries(next), ([condition]) => condition !== "types"),
-          ([, leaf]) => leaf
-        )
-      )
+      left.push(...R.values(R.filter(next, (_, condition) => condition !== "types")))
     }
   }
 }
@@ -406,9 +401,9 @@ const leaves = (target: unknown): ReadonlyArray<string> => A.fromIterable(leafSt
 
 /** The targets a map of patterns gives a name: an exact key, or a key with one `*` that the name fills. */
 const targetsOf: {
-  (name: string): (map: Readonly<Record<string, ReadonlyArray<string>>>) => ReadonlyArray<string>
-  (map: Readonly<Record<string, ReadonlyArray<string>>>, name: string): ReadonlyArray<string>
-} = dual(2, (map: Readonly<Record<string, ReadonlyArray<string>>>, name: string): ReadonlyArray<string> =>
+  (name: string): (map: R.ReadonlyRecord<string, ReadonlyArray<string>>) => ReadonlyArray<string>
+  (map: R.ReadonlyRecord<string, ReadonlyArray<string>>, name: string): ReadonlyArray<string>
+} = dual(2, (map: R.ReadonlyRecord<string, ReadonlyArray<string>>, name: string): ReadonlyArray<string> =>
   A.flatMap(R.toEntries(map), ([pattern, targets]) => {
     if (pattern === name) return targets
     const star = Str.indexOf("*")(pattern)
@@ -423,11 +418,11 @@ const targetsOf: {
   })
 )
 
-const asMap = (value: unknown): Readonly<Record<string, ReadonlyArray<string>>> =>
-  P.isObject(value) ? R.map(value, leaves) : {}
+const asMap = (value: unknown): R.ReadonlyRecord<string, ReadonlyArray<string>> =>
+  P.isObject(value) ? R.map(value, leaves) : R.empty<string, ReadonlyArray<string>>()
 
 const ManifestTargets = S.Record(S.String, S.Array(S.String))
-const targetMap = (project: (input: unknown) => Readonly<Record<string, ReadonlyArray<string>>>) =>
+const targetMap = (project: (input: unknown) => R.ReadonlyRecord<string, ReadonlyArray<string>>) =>
   S.Unknown.pipe(
     S.decodeTo(
       ManifestTargets,
@@ -558,17 +553,17 @@ export const ontologyTerms = Effect.fn("OntologyTerms.ontologyTerms")(function* 
       seen: ReadonlyArray<string>
     ): (
       file: string
-    ) => ReadonlyArray<{ readonly base: string; readonly paths: Readonly<Record<string, ReadonlyArray<string>>> }>
+    ) => ReadonlyArray<{ readonly base: string; readonly paths: R.ReadonlyRecord<string, ReadonlyArray<string>> }>
     (
       file: string,
       seen: ReadonlyArray<string>
-    ): ReadonlyArray<{ readonly base: string; readonly paths: Readonly<Record<string, ReadonlyArray<string>>> }>
+    ): ReadonlyArray<{ readonly base: string; readonly paths: R.ReadonlyRecord<string, ReadonlyArray<string>> }>
   } = dual(
     2,
     (
       file: string,
       seen: ReadonlyArray<string>
-    ): ReadonlyArray<{ readonly base: string; readonly paths: Readonly<Record<string, ReadonlyArray<string>>> }> => {
+    ): ReadonlyArray<{ readonly base: string; readonly paths: R.ReadonlyRecord<string, ReadonlyArray<string>> }> => {
       const config = A.findFirst(configs, (candidate) => candidate.file === file)
       if (O.isNone(config) || A.contains(seen, file)) return []
       if (O.isSome(config.value.own)) return [config.value.own.value]

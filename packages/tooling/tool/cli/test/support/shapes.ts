@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 
 import {
   LawRead,
@@ -60,7 +61,7 @@ const assignedToEach: {
 )
 
 // Shapes a walk of every way to a node took a time on that grew without bound with their size.
-export const tagShapes: Readonly<Record<string, Shape>> = {
+export const tagShapes: R.ReadonlyRecord<string, Shape> = {
   "members chained": (n) => `const v = a${pieces(n, (index) => `.m${index}`)}; f(v)`,
   "members chained by key": (n) => `const v = a${pieces(n, (index) => `["m${index}"]`)}; f(v)`,
   "calls chained": (n) => `const v = a${pieces(n, (index) => `.m${index}()`)}; f(v)`,
@@ -105,7 +106,7 @@ export const tagShapes: Readonly<Record<string, Shape>> = {
 }
 
 // A function is read once for each function around it, and a record's places are copied where it is spread.
-export const deepTagShapes: Readonly<Record<string, Shape>> = {
+export const deepTagShapes: R.ReadonlyRecord<string, Shape> = {
   "functions nested in calls": (n) => nested(n, (inner) => `f((x) => { const y = ${inner}; return y })`, "x"),
   "functions nested under names": (n) =>
     nested(n, (inner, index) => `const g${index} = function (x) { ${inner}; return x.k };`, "q()"),
@@ -131,7 +132,7 @@ export const screen: {
     `import { useRef } from "react"\n${code}\nconst L = (props) => <p ref={${ref}} />\n`
 )
 
-export const refShapes: Readonly<Record<string, Shape>> = {
+export const refShapes: R.ReadonlyRecord<string, Shape> = {
   "names assigned to each other": (n) =>
     screen(`${names(n, "{}")}function g() { ${assignedToEach(n, {})} n0[k] = f }`, `n${n - 1}.a`),
   "names assigned to each other in every function": (n) =>
@@ -191,7 +192,7 @@ export const refShapes: Readonly<Record<string, Shape>> = {
 
 // Long chains of names for the refs law: n module names, each given the one before, chosen from its parts, or given
 // a part of it, with a write, a call or a ref each.
-export const chainRefShapes: Readonly<Record<string, Shape>> = {
+export const chainRefShapes: R.ReadonlyRecord<string, Shape> = {
   "names each given the one before, a write and a ref each": (n) =>
     screen(
       `let n0 = {}\n${pieces(n - 1, (index) => `let n${index + 1} = n${index}\n`)}function g() {\n${pieces(n, (index) => `n${index}.a = f\n`)}}`,

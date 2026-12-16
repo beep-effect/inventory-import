@@ -12,6 +12,7 @@ import * as Iterable from "effect/Iterable"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -690,7 +691,7 @@ export interface LaidOut {
   readonly offset: number
 }
 
-const pinOrder: { readonly [K in ColumnPin]: number } = { Start: 0, None: 1, End: 2 }
+const pinOrder: R.ReadonlyRecord<ColumnPin, number> = { Start: 0, None: 1, End: 2 }
 
 /**
  * Columns placed as today's frame places them (TanStack's column pinning): the ones held at the start first, then the

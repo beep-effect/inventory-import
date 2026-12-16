@@ -96,7 +96,7 @@ const reviewed = tableOf(
   "reviewed.csv"
 )
 
-const flags = (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => R.map(set, RowDecision.fromFlags)
+const flags = (set: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>) => R.map(set, RowDecision.fromFlags)
 
 describe("a request's earlier tries, held", () => {
   const replace = RowDecision.fromFlags({ stored: "Replace" })
@@ -316,12 +316,12 @@ describe("accepts made before their field's column was matched again, as the sav
   })
   type Judged = ReturnType<typeof withoutStaleDecisions>
   const judgeWith: {
-    (decisions: typeof set): (madeOn: Readonly<Record<string, number>>) => Judged
-    (madeOn: Readonly<Record<string, number>>, decisions: typeof set): Judged
-  } = dual(2, (madeOn: Readonly<Record<string, number>>, decisions: typeof set): Judged =>
+    (decisions: typeof set): (madeOn: R.ReadonlyRecord<string, number>) => Judged
+    (madeOn: R.ReadonlyRecord<string, number>, decisions: typeof set): Judged
+  } = dual(2, (madeOn: R.ReadonlyRecord<string, number>, decisions: typeof set): Judged =>
     withoutStaleDecisions({ choices, moves, madeOn, set: decisions, changed: [] })
   )
-  const judge = (madeOn: Readonly<Record<string, number>>) => judgeWith(madeOn, set)
+  const judge = (madeOn: R.ReadonlyRecord<string, number>) => judgeWith(madeOn, set)
 
   it("are taken out and named; the rest of the decision, and every other row, is applied", () => {
     const made = judge({ "row-55": 11, "row-18": 11 })

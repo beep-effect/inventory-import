@@ -54,7 +54,7 @@ const escapeStartsAt: {
     text[at + 6] === "_"
 )
 
-const entities: Readonly<Record<string, string>> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }
+const entities: R.ReadonlyRecord<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }
 const highSurrogate = (unit: number): boolean => Num.between(unit, { minimum: 0xd800, maximum: 0xdbff })
 const lowSurrogate = (unit: number): boolean => Num.between(unit, { minimum: 0xdc00, maximum: 0xdfff })
 

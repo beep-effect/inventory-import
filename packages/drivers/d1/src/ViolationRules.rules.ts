@@ -94,7 +94,10 @@ export const rowRules = (source: {
  * @category getters
  */
 export const columnChecks = (predicates: ReadonlyArray<{ readonly name: string; readonly value: SQL }>) =>
-  A.map(R.values(A.groupBy(predicates, ({ name }) => Str.replace(name, /_[^_]+$/, ""))), (group) => {
-    const [first] = group
-    return check(first.name, group.length === 1 ? first.value : allOf(A.map(group, (rule) => rule.value)))
-  })
+  R.collect(
+    A.groupBy(predicates, ({ name }) => Str.replace(name, /_[^_]+$/, "")),
+    (_, group) => {
+      const [first] = group
+      return check(first.name, group.length === 1 ? first.value : allOf(A.map(group, (rule) => rule.value)))
+    }
+  )

@@ -218,8 +218,7 @@ const countsOf = (outcome: FixOutcome): FixCounts => ({
 const lawsFixed = (outcome: FixOutcome): ReadonlyArray<LawFixed> =>
   pipe(
     A.groupBy(outcome.applied, ({ rewrite }) => lawName(rewrite.law)),
-    R.toEntries,
-    A.map(([law, places]) => LawFixed.make({ law, places: places.length }))
+    R.collect((law, places) => LawFixed.make({ law, places: places.length }))
   )
 
 /**

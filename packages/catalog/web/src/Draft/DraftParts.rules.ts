@@ -341,7 +341,7 @@ export const datesOf: {
     onSome: (side) => {
       const had = partsOf(side.decision)
       const dated = (part: string) => [part, A.contains(had, part) ? R.get(side.dates, part) : O.some(at)] as const
-      return decision.pipe(partsOf, A.map(dated), R.fromEntries, R.getSomes)
+      return decision.pipe(partsOf, R.fromIterableWith(dated), R.getSomes)
     }
   })
 )

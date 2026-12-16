@@ -50,7 +50,7 @@ import { VendorSyncFinding } from "../src/commands/Vendor/VendorSync.task.ts"
 import { streamWord } from "./support/tree.ts"
 
 type Tagged = { readonly _tag: string }
-type FindingCodec<F> = S.Codec<F, unknown> & { readonly guards: Readonly<Record<string, (input: unknown) => boolean>> }
+type FindingCodec<F> = S.Codec<F, unknown> & { readonly guards: R.ReadonlyRecord<string, (input: unknown) => boolean> }
 
 type Rows<F extends Tagged> = {
   readonly [K in F["_tag"]]: readonly [finding: Extract<F, { readonly _tag: K }>, printed: string]

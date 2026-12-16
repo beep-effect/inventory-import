@@ -15,6 +15,7 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import type * as HttpBody from "effect/http/HttpBody"
 import type * as HttpServerError from "effect/http/HttpServerError"
@@ -35,14 +36,14 @@ import { serveMemberRequest, serveMemberRequestAt } from "./Session.layer.ts"
  *
  * @category models
  */
-export type ServedApis = { readonly [segment in ApiSegment]: ApiServer }
+export type ServedApis = R.ReadonlyRecord<ApiSegment, ApiServer>
 
 /**
  * The two APIs for each hosted model, the private API for the username registry, and the access model's three.
  *
  * @category models
  */
-export type HostedApis = { readonly [model in HostedModel]: ServedApis } & {
+export type HostedApis = R.ReadonlyRecord<HostedModel, ServedApis> & {
   readonly usernameServer: ApiServer
   readonly accessMember: ApiServer
   readonly accessServer: ApiServer

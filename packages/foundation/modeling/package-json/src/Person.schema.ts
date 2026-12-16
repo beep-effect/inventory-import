@@ -71,7 +71,8 @@ const rememberWire: {
 
 const KNOWN_KEYS = HashSet.make("name", "email", "url")
 
-const isShorthandExpressible = (person: Person): boolean => P.isUndefined(person.rest) || R.isEmptyRecord(person.rest)
+const isShorthandExpressible = (person: Person): boolean =>
+  P.isUndefined(person.rest) || R.isEmptyReadonlyRecord(person.rest)
 
 const isFaithfulString = (input: { readonly wire: string; readonly person: Person }): boolean => {
   const parsed = parsePersonString(input.wire)
@@ -84,7 +85,7 @@ const isFaithfulString = (input: { readonly wire: string; readonly person: Perso
 }
 
 const isFaithfulObject = (input: {
-  readonly wire: { readonly [k: string]: unknown }
+  readonly wire: R.ReadonlyRecord<string, unknown>
   readonly person: Person
 }): boolean =>
   input.wire.name === input.person.name &&
@@ -155,7 +156,7 @@ class PersonFields extends S.Opaque<PersonFields, { readonly brand: unique symbo
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(PersonFields)
 }
 
-const encodePersonObject = (person: Person): { readonly [k: string]: unknown } => {
+const encodePersonObject = (person: Person): R.ReadonlyRecord<string, unknown> => {
   const wire = Person.wireOf(person)
   if (P.isNotUndefined(wire) && !P.isString(wire) && isFaithful(wire, person)) return wire
   return {
@@ -283,7 +284,7 @@ export class Person extends S.Class<Person, { readonly brand: unique symbol }>($
     S.decodeTo(
       S.instanceOf(Person),
       SchemaTransformation.transformEffect({
-        decode: (raw: { readonly [k: string]: unknown }) =>
+        decode: (raw: R.ReadonlyRecord<string, unknown>) =>
           PersonFields.decodeUnknownEffect(raw).pipe(
             Effect.mapBoth({
               onFailure: (error) => error.issue,
@@ -294,7 +295,7 @@ export class Person extends S.Class<Person, { readonly brand: unique symbol }>($
                     name: fields.name,
                     ...(P.isNotUndefined(fields.email) ? { email: fields.email } : {}),
                     ...(P.isNotUndefined(fields.url) ? { url: fields.url } : {}),
-                    ...(!R.isEmptyRecord(rest) ? { rest } : {})
+                    ...(!R.isEmptyReadonlyRecord(rest) ? { rest } : {})
                   }),
                   raw
                 )

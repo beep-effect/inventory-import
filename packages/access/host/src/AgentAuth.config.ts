@@ -9,6 +9,7 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as CryptoError from "effect/crypto/CryptoError"
 import * as KeyFormat from "effect/crypto/KeyFormat"
@@ -199,7 +200,7 @@ export const signAgentJwt = Effect.fn("AgentAuth.signJwt")(function* (input: {
 
 const executeListItems = Effect.fn("AgentAuth.executeListItems")(function* (input: {
   readonly capability: string
-  readonly args: Readonly<Record<string, unknown>> | undefined
+  readonly args: R.ReadonlyRecord<string, unknown> | undefined
   readonly grant: AgentCapabilityGrant
   readonly userId: string | null
   readonly ctx: GenericEndpointContext

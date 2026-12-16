@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -129,7 +130,7 @@ const client = ({
   replies
 }: {
   readonly seen: Ref.Ref<ReadonlyArray<string>>
-  readonly replies: Readonly<Record<string, (preceding: ReadonlyArray<string>) => Response>>
+  readonly replies: R.ReadonlyRecord<string, (preceding: ReadonlyArray<string>) => Response>
 }) =>
   HttpClient.make((request) => {
     const route = `${request.method} ${Str.replace("/client/v4", "")(new URL(request.url).pathname)}`
@@ -677,7 +678,7 @@ layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage p
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Provider.ProviderError, TestServices> {
       const seen = yield* Ref.make<ReadonlyArray<string>>([])
       const provider = yield* databaseProvider
-      const synthetic = client({ seen, replies: { [d1Read]: () => success(d1(databaseId)) } })
+      const synthetic = client({ seen, replies: R.singleton(d1Read, () => success(d1(databaseId))) })
       assertDefined(provider.verifyPhysicalRetention)
       yield* provider.verifyPhysicalRetention(database).pipe(Effect.provideService(HttpClient.HttpClient, synthetic))
       const updated = yield* provider

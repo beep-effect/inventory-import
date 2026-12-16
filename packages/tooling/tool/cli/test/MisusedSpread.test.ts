@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -112,12 +113,12 @@ import * as Str from "effect/String"
   const loosened: {
     (options: {
       readonly rule?: unknown
-    }): (extra: Readonly<Record<string, unknown>>) => Effect.Effect<ReadonlyArray<string>, RepoError>
+    }): (extra: R.ReadonlyRecord<string, unknown>) => Effect.Effect<ReadonlyArray<string>, RepoError>
     (
-      extra: Readonly<Record<string, unknown>>,
+      extra: R.ReadonlyRecord<string, unknown>,
       options: { readonly rule?: unknown }
     ): Effect.Effect<ReadonlyArray<string>, RepoError>
-  } = dual(2, (extra: Readonly<Record<string, unknown>>, { rule = "error" }: { readonly rule?: unknown }) =>
+  } = dual(2, (extra: R.ReadonlyRecord<string, unknown>, { rule = "error" }: { readonly rule?: unknown }) =>
     said({
       "packages/use/src/Use.ts": `${point}export const spread = { ...point }\n`,
       [profile]: json({

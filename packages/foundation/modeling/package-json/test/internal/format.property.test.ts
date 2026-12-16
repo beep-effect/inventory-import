@@ -46,7 +46,7 @@ describe("internal format property floor", () => {
       const stripped = stripEmptyDependencyMaps({ custom: value.custom, scripts: value.scripts })
       assert.deepStrictEqual(stripEmptyDependencyMaps(stripped), stripped)
       assert.deepStrictEqual(stripped.custom, value.custom)
-      if (R.isEmptyRecord(value.scripts)) {
+      if (R.isEmptyReadonlyRecord(value.scripts)) {
         assert.isUndefined(stripped.scripts)
       } else {
         assert.deepStrictEqual(stripped.scripts, value.scripts)

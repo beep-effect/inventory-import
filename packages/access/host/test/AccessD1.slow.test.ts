@@ -11,6 +11,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Struct from "effect/Struct"
 import * as Cookies from "effect/http/Cookies"
@@ -159,7 +160,7 @@ const everyLine = ({
 }: {
   readonly member: MemberId
   readonly role: Role
-  readonly ids: { readonly [From in Role]: ActivityId }
+  readonly ids: R.ReadonlyRecord<Role, ActivityId>
 }) =>
   SetRoleWrite.make({
     member,

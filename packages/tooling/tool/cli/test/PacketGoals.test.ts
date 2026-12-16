@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { Repo } from "../src/Repo.service.ts"
@@ -114,7 +115,7 @@ describe("exploration goal lists", () => {
   )
   it.effect("refuses a duplicate or unplaceable row before changing its valid sibling", () =>
     inTree(
-      { ...files, "goals/other/SPEC.md": goal },
+      R.set(files, "goals/other/SPEC.md", goal),
       Effect.gen(function* () {
         yield* onMain()
         const repo = yield* Repo
@@ -162,7 +163,7 @@ const openingFixture = (entry: typeof opening) => {
   const documents = {
     [specPath]: originalSpec,
     [readmePath]: readme,
-    ...(entry.source ? { [architecture + "/DECISIONS.md"]: "---\ntype: Decisions\n---\n\n# Decisions\n" } : {})
+    ...(entry.source ? R.singleton(architecture + "/DECISIONS.md", "---\ntype: Decisions\n---\n\n# Decisions\n") : {})
   }
   return { specPath, readmePath, originalSpec, readme, documents }
 }

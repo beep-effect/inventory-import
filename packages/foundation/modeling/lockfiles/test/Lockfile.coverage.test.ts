@@ -8,6 +8,7 @@ import { assert, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
+import * as R from "effect/Record"
 
 import { Lockfile, LockfileFramingError, LockfileParseError } from "@beep/lockfiles/Lockfile"
 import { LockfileImporter } from "@beep/lockfiles/LockfileImporter"
@@ -78,7 +79,7 @@ it.effect(
       constraint: "workspace:*"
     })
     const importer = LockfileImporter.make({ path: "core", dependencies: [] })
-    const extension = PnpmExtension.make({ overrides: { react: "18" } })
+    const extension = PnpmExtension.make({ overrides: R.singleton("react", "18") })
     const model = Lockfile.make({
       format: "pnpm",
       lockfileVersion: "9",

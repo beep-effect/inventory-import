@@ -61,7 +61,7 @@ export const readJson = <A, I>(input: {
  */
 export const openTrialApp = Effect.fn("TrialAppTest.openTrialApp")(function* (input: {
   readonly pluginRoutes: boolean
-  readonly settings?: Readonly<Record<string, string>>
+  readonly settings?: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<
   TrialApp,
   PlatformError.PlatformError | S.SchemaError | Effect.Error<typeof temporaryPostgres>,
@@ -132,7 +132,7 @@ export const callSite = Effect.fn("TrialAppTest.callSite")(function* (input: {
   readonly cookie?: string
   readonly bearer?: string
   readonly jsonBody?: unknown
-  readonly formBody?: Readonly<Record<string, string>>
+  readonly formBody?: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<Response> {
   const cookie = O.fromUndefinedOr(input.cookie).pipe(O.filter(Str.isNonEmpty))
   const formBody = O.fromUndefinedOr(input.formBody)

@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Headers from "effect/http/Headers"
@@ -79,7 +80,7 @@ const memberOf = (actor: Actor): Member =>
   })
 
 /** The headers of a call made as `actor`. */
-export const as = (actor: Actor) => ({ headers: { [header]: actor.memberId } })
+export const as = (actor: Actor) => ({ headers: R.singleton(header, actor.memberId) })
 
 /**
  * The kernel's `SessionLookup` the tests run the Worker's own sessions over: a call's verdict is the person its header
@@ -195,7 +196,7 @@ export const workerForMember = Effect.fnUntraced(function* ({
     store,
     memberships: [membershipOf({ member, userId, name, organizationName })]
   })
-  return { client, headers: { cookie } }
+  return { client, headers: R.singleton("cookie", cookie) }
 })
 
 /** The address of an Api on the test binding, which accepts any host. */

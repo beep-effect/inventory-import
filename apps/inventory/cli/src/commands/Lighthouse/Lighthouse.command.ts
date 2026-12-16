@@ -14,6 +14,7 @@ import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as R from "effect/Record"
 import * as Schedule from "effect/Schedule"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
@@ -81,7 +82,7 @@ export const lighthouse = Effect.fn("lighthouse.run")(function* (input: {
           const code = yield* app.attach({
             command: "bunx",
             args: lighthouseArgs({ url: `http://localhost:${port}${input.path}`, preset }),
-            env: { CHROME_PATH: chrome }
+            env: R.singleton("CHROME_PATH", chrome)
           })
           if (code !== 0) return yield* ToolExited.make({ tool: "lighthouse", code })
         }),

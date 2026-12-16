@@ -70,12 +70,10 @@ const configs = MutableHashMap.empty<string, ReturnType<typeof configOf>>()
 
 function configOf(shape: string) {
   return createDataTableConfig({
-    columns: R.fromEntries(
-      A.map(Str.split(shape, "|"), (entry): [string, DataTableColumnConfig] => {
-        const [id, sorts] = Str.split(entry, ":")
-        return [id, sorts === undefined ? { enableSorting: false } : {}]
-      })
-    ),
+    columns: R.fromIterableWith(Str.split(shape, "|"), (entry): [string, DataTableColumnConfig] => {
+      const [id, sorts] = Str.split(entry, ":")
+      return [id, sorts === undefined ? { enableSorting: false } : {}]
+    }),
     defaultPageSize: pageSizes[1],
     pageSizeOptions: pageSizes,
     enableGlobalFilter: false

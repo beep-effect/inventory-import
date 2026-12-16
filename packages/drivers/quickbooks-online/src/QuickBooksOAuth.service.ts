@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
@@ -497,7 +498,7 @@ const isRevokedGrant = (input: { readonly status: number; readonly providerError
 const requestTokenEndpoint = Effect.fn("QuickBooksOAuth.requestTokenEndpoint")(function* (input: {
   readonly httpClient: HttpClient.HttpClient
   readonly config: QuickBooksOAuthConfig
-  readonly form: Readonly<Record<string, string>>
+  readonly form: R.ReadonlyRecord<string, string>
   readonly failureKind: OAuthFailureKind
 }): Effect.fn.Return<
   {

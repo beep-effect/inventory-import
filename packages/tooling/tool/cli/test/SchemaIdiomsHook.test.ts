@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stdio from "effect/Stdio"
@@ -546,14 +547,14 @@ layer(Layer.merge(NodeServices.layer, HookIO.layer).pipe(Layer.provideMerge(Dige
       const path = yield* Path.Path
       const { root, file } = yield* sourceFile(SOURCE)
       const stdin = yield* payload("Write", file, { content: SOURCE }, {})
-      const stated = { [SCHEMA_IDIOM_STATE_ENV]: path.join(root, "main-state.json") }
+      const stated = R.singleton(SCHEMA_IDIOM_STATE_ENV, path.join(root, "main-state.json"))
       const printed = yield* runHookMain(stdin, stated)
       expect(Str.endsWith("\n")(printed)).toBe(true)
       const printedFields = yield* hintedFields(O.some(Str.trimEnd(printed)))
       expect(printedFields).toEqual(["timeoutMs", "listenPort"])
       const repeated = yield* runHookMain(stdin, stated)
       expect(repeated).toBe("")
-      const unstated = yield* runHookMain(stdin, { [SCHEMA_IDIOM_STATE_ENV]: "" })
+      const unstated = yield* runHookMain(stdin, R.singleton(SCHEMA_IDIOM_STATE_ENV, ""))
       const unstatedFields = yield* hintedFields(O.some(Str.trimEnd(unstated)))
       expect(unstatedFields).toEqual(["timeoutMs", "listenPort"])
       const empty = yield* runHookMain("", {})

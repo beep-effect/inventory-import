@@ -175,14 +175,10 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
       )
       const names = yield* Effect.forEach(
         A.dedupe(A.map(written.decisions, (row) => row.by)),
-        (by) =>
-          Effect.map(
-            input.readAuthor(by),
-            O.map((name) => Tuple.make(by, name))
-          ),
+        (by) => Effect.map(input.readAuthor(by), (name) => Tuple.make(by, name)),
         { concurrency: 1 }
       )
-      const authors = R.fromEntries(A.getSomes(names))
+      const authors = R.getSomes(R.fromEntries(names))
       // The item a replacement names, keyed as the `Item` aggregate keys it (`itemKeyOf` of the SKU's key).
       const replaced = A.filterMap(
         picture,

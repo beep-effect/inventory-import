@@ -35,7 +35,7 @@ import { VendorDraft } from "./values/VendorDraft.value.ts"
 
 /** The cell's JSON, or nothing where it is not JSON (a cell cut off): then it is read piece by piece. */
 
-const isObject = (value: unknown): value is Readonly<Record<string, unknown>> => P.isObject(value)
+const isObject = (value: unknown): value is R.ReadonlyRecord<string, unknown> => P.isObject(value)
 
 /** A number or text of a parsed cell as the text a field holds; nothing for anything else. */
 const textOf = (value: unknown): string => (P.isNumber(value) || P.isString(value) ? `${value}` : "")
@@ -168,7 +168,7 @@ class RecoveredVendor extends S.Opaque<RecoveredVendor, { readonly brand: unique
   static readonly decodeOption = S.decodeOption(this)
 }
 
-const vendorDraft = (value: Readonly<Record<string, unknown>>): VendorDraft =>
+const vendorDraft = (value: R.ReadonlyRecord<string, unknown>): VendorDraft =>
   O.match(RecoveredVendor.decodeOption(value), {
     onNone: () => VendorDraft.empty,
     onSome: (vendor) =>

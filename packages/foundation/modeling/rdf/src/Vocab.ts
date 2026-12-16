@@ -10,6 +10,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 /**
  * Registry shape consumed by identity CURIE type helpers.
  *
@@ -30,14 +32,12 @@
  *
  * @category models
  */
-export type VocabShape = Readonly<
-  Record<
-    string,
-    {
-      readonly iri: string
-      readonly terms: ReadonlyArray<string>
-    }
-  >
+export type VocabShape = R.ReadonlyRecord<
+  string,
+  {
+    readonly iri: string
+    readonly terms: ReadonlyArray<string>
+  }
 >
 
 type TermOf<V extends VocabShape, Prefix extends keyof V & string> = V[Prefix]["terms"][number] & string

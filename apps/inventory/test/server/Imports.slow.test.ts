@@ -17,6 +17,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -284,7 +285,7 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
             const input = yield* ItemQuery.decodeUnknownEffect(request.input)
             const result = yield* member
               .ItemsPage(input, {
-                headers: { [actingAsHeader]: who },
+                headers: R.singleton(actingAsHeader, who),
                 ...("atLeast" in request ? { atLeast: request.atLeast } : {})
               })
               .pipe(as(who), Effect.orDie)

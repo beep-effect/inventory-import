@@ -16,6 +16,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -88,7 +89,7 @@ const form = addPersonForm
 const typed = (values: Partial<AddPersonForm.Encoded>): AddPersonForm.Encoded => form.blank(values)
 
 /** Problems said on boxes, none of the form. */
-const onBoxes = (fields: Readonly<Record<string, string>>): Problems => Problems.make({ fields })
+const onBoxes = (fields: R.ReadonlyRecord<string, string>): Problems => Problems.make({ fields })
 
 describe("the form opens from its blanks", () => {
   it("opens with no email and the editor role, as the dialog did", () => {
@@ -259,7 +260,7 @@ describe("each failure of adding a person, where it can be repaired", () => {
         request,
         response: HttpClientResponse.fromWeb(
           request,
-          new Response(null, { status: 500, headers: { [referenceHeader]: served } })
+          new Response(null, { status: 500, headers: R.singleton(referenceHeader, served) })
         )
       })
     })
@@ -454,7 +455,7 @@ describe("Save, through the people endpoint", () => {
     "says a failure on our side of the form with the reference the server answered, the dialog open",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Scope.Scope> {
       const failing = yield* answering(
-        Effect.succeed(new Response(null, { status: 500, headers: { [referenceHeader]: served } }))
+        Effect.succeed(new Response(null, { status: 500, headers: R.singleton(referenceHeader, served) }))
       )
       failing.api.setFieldValue("email", "sam@example.test")
       const { api, registry } = yield* saved(failing)

@@ -9,6 +9,7 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { PosixPath } from "@beep/schema/PosixPath"
@@ -625,9 +626,10 @@ export declare namespace FileProcessingCoverageSummary {
    * @category models
    */
   export interface Encoded {
-    readonly byFormat: {
-      readonly [Format in FileFormatFamily.Encoded]: { readonly [Status in SourceProcessingStatus.Encoded]: number }
-    }
+    readonly byFormat: R.ReadonlyRecord<
+      FileFormatFamily.Encoded,
+      R.ReadonlyRecord<SourceProcessingStatus.Encoded, number>
+    >
     readonly failedCount: number
     readonly skippedCount: number
     readonly sourceCount: number

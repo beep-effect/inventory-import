@@ -14,7 +14,7 @@ import { makeDataset } from "@beep/rdf/Rdf"
 
 import { parseNQuads } from "./support/NQuads.ts"
 
-const fixtures: Readonly<Record<string, string>> = import.meta.glob<string>("./fixtures/rdfc10/*.nq", {
+const fixtures: R.ReadonlyRecord<string, string> = import.meta.glob<string>("./fixtures/rdfc10/*.nq", {
   eager: true,
   import: "default",
   query: "?raw"

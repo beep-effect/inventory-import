@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -262,7 +263,7 @@ const authorize = Effect.fn("authorize")(function* (sent: {
   url.searchParams.set("scope", itemsReadScope)
   url.searchParams.set("resource", resource)
   url.searchParams.set("state", "state-1")
-  return yield* send(sent.browser, new Request(url, { headers: { origin: issuer } }))
+  return yield* send(sent.browser, new Request(url, { headers: R.singleton("origin", issuer) }))
 })
 
 const consent = Effect.fn("consent")(function* (sent: {
@@ -340,7 +341,7 @@ layer(ports)("OAuth and MCP", (it) => {
       const browser = yield* openBrowser(auth)
       const response = yield* send(
         browser,
-        new Request(`${issuer}/api/auth/token`, { method: "POST", headers: { origin: issuer } })
+        new Request(`${issuer}/api/auth/token`, { method: "POST", headers: R.singleton("origin", issuer) })
       )
       expect(response.status).toBe(404)
     })
@@ -414,7 +415,7 @@ layer(ports)("OAuth and MCP", (it) => {
       expect(listed).toEqual(["org_a"])
       const given = yield* send(
         browser,
-        new Request(`${issuer}/api/auth/oauth2/get-consents`, { headers: { origin: issuer } })
+        new Request(`${issuer}/api/auth/oauth2/get-consents`, { headers: R.singleton("origin", issuer) })
       )
       const consents = yield* readJson(S.NonEmptyArray(StoredConsent))(given)
       const removed = yield* post(browser, { path: "/oauth2/delete-consent", body: { id: consents[0].id } })

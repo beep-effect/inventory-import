@@ -18,6 +18,7 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Queue from "effect/Queue"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -127,7 +128,7 @@ describe("wire helpers", () => {
 
   it("merges metadata under _meta and lets caller keys win", () => {
     const params = withRequestMetadata(
-      { name: "echo", _meta: { [PROTOCOL_VERSION_META_KEY]: "override" } },
+      { name: "echo", _meta: R.singleton(PROTOCOL_VERSION_META_KEY, "override") },
       { [PROTOCOL_VERSION_META_KEY]: "2026-07-28", [CLIENT_CAPABILITIES_META_KEY]: {} }
     )
     expect(params).toEqual({
@@ -152,7 +153,7 @@ describe("wire helpers", () => {
       JsonRpcMessage.make({
         id: 1,
         method: "tools/call",
-        params: { name: "echo", _meta: { [PROTOCOL_VERSION_META_KEY]: "2027-01-01" } }
+        params: { name: "echo", _meta: R.singleton(PROTOCOL_VERSION_META_KEY, "2027-01-01") }
       })
     )
     expect(headers).toEqual({
@@ -167,9 +168,7 @@ describe("wire helpers", () => {
     expect(
       routingHeaders(JsonRpcMessage.make({ id: 1, result: {} })),
       "a response frame has no method to mirror, so only the version travels"
-    ).toEqual({
-      [MCP_PROTOCOL_VERSION_HEADER]: "2026-07-28"
-    })
+    ).toEqual(R.singleton(MCP_PROTOCOL_VERSION_HEADER, "2026-07-28"))
   })
 
   it("splits server-sent events into data payloads", () => {
@@ -233,7 +232,7 @@ describe("layerProtocolHttp", () => {
           ),
           {
             status: 200,
-            headers: { "content-type": "text/event-stream" }
+            headers: R.singleton("content-type", "text/event-stream")
           }
         )
       )
@@ -311,7 +310,7 @@ describe("layerProtocolHttp", () => {
             request,
             new Response(
               'retry: 1000\n\n: keep-alive\n\ndata:\n\ndata: {"jsonrpc":"2.0","method":"notifications/progress"}\n\n',
-              { status: 200, headers: { "content-type": "text/event-stream" } }
+              { status: 200, headers: R.singleton("content-type", "text/event-stream") }
             )
           )
         })
@@ -449,7 +448,7 @@ describe("layerProtocolHttp headers", () => {
             request,
             new Response(frame, {
               status: 200,
-              headers: { "content-type": "application/json" }
+              headers: R.singleton("content-type", "application/json")
             })
           )
         })

@@ -567,13 +567,13 @@ export declare namespace BlockFilesFinding {
 }
 
 /** The registry's kinds that name a block of a model, each with what declares it as a reader writes it. */
-const blocks: Readonly<Record<string, string>> = R.filterMap(
+const blocks: R.ReadonlyRecord<string, string> = R.filterMap(
   kinds,
   Filter.fromPredicateOption((kind) => kind.block)
 )
 
 /** The endings a file must declare the block of: a view's, a policy's, a command's. */
-const alone: Readonly<Record<string, string>> = R.filter(blocks, (_declarer, ending) =>
+const alone: R.ReadonlyRecord<string, string> = R.filter(blocks, (_declarer, ending) =>
   O.exists(R.get(kinds, ending), (kind) => kind.alone)
 )
 
@@ -581,26 +581,24 @@ const alone: Readonly<Record<string, string>> = R.filter(blocks, (_declarer, end
  * The endings a domain or a contract keeps for one block each (decision 32): the ones a file must declare the block
  * of and a contract holds, a command's and an external system's.
  */
-const reserved: Readonly<Record<string, string>> = R.filter(alone, (_declarer, ending) =>
+const reserved: R.ReadonlyRecord<string, string> = R.filter(alone, (_declarer, ending) =>
   O.exists(R.get(kinds, ending), (kind) => A.contains(kind.heldBy, "contract"))
 )
 
 /** What declares a block that no ending names, as a reader writes it. */
-const unplaced: Readonly<Record<string, string>> = {
-  relation: "Domain.Relation"
-}
+const unplaced: R.ReadonlyRecord<string, string> = R.singleton("relation", "Domain.Relation")
 
 /**
  * The two kinds whose file is read as a namespace named for its stem (decision 2), each with the name its block is
  * exported under and what a model's file of it exports beside the block.
  */
-const roles: Readonly<Record<string, { readonly block: string; readonly beside: string }>> = {
+const roles: R.ReadonlyRecord<string, { readonly block: string; readonly beside: string }> = {
   event: { block: "Event", beside: "evolve" },
   command: { block: "Command", beside: "decide" }
 }
 
 /** The kinds that take a folder, each with the folder's name. */
-const folders: Readonly<Record<string, string>> = R.filterMap(
+const folders: R.ReadonlyRecord<string, string> = R.filterMap(
   kinds,
   Filter.fromPredicateOption((kind) => kind.folder)
 )
@@ -610,7 +608,7 @@ const folders: Readonly<Record<string, string>> = R.filterMap(
  * that is not under an ending, nor kept beside its block (`besideItsOwn`), is refused there, and a port, which no
  * ending keeps, is refused under every one of them.
  */
-const holds: Readonly<Record<string, ReadonlyArray<string>>> = R.filter(
+const holds: R.ReadonlyRecord<string, ReadonlyArray<string>> = R.filter(
   R.map(kinds, (kind) => kind.holds),
   A.isReadonlyArrayNonEmpty
 )
@@ -620,7 +618,7 @@ const holds: Readonly<Record<string, ReadonlyArray<string>>> = R.filter(
  * decider's rejections, and the second kinds the library's templates write beside a view, a
  * stream and a saga.
  */
-const besideItsOwn: Readonly<Record<string, ReadonlyArray<string>>> = R.filter(
+const besideItsOwn: R.ReadonlyRecord<string, ReadonlyArray<string>> = R.filter(
   R.map(kinds, (kind) => kind.beside),
   A.isReadonlyArrayNonEmpty
 )
@@ -738,7 +736,7 @@ const placeFor: {
     A.last,
     O.getOrElse(() => "")
   )
-  const inAKindsFolder = A.contains(R.values(folders), here)
+  const inAKindsFolder = R.some(folders, (folder) => folder === here)
   return O.match(R.get(folders, word), {
     onNone: () => (inAKindsFolder ? `../${name}` : `${name}, beside this file`),
     onSome: (folder) =>
@@ -1592,11 +1590,11 @@ const inContract: {
  *
  * @category getters
  */
-export const placesIn = (findings: ReadonlyArray<BlockFilesFinding>): Readonly<Record<string, number>> =>
+export const placesIn = (findings: ReadonlyArray<BlockFilesFinding>): R.ReadonlyRecord<string, number> =>
   A.reduce(findings, R.empty<string, number>(), (places, finding) =>
     O.match(BlockFilesFinding.counted(finding), {
       onNone: () => places,
-      onSome: (file) => ({ ...places, [file]: O.getOrElse(R.get(places, file), () => 0) + 1 })
+      onSome: (file) => R.set(places, file, O.getOrElse(R.get(places, file), () => 0) + 1)
     })
   )
 
@@ -1629,10 +1627,11 @@ export const heldToLedger: {
    * **Example** (Identifying an allowance that can be removed)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import { heldToLedger } from "./BlockFiles.check.ts"
    *
    * const file = "parts.ts"
-   * const findings = heldToLedger([], { ledger: { [file]: 1 }, read: [file] })
+   * const findings = heldToLedger([], { ledger: R.singleton(file, 1), read: [file] })
    * findings[0]?._tag // => "Standing"
    * ```
    */

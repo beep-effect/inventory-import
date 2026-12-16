@@ -1529,7 +1529,7 @@ const propertyNotDual = (node: Node): ReadonlyArray<number> =>
   !hookKeyed(node) && oneFunctionOfTwo(node["typeAnnotation"]) ? [node.start] : []
 
 /** Where a declaration's own type is one function of two values or more, by the declaration's type. */
-const typedNotDual: Readonly<Record<string, (node: Node) => ReadonlyArray<number>>> = {
+const typedNotDual: R.ReadonlyRecord<string, (node: Node) => ReadonlyArray<number>> = {
   TSTypeAliasDeclaration: (node) => (oneFunctionOfTwo(node["typeAnnotation"]) ? [node.start] : []),
   VariableDeclarator: (node) =>
     isNode(node["id"]) && oneFunctionOfTwo(node["id"]["typeAnnotation"]) ? [node.start] : [],

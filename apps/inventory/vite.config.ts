@@ -155,7 +155,7 @@ const withLocalSettings =
           ...config,
           worker: {
             ...worker,
-            env: { ...worker.env, ...R.fromEntries(A.map(names, (name) => [name, bindings.secret()] as const)) }
+            env: { ...worker.env, ...R.fromIterableWith(names, (name) => [name, bindings.secret()]) }
           }
         })
       })

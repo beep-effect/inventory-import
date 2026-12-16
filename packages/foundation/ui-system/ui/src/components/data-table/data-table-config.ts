@@ -254,7 +254,7 @@ export const applyColumnConfig: {
     }
 
     const columnId = getColumnId(column)
-    const config = columnId !== undefined && R.has(configs, columnId) ? configs[columnId] : undefined
+    const config = columnId === undefined ? undefined : O.getOrUndefined(R.get(configs, columnId))
     if (config === undefined) {
       return { ...column, enableColumnFilter: false, enableSorting: false }
     }
@@ -275,7 +275,7 @@ export const applyColumnConfig: {
  * @category getters
  */
 export function getColumnConfigs<TData extends RowData>(columns: readonly ColumnDef<DataTableFeatures, TData>[]) {
-  const configs: DataTableColumnConfigs = {}
+  const configs: DataTableColumnConfigs = R.empty<string, DataTableColumnConfig>()
 
   for (const column of getLeafColumns(columns)) {
     const columnId = getColumnId(column)
@@ -416,7 +416,7 @@ export const getUnmatchedConfigIds: {
 )
 
 function getFilterVariants<TColumns extends DataTableColumnConfigs>(columns: TColumns) {
-  const variants: Record<string, FilterVariant> = {}
+  const variants = R.empty<string, FilterVariant>()
 
   for (const [columnId, config] of R.toEntries(columns)) {
     if (config.variant !== undefined) variants[columnId] = config.variant
@@ -437,12 +437,15 @@ function getKeys<TKey extends string>(record: Record<TKey, unknown>) {
 }
 
 const fromKeys: {
-  <TKey extends string, TValue>(getValue: (key: TKey) => TValue): (keys: readonly TKey[]) => Record<TKey, TValue>
-  <TKey extends string, TValue>(keys: readonly TKey[], getValue: (key: TKey) => TValue): Record<TKey, TValue>
-} = dual(
-  2,
-  <TKey extends string, TValue>(keys: readonly TKey[], getValue: (key: TKey) => TValue): Record<TKey, TValue> =>
-    R.fromEntries(A.map(keys, (key): [TKey, TValue] => [key, getValue(key)])) as Record<TKey, TValue>
+  <TKey extends string, TValue>(
+    getValue: (key: TKey) => TValue
+  ): (keys: readonly TKey[]) => Record<R.ReadonlyRecord.NonLiteralKey<TKey>, TValue>
+  <TKey extends string, TValue>(
+    keys: readonly TKey[],
+    getValue: (key: TKey) => TValue
+  ): Record<R.ReadonlyRecord.NonLiteralKey<TKey>, TValue>
+} = dual(2, <TKey extends string, TValue>(keys: readonly TKey[], getValue: (key: TKey) => TValue) =>
+  R.fromIterableWith(keys, (key) => [key, getValue(key)])
 )
 
 interface StateParsersOptions {

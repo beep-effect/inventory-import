@@ -8,6 +8,7 @@ import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -52,7 +53,7 @@ const findings = (input: { readonly body?: string; readonly manifest?: Manifest;
     {
       "package.json": json({ workspaces: ["packages/*"] }),
       [`${dir}/src/Money.ts`]: "",
-      ...(input.body === undefined ? {} : { [`${dir}/README.md`]: input.body })
+      ...(input.body === undefined ? {} : R.singleton(`${dir}/README.md`, input.body))
     },
     inspectReadme({ guide, guides: [root, guide] })
   )

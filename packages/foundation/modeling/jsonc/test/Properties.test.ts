@@ -99,7 +99,7 @@ const withUnsetMembers = (value: unknown): unknown => {
   }
   if (P.isObject(value)) {
     const mapped = R.map(value, (item) => withUnsetMembers(item))
-    return R.has(mapped, UNSET_KEY) ? mapped : { ...mapped, [UNSET_KEY]: undefined }
+    return R.has(mapped, UNSET_KEY) ? mapped : R.set(mapped, UNSET_KEY, undefined)
   }
   return value
 }
@@ -114,7 +114,11 @@ const isWellFormedSoRfc8785CanonicalizationIsTotal = (value: unknown): boolean =
     : A.every(members(value), ([key, item]) => key.isWellFormed() && isWellFormedSoRfc8785CanonicalizationIsTotal(item))
 
 const leaves = (value: unknown): number =>
-  A.isArray(value) || P.isObject(value) ? A.reduce(members(value), 0, (count, [, item]) => count + leaves(item)) : 1
+  A.isArray(value)
+    ? A.reduce(members(value), 0, (count, [, item]) => count + leaves(item))
+    : P.isObject(value)
+      ? R.reduce(value, 0, (count, item) => count + leaves(item))
+      : 1
 
 const at: {
   (path: JsoncPath): (value: unknown) => O.Option<unknown>
@@ -514,7 +518,7 @@ describe("jsonc property floor (effected-port goal 11.4, D10), not repeating the
           [edit.offset, edit.length]
         )
         const parsedJson15 = yield* parseJson(JsoncEdit.applyAll(text, edits))
-        assertTrue(jsonEquivalent(parsedJson15, { ...document, [key]: next }))
+        assertTrue(jsonEquivalent(parsedJson15, R.set(document, key, next)))
       }),
       runs
     )

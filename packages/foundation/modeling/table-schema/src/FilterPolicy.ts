@@ -9,6 +9,7 @@ import { dual, identity, pipe } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -289,7 +290,7 @@ export const allowedOperators = {
 
   Array: arrayOperators,
   Struct: structOperators
-} as const satisfies { readonly [K in PropertyTypeKind]: ReadonlyArray<PropertyOperator> }
+} as const satisfies R.ReadonlyRecord<PropertyTypeKind, ReadonlyArray<PropertyOperator>>
 
 /**
  * The operators a tag allows, as a type: read from {@link allowedOperators}, so the two never disagree.
@@ -392,7 +393,7 @@ const noOperand: ReadonlyArray<OperandFamily> = A.empty()
  *
  * @category constants
  */
-export const allowedOperands: { readonly [K in PropertyTypeKind]: ReadonlyArray<OperandFamily> } = {
+export const allowedOperands: R.ReadonlyRecord<PropertyTypeKind, ReadonlyArray<OperandFamily>> = {
   Boolean: ["Boolean"],
   Byte: numberOperand,
   Short: numberOperand,
@@ -615,7 +616,7 @@ export declare namespace FilterViolation {
 // Checking a filter against an object type
 // -----------------------------------------------------------------------------
 
-type PropertyTable = Readonly<Record<PropertyApiName, PropertyDefinition>>
+type PropertyTable = R.ReadonlyRecord<PropertyApiName, PropertyDefinition>
 
 const oneComparand = (filter: { readonly value: ScalarValue }): ReadonlyArray<ScalarValue> => A.of(filter.value)
 const noComparand = (): ReadonlyArray<ScalarValue> => A.empty()

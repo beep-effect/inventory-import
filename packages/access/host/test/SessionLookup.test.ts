@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Struct from "effect/Struct"
 import * as Headers from "effect/http/Headers"
@@ -101,7 +102,7 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
   it.effect(
     "acts as Dana when the page names Dana",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
-      const verdict = yield* verdictOf(Headers.fromInput({ [pageMemberHeader]: "mem_dana/org_prairie" }))
+      const verdict = yield* verdictOf(Headers.fromInput(R.singleton(pageMemberHeader, "mem_dana/org_prairie")))
       expect(verdict.member.id).toBe("mem_dana")
     })
   )
@@ -109,7 +110,9 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
   it.effect(
     "refuses Dana's member ID when the page names the wrong organization",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionVerdict, SessionLookup> {
-      const refused = yield* Effect.flip(verdictOf(Headers.fromInput({ [pageMemberHeader]: "mem_dana/org_northline" })))
+      const refused = yield* Effect.flip(
+        verdictOf(Headers.fromInput(R.singleton(pageMemberHeader, "mem_dana/org_northline")))
+      )
       expect(refused).toEqual(
         NotSignedIn.make({
           detail: AccessReason.cases.AnotherMember.make({}),
@@ -123,7 +126,7 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
     "refuses a page opened for somebody else, whatever the cookie says, and says it was another member",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionVerdict, SessionLookup> {
       const refused = yield* Effect.flip(
-        verdictOf(Headers.fromInput({ [pageMemberHeader]: "mem_elena/org_northline" }))
+        verdictOf(Headers.fromInput(R.singleton(pageMemberHeader, "mem_elena/org_northline")))
       )
       expect(refused).toEqual(
         NotSignedIn.make({
@@ -146,7 +149,7 @@ layer(lookupOver(danaSignedIn))("Dana signed in at Example Works", (it) => {
     it.effect(
       `refuses a page that names ${named}, which is no member's key, as another member's`,
       Effect.fnUntraced(function* (): Effect.fn.Return<void, SessionVerdict, SessionLookup> {
-        const refused = yield* Effect.flip(verdictOf(Headers.fromInput({ [pageMemberHeader]: text })))
+        const refused = yield* Effect.flip(verdictOf(Headers.fromInput(R.singleton(pageMemberHeader, text))))
         expect(refused).toEqual(
           NotSignedIn.make({
             detail: AccessReason.cases.AnotherMember.make({}),

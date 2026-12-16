@@ -17,6 +17,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import type * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -37,7 +38,7 @@ type LiveFailure = GitFailure | PlatformError.PlatformError
 type Live = Git | W7Fixture | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 
 /** The machine's git configuration kept out, local clones allowed, and one identity for every commit. */
-const w7Env: Readonly<Record<string, string>> = {
+const w7Env: R.ReadonlyRecord<string, string> = {
   GIT_ALLOW_PROTOCOL: "file",
   GIT_AUTHOR_EMAIL: "git-integration@example.com",
   GIT_AUTHOR_NAME: "Git Integration",

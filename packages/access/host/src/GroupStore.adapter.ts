@@ -87,7 +87,9 @@ const teamOrder: Order.Order<StoredTeam> = Order.combine(
 const roleOrder: Order.Order<StoredOrganizationRole> = Order.mapInput(Order.String, (row) => row.role)
 
 const teamMemberIds = (options: {
-  readonly byTeam: Readonly<Record<string, ReadonlyArray<{ readonly memberId: MemberId }>>>
+  readonly byTeam: Readonly<
+    R.ReadonlyRecord.GroupByResult<string, A.NonEmptyReadonlyArray<{ readonly memberId: MemberId }>>
+  >
   readonly teamId: TeamId
 }): ReadonlyArray<MemberId> => {
   const entries = R.get(options.byTeam, options.teamId)
@@ -501,7 +503,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
       const headers = yield* requireActingHeaders("GroupStore.defineRole")
       const endpoint = O.fromUndefinedOr(auth.api.createOrgRole)
       if (O.isNone(endpoint)) return yield* missingEndpoint("createOrgRole")
-      const permission: Readonly<Record<string, ReadonlyArray<string>>> = {
+      const permission: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
         organization: input.role.permissions.organization,
         member: input.role.permissions.member,
         invitation: input.role.permissions.invitation,

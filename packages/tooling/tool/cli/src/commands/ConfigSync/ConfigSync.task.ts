@@ -162,6 +162,8 @@ export declare namespace TsconfigFile {
 const TsconfigObject = S.Record(S.String, S.Unknown)
 type TsconfigObject = typeof TsconfigObject.Type
 
+const equivalentOptions = R.makeEquivalence<string, unknown>(Eq.asEquivalence<unknown>())
+
 /** The keys of a tsconfig that say which files its program holds; every other key says how they are checked. */
 const programKeys: ReadonlyArray<string> = ["include", "files", "exclude", "references"]
 
@@ -190,7 +192,7 @@ const coveredBy: {
   (main: TsconfigObject, test: TsconfigObject): boolean =>
     listsNoFiles(main) &&
     listsNoFiles(test) &&
-    Eq.equals(optionsOf(main), optionsOf(test)) &&
+    equivalentOptions(optionsOf(main), optionsOf(test)) &&
     A.isReadonlyArrayNonEmpty(includedBy(main)) &&
     A.every(includedBy(main), (folder) => A.contains(includedBy(test), folder))
 )
@@ -1114,7 +1116,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
         })
       }
       const docEdits = documentationScriptDrifts({ at, block: block.value, enabled: hasMain && modelsEnabled })
-      const empty = A.isReadonlyArrayEmpty(R.keys(own))
+      const empty = R.isEmptyReadonlyRecord(own)
       const added = A.map(missing, ([name, command]) => `${block.value.indent}  ${quoted(name)}: ${quoted(command)}`)
       const adding = A.isReadonlyArrayEmpty(missing)
         ? A.empty<Drift>()

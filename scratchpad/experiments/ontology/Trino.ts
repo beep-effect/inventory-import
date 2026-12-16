@@ -141,7 +141,7 @@ export const Engine = <E = never, R = never>(
         })
       const query: Lake.EngineShape["query"] = Effect.fn("Trino.query")(function* (
         sql: string
-      ): Effect.fn.Return<ReadonlyArray<Readonly<Record<string, unknown>>>, StoreError> {
+      ): Effect.fn.Return<ReadonlyArray<R.ReadonlyRecord<string, unknown>>, StoreError> {
         const refused = (cause: unknown) => StoreError.make({ message: `Trino refused: ${sql}`, cause })
         const refusedFor = (detail: string) => (cause: unknown) =>
           StoreError.make({ message: `Trino refused (${detail}): ${sql}`, cause })
@@ -185,7 +185,7 @@ export const Engine = <E = never, R = never>(
           A.flatten
         )
         return A.flatMap(pages, (answer) =>
-          A.map(answer.data, (row) => R.fromEntries(A.map(columns, (column, i) => [column.name, row[i]])))
+          A.map(answer.data, (row) => R.fromIterableWith(columns.entries(), ([i, column]) => [column.name, row[i]]))
         )
       })
       const dialect: Lake.EngineShape["dialect"] = "trino"

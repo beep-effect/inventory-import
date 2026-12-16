@@ -18,6 +18,7 @@ import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import type * as R from "effect/Record"
 import * as References from "effect/References"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -116,7 +117,7 @@ const fixture = Effect.fnUntraced(function* (setup: {
 const stubEngine = (javaPath: string) =>
   makeTikaAppFileProcessingEngine(TikaAppEngineConfig.make({ jarPath, javaPath }))
 
-let logged: ReadonlyArray<Readonly<Record<string, unknown>>> = []
+let logged: ReadonlyArray<R.ReadonlyRecord<string, unknown>> = []
 const capturingLogger = Logger.make((options) => {
   logged = A.append(logged, Logger.formatStructured.log(options).annotations)
 })

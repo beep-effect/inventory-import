@@ -40,19 +40,19 @@ import { stage } from "../support/stage.ts"
 // Decisions are written here as the flags a draft stores, and read through `RowDecision.fromFlags`.
 const reviewOf: {
   (
-    decisions: Readonly<Record<string, RowDecisionFlags.Encoded>>,
+    decisions: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>,
     storedItems: ReadonlyArray<ItemFields>
   ): (table: StagedTable) => Review
   (
     table: StagedTable,
-    decisions: Readonly<Record<string, RowDecisionFlags.Encoded>>,
+    decisions: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>,
     storedItems: ReadonlyArray<ItemFields>
   ): Review
 } = dual(
   3,
   (
     table: StagedTable,
-    decisions: Readonly<Record<string, RowDecisionFlags.Encoded>>,
+    decisions: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>,
     storedItems: ReadonlyArray<ItemFields>
   ): Review =>
     review({

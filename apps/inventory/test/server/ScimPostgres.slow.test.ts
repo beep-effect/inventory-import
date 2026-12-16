@@ -115,7 +115,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
           A.map(["id", ...R.keys(shape.fields)], (column) => table + "." + column)
         )
       )
-      expect(R.keys(requested)).toHaveLength(36)
+      expect(R.size(requested)).toBe(36)
       // Inventory owns the account recovery history. Better Auth only declares the fields it reads. Billing is off here,
       // and its subscription table and customer columns are stored whether it is on or not.
       const billing = HashSet.fromIterable([

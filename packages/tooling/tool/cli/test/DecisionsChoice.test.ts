@@ -225,7 +225,7 @@ describe("the who-chose fields of one decision", () => {
 describe("the who-chose fields in a repository, against main", () => {
   it.effect("keeps an answered decision without choice fields at its unique new path", () =>
     inTree(
-      { [old]: oldText },
+      R.singleton(old, oldText),
       Effect.gen(function* () {
         const repo = yield* Repo
         yield* onMain()
@@ -241,7 +241,7 @@ describe("the who-chose fields in a repository, against main", () => {
     "refuses a decision new on a branch of Markdown alone without the fields, with the file, the line and what to write",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
-        { [old]: oldText },
+        R.singleton(old, oldText),
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* onMain()
@@ -268,7 +268,7 @@ describe("the who-chose fields in a repository, against main", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const run = (front: ReadonlyArray<string>) =>
         inTree(
-          { [old]: oldText },
+          R.singleton(old, oldText),
           Effect.gen(function* () {
             const repo = yield* Repo
             yield* onMain()
@@ -293,7 +293,7 @@ describe("the who-chose fields in a repository, against main", () => {
     "passes a decision main holds without the fields, one the branch changes too, and a new one with all five",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
-        { [old]: oldText },
+        R.singleton(old, oldText),
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* onMain()
@@ -312,7 +312,7 @@ describe("the who-chose fields in a repository, against main", () => {
     "holds a decision committed on the branch as new, and one main gained since as old",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
-        { [old]: oldText },
+        R.singleton(old, oldText),
         Effect.gen(function* () {
           const repo = yield* Repo
           const git = (args: ReadonlyArray<string>) =>
@@ -354,7 +354,7 @@ describe("the who-chose fields in a repository, against main", () => {
     "fails where main cannot be compared, as the freeze does, and names the missing Git inventory outside a checkout",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const noMain = yield* inTree(
-        { [file]: decision({ front: ["state: answered"] }) },
+        R.singleton(file, decision({ front: ["state: answered"] })),
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* onMain()
@@ -363,7 +363,7 @@ describe("the who-chose fields in a repository, against main", () => {
         })
       )
       const outside = yield* inTree(
-        { [file]: decision({ front: ["state: answered"] }) },
+        R.singleton(file, decision({ front: ["state: answered"] })),
         Effect.match(choices(), { onFailure: (error) => error.path, onSuccess: () => "unexpected success" })
       )
       expect(printed(noMain)).toEqual([
@@ -472,7 +472,7 @@ describe("decision review cases", () => {
 
   it.effect("holds answered and superseded fields frozen while an open decision can be answered", () =>
     inTree(
-      { [old]: oldText },
+      R.singleton(old, oldText),
       Effect.gen(function* () {
         const repo = yield* Repo
         const superseded = "decisions/2026-12-04-replaced.md"
@@ -505,7 +505,7 @@ describe("decision review cases", () => {
 
   it.effect("refuses an unborn checkout with no resolvable main", () =>
     inTree(
-      { [file]: oldText },
+      R.singleton(file, oldText),
       Effect.gen(function* () {
         const repo = yield* Repo
         const initialized = yield* repo.run("git", ["init", "-b", "main"])
@@ -680,7 +680,7 @@ describe("confirming a delegated choice", () => {
       `refuses ${description}`,
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         yield* inTree(
-          { [file]: decision({ front: target }) },
+          R.singleton(file, decision({ front: target })),
           Effect.gen(function* () {
             const repo = yield* Repo
             yield* onMain()
@@ -719,7 +719,7 @@ describe("confirming a delegated choice", () => {
 
   it.effect("prints both active witnesses and counts the confirmed choice once", () =>
     inGitTree(
-      { [file]: decision({ front: delegated }) },
+      R.singleton(file, decision({ front: delegated })),
       Effect.gen(function* () {
         const repo = yield* Repo
         const other = "decisions/2026-12-04-second.md"
@@ -809,22 +809,20 @@ describe("confirming a delegated choice", () => {
       {
         [file]: decision({ front: ["state: answered", "chose: orchestrator", "answer: [broken]"] }),
         [witness]: oldText + "Benjamin delegated this decision to the orchestrator.",
-        ...R.fromEntries(
-          A.map(
+        ...R.fromIterableWith(
+          [
+            "Benjamin delegated this decision to the orchestrator",
+            "Benjamin delegated these decisions to the orchestrator",
+            "Benjamin delegated the night's decisions to the orchestrator",
+            "He had delegated that night's decisions to the orchestrator",
+            "The orchestrator session reported that Benjamin had delegated decisions to it",
+            'A search counted "the orchestrator chose".'
+          ].entries(),
+          ([i, phrase]) =>
             [
-              "Benjamin delegated this decision to the orchestrator",
-              "Benjamin delegated these decisions to the orchestrator",
-              "Benjamin delegated the night's decisions to the orchestrator",
-              "He had delegated that night's decisions to the orchestrator",
-              "The orchestrator session reported that Benjamin had delegated decisions to it",
-              'A search counted "the orchestrator chose".'
-            ],
-            (phrase, i) =>
-              [
-                `explorations/a/decisions/2026-12-01-phrase-${i}.md`,
-                oldText + Str.replace(" to ", "\n to ")(phrase)
-              ] as const
-          )
+              `explorations/a/decisions/2026-12-01-phrase-${i}.md`,
+              oldText + Str.replace(" to ", "\n to ")(phrase)
+            ] as const
         )
       },
       Effect.gen(function* () {

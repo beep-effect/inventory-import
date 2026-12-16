@@ -259,13 +259,14 @@ export const patchMutants: {
    * ```ts
    * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
+   * import * as R from "effect/Record"
    * import { inTree, json } from "../../../test/support/tree.ts"
    * import { Vitest } from "./Vitest.service.ts"
    * import { patchMutants } from "./PatchMutants.task.ts"
    *
    * const path = "packages/patches/test/math/add/mutants.json"
    * const entry = { key: "subtract", file: "add.js", old: "+", new: "-", why: "Subtracts the second term" }
-   * const tree = { [path]: json({ package: "math", mutants: [entry] }) }
+   * const tree = R.singleton(path, json({ package: "math", mutants: [entry] }))
    * const listed: Array<string> = []
    * const run = patchMutants((finding) => Effect.sync(() => {
    *   if (finding._tag === "Listed") listed.push(finding.key)

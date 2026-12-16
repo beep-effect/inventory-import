@@ -204,7 +204,7 @@ export const enrollmentKeys = [
  * @category getters
  */
 export const enrollmentFaultsOf = (
-  fields: Readonly<Record<string, unknown>>
+  fields: R.ReadonlyRecord<string, unknown>
 ): ReadonlyArray<{ readonly key: string; readonly words: string }> =>
   A.flatMap(enrollmentKeys, ({ key, expected, valid }) =>
     !R.has(fields, key)

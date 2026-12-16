@@ -82,7 +82,7 @@ const screen: {
 } = dual(3, (table: StagedTable, mode: "Propose" | "Apply", storedItems: ReadonlyArray<ItemFields>): Screen => {
   const input = { ...noHistory, table, choices: [], storedItems }
   const check = recheckRow({ ...input, formatters: englishReviewFormatters })
-  const recheck = (asked: { readonly row: ReviewRow; readonly cells: Readonly<Record<string, string>> }) => {
+  const recheck = (asked: { readonly row: ReviewRow; readonly cells: R.ReadonlyRecord<string, string> }) => {
     const problem = check({ id: asked.row.id, values: asked.cells })
     const answered = asked.cells[storedChoice] === "Keep" || asked.cells[storedChoice] === "Replace"
     if (O.exists(problem, (open) => open.kind === "Changed") && answered) return ReviewRow.problemOf(asked.row)
@@ -289,7 +289,7 @@ describe("the screen and the server apply decisions the same way", () => {
               O.flatMap(A.head),
               O.map((rival) => {
                 // The rival holds no decision, so the screen offers it no keep: the second keep is another person's.
-                const both = { ...s.decisions, [rival]: RowDecision.fromFlags({ kept: true }) }
+                const both = R.set(s.decisions, rival, RowDecision.fromFlags({ kept: true }))
                 const clash = review({
                   formatters: englishReviewFormatters,
                   ...noHistory,

@@ -90,8 +90,7 @@ const signUp = ({
           "content-type": "application/json",
           ...clickId.pipe(
             O.toArray,
-            A.map((id): readonly [string, string] => ["cookie", `dub_id=${id}`]),
-            R.fromEntries
+            R.fromIterableWith((id) => ["cookie", `dub_id=${id}`])
           )
         },
         body: '{"name":"Ada Lovelace","email":"ada@example.test","password":"my-long-password"}'

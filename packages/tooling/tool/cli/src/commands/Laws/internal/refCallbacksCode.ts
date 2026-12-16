@@ -89,7 +89,7 @@ const Binding = Data.taggedEnum<Binding>()
 const isModule = Binding.$is("Module")
 
 /** The names one function (or the file) binds. */
-type Scope = Readonly<Record<string, Binding>>
+type Scope = R.ReadonlyRecord<string, Binding>
 
 /** The names a pattern binds, each with the key it is taken out by when the pattern takes an object apart. */
 const namesIn = (pattern: Node): ReadonlyArray<{ readonly name: string; readonly prop: O.Option<string> }> =>

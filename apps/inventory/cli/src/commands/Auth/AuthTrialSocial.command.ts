@@ -14,6 +14,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
@@ -93,7 +94,7 @@ const verifyDeployedHeaders = Effect.fn("AuthTrialSocial.verifyDeployedHeaders")
     method: "GET",
     path: "/",
     status: 200,
-    headers: { accept: "text/html" },
+    headers: R.singleton("accept", "text/html"),
     what: "Reading deployed SPA security headers at /"
   })
   const expectedHeaders = [

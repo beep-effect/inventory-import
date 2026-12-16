@@ -169,7 +169,7 @@ const isD1Database = (binding: unknown): binding is D1Database =>
  *
  * @category getters
  */
-export const boundDatabase = (env: Readonly<Record<string, unknown>>) =>
+export const boundDatabase = (env: R.ReadonlyRecord<string, unknown>) =>
   Effect.suspend(() =>
     R.get(env, databaseBinding).pipe(
       O.filter(isD1Database),

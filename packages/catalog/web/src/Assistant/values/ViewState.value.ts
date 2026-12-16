@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
@@ -40,7 +41,7 @@ export declare namespace ViewState {
   export interface Encoded {
     readonly sorting: ReadonlyArray<Sort.Encoded>
     readonly filters: ReadonlyArray<ViewFilter.Encoded>
-    readonly visibility: Readonly<Record<string, boolean>>
+    readonly visibility: R.ReadonlyRecord<string, boolean>
     readonly search: string
   }
 }

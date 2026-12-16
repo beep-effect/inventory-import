@@ -33,9 +33,10 @@ const sourcePaths = [
   )
 ]
 
-const sources: Record<string, string> = R.fromEntries(
-  A.map(sourcePaths, (path) => [`../src/${path}`, readText(`src/${path}`)] as const)
-)
+const sources: Record<string, string> = R.fromIterableWith(sourcePaths, (path) => [
+  `../src/${path}`,
+  readText(`src/${path}`)
+])
 
 /**
  * The raw text of a checked-in fixture, addressed by its folder and file name

@@ -33,6 +33,7 @@
  */
 
 import * as MutableRef from "effect/MutableRef"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -75,7 +76,7 @@ const reLabelWhitespace = /[ \t\r\n]+/g
  * an unterminated destination, that constant is the difference between
  * seconds and minutes. Here it is one property read on a read-only table.
  */
-const DESTINATION_STOPS: Readonly<Record<string, true>> = {
+const DESTINATION_STOPS: R.ReadonlyRecord<string, true> = {
   "": true,
   " ": true,
   "\t": true,

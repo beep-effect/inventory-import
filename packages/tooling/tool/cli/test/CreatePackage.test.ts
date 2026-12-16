@@ -996,7 +996,7 @@ for (const request of requests) {
 
 it.effect("enrolls a generated domain only after its counterexample is detected", () =>
   inTree(
-    { ...root, [registry]: json(["packages/existing/domain"]) },
+    R.set(root, registry, json(["packages/existing/domain"])),
     Effect.gen(function* () {
       yield* made({ name: "pricing", family: "context", layer: "domain" })
       const repo = yield* Repo

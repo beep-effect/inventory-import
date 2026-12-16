@@ -22,6 +22,7 @@ import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
@@ -76,6 +77,7 @@ import { filterIdiomHints } from "./FilterIdioms.rules.ts"
 import { codeFile, posixCksum, schemaFile, typeScriptFile } from "./Hook.rules.ts"
 import type { EditHook, LawHook } from "./Hook.schema.ts"
 import { hereRepo, refuse, within } from "./Hook.task.ts"
+import { recordIdiomHints } from "./RecordIdioms.rules.ts"
 import { temporalIdiomHints } from "./TemporalIdioms.rules.ts"
 
 /** What a hook needs of the platform: files, paths, processes and a digest. */
@@ -115,7 +117,7 @@ interface LawHookSpec {
  * then `unions:check` on the file for newly introduced violations, and for `idioms` the seven idiom
  * and failure laws in the order the shell hook looped over them, now in one process.
  */
-const lawHooks: { readonly [hook in LawHook]: LawHookSpec } = {
+const lawHooks: R.ReadonlyRecord<LawHook, LawHookSpec> = {
   defaults: {
     endings: typeScriptFile,
     laws: [
@@ -306,7 +308,10 @@ export const idiomHints = Effect.fn("EditHook.idiomHints")(function* (
     ? ownership
     : ownership.pipe(within(Repo.layer({ cwd: edited.root })))
   const ownershipHints = yield* inCheckout.pipe(Effect.catchCause(() => Effect.succeed(A.empty<string>())))
-  return A.join(A.appendAll(A.appendAll(syntaxHints, temporalIdiomHints({ file, source })), ownershipHints), "\n")
+  return A.join(
+    A.flatten([syntaxHints, temporalIdiomHints({ file, source }), recordIdiomHints({ file, source }), ownershipHints]),
+    "\n"
+  )
 })
 
 /**
@@ -543,8 +548,9 @@ const Uid = S.Trim.pipe(
 /**
  * The file that remembers the schema idiom hints a session saw, for a checkout, as the shell hook made it: in an
  * owner-only folder `beep-schema-idiom-<uid>` under `$XDG_RUNTIME_DIR` (else `$TMPDIR`, else `/tmp`), named by POSIX
- * `cksum` of the checkout's path, unless `BEEP_SCHEMA_IDIOM_STATE` names one. None when the folder cannot be made,
- * is a symbolic link or is not the user's own, and when the file is a symbolic link: its target is never written.
+ * `cksum` of the checkout's path, unless `BEEP_SCHEMA_IDIOM_STATE` names one. None when the user's id cannot be read,
+ * when the folder is a symbolic link or is not the user's own, and when the file is a symbolic link: its target is
+ * never written.
  *
  * @category programs
  */

@@ -119,7 +119,7 @@ const renamedRef = ({
   renamed
 }: {
   readonly ref: unknown
-  readonly renamed: Readonly<Record<string, string>>
+  readonly renamed: R.ReadonlyRecord<string, string>
 }): O.Option<string> =>
   P.isString(ref) && Str.startsWith(refPrefix)(ref)
     ? O.map(R.get(renamed, Str.slice(refPrefix.length)(ref)), (name) => `${refPrefix}${name}`)
@@ -127,16 +127,16 @@ const renamedRef = ({
 
 /** Every `$ref` to a component schema, anywhere in the document, pointed at the component's new name. */
 const renameRefs: {
-  (renamed: Readonly<Record<string, string>>): (node: unknown) => void
-  (node: unknown, renamed: Readonly<Record<string, string>>): void
-} = dual(2, (node: unknown, renamed: Readonly<Record<string, string>>): void => {
+  (renamed: R.ReadonlyRecord<string, string>): (node: unknown) => void
+  (node: unknown, renamed: R.ReadonlyRecord<string, string>): void
+} = dual(2, (node: unknown, renamed: R.ReadonlyRecord<string, string>): void => {
   if (A.isArray(node)) {
     for (const item of node) renameRefs(item, renamed)
     return
   }
   if (!P.isObject(node)) return
   const ref = renamedRef({ ref: node["$ref"], renamed })
-  if (O.isSome(ref)) node["$ref"] = ref.value
+  if (O.isSome(ref)) R.assignProperty(node, "$ref", ref.value)
   for (const value of R.values(node)) renameRefs(value, renamed)
 })
 
@@ -183,21 +183,26 @@ const nameOnce = (spec: Json): boolean => {
   const schemas = objectAt(components, "schemas")
   const source = R.toEntries(schemas)
   const [, aliases] = A.mapAccum(source, HashMap.fromIterable(source), (occupied, [name, schema]) => {
-    const sameAs = (candidate: string): boolean => R.has(schemas, candidate) && sameShape(schema, schemas[candidate])
+    const sameAs = (candidate: string): boolean =>
+      O.exists(R.get(schemas, candidate), (matched) => sameShape(schema, matched))
     const original = O.flatMap(nameGroup(name, /^(.+)_\d+$/), (base) =>
       O.liftPredicate(R.has(schemas, base) ? base : shortComponentName(base), sameAs)
     )
-    if (O.isSome(original)) return [occupied, O.some([name, original.value] as const)] as const
+    if (O.isSome(original)) return [occupied, [name, O.some(original.value)] as const] as const
     const plain = shortComponentName(name)
     const held = HashMap.get(occupied, plain)
     if (plain !== name && (O.isNone(held) || sameShape(schema, held.value))) {
-      return [HashMap.set(occupied, plain, schema), O.some([name, plain] as const)] as const
+      return [HashMap.set(occupied, plain, schema), [name, O.some(plain)] as const] as const
     }
-    return [occupied, O.none<readonly [string, string]>()] as const
+    return [occupied, [name, O.none<string>()] as const] as const
   })
-  const renamed = R.fromEntries(A.getSomes(aliases))
+  const renamed = R.getSomes(R.fromEntries(aliases))
   const groups = A.groupBy(source, ([name]) => O.getOrElse(R.get(renamed, name), () => name))
-  components["schemas"] = R.map(groups, (entries) => A.headNonEmpty(entries)[1])
+  R.assignProperty(
+    components,
+    "schemas",
+    R.map(groups, (entries) => A.headNonEmpty(entries)[1])
+  )
   renameRefs(spec, renamed)
   return !R.isEmptyRecord(renamed)
 }
@@ -245,13 +250,14 @@ const dropImpossibleResponses = (spec: Json): void => {
  */
 const declareSessionCookie = (spec: Json): void => {
   const components = objectAt(spec, "components")
-  components["securitySchemes"] = {
-    ...objectAt(components, "securitySchemes"),
-    [sessionCookieScheme]: sessionCookie
-  }
+  R.assignProperty(
+    components,
+    "securitySchemes",
+    R.set(objectAt(components, "securitySchemes"), sessionCookieScheme, sessionCookie)
+  )
   for (const { operation, read } of operationsOf(spec)) {
     if (O.exists(read.responses, (responses) => R.has(responses, "401")))
-      operation["security"] = [{ [sessionCookieScheme]: [] }]
+      R.assignProperty(operation, "security", [R.singleton(sessionCookieScheme, [])])
   }
 }
 

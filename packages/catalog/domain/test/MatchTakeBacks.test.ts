@@ -81,7 +81,7 @@ const reviewed = tableOf(
   "reviewed.csv"
 )
 
-const flags = (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => R.map(set, RowDecision.fromFlags)
+const flags = (set: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>) => R.map(set, RowDecision.fromFlags)
 
 /** The two items stocked and confirmed, then `table` staged: the import to decide and match on. */
 const seeded = Effect.fn("seeded")(function* (table: StagedTable): Effect.fn.Return<

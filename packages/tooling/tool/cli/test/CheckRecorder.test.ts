@@ -25,6 +25,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
+import type * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
@@ -851,7 +852,7 @@ describe("the check recorder", () => {
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem
         const { recorder, folder } = yield* recorderIn({})
-        const runs: ReadonlyArray<Readonly<Record<string, string>>> = [
+        const runs: ReadonlyArray<R.ReadonlyRecord<string, string>> = [
           { BEEP_CHECK_RECORDED_BY: "mi4x-1a2b" },
           { BEEP_CHECK_RECORD: "0" },
           { GITHUB_ACTIONS: "true", BEEP_CHECK_RECORDED_BY: "mi4x-1a2b" },

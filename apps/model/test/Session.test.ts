@@ -183,7 +183,7 @@ layer(anaUntilAMinuteOn)("the usage model's Session on the one session lookup", 
   it.effect(
     "uses only session and page-member checks for an ordinary member call",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
-      const rpcHeaders = Headers.fromInput({ [addressedMemberHeader]: vic.id })
+      const rpcHeaders = Headers.fromInput(R.singleton(addressedMemberHeader, vic.id))
       const request = HttpServerRequest.fromWeb(new Request("https://model.test/usage/member", { method: "POST" }))
       const verdict = yield* serveMemberRequest({ model: "usage", fetch: verdictOn(rpcHeaders) }).pipe(
         Effect.provideService(HttpServerRequest.HttpServerRequest, request)

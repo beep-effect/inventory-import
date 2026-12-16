@@ -15,6 +15,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -172,7 +173,7 @@ const registerAgent = Effect.fn("TrialAgent.registerAgent")(function* (input: {
     method: "POST",
     path: "/api/auth/agent/register",
     status: 200,
-    headers: { authorization: `Bearer ${hostJwt}` },
+    headers: R.singleton("authorization", `Bearer ${hostJwt}`),
     body: { name: input.name, mode: "delegated" },
     what: input.what
   })
@@ -188,7 +189,7 @@ const grantCapability = Effect.fn("TrialAgent.grantCapability")(function* (input
   readonly origin: string
   readonly cookies: Cookies.Cookies
   readonly agentId: string
-  readonly capability: string | { readonly name: string; readonly constraints: Readonly<Record<string, unknown>> }
+  readonly capability: string | { readonly name: string; readonly constraints: R.ReadonlyRecord<string, unknown> }
   readonly ttl: number
   readonly what: string
 }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
@@ -259,7 +260,7 @@ const executeCapability = Effect.fn("TrialAgent.executeCapability")(function* (i
     method: "POST",
     path: "/api/auth/capability/execute",
     status: input.status,
-    headers: { authorization: `Bearer ${agentJwt}` },
+    headers: R.singleton("authorization", `Bearer ${agentJwt}`),
     body: { capability: agentListItemsCapability, arguments: { organizationId: input.organizationId } },
     what: input.what
   })

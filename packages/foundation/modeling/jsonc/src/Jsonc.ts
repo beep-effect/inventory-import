@@ -550,13 +550,8 @@ const recordsEqual: {
   (a: Readonly<Record<PropertyKey, unknown>>, b: Readonly<Record<PropertyKey, unknown>>, depth: number): boolean
 } = dual(
   3,
-  (a: Readonly<Record<PropertyKey, unknown>>, b: Readonly<Record<PropertyKey, unknown>>, depth: number): boolean => {
-    const aKeys = R.keys(a)
-    return (
-      aKeys.length === R.keys(b).length &&
-      A.every(aKeys, (key) => R.has(b, key) && deepEqual(a[key], b[key], depth + 1))
-    )
-  }
+  (a: Readonly<Record<PropertyKey, unknown>>, b: Readonly<Record<PropertyKey, unknown>>, depth: number): boolean =>
+    R.size(a) === R.size(b) && R.isSubrecordBy<unknown>((left, right) => deepEqual(left, right, depth + 1))(a, b)
 )
 
 const deepEqual: {

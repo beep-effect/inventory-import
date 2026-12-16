@@ -57,7 +57,7 @@ const reviewOf = (id: ImportId) =>
       rows: O.match(saved, {
         onNone: () => rows,
         onSome: ({ decisions, namesByChange }) => {
-          const names: Readonly<Record<string, string>> = R.fromEntries(
+          const names: R.ReadonlyRecord<string, string> = R.fromEntries(
             A.filterMap(
               decisions,
               Filter.fromPredicateOption(({ row, holds }) =>
@@ -168,7 +168,7 @@ export const recheckOf = perKey((id: ImportId) =>
       const words = get(readerWording)
       return (asked: {
         readonly row: ReviewRow
-        readonly cells: Readonly<Record<string, string>>
+        readonly cells: R.ReadonlyRecord<string, string>
       }): O.Option<Problem> => {
         const problem = check({ id: asked.row.id, values: asked.cells })
         // The check knows the typed values and not the keep-or-replace answer: once that is given, what is still open

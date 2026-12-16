@@ -7,6 +7,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -28,7 +29,7 @@ export class Conversation extends S.Opaque<Conversation, { readonly brand: uniqu
   S.Struct({
     version: S.tag(2),
     entries: S.Array(Entry).pipe(S.withConstructorDefault(Effect.succeed([]))),
-    visibility: S.Record(S.String, S.Boolean).pipe(S.withConstructorDefault(Effect.succeed({})))
+    visibility: S.Record(S.String, S.Boolean).pipe(S.withConstructorDefault(Effect.succeed(R.empty<string, boolean>())))
   }).pipe($I.annotate("Conversation", { description: "The saved conversation and current column visibility" }))
 ) {
   static readonly decodeUnknownOption = S.decodeUnknownOption(this)
@@ -49,7 +50,7 @@ export declare namespace Conversation {
   export interface Encoded {
     readonly version: 2
     readonly entries: ReadonlyArray<Entry.Encoded>
-    readonly visibility: Readonly<Record<string, boolean>>
+    readonly visibility: R.ReadonlyRecord<string, boolean>
   }
 }
 

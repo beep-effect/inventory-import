@@ -1,13 +1,14 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
+import type * as R from "effect/Record"
 import type * as S from "effect/Schema"
 
 import { Package } from "@beep/package-json/Package"
 
 const base = { name: "@scope/pkg", version: "1.0.0" }
 
-const decode = (extra: Readonly<Record<string, unknown>>) => Package.schema.decodeEffect({ ...base, ...extra })
+const decode = (extra: R.ReadonlyRecord<string, unknown>) => Package.schema.decodeEffect({ ...base, ...extra })
 const encode = (pkg: Package) => Package.schema.encodeUnknownEffect(pkg)
 
 describe("maintainers (CycloneDX 1.6 component.authors and metadata.supplier.contact, NTIA elements 1 and 6)", () => {

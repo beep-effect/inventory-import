@@ -313,7 +313,7 @@ export const blocksOf = (
   const all = A.flatMap(files, ({ file, reads }) => A.map(reads, (read) => ({ read, file })))
   const grouped = A.groupBy(all, ({ read }) => keyOf(read))
   return A.sort(
-    A.map(R.values(grouped), (group) =>
+    R.collect(grouped, (_, group) =>
       AlchemyBlock.make({
         module: group[0].read.module,
         path: group[0].read.path,
@@ -399,12 +399,10 @@ export const gapsIn = ({
   const fs = project.getFileSystem()
   for (const { release, files } of releases)
     for (const [path, text] of R.toEntries(files)) fs.writeFileSync(`/node_modules/${release.name}/${path}`, text)
-  const manifests = R.fromEntries(
-    A.map(releases, ({ release, files }) => [
-      release.name,
-      O.flatMap(R.get(files, "package.json"), Manifest.FromJson.decodeUnknownOption)
-    ])
-  )
+  const manifests = R.fromIterableWith(releases, ({ release, files }) => [
+    release.name,
+    O.flatMap(R.get(files, "package.json"), Manifest.FromJson.decodeUnknownOption)
+  ])
   /** The file of a package a block's module opens, from the root of the files in memory. */
   const targetOf = (block: AlchemyBlock): O.Option<string> =>
     O.flatMap(alchemyModule(block.module), ({ name, subpath }) =>
@@ -426,7 +424,7 @@ export const gapsIn = ({
   project.resolveSourceFileDependencies()
   const checker = project.getTypeChecker().compilerObject
   const exportsOf = (symbol: ts.Symbol): R.ReadonlyRecord<string, ts.Symbol> =>
-    R.fromEntries(A.map(checker.getExportsOfModule(symbol), (exported) => [exported.name, exported]))
+    R.fromIterableBy(checker.getExportsOfModule(symbol), (exported) => exported.name)
   const moduleOf = (path: string): O.Option<ts.Symbol> =>
     O.flatMap(O.fromNullishOr(project.getSourceFile(path)), (opened) =>
       O.fromNullishOr(opened.getSymbol()?.compilerSymbol)

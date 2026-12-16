@@ -255,11 +255,10 @@ export const createLoader: {
   ): ((input: LoaderInput) => ParserValues<P>) =>
     (input: LoaderInput): ParserValues<P> => {
       const params = toSearchParams(input)
-      const values: Record<string, unknown> = {}
-      for (const key of R.keys(parsers)) {
-        const parser = parsers[key] as AnyParser
+      const values = R.reduce(parsers, R.empty<string, unknown>(), (values, parser, key) => {
         values[key] = readValue(params, parser, options.urlKeys?.[key] ?? key)
-      }
+        return values
+      })
       return values as ParserValues<P>
     }
 )
@@ -269,9 +268,9 @@ export const createLoader: {
  *
  * @category models
  */
-export type TableStateRecord = Readonly<Record<string, unknown>>
+export type TableStateRecord = R.ReadonlyRecord<string, unknown>
 
-const nothingSet: TableStateRecord = {}
+const nothingSet: TableStateRecord = R.empty<string, unknown>()
 
 /**
  * The registry the table's atoms live in, read as an atom: a handler reads what is there now through it, where a draw
@@ -476,7 +475,7 @@ export const tableStateFromAddress: {
 
     const keyOf = MutableHashMap.empty<string, string>()
     for (const key of R.keys(parsers)) MutableHashMap.set(keyOf, urlKeys[key] ?? key, key)
-    const next: Record<string, unknown> = {}
+    const next: Record<string, unknown> = R.empty<string, unknown>()
     for (const name of params.keys()) {
       const key = keyOf.pipe(MutableHashMap.get(name), O.getOrUndefined)
       if (key === undefined || R.has(next, key)) continue
@@ -528,11 +527,10 @@ export const tableStateValues: {
   valuesKept.set(state, byParsers)
   const kept = byParsers.get(parsers)
   if (kept !== undefined) return kept as ParserValues<P>
-  const next: Record<string, unknown> = {}
-  for (const key of R.keys(parsers)) {
-    const parser = parsers[key] as AnyParser
-    next[key] = R.has(state, key) ? state[key] : "defaultValue" in parser ? parser.defaultValue : null
-  }
+  const next = R.reduce(parsers, R.empty<string, unknown>(), (next, parser, key) => {
+    next[key] = O.getOrElse(R.get(state, key), () => ("defaultValue" in parser ? parser.defaultValue : null))
+    return next
+  })
   byParsers.set(parsers, next)
   return next as ParserValues<P>
 })

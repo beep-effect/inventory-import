@@ -21,6 +21,7 @@ import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -591,7 +592,7 @@ describe("the mounted auth route", () => {
                 new Request(`${origin}/api/auth/sign-in/email?marker=private-query`, {
                   method: "POST",
                   body: "private-body",
-                  headers: { cookie: "secret=private-cookie" }
+                  headers: R.singleton("cookie", "secret=private-cookie")
                 })
               ),
             catch: (cause) => BetterAuthError.make({ operation: "Handle", cause })
@@ -880,7 +881,7 @@ layer(hookLayer)("hook runtime across BetterAuth.handle and BetterAuth.api", (it
       const response = yield* auth.handle(
         new Request(`${origin}/api/auth/sign-up/email`, {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: R.singleton("content-type", "application/json"),
           body: payload
         })
       )

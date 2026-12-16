@@ -11,6 +11,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -104,7 +105,7 @@ export const guardedRun = Effect.fn("Map.guardedRun")(function* (input: {
       stdin: input.interactive ? "inherit" : "ignore",
       stdout: "inherit",
       stderr: "inherit",
-      env: { [testRunVariable]: run },
+      env: R.singleton(testRunVariable, run),
       extendEnv: true
     })
   )

@@ -4,6 +4,7 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { ConfigCodecError } from "@beep/config-file/ConfigCodec"
@@ -66,7 +67,7 @@ describe("JsoncCodec", () => {
   it.effect(
     "wraps a stringify failure as ConfigCodecError with the cause preserved",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
-      const circular: Record<string, unknown> = {}
+      const circular: Record<string, unknown> = R.empty<string, unknown>()
       circular.self = circular
       const error = yield* Effect.flip(JsoncCodec.stringify(circular))
       assert.isTrue(ConfigCodecError.is(error))

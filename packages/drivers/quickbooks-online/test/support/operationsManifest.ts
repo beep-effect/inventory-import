@@ -6,6 +6,7 @@
 
 import type * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Stream from "effect/Stream"
 
 import type { QuickBooksApiError } from "@beep/quickbooks-online/Errors"
@@ -25,7 +26,7 @@ export interface ContractManifestEntry {
   readonly group: string
   readonly method: "GET" | "POST"
   readonly path: string
-  readonly staticQuery: Readonly<Record<string, string>>
+  readonly staticQuery: R.ReadonlyRecord<string, string>
   readonly requestEncoding: string
   readonly responseEncoding: string
   readonly envelopeKey: string

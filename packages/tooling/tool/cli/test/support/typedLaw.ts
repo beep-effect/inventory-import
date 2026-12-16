@@ -75,7 +75,7 @@ export const committedRepository = Effect.fn("committedRepository")(function* (i
   /** The law's profile, from the root. */
   readonly profile: string
   /** Each link to make, from a package's `node_modules` name to the package it is, both from the root. */
-  readonly links: Readonly<Record<string, string>>
+  readonly links: R.ReadonlyRecord<string, string>
   /** The files written after the commit. */
   readonly untracked: Tree
 }): Effect.fn.Return<void, RepoError, Repo> {

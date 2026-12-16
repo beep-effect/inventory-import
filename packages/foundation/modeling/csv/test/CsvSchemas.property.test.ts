@@ -29,7 +29,7 @@ import * as Machine from "../src/internal/machine.ts"
 import { readSchemas } from "../src/internal/read.ts"
 
 const runs = { arbitrary: { runs: 50 } }
-const exportsByName: Readonly<Record<string, unknown>> = {
+const exportsByName: R.ReadonlyRecord<string, unknown> = {
   ...CsvFacade,
   ...Diagnostics,
   ...Errors,

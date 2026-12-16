@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
@@ -53,7 +54,7 @@ describe("reference parser property floor", () => {
     assertNone(parseReference("paragraph text"))
     assert.isFalse(S.is(ParsedReference)(Struct.assign(parsed, { title: 1 })))
     for (const field of ["key", "identifier", "label", "url"]) {
-      assert.isFalse(S.is(ParsedReference)(Struct.assign(parsed, { [field]: 1 })))
+      assert.isFalse(S.is(ParsedReference)(Struct.assign(parsed, R.singleton(field, 1))))
     }
     for (const length of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])
       assert.isFalse(S.is(ParsedReference)(Struct.assign(parsed, { length })))

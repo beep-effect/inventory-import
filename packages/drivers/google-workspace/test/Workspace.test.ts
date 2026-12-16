@@ -12,6 +12,7 @@ import * as Fiber from "effect/Fiber"
 import * as Inspectable from "effect/Inspectable"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as HttpClient from "effect/http/HttpClient"
@@ -103,7 +104,7 @@ const fixture = (
         request,
         Response.json(step.json, {
           ...O.match(O.fromNullishOr(step.status), { onNone: () => ({}), onSome: (status) => ({ status }) }),
-          headers: { "Retry-After": "2" }
+          headers: R.singleton("Retry-After", "2")
         })
       )
     })

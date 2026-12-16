@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Cookies from "effect/http/Cookies"
@@ -169,7 +170,7 @@ export const callMcp = Effect.fn("TrialOauth.callMcp")(function* (input: {
     method: "POST",
     path: "/mcp",
     status: input.status,
-    headers: { authorization: `Bearer ${input.token}` },
+    headers: R.singleton("authorization", `Bearer ${input.token}`),
     body: {
       jsonrpc: "2.0",
       id: input.id,

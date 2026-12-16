@@ -12,6 +12,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Schedule from "effect/Schedule"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
@@ -194,7 +195,7 @@ const locked = Effect.fn("telemetry.locked")(function* (
   const code = yield* app.attach({
     command: "flock",
     args: ["--close", lock, "bun", "cli/src/bin.main.ts", "telemetry", verb],
-    env: { INVENTORY_TELEMETRY_LOCK: lock }
+    env: R.singleton("INVENTORY_TELEMETRY_LOCK", lock)
   })
   if (code !== 0) return yield* ToolExited.make({ tool: "telemetry", code })
 })

@@ -5,6 +5,7 @@
  */
 
 import type * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -47,4 +48,4 @@ export declare namespace Line {
  *
  * @category models
  */
-export type Lines = Readonly<Record<string, Line>>
+export type Lines = R.ReadonlyRecord<string, Line>

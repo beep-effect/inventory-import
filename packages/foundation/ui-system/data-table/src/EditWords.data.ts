@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { EditorKind } from "./values/EditorKind.value.ts"
 
 /**
@@ -21,7 +23,7 @@ export const unreadWords = {
   Day: "is not a date. Write it as year, month and day: 2026-03-04.",
   Words: "is not a list of words.",
   None: "does not change here."
-} as const satisfies { readonly [K in EditorKind]: string }
+} as const satisfies R.ReadonlyRecord<EditorKind, string>
 
 /**
  * What a check says of a value or a record, each put after a column's heading or said alone: an empty box where the

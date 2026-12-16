@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
@@ -174,5 +175,5 @@ const withBatchMode = (command: string): O.Option<string> => {
 export const sshEnv = (resolved: string): Record<string, string> =>
   O.match(withBatchMode(resolved), {
     onNone: () => ({ ...BASE_ENV }),
-    onSome: (pinned) => ({ ...BASE_ENV, GIT_SSH_COMMAND: pinned })
+    onSome: (pinned) => R.set(BASE_ENV, "GIT_SSH_COMMAND", pinned)
   })

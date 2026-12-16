@@ -32,6 +32,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Queue from "effect/Queue"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Sink from "effect/Sink"
@@ -153,7 +154,7 @@ export interface ConformanceHost<E> {
     | {
         readonly name: string
         readonly title: string
-        readonly arguments?: Readonly<Record<string, string>> | undefined
+        readonly arguments?: R.ReadonlyRecord<string, string> | undefined
       }
     | undefined
   /**
@@ -169,8 +170,8 @@ export interface ConformanceHost<E> {
    */
   readonly tool: {
     readonly name: string
-    readonly arguments: Readonly<Record<string, unknown>>
-    readonly invalidArguments: Readonly<Record<string, unknown>>
+    readonly arguments: R.ReadonlyRecord<string, unknown>
+    readonly invalidArguments: R.ReadonlyRecord<string, unknown>
   }
   /**
    * Implementation version the host reports.
@@ -218,7 +219,7 @@ export interface ConformanceHttpShape {
      * typeof send // => "function"
      * ```
      */
-    (headers: Readonly<Record<string, string>>): (self: JsonRpcMessage) => Effect.Effect<McpHttpExchange>
+    (headers: R.ReadonlyRecord<string, string>): (self: JsonRpcMessage) => Effect.Effect<McpHttpExchange>
     /**
      * Data-first: the frame and its headers.
      *
@@ -233,7 +234,7 @@ export interface ConformanceHttpShape {
      * typeof send // => "function"
      * ```
      */
-    (self: JsonRpcMessage, headers: Readonly<Record<string, string>>): Effect.Effect<McpHttpExchange>
+    (self: JsonRpcMessage, headers: R.ReadonlyRecord<string, string>): Effect.Effect<McpHttpExchange>
   }
   /**
    * Endpoint the host answers on.
@@ -280,7 +281,7 @@ const makeConformanceHttp = Effect.fnUntraced(function* <E>(
   )
   const post: ConformanceHttpShape["post"] = dual(
     2,
-    (message: JsonRpcMessage, headers: Readonly<Record<string, string>>): Effect.Effect<McpHttpExchange> =>
+    (message: JsonRpcMessage, headers: R.ReadonlyRecord<string, string>): Effect.Effect<McpHttpExchange> =>
       postJsonRpc(MCP_URL, message, headers).pipe(
         Effect.catch(dieAs("post a frame")),
         Effect.provideService(HttpClient.HttpClient, httpClient)
@@ -397,7 +398,7 @@ export interface StdioHost {
   /**
    * Request metadata of a default kit client.
    */
-  readonly metadata: Readonly<Record<string, unknown>>
+  readonly metadata: R.ReadonlyRecord<string, unknown>
   /**
    * Takes the next stdout line.
    */
@@ -768,7 +769,7 @@ export const conformance2026 = <E>(host: ConformanceHost<E>): void => {
           const missingVersion = JsonRpcMessage.make({
             id: 5,
             method: "tools/list",
-            params: { _meta: { [CLIENT_CAPABILITIES_META_KEY]: {} } }
+            params: { _meta: R.singleton(CLIENT_CAPABILITIES_META_KEY, {}) }
           })
           yield* Effect.forEach(
             [withoutMeta, missingCapabilities, missingVersion],
@@ -796,12 +797,12 @@ export const conformance2026 = <E>(host: ConformanceHost<E>): void => {
           const message = JsonRpcMessage.make({
             id: 6,
             method: "tools/list",
-            params: withRequestMetadata({}, { ...metadata, [PROTOCOL_VERSION_META_KEY]: "2025-11-25" })
+            params: withRequestMetadata({}, R.set(metadata, PROTOCOL_VERSION_META_KEY, "2025-11-25"))
           })
-          const exchange = yield* http.post(message, {
-            ...routingHeaders(message),
-            [MCP_PROTOCOL_VERSION_HEADER]: "2025-11-25"
-          })
+          const exchange = yield* http.post(
+            message,
+            R.set(routingHeaders(message), MCP_PROTOCOL_VERSION_HEADER, "2025-11-25")
+          )
           assert.strictEqual(exchange.status, 400)
           const error = errorOf(exchange)
           assert.deepStrictEqual(

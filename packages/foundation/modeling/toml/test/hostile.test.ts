@@ -86,7 +86,7 @@ describe("hostile input fails typed or succeeds benign; a defect, stack overflow
     it.effect(
       "a 10_000-deep nested OBJECT trips the emitTable guard typed",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
-        let value: Record<string, unknown> = {}
+        let value: Record<string, unknown> = R.empty<string, unknown>()
         for (let i = 0; i < 10_000; i++) {
           value = { a: value }
         }
@@ -125,9 +125,9 @@ describe("hostile input fails typed or succeeds benign; a defect, stack overflow
     it.effect(
       "a 3-hop cycle across tables fails typed as CircularReference",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
-        const a: Record<string, unknown> = {}
-        const b: Record<string, unknown> = {}
-        const c: Record<string, unknown> = {}
+        const a: Record<string, unknown> = R.empty<string, unknown>()
+        const b: Record<string, unknown> = R.empty<string, unknown>()
+        const c: Record<string, unknown> = R.empty<string, unknown>()
         a.b = b
         b.c = c
         c.a = a
@@ -505,7 +505,7 @@ describe("hostile input fails typed or succeeds benign; a defect, stack overflow
           assert.isTrue(R.has(current, "a"), `own property missing at depth ${i}`)
           current = checkedTable(current.a)
         }
-        assert.deepStrictEqual(R.keys(current), [])
+        assert.deepStrictEqual(R.isEmptyReadonlyRecord(current) ? [] : R.keys(current), [])
       })
     )
 

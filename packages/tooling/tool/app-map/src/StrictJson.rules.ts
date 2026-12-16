@@ -40,7 +40,7 @@ const addKey = ({ scan, quoted }: { readonly scan: Scan; readonly quoted: string
 const close = (scan: Scan): Scan => ({ open: A.dropRight(scan.open, 1), expectKey: false })
 
 // What each structural character does to the scan; any other character outside a string leaves it as it is.
-const structural: Readonly<Record<string, (scan: Scan) => Scan>> = {
+const structural: R.ReadonlyRecord<string, (scan: Scan) => Scan> = {
   "{": (scan) => ({ open: A.append(scan.open, O.some(MutableHashSet.empty<string>())), expectKey: true }),
   "[": (scan) => ({ open: A.append(scan.open, O.none()), expectKey: false }),
   "}": close,

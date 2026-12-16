@@ -33,6 +33,7 @@ import { $I } from "../../../../src/internal/identity.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { step } from "../Journey/Journey.service.ts"
+import { stripeCheckoutFrames } from "./TrialBrowser.task.ts"
 import { TrialCheckout } from "./TrialCheckout.schema.ts"
 import {
   decoded,
@@ -116,11 +117,25 @@ const completeCheckout = Effect.fn("TrialStripe.completeCheckout")(function* (
   // A fresh browser has no Inventory session. Only the signed webhook can update the subscription.
   const page = yield* step("Could not open a fresh Checkout page.")(() => browser.newPage())
   yield* step("Could not load Stripe Checkout.")(() => page.goto(checkout.url.href, { waitUntil: "domcontentloaded" }))
-  const start = page.getByRole("button", { name: /^Start (?:free )?trial$/i })
-  yield* step("Stripe Checkout did not offer Start trial.")(() => start.waitFor())
-  const card = page.locator('input[autocomplete="cc-number"], input[name="cardNumber"]')
-  const asksForCard = yield* step("Could not check the payment fields.")(() => card.first().isVisible())
-  yield* holds({ ok: !asksForCard, message: "Stripe Checkout asked for card details." })
+  // Stripe mounts the form after navigation. Re-read the frame tree on each attempt.
+  const start = yield* Effect.suspend(() =>
+    Effect.findFirst(
+      A.map(stripeCheckoutFrames(page.frames()), (frame) =>
+        frame.getByRole("button", { name: /^Start (?:free )?trial$/i })
+      ),
+      (button) => step("Could not inspect the Stripe trial button.")(() => button.isVisible())
+    )
+  ).pipe(
+    Effect.flatMap(Effect.fromOption),
+    Effect.retry({ times: 60, schedule: Schedule.spaced("500 millis") }),
+    Effect.mapError(() => failed("Stripe Checkout did not offer Start trial."))
+  )
+  const card = yield* Effect.findFirst(page.frames(), (frame) =>
+    step("Could not check the payment fields.")(() =>
+      frame.locator('input[autocomplete="cc-number"]:visible, input[name="cardNumber"]:visible').first().isVisible()
+    )
+  )
+  yield* holds({ ok: O.isNone(card), message: "Stripe Checkout asked for card details." })
   yield* step("Could not submit the card-free trial.")(() => start.click())
   yield* Console.log("Stripe Checkout displayed Start trial and accepted the submission without card details.")
 })

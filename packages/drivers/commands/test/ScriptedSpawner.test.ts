@@ -7,6 +7,7 @@ import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
@@ -196,7 +197,7 @@ it("ScriptResult retains optional fields, platform errors and the upstream numer
 it("SpawnRecord retains complete options, opaque objects and writable unref state", () => {
   const options: ChildProcess.CommandOptions = {
     cwd: "/repo",
-    env: { MARKER: undefined },
+    env: R.singleton("MARKER", undefined),
     extendEnv: true,
     shell: "/bin/sh",
     detached: true,

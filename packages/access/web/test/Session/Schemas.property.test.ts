@@ -9,6 +9,7 @@ import { assertFailure, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
@@ -162,7 +163,7 @@ it.effect.each([true, false])(
 const issuePaths = SchemaIssue.makeFormatterStandardSchemaV1()
 
 it.each(["actor", "email", "features", "organizations"] as const)("requires loading-view %s on the wire", (key) => {
-  const { [key]: _omitted, ...incomplete } = loading
+  const incomplete = R.remove(loading, key)
   const paths = SessionView.decodeUnknownResult(incomplete).pipe(
     Result.mapError(({ issue }) => A.map(issuePaths(issue).issues, ({ path }) => path))
   )
@@ -199,7 +200,7 @@ it.effect.each(answered)(
     expect(encoded.probablySignedOut).toBe(false)
     const schema = new TestSchema.Asserts(SessionView)
     yield* schema.decoding().succeedEffect(encoded, view)
-    const { status: _omitted, ...withoutStatus } = encoded
+    const withoutStatus = R.remove(encoded, "status")
     const read = SessionView.decodeUnknownResult
     expect(Result.isFailure(read(withoutStatus))).toBe(true)
     expect(Result.isFailure(read({ ...encoded, probablySignedOut: true }))).toBe(true)

@@ -661,7 +661,7 @@ export const inventory = Effect.gen(function* () {
           compatibility: { date: "2026-11-01" },
           assets: { htmlHandling: "auto-trailing-slash", notFoundHandling: "none" },
           workersDev: true,
-          env: { DOCS_WORKERS_DEV_HOSTNAME: `${stagingDocsWorker}.inventory-import-staging.workers.dev` }
+          env: R.singleton("DOCS_WORKERS_DEV_HOSTNAME", `${stagingDocsWorker}.inventory-import-staging.workers.dev`)
         })
       )
     : O.none()

@@ -148,7 +148,7 @@ const CellType = LiteralKit(["s", "str", "b", "e", "d", "inlineStr", "n"]).pipe(
 )
 type CellType = typeof CellType.Type
 
-const cellTypeByName: Readonly<Record<string, CellType>> = CellType.Enum
+const cellTypeByName: R.ReadonlyRecord<string, CellType> = CellType.Enum
 
 const XmlNumber = S.Trim.pipe(
   S.decodeTo(S.String.check(S.isPattern(/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/))),
@@ -183,8 +183,9 @@ const blank = XlsxBlank.make({})
 const yes = XlsxBoolean.make({ value: true })
 const no = XlsxBoolean.make({ value: false })
 
-const letters: { readonly [letter: string]: number } = R.fromEntries(
-  A.map(A.fromIterable("ABCDEFGHIJKLMNOPQRSTUVWXYZ"), (letter, index) => [letter, index + 1] as const)
+const letters: R.ReadonlyRecord<string, number> = R.fromIterableWith(
+  A.fromIterable("ABCDEFGHIJKLMNOPQRSTUVWXYZ").entries(),
+  ([index, letter]) => [letter, index + 1]
 )
 
 const hasRowDigits: {
@@ -445,12 +446,12 @@ export class SheetReader {
     if (this.section.current === "cols" && name === "col") this.addHiddenColumns(event.attributes)
   }
 
-  private addMerge(attributes: Readonly<Record<string, string>>): void {
+  private addMerge(attributes: R.ReadonlyRecord<string, string>): void {
     const range = XlsxRange.parse(attributes["ref"] ?? "")
     if (O.isSome(range)) MutableList.append(this.merges, range.value)
   }
 
-  private addHiddenColumns(attributes: Readonly<Record<string, string>>): void {
+  private addHiddenColumns(attributes: R.ReadonlyRecord<string, string>): void {
     if (!isTrue(attributes["hidden"])) return
     const first = Number(attributes["min"])
     const last = Math.min(Number(attributes["max"]), this.limits.maxColumns)
@@ -474,7 +475,7 @@ export class SheetReader {
     if (name === "f") this.openFormula(event.attributes)
   }
 
-  private openFormula(attributes: Readonly<Record<string, string>>): void {
+  private openFormula(attributes: R.ReadonlyRecord<string, string>): void {
     this.hasFormula.current = true
     this.formulaShared.current = attributes["t"] === "shared" ? (attributes["si"] ?? "") : ""
     this.captureText("f")
@@ -491,7 +492,7 @@ export class SheetReader {
     this.targetDepth.current = this.depth.current
   }
 
-  private startRow(attributes: Readonly<Record<string, string>>): void {
+  private startRow(attributes: R.ReadonlyRecord<string, string>): void {
     const written = attributes["r"]
     let number = this.previousRow.current + 1
     if (written !== undefined) {
@@ -546,7 +547,7 @@ export class SheetReader {
     ]
   }
 
-  private startCell(attributes: Readonly<Record<string, string>>): void {
+  private startCell(attributes: R.ReadonlyRecord<string, string>): void {
     const written = attributes["r"]
     let column = this.lastCellColumn.current + 1
     if (written !== undefined) {

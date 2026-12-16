@@ -9,6 +9,7 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
 import supplement from "./mimeTypes.supplement.json" with { type: "json" }
 
 /** One media type's supplement: where upstream says it is defined, and the extensions `mime-db` does not give it. */
@@ -24,7 +25,7 @@ type SupplementEntry = {
  *
  * @category constants
  */
-export const extensionSupplement: Readonly<Record<string, Readonly<Record<string, SupplementEntry>>>> =
+export const extensionSupplement: R.ReadonlyRecord<string, R.ReadonlyRecord<string, SupplementEntry>> =
   supplement.extensions
 
 /**
@@ -33,4 +34,4 @@ export const extensionSupplement: Readonly<Record<string, Readonly<Record<string
  *
  * @category constants
  */
-export const registeredSupplement: Readonly<Record<string, ReadonlyArray<string>>> = supplement.registered
+export const registeredSupplement: R.ReadonlyRecord<string, ReadonlyArray<string>> = supplement.registered

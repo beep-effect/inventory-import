@@ -10,6 +10,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { ConfigDependencyLock } from "@beep/lockfiles/ConfigDependencyLock"
@@ -45,19 +46,26 @@ it.effect.prop(
   "env readers preserve recorded pins and checksums through idempotent YAML stream rendering",
   [sampleArbitrary],
   Effect.fnUntraced(function* ([sample]): Effect.fn.Return<void, unknown> {
+    const snapshotKey: string = `pnpm@${sample.version}`
     const preamble = {
       lockfileVersion: "9.0",
       importers: {
         ".": {
           packageManagerDependencies: { pnpm: { specifier: sample.version, version: sample.version } },
-          configDependencies: { [sample.name]: { specifier: sample.specifier, version: "1.2.3" } }
+          configDependencies: R.singleton<string, { readonly specifier: string; readonly version: string }>(
+            sample.name,
+            {
+              specifier: sample.specifier,
+              version: "1.2.3"
+            }
+          )
         }
       },
       packages: {
-        [`pnpm@${sample.version}`]: { resolution: { integrity: sample.integrity } },
+        [snapshotKey]: { resolution: { integrity: sample.integrity } },
         [`${sample.name}@1.2.3`]: { resolution: { integrity: sample.integrity } }
       },
-      snapshots: { [`pnpm@${sample.version}`]: {} }
+      snapshots: R.singleton(snapshotKey, {})
     }
     const main = { lockfileVersion: "9.0", importers: { ".": {} } }
     const text = `${yield* Yaml.stringify(preamble)}---\n${yield* Yaml.stringify(main)}`

@@ -3,6 +3,7 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as R from "effect/Record"
 
 import type { YamlNode } from "@beep/yaml/YamlNode"
 import {
@@ -45,7 +46,7 @@ describe("YamlNode navigation edge cases", () => {
       assertNone(withEarlierValue.find(["absent"]))
       assert.strictEqual(value.toValue(), "target")
       const proto = map([pair(scalar("__proto__", 0, 1), scalar("data", 0, 1))])
-      assert.deepStrictEqual(proto.toValue(), { ["__proto__"]: "data" })
+      assert.deepStrictEqual(proto.toValue(), R.singleton("__proto__", "data"))
     })
   )
 

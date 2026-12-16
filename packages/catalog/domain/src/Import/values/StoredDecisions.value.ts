@@ -69,22 +69,22 @@ export declare namespace SavedDecisionRow {
  */
 export class StoredDecisions extends S.Opaque<StoredDecisions, { readonly brand: unique symbol }>()(
   S.Struct({
-    decisions: SavedDecisions.pipe(S.withConstructorDefault(Effect.succeed({}))),
-    authors: S.Record(S.String, S.String).pipe(S.withConstructorDefault(Effect.succeed({}))),
-    deciders: S.Record(S.String, S.String).pipe(S.withConstructorDefault(Effect.succeed({}))),
-    savedAt: S.Record(S.String, S.Finite).pipe(S.withConstructorDefault(Effect.succeed({}))),
+    decisions: SavedDecisions.pipe(S.withConstructorDefault(Effect.succeed(R.empty()))),
+    authors: S.Record(S.String, S.String).pipe(S.withConstructorDefault(Effect.succeed(R.empty<string, string>()))),
+    deciders: S.Record(S.String, S.String).pipe(S.withConstructorDefault(Effect.succeed(R.empty<string, string>()))),
+    savedAt: S.Record(S.String, S.Finite).pipe(S.withConstructorDefault(Effect.succeed(R.empty<string, number>()))),
     lastSavedBy: S.Record(S.String, S.String)
       .annotateKey({
         description:
           "Who last saved each row (member id), even when that save changed nothing. A row stored before this was kept has no entry; never the sender by default."
       })
-      .pipe(S.withConstructorDefault(Effect.succeed({}))),
+      .pipe(S.withConstructorDefault(Effect.succeed(R.empty<string, string>()))),
     lastSavedOn: S.Record(S.String, S.Finite)
       .annotateKey({
         description:
           "The draft revision each row's last save was made on, before that save moved it: a later screen is from after it."
       })
-      .pipe(S.withConstructorDefault(Effect.succeed({}))),
+      .pipe(S.withConstructorDefault(Effect.succeed(R.empty<string, number>()))),
     saves: S.Int.pipe(
       S.annotateKey({ description: "How many saves have named a row; none for an import that is not stored." }),
       S.withDecodingDefaultKey(Effect.succeed(0)),
@@ -109,7 +109,7 @@ export class StoredDecisions extends S.Opaque<StoredDecisions, { readonly brand:
     readonly saves: O.Option<number>
   }): StoredDecisions => {
     const byRow = <B>(value: (row: SavedDecisionRow) => B): Record<string, B> =>
-      R.fromEntries(A.map(stored.rows, (row) => [row.rowId, value(row)] as const))
+      R.fromIterableWith(stored.rows, (row) => [row.rowId, value(row)] as const)
     return StoredDecisions.make({
       decisions: byRow((row) => row.decision),
       authors: byRow((row) => row.author),

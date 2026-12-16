@@ -181,7 +181,7 @@ export const UNSUPPORTED_PROTOCOL_VERSION_ERROR_CODE = -32022
  */
 export const SERVER_INFO_META_KEY = "io.modelcontextprotocol/serverInfo"
 
-type JsonObject = Readonly<Record<string, unknown>>
+type JsonObject = R.ReadonlyRecord<string, unknown>
 const isJsonRecord = (value: unknown): value is JsonObject => P.isObject(value) && !A.isArray(value)
 
 type ImplementationInput = (typeof McpSchema.Implementation)["~type.make.in"]
@@ -716,7 +716,7 @@ const claimedProtocolVersion = (message: JsonRpcMessage): O.Option<string> =>
 
 const headerEntry = (header: { readonly name: string; readonly value: O.Option<string> }): Record<string, string> =>
   O.match(header.value, {
-    onNone: (): Record<string, string> => ({}),
+    onNone: (): Record<string, string> => R.empty(),
     onSome: (value) => R.singleton(header.name, value)
   })
 
@@ -740,7 +740,7 @@ const headerEntry = (header: { readonly name: string; readonly value: O.Option<s
  *
  * @category getters
  */
-export const routingHeaders = (message: JsonRpcMessage): Readonly<Record<string, string>> => ({
+export const routingHeaders = (message: JsonRpcMessage): R.ReadonlyRecord<string, string> => ({
   [MCP_PROTOCOL_VERSION_HEADER]: O.match(claimedProtocolVersion(message), {
     onNone: () => MCP_PROTOCOL_VERSION,
     onSome: (claimed) => `${claimed}`
@@ -964,7 +964,7 @@ export const postJsonRpc: {
    */
   (
     body: unknown,
-    headers: Readonly<Record<string, string>>
+    headers: R.ReadonlyRecord<string, string>
   ): (url: string) => Effect.Effect<McpHttpExchange, HttpClientError.HttpClientError, HttpClient.HttpClient>
   /**
    * Data-first: the URL, the frame and the headers in one call.
@@ -986,14 +986,14 @@ export const postJsonRpc: {
   (
     url: string,
     body: unknown,
-    headers: Readonly<Record<string, string>>
+    headers: R.ReadonlyRecord<string, string>
   ): Effect.Effect<McpHttpExchange, HttpClientError.HttpClientError, HttpClient.HttpClient>
 } = dual(
   3,
   Effect.fn("McpKit.client.postJsonRpc")(function* (
     url: string,
     body: unknown,
-    headers: Readonly<Record<string, string>>
+    headers: R.ReadonlyRecord<string, string>
   ): Effect.fn.Return<McpHttpExchange, HttpClientError.HttpClientError, HttpClient.HttpClient> {
     const client = yield* HttpClient.HttpClient
     const response = yield* client.execute(

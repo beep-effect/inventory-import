@@ -123,7 +123,7 @@ const recorded = Effect.fnUntraced(
       const member = yield* UsageMemberApi.clientHttp(at(`${usageMember}/${dana.memberId}`)).pipe(
         Effect.provideService(HttpClient.HttpClient, client)
       )
-      const asEditor = { headers: { cookie: editor.cookie } }
+      const asEditor = { headers: R.singleton("cookie", editor.cookie) }
       const taken = yield* server.TakeCall(
         TakeCall.make({ organizationId: dana.organizationId, purpose: "View" }),
         asEditor
@@ -131,7 +131,7 @@ const recorded = Effect.fnUntraced(
       yield* member.AllowanceToday.get(dana.organizationId, { ...asEditor, atLeast: [taken] })
       const refused = yield* server
         .TakeCall(TakeCall.make({ organizationId: vic.organizationId, purpose: "Suggest" }), {
-          headers: { cookie: viewer.cookie }
+          headers: R.singleton("cookie", viewer.cookie)
         })
         .pipe(Effect.flip)
       expect(refused).toEqual(NotPermitted.make({ required: "editor" }))

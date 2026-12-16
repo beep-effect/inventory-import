@@ -38,7 +38,8 @@ const arraysEqual: {
 const recordsEqual: {
   (a: { readonly [x: PropertyKey]: unknown }, b: { readonly [x: PropertyKey]: unknown }): boolean
   (b: { readonly [x: PropertyKey]: unknown }): (a: { readonly [x: PropertyKey]: unknown }) => boolean
-} = dual(2, (a: { readonly [x: PropertyKey]: unknown }, b: { readonly [x: PropertyKey]: unknown }): boolean => {
-  const keysA = R.keys(a)
-  return keysA.length === R.keys(b).length && A.every(keysA, (k) => deepEqualWithNaN(a[k], b[k]))
-})
+} = dual(
+  2,
+  (a: { readonly [x: PropertyKey]: unknown }, b: { readonly [x: PropertyKey]: unknown }): boolean =>
+    R.size(a) === R.size(b) && R.every(a, (value, key) => deepEqualWithNaN(value, b[key]))
+)

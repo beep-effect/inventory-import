@@ -352,7 +352,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         ).pipe(
           Effect.provideService(HttpClient.HttpClient, transport),
           Effect.flatMap((client) =>
-            client.MySteps({ importId: draftId }, { headers: { cookie: returnedCookie }, atLeast: [] })
+            client.MySteps({ importId: draftId }, { headers: R.singleton("cookie", returnedCookie), atLeast: [] })
           )
         )
         yield* Effect.orDie(readModel)

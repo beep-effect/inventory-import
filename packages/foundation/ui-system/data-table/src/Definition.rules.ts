@@ -42,7 +42,7 @@ import { EditorKind } from "./values/EditorKind.value.ts"
 export interface RowFacts {
   readonly objectType: ObjectType
   readonly derived: ReadonlyArray<DerivedProperty>
-  readonly held: Readonly<Record<PropertyApiName, HeldField>>
+  readonly held: R.ReadonlyRecord<PropertyApiName, HeldField>
 }
 
 class Checked {
@@ -85,8 +85,8 @@ const derivedProblems: {
   (row: RowFacts): (definition: TableDefinition) => Problems
   (definition: TableDefinition, row: RowFacts): Problems
 } = dual(2, (definition: TableDefinition, row: RowFacts): Problems => {
-  const saidByName = R.fromEntries(A.map(definition.derived, ({ property, derivation }) => [property, derivation]))
-  const appliedByName = R.fromEntries(A.map(row.derived, ({ property, derivation }) => [property, derivation]))
+  const saidByName = R.fromIterableWith(definition.derived, ({ property, derivation }) => [property, derivation])
+  const appliedByName = R.fromIterableWith(row.derived, ({ property, derivation }) => [property, derivation])
   return A.flatMap(A.dedupe(A.appendAll(R.keys(saidByName), R.keys(appliedByName))), (property) => {
     const said = R.get(saidByName, property)
     const applied = R.get(appliedByName, property)

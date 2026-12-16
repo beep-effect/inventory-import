@@ -177,7 +177,7 @@ export declare namespace PackageDescription {
  *
  * **Details**
  *
- * What the command is asked: its flags, each from its closed list, before anything is checked against the family.
+ * What the command is asked: its flags, the family, layer and kind each from its closed list, before anything is checked against the family.
  *
  * @category models
  */

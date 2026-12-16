@@ -14,7 +14,7 @@ import type { XlsxCase } from "./xlsxCorpus.ts"
 import { builtCases, fixtureNames } from "./xlsxCorpus.ts"
 
 /** The sheets of each fixture, as the fixtures hold them: every one is a case of its own. */
-const sheetsOf: { readonly [name: string]: ReadonlyArray<string> } = {
+const sheetsOf: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
   "date-1904.xlsx": ["Sheet1"],
   "empty.xlsx": ["Sheet1"],
   "libreoffice.xlsx": ["items"],

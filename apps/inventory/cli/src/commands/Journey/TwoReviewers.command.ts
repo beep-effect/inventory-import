@@ -18,6 +18,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
@@ -346,7 +347,7 @@ const migrated = Effect.fn("journey.twoReviewers.migrated")(function* (
   const done = yield* app.capture({
     command: "bun",
     args: [app.file("cli/src/bin.main.ts"), "db", "migrate"],
-    env: { INVENTORY_LOCAL_STATE: state }
+    env: R.singleton("INVENTORY_LOCAL_STATE", state)
   })
   if (done.code !== 0) {
     return yield* JourneyFailed.make({ message: `the local database was not made: ${done.stdout}${done.stderr}` })
@@ -391,7 +392,7 @@ const played = Effect.fn("journey.twoReviewers.played")(function* (input: {
           const port = yield* journey.freePort
           const state = `${folder}/state`
           yield* migrated(state)
-          yield* journey.served({ port, env: { INVENTORY_LOCAL_STATE: state } })
+          yield* journey.served({ port, env: R.singleton("INVENTORY_LOCAL_STATE", state) })
           return `http://localhost:${port}`
         })
       })

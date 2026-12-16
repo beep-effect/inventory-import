@@ -9,7 +9,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-const corpusInlinedAtTransform: Readonly<Record<string, string>> = import.meta.glob<string>(
+const corpusInlinedAtTransform: R.ReadonlyRecord<string, string> = import.meta.glob<string>(
   "../fixtures/codec-corpus/*/*",
   {
     query: "?raw",
@@ -34,13 +34,10 @@ export interface CorpusFixture {
  *
  * @category constants
  */
-export const corpusFixtures: ReadonlyArray<CorpusFixture> = A.map(
-  R.toEntries(corpusInlinedAtTransform),
-  ([key, text]) => {
-    const parts = A.takeRight(Str.split(key, "/"), 2)
-    return { lane: A.join(A.take(parts, 1), ""), name: A.join(A.drop(parts, 1), ""), text }
-  }
-)
+export const corpusFixtures: ReadonlyArray<CorpusFixture> = R.collect(corpusInlinedAtTransform, (key, text) => {
+  const parts = A.takeRight(Str.split(key, "/"), 2)
+  return { lane: A.join(A.take(parts, 1), ""), name: A.join(A.drop(parts, 1), ""), text }
+})
 
 /**
  * The text of one corpus file, addressed as `<lane>/<name>`.

@@ -179,7 +179,7 @@ const placeOf = (row: { readonly rowNumber: number; readonly part: O.Option<RowP
  */
 export type ItemsOfRow = (input: {
   readonly row: StagedRow
-  readonly file: Readonly<Record<Field, string>>
+  readonly file: R.ReadonlyRecord<Field, string>
 }) => ReadonlyArray<RowItem>
 
 /**
@@ -537,9 +537,9 @@ export declare namespace ReviewedRow {
     /** `rowId` of its row and part: what decisions, rivals and outcomes are keyed on. */
     readonly id: RowId.Encoded
     /** The file's text by field. */
-    readonly file: Readonly<Record<Field.Encoded, string>>
+    readonly file: R.ReadonlyRecord<Field.Encoded, string>
     /** The values after the rules' fixes and the person's decisions: what would be imported. */
-    readonly values: Readonly<Record<Field.Encoded, string>>
+    readonly values: R.ReadonlyRecord<Field.Encoded, string>
     /** Every proposal for this row, whether or not it is in force. */
     readonly proposals: ReadonlyArray<Proposal.Encoded>
     /** What is still open, values that need a real decision first, then the form-only fixes. */
@@ -790,7 +790,7 @@ export const standingOf = (decision: RowDecision): RivalStanding =>
     ? "LeftOut"
     : hasKeep(decision)
       ? "Kept"
-      : !R.isEmptyRecord(decision.edits) || !StoredChoice.guards.Undecided(decision.stored)
+      : !R.isEmptyReadonlyRecord(decision.edits) || !StoredChoice.guards.Undecided(decision.stored)
         ? "Decided"
         : "Undecided"
 
@@ -897,14 +897,14 @@ const rivalProblems = ({
 const problemsOf: {
   (
     ctx: Context,
-    values: Readonly<Record<Field, string>>,
+    values: R.ReadonlyRecord<Field, string>,
     rivals: ReadonlyArray<Rival>,
     changed: O.Option<Problem>
   ): (row: FileRow) => ReadonlyArray<Problem>
   (
     row: FileRow,
     ctx: Context,
-    values: Readonly<Record<Field, string>>,
+    values: R.ReadonlyRecord<Field, string>,
     rivals: ReadonlyArray<Rival>,
     changed: O.Option<Problem>
   ): ReadonlyArray<Problem>
@@ -913,7 +913,7 @@ const problemsOf: {
   (
     row: FileRow,
     ctx: Context,
-    values: Readonly<Record<Field, string>>,
+    values: R.ReadonlyRecord<Field, string>,
     rivals: ReadonlyArray<Rival>,
     changed: O.Option<Problem>
   ): ReadonlyArray<Problem> => {
@@ -977,9 +977,9 @@ const problemsOf: {
  *
  * @category predicates
  */
-export const readsAsItem = (values: Readonly<Record<Field, string>>): boolean => O.isSome(toItem(values))
+export const readsAsItem = (values: R.ReadonlyRecord<Field, string>): boolean => O.isSome(toItem(values))
 
-const readItemFields = (values: Readonly<Record<Field, string>>) => {
+const readItemFields = (values: R.ReadonlyRecord<Field, string>) => {
   const blank = (field: Field): boolean => isBlank(values[field])
   const category = categoryFromWord(values.category)
   const uom = A.findFirst(uoms, (candidate) => candidate === values.uom)
@@ -1017,14 +1017,14 @@ const readItemFields = (values: Readonly<Record<Field, string>>) => {
   })
 }
 
-const readItemDetails = (values: Readonly<Record<Field, string>>) => {
+const readItemDetails = (values: R.ReadonlyRecord<Field, string>) => {
   const dimensions = readDimensions(values.dimensions)
   const vendors = readVendors(values.vendors)
   if (!wasRead(dimensions) || !wasRead(vendors) || preferredOf(vendors.value).length > 1) return O.none()
   return O.some({ dimensions: dimensions.value, vendors: vendors.value })
 }
 
-const hasItemText = (values: Readonly<Record<Field, string>>): boolean => {
+const hasItemText = (values: R.ReadonlyRecord<Field, string>): boolean => {
   const tags = canonicalTags(values.tags)
   return (
     ItemFields.isSku(values.sku)
@@ -1038,7 +1038,7 @@ const hasItemText = (values: Readonly<Record<Field, string>>): boolean => {
  * The item a row's values make, or none when one of them does not read. Empty optional cells take the brief's
  * defaults: quantity on hand 0, active true, lot tracked false.
  */
-const toItem = (values: Readonly<Record<Field, string>>): O.Option<ItemFields> => {
+const toItem = (values: R.ReadonlyRecord<Field, string>): O.Option<ItemFields> => {
   if (!hasItemText(values)) return O.none()
   const fields = readItemFields(values)
   if (O.isNone(fields)) return O.none()
@@ -1134,7 +1134,7 @@ const standingFor = ({
 }
 
 const actedOn = (decision: RowDecision): boolean =>
-  !R.isEmptyRecord(decision.edits)
+  !R.isEmptyReadonlyRecord(decision.edits)
   || A.isReadonlyArrayNonEmpty(decision.accepted)
   || StoredChoice.guards.Replace(decision.stored)
 
@@ -1207,7 +1207,7 @@ export const review = (input: {
   }: {
     readonly row: FileRow
     readonly key: string
-    readonly values: Readonly<Record<Field, string>>
+    readonly values: R.ReadonlyRecord<Field, string>
     readonly decision: RowDecision
   }) => {
     const mine = HashSet.has(created, row.id)
@@ -1497,12 +1497,10 @@ export const recheckRow = (input: {
   readonly storedItems: ReadonlyArray<ItemFields>
   readonly itemsOf: ItemsOfRow
   readonly suggestions: ReadonlyArray<Suggestion>
-}): ((row: { readonly id: string; readonly values: Readonly<Record<string, string>> }) => O.Option<Problem>) => {
+}): ((row: { readonly id: string; readonly values: R.ReadonlyRecord<string, string> }) => O.Option<Problem>) => {
   const ctx = makeContext(input)
   // Keyed by plain text: the screen asks by the key its region holds for the row.
-  const byId: Readonly<Record<string, (typeof ctx.rows)[number]>> = R.fromEntries(
-    A.map(ctx.rows, (row) => [row.id, row] as const)
-  )
+  const byId: R.ReadonlyRecord<string, (typeof ctx.rows)[number]> = R.fromIterableBy(ctx.rows, (row) => row.id)
   const byKey = A.groupBy(
     A.filter(ctx.rows, (row) => Str.isNonEmpty(skuKey({ sku: row.file.sku }))),
     (row) => `sku:${skuKey({ sku: row.file.sku })}`
@@ -1564,7 +1562,7 @@ export const firstDecisions = (input: {
   readonly mode: RuleFixMode
   readonly itemsOf: ItemsOfRow
 }): SavedDecisions => {
-  if (RuleFixMode.is.Apply(input.mode)) return {}
+  if (RuleFixMode.is.Apply(input.mode)) return R.empty()
   const current = review({
     formatters: englishReviewFormatters,
     ...input,
@@ -1624,11 +1622,10 @@ export const carryDecisions = (input: {
 }): SavedDecisions => {
   const fresh = firstDecisions(input)
   const kept = input.decisions
-  const merged = A.map(A.dedupe([...R.keys(fresh), ...R.keys(kept)]), (id) => {
+  return R.fromIterableWith(A.dedupe([...R.keys(fresh), ...R.keys(kept)]), (id) => {
     const before = decidedFor(kept, id)
     const held = decidedFor(fresh, id).reverted
     const reverted = A.dedupe([...before.reverted, ...A.filter(held, (field) => !A.contains(before.accepted, field))])
     return [id, Struct.assign(before, { reverted })] as const
   })
-  return R.fromEntries(merged)
 }

@@ -8,6 +8,7 @@ import { assert, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { PnpmExtension } from "@beep/lockfiles/PnpmExtension"
@@ -30,12 +31,13 @@ it.effect.prop(
   "pnpm parser fidelity and document rendering idempotence preserve instance identity",
   [sampleArbitrary],
   Effect.fnUntraced(function* ([sample]): Effect.fn.Return<void, unknown> {
+    const snapshotKey: string = `effect@${sample.version}`
     const text = yield* Yaml.stringify({
       lockfileVersion: 9,
       importers: { ".": {} },
-      packages: { [`effect@${sample.version}`]: {} },
-      snapshots: { [`effect@${sample.version}`]: {} },
-      overrides: { effect: sample.version }
+      packages: R.singleton(snapshotKey, {}),
+      snapshots: R.singleton(snapshotKey, {}),
+      overrides: R.singleton("effect", sample.version)
     })
     const parsed = yield* parsePnpm(text, false)
     const reread = yield* Yaml.parse(text)
@@ -47,7 +49,7 @@ it.effect.prop(
     assertTrue(LockfileFields.equivalence(parsedPnpm, parsed))
     assert.strictEqual(parsed.packages[0]?.version, sample.version)
     assert.strictEqual(parsed.packages[0]?.instanceId, `effect@${sample.version}`)
-    assert.deepStrictEqual(parsed.extension, PnpmExtension.make({ overrides: { effect: sample.version } }))
+    assert.deepStrictEqual(parsed.extension, PnpmExtension.make({ overrides: R.singleton("effect", sample.version) }))
   }),
   defaultRuns
 )

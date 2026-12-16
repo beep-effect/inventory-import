@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
@@ -101,7 +102,7 @@ export const entries: ReadonlyArray<string> = [
  *
  * @category constants
  */
-export const tests: Readonly<Record<string, ReadonlyArray<string>>> = {
+export const tests: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
   "@beep/types": ["TString.test.ts"],
   "@beep/schema": [
     "CredentialPatternBank.test.ts",
@@ -1034,7 +1035,7 @@ export const npmDependencies: ReadonlyArray<string> = ["mime-db", "type-fest"]
  *
  * @category constants
  */
-export const allowedOutside: Readonly<Record<string, "External" | "Workspace">> = {
+export const allowedOutside: R.ReadonlyRecord<string, "External" | "Workspace"> = {
   "type-fest": "External",
   "@beep/identity/Identity": "Workspace",
   "@beep/unsafe-assert": "Workspace",
