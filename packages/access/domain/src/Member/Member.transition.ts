@@ -2,8 +2,10 @@
  * The rules of every step of a member: what a decision may make of the state before it. Each is written with its type
  * on its name: the lock keeps a rule's text, and this is that text.
  *
- * These checks compare successive values of {@link MemberState.State}. It records the account and role held during
- * membership and the IDs retained after removal.
+ * **Details**
+ *
+ * Each rule compares {@link MemberState.State} before and after a decision.
+ * A membership retains its identifiers after removal.
  *
  * @packageDocumentation
  */

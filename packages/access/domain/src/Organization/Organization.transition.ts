@@ -2,8 +2,10 @@
  * The rules of every step of an organization: what a decision may make of the state before it. Each is written with
  * its type on its name: the lock keeps a rule's text, and this is that text.
  *
- * These checks compare successive values of {@link OrganizationState.State}. It records the administrator count
- * carried by a founded organization.
+ * **Details**
+ *
+ * Each rule compares {@link OrganizationState.State} before and after a decision.
+ * Once founded, an organization stays founded.
  *
  * @packageDocumentation
  */
