@@ -12,15 +12,16 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
+import type { ExtractFramesManifestSummary, VideoProbe } from "./FFmpegModels.schema.ts"
 import {
-  ExtractFramesManifestSummary,
-  FrameCount,
+  FrameExtractionRequestFields,
+  FrameExtractionResultFields,
   FrameIndex,
+  FrameManifestFields,
   NonNegativeSeconds,
   PositiveFrameRate,
   SafeFramePrefix,
-  VideoDimension,
-  VideoProbe
+  VideoDimension
 } from "./FFmpegModels.schema.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -452,30 +453,13 @@ export declare namespace TimestampedFrame {
  */
 export class ExtractFramesAtRequest extends S.Opaque<ExtractFramesAtRequest, { readonly brand: unique symbol }>()(
   S.Struct({
-    manifestPath: S.Option(S.String).pipe(
-      S.withConstructorDefault(Effect.succeed(O.none<string>())),
-      S.annotateKey({ description: "Optional manifest path; defaults inside the output directory when absent." }),
-      S.withDecodingDefaultKey(Effect.succeed(O.none<string>()))
-    ),
+    ...FrameExtractionRequestFields,
     maxWidth: S.Option(VideoDimension).pipe(
       S.withConstructorDefault(Effect.succeed(O.none<VideoDimension>())),
       S.annotateKey({
         description: "Optional maximum frame width in pixels; wider sources are scaled down, narrower ones untouched."
       }),
       S.withDecodingDefaultKey(Effect.succeed(O.none<VideoDimension>()))
-    ),
-    outDir: S.String.pipe(
-      S.annotateKey({ description: "Directory where extracted PNG frames and the manifest are written." })
-    ),
-    overwrite: S.Boolean.pipe(
-      S.withConstructorDefault(Effect.succeed(false)),
-      S.annotateKey({ description: "Whether existing frame and manifest outputs may be overwritten." }),
-      S.withDecodingDefaultKey(Effect.succeed(false))
-    ),
-    prefix: S.Option(SafeFramePrefix).pipe(
-      S.withConstructorDefault(Effect.succeed(O.none<SafeFramePrefix>())),
-      S.annotateKey({ description: "Optional safe filename prefix for generated PNG frames." }),
-      S.withDecodingDefaultKey(Effect.succeed(O.none<SafeFramePrefix>()))
     ),
     timestampsSeconds: S.Array(NonNegativeSeconds)
       .check(
@@ -484,8 +468,7 @@ export class ExtractFramesAtRequest extends S.Opaque<ExtractFramesAtRequest, { r
           description: "Timestamped extraction requires at least one timestamp."
         })
       )
-      .pipe(S.annotateKey({ description: "Timestamps in seconds to extract, one ffmpeg spawn per entry." })),
-    videoPath: S.String.pipe(S.annotateKey({ description: "Video file path to extract frames from." }))
+      .pipe(S.annotateKey({ description: "Timestamps in seconds to extract, one ffmpeg spawn per entry." }))
   }).pipe(
     $I.annotate("ExtractFramesAtRequest", {
       description: "Request to extract frames at an explicit list of timestamps."
@@ -565,20 +548,14 @@ export declare namespace ExtractFramesAtManifestOptions {
  */
 export class ExtractFramesAtManifest extends S.Opaque<ExtractFramesAtManifest, { readonly brand: unique symbol }>()(
   S.Struct({
+    ...FrameManifestFields,
     frames: S.Array(TimestampedFrame).pipe(S.annotateKey({ description: "Committed timestamped frame records." })),
-    manifestPath: S.String.pipe(S.annotateKey({ description: "Path where this manifest was written." })),
     options: ExtractFramesAtManifestOptions.pipe(
       S.annotateKey({ description: "Extraction options recorded for reproducibility." })
     ),
-    outputDirectory: S.String.pipe(S.annotateKey({ description: "Directory containing the committed frame files." })),
-    probe: VideoProbe.pipe(S.annotateKey({ description: "Video metadata observed before extraction." })),
     // literal-case: the manifest format's version, written into the JSON file as it reads
     schemaVersion: S.tag("beep.ffmpeg.extract-frames-at.v1").pipe(
       S.annotateKey({ description: "Manifest schema version literal." })
-    ),
-    sourceVideo: S.String.pipe(S.annotateKey({ description: "Resolved source video path used for extraction." })),
-    summary: ExtractFramesManifestSummary.pipe(
-      S.annotateKey({ description: "Aggregate frame counts for the extraction run." })
     )
   }).pipe(
     $I.annotate("ExtractFramesAtManifest", {
@@ -621,11 +598,9 @@ export declare namespace ExtractFramesAtManifest {
  */
 export class ExtractFramesAtResult extends S.Opaque<ExtractFramesAtResult, { readonly brand: unique symbol }>()(
   S.Struct({
-    frameCount: FrameCount.pipe(S.annotateKey({ description: "Number of committed PNG frames." })),
+    ...FrameExtractionResultFields,
     frames: S.Array(TimestampedFrame).pipe(S.annotateKey({ description: "Committed timestamped frame records." })),
-    manifestPath: S.String.pipe(S.annotateKey({ description: "Path to the committed extract-frames-at manifest." })),
-    outDir: S.String.pipe(S.annotateKey({ description: "Directory containing the committed outputs." })),
-    videoPath: S.String.pipe(S.annotateKey({ description: "Resolved source video path used for extraction." }))
+    manifestPath: S.String.pipe(S.annotateKey({ description: "Path to the committed extract-frames-at manifest." }))
   }).pipe(
     $I.annotate("ExtractFramesAtResult", {
       description: "Result returned after timestamped frames and manifest have been committed."

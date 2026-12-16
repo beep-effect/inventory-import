@@ -17,7 +17,7 @@ import { hasInspectableObjectShape } from "@beep/utils/Predicate"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Non-negative integer process exit status.
+ * Non-negative integer exit status of an ffmpeg or ffprobe run.
  *
  * **Example** (Check an exit status)
  *
@@ -34,10 +34,10 @@ import { $I } from "./internal/identity.ts"
 export const ProcessExitCode = S.Int.check(
   S.isGreaterThanOrEqualTo(0, {
     title: "Process Exit Code Minimum",
-    description: "Native process exit statuses are non-negative integers."
+    description: "An ffmpeg or ffprobe run exits with a non-negative integer status."
   })
 ).pipe(
-  $I.annotate("ProcessExitCode", { description: "Non-negative integer process exit status." }),
+  $I.annotate("ProcessExitCode", { description: "Non-negative integer exit status of an ffmpeg or ffprobe run." }),
   withStatics((schema) => ({ is: S.is(schema) }))
 )
 

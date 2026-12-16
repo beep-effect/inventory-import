@@ -43,6 +43,9 @@ import { tsvHeader, tsvWord } from "./support/tsv.ts"
 
 const listLangsOutput = 'List of available languages in "/usr/share/tessdata/" (2):\neng\nosd\n'
 
+/** Tesseract's English model, which the scripted tesseract reads as an ordinary page. */
+const englishModel = "eng"
+
 /** Whether a recognising call's `-l` argument, which the scripted tesseract reads as the page's kind, is the word. */
 const languageIs =
   (word: string) =>
@@ -184,7 +187,7 @@ describe("makeTesseractPageOcrEngine", () => {
         yield* pageRequest({ languages: [], mediaType: "image/jpeg", maxOutputChars: O.none() })
       )
       yield* engine.recognizePage(
-        yield* pageRequest({ languages: ["eng"], mediaType: "image/tiff", maxOutputChars: O.none() })
+        yield* pageRequest({ languages: [englishModel], mediaType: "image/tiff", maxOutputChars: O.none() })
       )
       const calls = A.filter(spawner.spawns, (spawn) => A.contains(spawn.args, "tsv"))
 
@@ -251,10 +254,12 @@ describe("makeTesseractPageOcrEngine", () => {
 
       const crashed = yield* engine.recognizePage(yield* pngRequest(["crash"])).pipe(Effect.flip)
       const overLimit = yield* engine
-        .recognizePage(yield* pageRequest({ languages: ["eng"], mediaType: "image/png", maxOutputChars: O.some(3) }))
+        .recognizePage(
+          yield* pageRequest({ languages: [englishModel], mediaType: "image/png", maxOutputChars: O.some(3) })
+        )
         .pipe(Effect.flip)
       const withinLimit = yield* engine.recognizePage(
-        yield* pageRequest({ languages: ["eng"], mediaType: "image/png", maxOutputChars: O.some(200) })
+        yield* pageRequest({ languages: [englishModel], mediaType: "image/png", maxOutputChars: O.some(200) })
       )
       const unstaged = yield* unstageable.recognizePage(yield* pngRequest(["eng"])).pipe(Effect.flip)
       const afterCrash = yield* engine.recognizePage(yield* pngRequest(["eng"]))

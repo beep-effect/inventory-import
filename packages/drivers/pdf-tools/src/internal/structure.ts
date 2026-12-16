@@ -245,7 +245,7 @@ interface StreamEntry {
   readonly stream: PDFRawStream
 }
 
-// decision: indirect-length-streams-reread-from-file
+/** A stream's raw bytes, re-read from the file when its declared, possibly indirect, length disagrees with the parse. */
 const rawBytesOf = (entry: StreamEntry): Uint8Array => {
   const reread = pipe(
     declaredLength(entry.doc)(entry.stream.dict),
@@ -317,7 +317,7 @@ interface ContainerScan {
   readonly check: StreamCheck
 }
 
-// decision: container-streams-found-by-bounded-scan
+/** The object and cross-reference streams of a file, found by a bounded scan for their markers. */
 const containerStreamsOf =
   (doc: PDFDocument) =>
   (file: PdfFile): ContainerScan => {
@@ -354,7 +354,6 @@ const failureReason = (cause: unknown): string =>
   P.isError(cause) && Str.isNonEmpty(cause.message) ? cause.message : "inflate failed"
 
 /** A stream's raw bytes inflated strictly against the budget: none when they inflate, else zlib's reason. */
-// decision: undecodable-streams-use-strict-inflate
 const inflateFailure =
   (budget: InflateBudget) =>
   (raw: Uint8Array): O.Option<string> => {

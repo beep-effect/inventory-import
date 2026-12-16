@@ -23,6 +23,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { SpawnScript } from "@beep/commands/ScriptedSpawner"
+import type { PageImage } from "@beep/file-processing/PageOcr/PageOcrSchema"
 import { ScriptedSpawner } from "@beep/commands/ScriptedSpawner"
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 import type { PopplerRasterizerShape } from "@beep/poppler/Poppler"
@@ -43,10 +44,9 @@ const memoryFiles = Layer.merge(MemoryFileSystem.layer, Path.layer)
 const rasterizerOver = Effect.fnUntraced(function* (setup: {
   readonly script: SpawnScript
   readonly config: PopplerConfig
-}): Effect.fn.Return<PopplerRasterizerShape> {
-  return yield* makePopplerRasterizer(setup.config).pipe(
-    Effect.provide(Layer.merge(ScriptedSpawner.make(setup.script).layer, memoryFiles))
-  )
+}): Effect.fn.Return<PopplerRasterizerShape, never, Scope.Scope> {
+  const services = yield* Layer.build(Layer.merge(ScriptedSpawner.make(setup.script).layer, memoryFiles))
+  return yield* makePopplerRasterizer(setup.config).pipe(Effect.provideContext(services))
 })
 
 /** A scripted `pdfinfo` that prints the given `Pages:` line, and a silent `pdftoppm`. */
@@ -94,7 +94,7 @@ describe("makePopplerRasterizer", () => {
 
   it.effect(
     "probes both tools once and fails when either is missing",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, PopplerError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PopplerError | void, Scope.Scope> {
       const both = yield* rasterizerOver({ script: () => ({}), config: PopplerConfig.make({}) })
       const onlyInfo = yield* rasterizerOver({
         script: (spawn) => (spawn.command === "pdftoppm" ? ScriptedSpawner.notFound("pdftoppm") : {}),
@@ -111,22 +111,23 @@ describe("makePopplerRasterizer", () => {
 
   it.effect(
     "reads the page count from pdfinfo",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, PopplerError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PopplerError, Scope.Scope> {
       const rasterizer = yield* rasterizerOver({
         script: pagesScript("Pages:          3"),
         config: PopplerConfig.make({})
       })
 
-      strictEqual(yield* rasterizer.pageCount(pdfPath), 3)
+      const pages = yield* rasterizer.pageCount(pdfPath)
+      strictEqual(pages, 3)
     })
   )
 
   it.effect(
     "rejects pdfinfo output without a usable page count",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, number, Scope.Scope> {
       const reasons = yield* Effect.forEach(
         ["Pages:          0", "Pages:          2.5", "Pages:          many", "Encrypted:      no"],
-        Effect.fnUntraced(function* (pagesLine: string): Effect.fn.Return<string> {
+        Effect.fnUntraced(function* (pagesLine: string): Effect.fn.Return<string, number, Scope.Scope> {
           const rasterizer = yield* rasterizerOver({ script: pagesScript(pagesLine), config: PopplerConfig.make({}) })
           const error = yield* rasterizer.pageCount(pdfPath).pipe(Effect.flip)
           return error.reason
@@ -140,7 +141,7 @@ describe("makePopplerRasterizer", () => {
 
   it.effect(
     "reports a missing binary and a failed process as distinct reasons",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, number, Scope.Scope> {
       const missing = yield* rasterizerOver({
         script: () => ScriptedSpawner.notFound("pdfinfo"),
         config: PopplerConfig.make({})
@@ -161,7 +162,7 @@ describe("makePopplerRasterizer", () => {
 
   it.effect(
     "fails a call that outlives the timeout",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, number, Scope.Scope> {
       const hanging = yield* rasterizerOver({
         script: () => ({ hang: true }),
         config: PopplerConfig.make({ timeoutMillis: 300 })
@@ -177,13 +178,14 @@ describe("makePopplerRasterizer", () => {
 
   it.effect(
     "renders one page to a grayscale PNG with its digest",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, PopplerError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PopplerError, Scope.Scope> {
       const scripted = ScriptedSpawner.make(() => ({}))
       const spawner = Layer.effect(ChildProcessSpawner.ChildProcessSpawner, pageWriting("synthetic-png-bytes")).pipe(
         Layer.provide(scripted.layer)
       )
+      const services = yield* Layer.build(spawner.pipe(Layer.provideMerge(memoryFiles)))
       const rasterizer = yield* makePopplerRasterizer(PopplerConfig.make({ dpi: 150, pdftoppmPath: "pdftoppm" })).pipe(
-        Effect.provide(spawner.pipe(Layer.provideMerge(memoryFiles)))
+        Effect.provideContext(services)
       )
 
       const image = yield* rasterizer.renderPage(PopplerPage.make({ pageNumber: 2, pdfPath }))
@@ -202,7 +204,7 @@ describe("makePopplerRasterizer", () => {
 
   it.effect(
     "fails when pdftoppm writes no page image",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PageImage, Scope.Scope> {
       const rasterizer = yield* rasterizerOver({ script: () => ({}), config: PopplerConfig.make({}) })
 
       const error = yield* rasterizer.renderPage(PopplerPage.make({ pageNumber: 1, pdfPath })).pipe(Effect.flip)

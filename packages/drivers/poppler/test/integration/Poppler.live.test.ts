@@ -15,6 +15,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { TestContext } from "vitest"
 
@@ -43,18 +44,17 @@ const onePagePdf = A.join(
 /** The eight bytes every PNG file begins with. */
 const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 
-type LiveRequirements = FileSystem.FileSystem | Path.Path | Scope.Scope
+type LiveRequirements = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path | Scope.Scope
 
 type LiveFailure = PopplerError | PlatformError.PlatformError
 
 /** The rasterizer over the real Node platform, none when either tool cannot be started here. */
 const installedRasterizer = Effect.fnUntraced(function* (): Effect.fn.Return<
   O.Option<PopplerRasterizerShape>,
-  PopplerError
+  PopplerError,
+  ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path
 > {
-  const rasterizer = yield* makePopplerRasterizer(PopplerConfig.make({ dpi: 72 })).pipe(
-    Effect.provide(NodeServices.layer)
-  )
+  const rasterizer = yield* makePopplerRasterizer(PopplerConfig.make({ dpi: 72 }))
   return yield* rasterizer.probe.pipe(
     Effect.as(O.some(rasterizer)),
     Effect.catchIf(
@@ -101,7 +101,8 @@ describe("Poppler (live)", () => {
             rasterizer: PopplerRasterizerShape
           ): Effect.fn.Return<void, LiveFailure, LiveRequirements> {
             const pdfPath = yield* writePdf()
-            strictEqual(yield* rasterizer.pageCount(pdfPath), 1)
+            const pages = yield* rasterizer.pageCount(pdfPath)
+            strictEqual(pages, 1)
           })
         })
       })

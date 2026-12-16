@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:381017bf620af0d3727dd0c339aaea52245d8058ff2f63b9224d1b41d44dc071",
+  "review_key": "similar-code:review:v1:d41943df168c7107eeedc00d032ae1dd0e0dd509cfb6f13fe2dde93067b7b582",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ffmpeg's failedRun builds an FFmpegError from its own ProcessResult; exiftool's exitFailure builds an ExiftoolError from the commands package's CommandOutput. Two drivers' error types over different run records."
+}

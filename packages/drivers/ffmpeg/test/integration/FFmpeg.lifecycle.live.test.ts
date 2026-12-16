@@ -15,7 +15,6 @@ import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
-import * as Match from "effect/Match"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
@@ -29,16 +28,11 @@ import type { FFmpegError } from "@beep/ffmpeg/FFmpegError"
 import type { VideoProbe } from "@beep/ffmpeg/FFmpegModels"
 import { ProbeVideoRequest } from "@beep/ffmpeg/FFmpegModels"
 
+import { isNotFound } from "../support/notFound.ts"
+
 const SKIP_MESSAGE = "The sleep executable was not found."
 
 type LifecycleRequirements = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path | Scope.Scope
-
-/** Whether a failure is the platform's report that the executable does not exist. */
-const isNotFound = (error: PlatformError.PlatformError): boolean =>
-  Match.value(error.reason).pipe(
-    Match.tag("NotFound", () => true),
-    Match.orElse(() => false)
-  )
 
 /** Whether a `sleep` executable runs here; only its absence answers false. */
 const sleepAvailable = Effect.fnUntraced(function* (

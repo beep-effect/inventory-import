@@ -110,8 +110,8 @@ import {
   OutboxToolkit,
   OutboxVerdictCounts
 } from "./OutboxTools.schema.ts"
-import { odataEquals } from "./internal/ODataFilter.ts"
 import { $I } from "./internal/identity.ts"
+import { odataEquals } from "./internal/odataFilter.ts"
 
 const NOT_FOUND_STATUS = 404
 

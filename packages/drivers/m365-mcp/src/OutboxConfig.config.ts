@@ -26,8 +26,8 @@ import type { XdgBaseKind } from "@beep/xdg/XdgBase"
 import { XdgBase } from "@beep/xdg/XdgBase"
 
 import { OutboxAttachmentPolicy } from "./OutboxAttachmentSource.service.ts"
-import { trimmedText } from "./internal/OutboxFields.ts"
 import { $I } from "./internal/identity.ts"
+import { trimmedText } from "./internal/outboxFields.ts"
 
 const ROOT_SEPARATOR = ":"
 const UNRESOLVED_REFERENCE_PREFIX = "op://"

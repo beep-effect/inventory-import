@@ -113,18 +113,18 @@ class SpanPage extends S.Opaque<SpanPage, { readonly brand: unique symbol }>()(
 /** The attributes the lookup asked for, each a scalar the stored-span model accepts. */
 const decodeAttributes = S.decodeUnknownEffect(S.Record(S.String, PhoenixSpanAttributeValue))
 
+/** Whether a URL is HTTPS, or plain HTTP on this machine. */
+const isAllowedScheme = (url: URL): boolean =>
+  url.protocol === "https:" || (url.protocol === "http:" && A.contains(LOOPBACK_HOSTS, url.hostname))
+
+/** Whether a URL names an origin alone: no credentials, query, fragment or path. */
+const isBareOrigin = (url: URL): boolean =>
+  A.every([url.username, url.password, url.search, url.hash], Str.isEmpty) && url.pathname === "/"
+
 /** The origin a lookup is sent to: HTTPS, or plain HTTP on this machine, with no path, credentials or query. */
 const allowedOrigin = Effect.fnUntraced(function* (baseUrl: string): Effect.fn.Return<string, PhoenixSpanReadError> {
   const url = yield* Effect.try({ try: () => new URL(baseUrl), catch: () => failure("Configuration") })
-  const secure = url.protocol === "https:"
-  const loopback = url.protocol === "http:" && A.contains(LOOPBACK_HOSTS, url.hostname)
-  const bare =
-    Str.isEmpty(url.username) &&
-    Str.isEmpty(url.password) &&
-    Str.isEmpty(url.search) &&
-    Str.isEmpty(url.hash) &&
-    url.pathname === "/"
-  if (!((secure || loopback) && bare)) {
+  if (!(isAllowedScheme(url) && isBareOrigin(url))) {
     return yield* failure("Configuration")
   }
   return url.origin

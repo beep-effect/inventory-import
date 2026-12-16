@@ -36,18 +36,18 @@ import type { GraphEvent, GraphMessage } from "@beep/m365/M365Graph"
 
 import type { OutboxBasisChangedField, OutboxBasisErrorReason } from "./OutboxBasis.rules.ts"
 import {
-  compareBasisPin,
-  eventViewOf,
-  messageViewOf,
   OutboxBasisError,
   OutboxBasisKind,
   OutboxBasisObservation,
   OutboxBasisPin,
   OutboxBasisPinRef,
-  OutboxBasisStatus
+  OutboxBasisStatus,
+  compareBasisPin,
+  eventViewOf,
+  messageViewOf
 } from "./OutboxBasis.rules.ts"
-import { odataEquals } from "./internal/ODataFilter.ts"
 import { $I } from "./internal/identity.ts"
+import { odataEquals } from "./internal/odataFilter.ts"
 
 const NOT_FOUND_STATUS = 404
 const CONVERSATION_PAGE_SIZE = 500

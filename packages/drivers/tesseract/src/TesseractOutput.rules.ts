@@ -13,7 +13,7 @@ import * as Str from "effect/String"
 
 import { TesseractLanguagePlan, TesseractPageReading, TesseractScript } from "./TesseractModels.schema.ts"
 
-const fallbackLanguage = "eng"
+const englishModel = "eng"
 const scriptPrefix = "Script:"
 const wordLevel = "5"
 const whitespace = /\s+/
@@ -47,17 +47,17 @@ const singleWord = (text: string): O.Option<string> =>
  * @category getters
  */
 export const tesseractLanguagesForScript: (script: TesseractScript) => ReadonlyArray<string> = TesseractScript.match({
-  Latin: () => [fallbackLanguage],
-  Han: () => ["chi_sim", "chi_tra", fallbackLanguage],
-  Japanese: () => ["jpn", fallbackLanguage],
-  Hiragana: () => ["jpn", fallbackLanguage],
-  Katakana: () => ["jpn", fallbackLanguage],
-  Hangul: () => ["kor", fallbackLanguage],
-  Cyrillic: () => ["rus", fallbackLanguage],
-  Arabic: () => ["ara", fallbackLanguage],
-  Hebrew: () => ["heb", fallbackLanguage],
-  Greek: () => ["ell", fallbackLanguage],
-  Devanagari: () => ["hin", fallbackLanguage]
+  Latin: () => [englishModel],
+  Han: () => ["chi_sim", "chi_tra", englishModel],
+  Japanese: () => ["jpn", englishModel],
+  Hiragana: () => ["jpn", englishModel],
+  Katakana: () => ["jpn", englishModel],
+  Hangul: () => ["kor", englishModel],
+  Cyrillic: () => ["rus", englishModel],
+  Arabic: () => ["ara", englishModel],
+  Hebrew: () => ["heb", englishModel],
+  Greek: () => ["ell", englishModel],
+  Devanagari: () => ["hin", englishModel]
 })
 
 /**
@@ -102,7 +102,7 @@ export const planTesseractLanguages: {
   (script: O.Option<TesseractScript>, installed: ReadonlyArray<string>): TesseractLanguagePlan
 } = dual(2, (script: O.Option<TesseractScript>, installed: ReadonlyArray<string>): TesseractLanguagePlan => {
   const requested = O.match(script, {
-    onNone: (): ReadonlyArray<string> => [fallbackLanguage],
+    onNone: (): ReadonlyArray<string> => [englishModel],
     onSome: tesseractLanguagesForScript
   })
   const isInstalled = (language: string): boolean => A.contains(installed, language)

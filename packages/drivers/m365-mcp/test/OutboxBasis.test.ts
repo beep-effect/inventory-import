@@ -8,18 +8,18 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import {
-  basisVerdict,
-  compareBasisPin,
-  eventViewOf,
-  makeBasisReport,
-  messageViewOf,
   OutboxBasisChangedField,
   OutboxBasisObservation,
   OutboxBasisPin,
   OutboxBasisStatus,
   OutboxEventInstant,
   OutboxEventView,
-  OutboxMessageView
+  OutboxMessageView,
+  basisVerdict,
+  compareBasisPin,
+  eventViewOf,
+  makeBasisReport,
+  messageViewOf
 } from "@beep/m365-mcp/OutboxBasis"
 import {
   GraphDateTimeTimeZone,

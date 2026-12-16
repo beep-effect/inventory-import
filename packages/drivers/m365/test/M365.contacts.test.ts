@@ -21,14 +21,14 @@ import type * as HttpClient from "effect/http/HttpClient"
 
 import {
   M365,
-  M365_CONTACT_SEED_PROPERTY_ID,
   M365ContactDraft,
   M365CreateContactFolderRequest,
   M365CreateContactRequest,
   M365DeleteContactFolderRequest,
   M365DeleteContactRequest,
   M365ListContactFoldersRequest,
-  M365ListContactsRequest
+  M365ListContactsRequest,
+  M365_CONTACT_SEED_PROPERTY_ID
 } from "@beep/m365/M365"
 import { M365ConfigInput } from "@beep/m365/M365Config"
 import type { M365Error, M365ErrorReason } from "@beep/m365/M365Error"

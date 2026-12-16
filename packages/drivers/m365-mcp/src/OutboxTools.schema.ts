@@ -32,8 +32,8 @@ import { OutboxAttachmentDigest } from "./OutboxAttachmentSource.service.ts"
 import { OutboxDraftClosedReason, OutboxSendOutcome } from "./OutboxAuditLog.service.ts"
 import { OutboxBasisPin, OutboxBasisPinRef, OutboxBasisReport, OutboxBasisVerdict } from "./OutboxBasis.rules.ts"
 import { OutboxSendExpectation, OutboxSendMismatchField } from "./OutboxSendGuard.rules.ts"
-import { emptyByDefault } from "./internal/OutboxFields.ts"
 import { $I } from "./internal/identity.ts"
+import { emptyByDefault } from "./internal/outboxFields.ts"
 
 const draftId = GraphPathSegment.annotateKey({ description: "Graph id of the draft, as create_draft returned it." })
 

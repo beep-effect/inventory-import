@@ -495,13 +495,13 @@ describe("@beep/m365-mcp outbox check_drafts", () => {
             draft({ categories: [], id: "sent-copy", internetMessageId: "<sent@example.test>", isDraft: false }),
             GraphMessage.make({ id: "bare" })
           ],
-          missingMessageIds: ["moved", "sent", "gone", "no-id"],
+          missingMessageIds: ["moved", "sent", "gone", "no-message-id"],
           records: [
             created({ draftId: "here", internetMessageId: "<here@example.test>" }),
             created({ draftId: "moved", internetMessageId: "<moved@example.test>" }),
             created({ draftId: "sent", internetMessageId: "<sent@example.test>" }),
             created({ draftId: "gone", internetMessageId: "<gone@example.test>" }),
-            created({ draftId: "no-id" }),
+            created({ draftId: "no-message-id" }),
             created({ draftId: "bare" })
           ]
         })
@@ -523,7 +523,7 @@ describe("@beep/m365-mcp outbox check_drafts", () => {
           [
             ["sent", "Sent"],
             ["gone", "Missing"],
-            ["no-id", "Missing"]
+            ["no-message-id", "Missing"]
           ]
         )
         assert.deepStrictEqual(

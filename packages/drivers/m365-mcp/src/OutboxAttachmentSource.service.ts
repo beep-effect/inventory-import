@@ -31,8 +31,8 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { PosInt } from "@beep/schema/PosInt"
 import { Sha256Hex } from "@beep/schema/Sha256"
 
-import { lowerCased, textOrEmpty } from "./internal/OutboxFields.ts"
 import { $I } from "./internal/identity.ts"
+import { lowerCased, textOrEmpty } from "./internal/outboxFields.ts"
 
 const FALLBACK_CONTENT_TYPE = "application/octet-stream"
 const ROOT_DIRECTORY_MODE = 0o700

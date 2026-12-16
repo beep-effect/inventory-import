@@ -56,31 +56,19 @@ export declare namespace PositiveFrameRate {
 }
 
 /**
- * Positive finite timeout value in milliseconds.
+ * Positive finite grace period, in milliseconds, before a stopped ffmpeg child is killed.
  *
  * @see {@link PositiveMilliseconds.Encoded} for the encoded shape a caller supplies.
  * @category models
  */
 export const PositiveMilliseconds = S.Finite.check(
-  S.makeFilterGroup(
-    [
-      S.isFinite({
-        title: "Positive Milliseconds Finite",
-        description: "Timeout milliseconds must be finite numbers."
-      }),
-      S.isGreaterThan(0, {
-        title: "Positive Milliseconds Greater Than Zero",
-        description: "Timeout milliseconds must be greater than zero."
-      })
-    ],
-    {
-      title: "Positive Milliseconds",
-      description: "Checks for positive finite timeout milliseconds."
-    }
-  )
+  S.isGreaterThan(0, {
+    title: "Positive Milliseconds Greater Than Zero",
+    description: "A kill grace period is a positive number of milliseconds."
+  })
 ).pipe(
   $I.annotate("PositiveMilliseconds", {
-    description: "Positive finite timeout value in milliseconds."
+    description: "Positive finite grace period, in milliseconds, before a stopped ffmpeg child is killed."
   })
 )
 
@@ -510,6 +498,48 @@ export declare namespace VideoProbe {
 }
 
 /**
+ * The fields every frame-extraction request shares: the source video, where frames and the manifest go, the frame
+ * prefix, and whether earlier outputs may be overwritten.
+ *
+ * **Details**
+ *
+ * Spread the fields into a request struct beside the fields that say which frames to take.
+ *
+ * **Example** (Composing a frame-extraction request)
+ *
+ * ```ts
+ * import { FrameExtractionRequestFields, PositiveFrameRate } from "@beep/ffmpeg/FFmpegModels"
+ * import * as S from "effect/Schema"
+ *
+ * const Request = S.Struct({ ...FrameExtractionRequestFields, fps: PositiveFrameRate })
+ * "videoPath" in Request.fields // => true
+ * ```
+ *
+ * @category models
+ */
+export const FrameExtractionRequestFields = {
+  manifestPath: S.Option(S.String).pipe(
+    S.withConstructorDefault(Effect.succeed(O.none<string>())),
+    S.annotateKey({ description: "Optional manifest path; defaults inside the output directory when absent." }),
+    S.withDecodingDefaultKey(Effect.succeed(O.none<string>()))
+  ),
+  outDir: S.String.pipe(
+    S.annotateKey({ description: "Directory where extracted PNG frames and the manifest are written." })
+  ),
+  overwrite: S.Boolean.pipe(
+    S.withConstructorDefault(Effect.succeed(false)),
+    S.annotateKey({ description: "Whether existing frame and manifest outputs may be overwritten." }),
+    S.withDecodingDefaultKey(Effect.succeed(false))
+  ),
+  prefix: S.Option(SafeFramePrefix).pipe(
+    S.withConstructorDefault(Effect.succeed(O.none<SafeFramePrefix>())),
+    S.annotateKey({ description: "Optional safe filename prefix for generated PNG frames." }),
+    S.withDecodingDefaultKey(Effect.succeed(O.none<SafeFramePrefix>()))
+  ),
+  videoPath: S.String.pipe(S.annotateKey({ description: "Video file path to extract frames from." }))
+}
+
+/**
  * Request to extract PNG frames from a video at a fixed frame rate.
  *
  * @see {@link ExtractFramesRequest.Encoded} for the encoded shape a caller supplies.
@@ -518,25 +548,7 @@ export declare namespace VideoProbe {
 export class ExtractFramesRequest extends S.Opaque<ExtractFramesRequest, { readonly brand: unique symbol }>()(
   S.Struct({
     fps: PositiveFrameRate.pipe(S.annotateKey({ description: "Positive frame extraction rate in frames per second." })),
-    manifestPath: S.Option(S.String).pipe(
-      S.withConstructorDefault(Effect.succeed(O.none<string>())),
-      S.annotateKey({ description: "Optional manifest path; defaults inside the output directory when absent." }),
-      S.withDecodingDefaultKey(Effect.succeed(O.none<string>()))
-    ),
-    outDir: S.String.pipe(
-      S.annotateKey({ description: "Directory where extracted PNG frames and the manifest are written." })
-    ),
-    overwrite: S.Boolean.pipe(
-      S.withConstructorDefault(Effect.succeed(false)),
-      S.annotateKey({ description: "Whether existing frame and manifest outputs may be overwritten." }),
-      S.withDecodingDefaultKey(Effect.succeed(false))
-    ),
-    prefix: S.Option(SafeFramePrefix).pipe(
-      S.withConstructorDefault(Effect.succeed(O.none<SafeFramePrefix>())),
-      S.annotateKey({ description: "Optional safe filename prefix for generated PNG frames." }),
-      S.withDecodingDefaultKey(Effect.succeed(O.none<SafeFramePrefix>()))
-    ),
-    videoPath: S.String.pipe(S.annotateKey({ description: "Video file path to extract frames from." }))
+    ...FrameExtractionRequestFields
   }).pipe(
     $I.annotate("ExtractFramesRequest", {
       description: "Request to extract PNG frames from a video at a fixed frame rate."
@@ -671,6 +683,41 @@ export declare namespace ExtractFramesManifestSummary {
 }
 
 /**
+ * The fields every frame-extraction manifest shares: where it was written, the committed frames' directory, the
+ * probe taken before extraction, the source video and the frame counts.
+ *
+ * **Details**
+ *
+ * Spread the fields into a manifest struct beside its frames, its options and its schema version.
+ *
+ * @category models
+ */
+export const FrameManifestFields = {
+  manifestPath: S.String.pipe(S.annotateKey({ description: "Path where this manifest was written." })),
+  outputDirectory: S.String.pipe(S.annotateKey({ description: "Directory containing the committed frame files." })),
+  probe: VideoProbe.pipe(S.annotateKey({ description: "Video metadata observed before extraction." })),
+  sourceVideo: S.String.pipe(S.annotateKey({ description: "Resolved source video path used for extraction." })),
+  summary: ExtractFramesManifestSummary.pipe(
+    S.annotateKey({ description: "Aggregate frame counts for the extraction run." })
+  )
+}
+
+/**
+ * The fields every frame-extraction result shares: how many frames were committed, where, and from which video.
+ *
+ * **Details**
+ *
+ * Spread the fields into a result struct beside its frame records and its manifest path.
+ *
+ * @category models
+ */
+export const FrameExtractionResultFields = {
+  frameCount: FrameCount.pipe(S.annotateKey({ description: "Number of committed PNG frames." })),
+  outDir: S.String.pipe(S.annotateKey({ description: "Directory containing the committed outputs." })),
+  videoPath: S.String.pipe(S.annotateKey({ description: "Resolved source video path used for extraction." }))
+}
+
+/**
  * JSON manifest written by a successful extract-frames run.
  *
  * @see {@link ExtractFramesManifest.Encoded} for the encoded shape a caller supplies.
@@ -678,20 +725,14 @@ export declare namespace ExtractFramesManifestSummary {
  */
 export class ExtractFramesManifest extends S.Opaque<ExtractFramesManifest, { readonly brand: unique symbol }>()(
   S.Struct({
+    ...FrameManifestFields,
     frames: S.Array(ExtractedFrame).pipe(S.annotateKey({ description: "Committed extracted frame records." })),
-    manifestPath: S.String.pipe(S.annotateKey({ description: "Path where this manifest was written." })),
     options: ExtractFramesManifestOptions.pipe(
       S.annotateKey({ description: "Extraction options recorded for reproducibility." })
     ),
-    outputDirectory: S.String.pipe(S.annotateKey({ description: "Directory containing the committed frame files." })),
-    probe: VideoProbe.pipe(S.annotateKey({ description: "Video metadata observed before extraction." })),
     // literal-case: the manifest format's version, written into the JSON file as it reads
     schemaVersion: S.tag("beep.ffmpeg.extract-frames.v1").pipe(
       S.annotateKey({ description: "Manifest schema version literal." })
-    ),
-    sourceVideo: S.String.pipe(S.annotateKey({ description: "Resolved source video path used for extraction." })),
-    summary: ExtractFramesManifestSummary.pipe(
-      S.annotateKey({ description: "Aggregate frame counts for the extraction run." })
     )
   }).pipe(
     $I.annotate("ExtractFramesManifest", {
@@ -734,11 +775,9 @@ export declare namespace ExtractFramesManifest {
  */
 export class ExtractFramesResult extends S.Opaque<ExtractFramesResult, { readonly brand: unique symbol }>()(
   S.Struct({
-    frameCount: FrameCount.pipe(S.annotateKey({ description: "Number of committed PNG frames." })),
+    ...FrameExtractionResultFields,
     frames: S.Array(ExtractedFrame).pipe(S.annotateKey({ description: "Committed extracted frame records." })),
-    manifestPath: S.String.pipe(S.annotateKey({ description: "Path to the committed extract-frames manifest." })),
-    outDir: S.String.pipe(S.annotateKey({ description: "Directory containing the committed outputs." })),
-    videoPath: S.String.pipe(S.annotateKey({ description: "Resolved source video path used for extraction." }))
+    manifestPath: S.String.pipe(S.annotateKey({ description: "Path to the committed extract-frames manifest." }))
   }).pipe(
     $I.annotate("ExtractFramesResult", {
       description: "Result returned after frames and manifest have been committed."

@@ -185,14 +185,12 @@ const ENCRYPTED_SKIP_REASON =
 const PROTECTED_EXTENSION =
   /\.(?:pfile|pdoc|pdocx|ppdf|pppt|ppptx|pxls|pxlsx|ptxt|pjpg|pjpeg|ppng|ptif|ptiff|pbmp|pgif)$/iu
 
+// The text a Graph path segment never holds: a separator, a parent step, an escape, a query or a fragment.
+const FORBIDDEN_SEGMENT_TEXT = ["/", "\\", "..", "%", "?", "#"] as const
+
 const isGraphPathSegment = (value: string): boolean =>
   !Str.isEmpty(value) &&
-  !Str.includes("/")(value) &&
-  !Str.includes("\\")(value) &&
-  !Str.includes("..")(value) &&
-  !Str.includes("%")(value) &&
-  !Str.includes("?")(value) &&
-  !Str.includes("#")(value) &&
+  !A.some(FORBIDDEN_SEGMENT_TEXT, (text) => Str.includes(text)(value)) &&
   !/[\u0000-\u001f\u007f]/u.test(value)
 
 /**
@@ -648,6 +646,11 @@ export declare namespace M365ListDriveItemVersionsRequest {
   }
 }
 
+// The optional Graph `$top` page size a list request may carry.
+const graphPageSize = S.OptionFromOptionalKey(PosInt)
+  .pipe(S.withConstructorDefault(Effect.succeedNone))
+  .annotateKey({ description: "Optional Graph `$top` page size." })
+
 /**
  * Request for listing Outlook mail messages.
  *
@@ -672,9 +675,7 @@ export class M365ListMessagesRequest extends S.Opaque<M365ListMessagesRequest, {
     select: S.OptionFromOptionalKey(S.String)
       .pipe(S.withConstructorDefault(Effect.succeedNone))
       .annotateKey({ description: "Optional Graph OData `$select` projection." }),
-    top: S.OptionFromOptionalKey(PosInt)
-      .pipe(S.withConstructorDefault(Effect.succeedNone))
-      .annotateKey({ description: "Optional Graph `$top` page size." }),
+    top: graphPageSize,
     userId: S.OptionFromOptionalKey(GraphPathSegment).pipe(S.withConstructorDefault(Effect.succeedNone)).annotateKey({
       description: "Optional user id/mailbox; omitted to read the signed-in user's messages."
     })
@@ -805,9 +806,7 @@ export declare namespace M365GetMessageRequest {
  */
 export class M365ListEventsRequest extends S.Opaque<M365ListEventsRequest, { readonly brand: unique symbol }>()(
   S.Struct({
-    top: S.OptionFromOptionalKey(PosInt)
-      .pipe(S.withConstructorDefault(Effect.succeedNone))
-      .annotateKey({ description: "Optional Graph `$top` page size." }),
+    top: graphPageSize,
     userId: S.OptionFromOptionalKey(GraphPathSegment).pipe(S.withConstructorDefault(Effect.succeedNone)).annotateKey({
       description: "Optional user id/mailbox; omitted to read the signed-in user's calendar events."
     })
@@ -4202,68 +4201,14 @@ export class M365 extends Context.Service<M365, M365Shape>()($I.id("M365")) {
         O.fromUndefinedOr(self.deleteContactFolder),
         O.match({ onNone: unavailable, onSome: (given) => given(request) })
       )
-    const addMessageAttachment: M365Shape["addMessageAttachment"] = self.addMessageAttachment
-    const createDraftMessage: M365Shape["createDraftMessage"] = self.createDraftMessage
-    const createEvent: M365Shape["createEvent"] = self.createEvent
-    const createMasterCategory: M365Shape["createMasterCategory"] = self.createMasterCategory
-    const deleteDraftMessage: M365Shape["deleteDraftMessage"] = self.deleteDraftMessage
-    const deleteEvent: M365Shape["deleteEvent"] = self.deleteEvent
-    const deltaDriveItems: M365Shape["deltaDriveItems"] = self.deltaDriveItems
-    const downloadDriveItemContent: M365Shape["downloadDriveItemContent"] = self.downloadDriveItemContent
-    const downloadMessageAttachment: M365Shape["downloadMessageAttachment"] = self.downloadMessageAttachment
-    const ensureMasterCategories: M365Shape["ensureMasterCategories"] = self.ensureMasterCategories
-    const findEventsByIdempotencyKey: M365Shape["findEventsByIdempotencyKey"] = self.findEventsByIdempotencyKey
-    const getEvent: M365Shape["getEvent"] = self.getEvent
-    const getListItem: M365Shape["getListItem"] = self.getListItem
-    const getMailFolder: M365Shape["getMailFolder"] = self.getMailFolder
-    const getMessage: M365Shape["getMessage"] = self.getMessage
-    const getMessageAuthoredText: M365Shape["getMessageAuthoredText"] = self.getMessageAuthoredText
-    const getSite: M365Shape["getSite"] = self.getSite
-    const listDriveItemVersions: M365Shape["listDriveItemVersions"] = self.listDriveItemVersions
-    const listDrives: M365Shape["listDrives"] = self.listDrives
-    const listEvents: M365Shape["listEvents"] = self.listEvents
-    const listMasterCategories: M365Shape["listMasterCategories"] = self.listMasterCategories
-    const listMessageAttachments: M365Shape["listMessageAttachments"] = self.listMessageAttachments
-    const listMessages: M365Shape["listMessages"] = self.listMessages
-    const listSites: M365Shape["listSites"] = self.listSites
-    const sendDraftMessage: M365Shape["sendDraftMessage"] = self.sendDraftMessage
-    const updateEvent: M365Shape["updateEvent"] = self.updateEvent
-    const updateMessageCategories: M365Shape["updateMessageCategories"] = self.updateMessageCategories
-    return {
-      addMessageAttachment,
+    return Struct.assign(self, {
       createContact,
       createContactFolder,
-      createDraftMessage,
-      createEvent,
-      createMasterCategory,
       deleteContact,
       deleteContactFolder,
-      deleteDraftMessage,
-      deleteEvent,
-      deltaDriveItems,
-      downloadDriveItemContent,
-      downloadMessageAttachment,
-      ensureMasterCategories,
-      findEventsByIdempotencyKey,
-      getEvent,
-      getListItem,
-      getMailFolder,
-      getMessage,
-      getMessageAuthoredText,
-      getSite,
       listContactFolders,
-      listContacts,
-      listDriveItemVersions,
-      listDrives,
-      listEvents,
-      listMasterCategories,
-      listMessageAttachments,
-      listMessages,
-      listSites,
-      sendDraftMessage,
-      updateEvent,
-      updateMessageCategories
-    }
+      listContacts
+    })
   }
 
   /**

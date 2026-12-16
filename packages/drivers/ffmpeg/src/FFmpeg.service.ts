@@ -215,6 +215,20 @@ interface PathCheck {
   readonly operation: string
 }
 
+/** The resolved paths of a single-output run: the video it reads, the output it commits, and the staged target. */
+interface CapturePaths {
+  readonly outPath: string
+  readonly target: string
+  readonly videoPath: string
+}
+
+/** What a single-output run committed: its resolved paths and the size of the committed output. */
+interface CapturedOutput {
+  readonly fileSizeBytes: FileSizeBytes
+  readonly outPath: string
+  readonly videoPath: string
+}
+
 /** The staging directory of one operation, and the effect that keeps it after a failed restore. */
 interface StagingArea {
   readonly tempDir: string
@@ -320,14 +334,23 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
       )
     ).pipe(Effect.mapError((cause) => FFmpegError.fromUnknown(run.operation, run.message, { cause })))
 
-  const ensureFile = Effect.fn("FFmpeg.ensureFile")(function* (check: PathCheck): Effect.fn.Return<void, FFmpegError> {
-    const stat = yield* fs
-      .stat(check.path)
-      .pipe(
-        Effect.mapError((cause) =>
-          FFmpegError.fromUnknown(check.operation, `Failed to stat ${check.label}: "${check.path}"`, { cause })
+  const onPath = <A>(step: {
+    readonly check: PathCheck
+    readonly run: Effect.Effect<A, PlatformError.PlatformError>
+    readonly verb: string
+  }): Effect.Effect<A, FFmpegError> =>
+    step.run.pipe(
+      Effect.mapError((cause) =>
+        FFmpegError.fromUnknown(
+          step.check.operation,
+          `Failed to ${step.verb} ${step.check.label}: "${step.check.path}"`,
+          { cause }
         )
       )
+    )
+
+  const ensureFile = Effect.fn("FFmpeg.ensureFile")(function* (check: PathCheck): Effect.fn.Return<void, FFmpegError> {
+    const stat = yield* onPath({ check, run: fs.stat(check.path), verb: "stat" })
     if (!FileType.is.File(stat.type)) {
       return yield* FFmpegError.make({
         message: `Expected ${check.label} to be a file: "${check.path}"`,
@@ -339,29 +362,11 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
   const ensureDirectory = Effect.fn("FFmpeg.ensureDirectory")(function* (
     check: PathCheck
   ): Effect.fn.Return<void, FFmpegError> {
-    const exists = yield* fs
-      .exists(check.path)
-      .pipe(
-        Effect.mapError((cause) =>
-          FFmpegError.fromUnknown(check.operation, `Failed to inspect ${check.label}: "${check.path}"`, { cause })
-        )
-      )
+    const exists = yield* onPath({ check, run: fs.exists(check.path), verb: "inspect" })
     if (!exists) {
-      return yield* fs
-        .makeDirectory(check.path, { recursive: true })
-        .pipe(
-          Effect.mapError((cause) =>
-            FFmpegError.fromUnknown(check.operation, `Failed to create ${check.label}: "${check.path}"`, { cause })
-          )
-        )
+      return yield* onPath({ check, run: fs.makeDirectory(check.path, { recursive: true }), verb: "create" })
     }
-    const stat = yield* fs
-      .stat(check.path)
-      .pipe(
-        Effect.mapError((cause) =>
-          FFmpegError.fromUnknown(check.operation, `Failed to stat ${check.label}: "${check.path}"`, { cause })
-        )
-      )
+    const stat = yield* onPath({ check, run: fs.stat(check.path), verb: "stat" })
     if (!FileType.is.Directory(stat.type)) {
       return yield* FFmpegError.make({
         message: `Expected ${check.label} to be a directory: "${check.path}"`,
@@ -373,13 +378,7 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
   const preflightWritable = Effect.fn("FFmpeg.preflightWritable")(function* (
     check: PathCheck & { readonly overwrite: boolean }
   ): Effect.fn.Return<void, FFmpegError> {
-    const exists = yield* fs
-      .exists(check.path)
-      .pipe(
-        Effect.mapError((cause) =>
-          FFmpegError.fromUnknown(check.operation, `Failed to inspect ${check.label}: "${check.path}"`, { cause })
-        )
-      )
+    const exists = yield* onPath({ check, run: fs.exists(check.path), verb: "inspect" })
     if (exists && !check.overwrite) {
       return yield* FFmpegError.make({
         message: `Refusing to overwrite existing ${check.label}: "${check.path}"`,
@@ -824,32 +823,40 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
     extractFramesWithEvents({ request, onEvent: () => Effect.void })
 
   const runCaptureOutput = Effect.fn("FFmpeg.runCaptureOutput")(function* (capture: {
-    readonly argsForTarget: (target: string) => ReadonlyArray<string>
-    readonly failureMessage: string
+    readonly argsFor: (paths: CapturePaths) => ReadonlyArray<string>
+    readonly failureMessage: (videoPath: string) => string
     readonly operation: string
-    readonly outPath: string
-    readonly overwrite: boolean
-    readonly videoPath: string
-  }): Effect.fn.Return<FileSizeBytes, FFmpegError> {
+    readonly request: { readonly outPath: string; readonly overwrite: boolean; readonly videoPath: string }
+  }): Effect.fn.Return<CapturedOutput, FFmpegError> {
     const { operation } = capture
-    yield* ensureFile({ path: capture.videoPath, label: "video input", operation })
-    const outDir = path.dirname(capture.outPath)
+    const videoPath = path.resolve(capture.request.videoPath)
+    const outPath = path.resolve(capture.request.outPath)
+    yield* ensureFile({ path: videoPath, label: "video input", operation })
+    const outDir = path.dirname(outPath)
     yield* ensureDirectory({ path: outDir, label: "output directory", operation })
-    yield* preflightWritable({ path: capture.outPath, label: "output", operation, overwrite: capture.overwrite })
+    yield* preflightWritable({ path: outPath, label: "output", operation, overwrite: capture.request.overwrite })
 
-    return yield* withStagingDirectory({
+    const fileSizeBytes = yield* withStagingDirectory({
       directory: outDir,
       operation,
       use: Effect.fnUntraced(function* (staging: StagingArea): Effect.fn.Return<FileSizeBytes, FFmpegError> {
-        const tempTarget = path.join(staging.tempDir, path.basename(capture.outPath))
+        const tempTarget = path.join(staging.tempDir, path.basename(outPath))
         const result = yield* runProcess({
-          command: commandOf({ executable: config.ffmpegPath, args: capture.argsForTarget(tempTarget) }),
+          command: commandOf({
+            executable: config.ffmpegPath,
+            args: capture.argsFor({ outPath, target: tempTarget, videoPath })
+          }),
           operation,
           message: ffmpegRunFailure,
           readStdout: collectText
         })
         if (result.exitCode !== 0) {
-          return yield* failedRun({ command: config.ffmpegPath, message: capture.failureMessage, operation, result })
+          return yield* failedRun({
+            command: config.ffmpegPath,
+            message: capture.failureMessage(videoPath),
+            operation,
+            result
+          })
         }
         const produced = yield* fs
           .exists(tempTarget)
@@ -860,7 +867,7 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
           )
         if (!produced) {
           return yield* FFmpegError.make({
-            message: `ffmpeg completed without producing output: "${capture.outPath}"`,
+            message: `ffmpeg completed without producing output: "${outPath}"`,
             operation
           })
         }
@@ -871,15 +878,16 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
               FFmpegError.fromUnknown(operation, `Failed to stat staged output: "${tempTarget}"`, { cause })
             )
           )
-        yield* fs.rename(tempTarget, capture.outPath).pipe(
+        yield* fs.rename(tempTarget, outPath).pipe(
           Effect.mapError((cause) =>
-            FFmpegError.fromUnknown(operation, `Failed to commit output: "${capture.outPath}"`, { cause })
+            FFmpegError.fromUnknown(operation, `Failed to commit output: "${outPath}"`, { cause })
           ),
           Effect.uninterruptible
         )
         return FileSizeBytes.make(Number(stat.size))
       })
     })
+    return { fileSizeBytes, outPath, videoPath }
   })
 
   const extractFrameAt: FFmpegShape["extractFrameAt"] = Effect.fn("FFmpeg.extractFrameAt")(function* (
@@ -890,16 +898,13 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
         FFmpegError.fromUnknown("extractFrameAt", "Invalid extract-frame-at request.", { cause })
       )
     )
-    const videoPath = path.resolve(request.videoPath)
-    const outPath = path.resolve(request.outPath)
-    yield* runCaptureOutput({
-      argsForTarget: (target) =>
+    const { outPath } = yield* runCaptureOutput({
+      argsFor: ({ target, videoPath }) =>
         buildExtractFrameAtArgs({ outputPath: target, timestamp: `${request.timestampSeconds}`, videoPath }),
-      failureMessage: `ffmpeg could not extract a frame at ${request.timestampSeconds}s from "${videoPath}".`,
+      failureMessage: (videoPath) =>
+        `ffmpeg could not extract a frame at ${request.timestampSeconds}s from "${videoPath}".`,
       operation: "extractFrameAt",
-      outPath,
-      overwrite: request.overwrite,
-      videoPath
+      request
     })
     return TimestampedFrame.make({
       fileName: path.basename(outPath),
@@ -1058,14 +1063,12 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
     const request = yield* ExtractClipRequest.decodeUnknownEffect(rawRequest).pipe(
       Effect.mapError((cause) => FFmpegError.fromUnknown("extractClip", "Invalid extract-clip request.", { cause }))
     )
-    const videoPath = path.resolve(request.videoPath)
-    const outPath = path.resolve(request.outPath)
     const duration = O.match(request.durationSeconds, {
       onNone: () => ({}),
       onSome: (seconds) => ({ duration: `${seconds}` })
     })
-    const fileSizeBytes = yield* runCaptureOutput({
-      argsForTarget: (target) =>
+    const captured = yield* runCaptureOutput({
+      argsFor: ({ target, videoPath }) =>
         buildExtractClipArgs({
           ...duration,
           codec: request.codec,
@@ -1073,18 +1076,16 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
           start: `${request.startSeconds}`,
           videoPath
         }),
-      failureMessage: `ffmpeg could not extract a clip from "${videoPath}".`,
+      failureMessage: (videoPath) => `ffmpeg could not extract a clip from "${videoPath}".`,
       operation: "extractClip",
-      outPath,
-      overwrite: request.overwrite,
-      videoPath
+      request
     })
     return ExtractClipResult.make({
       durationSeconds: request.durationSeconds,
-      fileSizeBytes,
-      outPath,
+      fileSizeBytes: captured.fileSizeBytes,
+      outPath: captured.outPath,
       startSeconds: request.startSeconds,
-      videoPath
+      videoPath: captured.videoPath
     })
   })
 
@@ -1094,10 +1095,8 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
     const request = yield* RenderGifRequest.decodeUnknownEffect(rawRequest).pipe(
       Effect.mapError((cause) => FFmpegError.fromUnknown("renderGif", "Invalid render-gif request.", { cause }))
     )
-    const videoPath = path.resolve(request.videoPath)
-    const outPath = path.resolve(request.outPath)
-    const fileSizeBytes = yield* runCaptureOutput({
-      argsForTarget: (target) =>
+    const captured = yield* runCaptureOutput({
+      argsFor: ({ target, videoPath }) =>
         buildRenderGifArgs(
           BuildRenderGifArgsOptions.make({
             dither: request.dither,
@@ -1109,13 +1108,11 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
             width: request.width
           })
         ),
-      failureMessage: `ffmpeg could not render a GIF from "${videoPath}".`,
+      failureMessage: (videoPath) => `ffmpeg could not render a GIF from "${videoPath}".`,
       operation: "renderGif",
-      outPath,
-      overwrite: request.overwrite,
-      videoPath
+      request
     })
-    return RenderGifResult.make({ fileSizeBytes, outPath, videoPath })
+    return RenderGifResult.make(captured)
   })
 
   const renderContactSheet: FFmpegShape["renderContactSheet"] = Effect.fn("FFmpeg.renderContactSheet")(function* (
@@ -1127,7 +1124,6 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
       )
     )
     const videoPath = path.resolve(request.videoPath)
-    const outPath = path.resolve(request.outPath)
     const probe = yield* probeVideo(ProbeVideoRequest.make({ videoPath }))
     const durationSeconds = yield* pipe(
       probe.durationSeconds,
@@ -1140,8 +1136,8 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
       )
     )
     const sheetFps = (request.columns * request.rows) / durationSeconds
-    const fileSizeBytes = yield* runCaptureOutput({
-      argsForTarget: (target) =>
+    const captured = yield* runCaptureOutput({
+      argsFor: ({ target }) =>
         buildRenderContactSheetArgs(
           BuildRenderContactSheetArgsOptions.make({
             columns: request.columns,
@@ -1153,16 +1149,14 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
             videoPath
           })
         ),
-      failureMessage: `ffmpeg could not render a contact sheet from "${videoPath}".`,
+      failureMessage: () => `ffmpeg could not render a contact sheet from "${videoPath}".`,
       operation: "renderContactSheet",
-      outPath,
-      overwrite: request.overwrite,
-      videoPath
+      request
     })
     return RenderContactSheetResult.make({
       columns: request.columns,
-      fileSizeBytes,
-      outPath,
+      fileSizeBytes: captured.fileSizeBytes,
+      outPath: captured.outPath,
       rows: request.rows,
       videoPath
     })
@@ -1175,10 +1169,8 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
           FFmpegError.fromUnknown("writeContainerMetadata", "Invalid write-container-metadata request.", { cause })
         )
       )
-      const videoPath = path.resolve(request.videoPath)
-      const outPath = path.resolve(request.outPath)
-      const fileSizeBytes = yield* runCaptureOutput({
-        argsForTarget: (target) =>
+      const captured = yield* runCaptureOutput({
+        argsFor: ({ outPath, target, videoPath }) =>
           buildWriteContainerMetadataArgs(
             BuildWriteContainerMetadataArgsOptions.make({
               metadata: request.metadata,
@@ -1187,13 +1179,11 @@ const makeService = Effect.fn("FFmpeg.make")(function* (
               videoPath
             })
           ),
-        failureMessage: `ffmpeg could not write container metadata for "${videoPath}".`,
+        failureMessage: (videoPath) => `ffmpeg could not write container metadata for "${videoPath}".`,
         operation: "writeContainerMetadata",
-        outPath,
-        overwrite: request.overwrite,
-        videoPath
+        request
       })
-      return WriteContainerMetadataResult.make({ fileSizeBytes, outPath, videoPath })
+      return WriteContainerMetadataResult.make(captured)
     }
   )
 

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3070b2d03d774d215e4c1755cb13ecd345c07ede4cbd776d7706b1911d870f6d",
+  "review_key": "similar-code:review:v1:57dff4d65105c0cd6e060a28774cb030acc22de5549deb8c108368f7c933563f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "firstGroups returns the first captured group of each regex match; groupPairs returns the first two groups as a pair and drops a match missing either. Different result shapes the regex parser needs for words and for block attributes."
+}

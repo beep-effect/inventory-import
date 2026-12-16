@@ -23,8 +23,8 @@ import { GraphMessage } from "@beep/m365/M365Graph"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { OutboxAttachmentDigest } from "./OutboxAttachmentSource.service.ts"
-import { addressKey, textOrEmpty, trimmedText } from "./internal/OutboxFields.ts"
 import { $I } from "./internal/identity.ts"
+import { addressKey, textOrEmpty, trimmedText } from "./internal/outboxFields.ts"
 
 /**
  * The exact recipients, subject and attachments a send is expected to deliver.

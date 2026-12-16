@@ -13,7 +13,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as N from "effect/Number"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -32,8 +32,8 @@ import { PosInt } from "@beep/schema/PosInt"
 import { Sha256Hex } from "@beep/schema/Sha256"
 
 import { OutboxAttachmentDigest } from "./OutboxAttachmentSource.service.ts"
-import { textOrEmpty } from "./internal/OutboxFields.ts"
 import { $I } from "./internal/identity.ts"
+import { textOrEmpty } from "./internal/outboxFields.ts"
 
 // literal-case: the OData type Graph gives a plain file attachment, compared as Graph sends it.
 const FILE_ATTACHMENT_ODATA_TYPE = "#microsoft.graph.fileAttachment"
@@ -187,7 +187,7 @@ const failure = (failed: {
 }): OutboxStoredAttachmentError => OutboxStoredAttachmentError.make(failed)
 
 const reportedBytes = (attachments: ReadonlyArray<GraphAttachment>): number =>
-  N.sumAll(A.getSomes(A.map(attachments, (attachment) => attachment.size)))
+  Num.sumAll(A.getSomes(A.map(attachments, (attachment) => attachment.size)))
 
 /**
  * Download and hash every attachment a draft stores.

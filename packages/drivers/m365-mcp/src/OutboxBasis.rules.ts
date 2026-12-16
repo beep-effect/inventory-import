@@ -17,7 +17,7 @@
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
-import * as Equal from "effect/Equal"
+import * as Eq from "effect/Equal"
 import { dual, flow, pipe } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
@@ -29,8 +29,8 @@ import { GraphPathSegment } from "@beep/m365/M365"
 import type { GraphDateTimeTimeZone, GraphEvent, GraphMessage } from "@beep/m365/M365Graph"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { addressKey, emptyByDefault, textOrEmpty } from "./internal/OutboxFields.ts"
 import { $I } from "./internal/identity.ts"
+import { addressKey, emptyByDefault, textOrEmpty } from "./internal/outboxFields.ts"
 
 /**
  * One end of an event, as Graph returned it.
@@ -773,7 +773,7 @@ const MESSAGE_FIELDS: ReadonlyArray<FieldTest<OutboxMessageView>> = [
   ],
   [
     OutboxBasisChangedField.Enum.NewestOtherReply,
-    ({ now, pinned }) => Equal.equals(pinned.newestOtherReply, now.newestOtherReply)
+    ({ now, pinned }) => Eq.equals(pinned.newestOtherReply, now.newestOtherReply)
   ]
 ]
 

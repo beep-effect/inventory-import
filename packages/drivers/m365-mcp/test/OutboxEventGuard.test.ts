@@ -6,9 +6,9 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import {
-  checkEventUpdate,
   OutboxEventUpdateCheck,
   OutboxEventUpdateRefusalReason,
+  checkEventUpdate,
   storedAttendeeCount
 } from "@beep/m365-mcp/OutboxEventGuard"
 import { GraphEmailAddress, GraphEvent, GraphEventAttendee } from "@beep/m365/M365Graph"

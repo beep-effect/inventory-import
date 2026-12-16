@@ -26,6 +26,7 @@ import type { CommandFailedError, CommandOutputError } from "@beep/commands/Run"
 import { CommandFailureKind, Run } from "@beep/commands/Run"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
+import type { PdfToolsErrorReason } from "./PdfTools.errors.ts"
 import { PdfToolsError } from "./PdfTools.errors.ts"
 import type {
   InkCoverage,
@@ -91,14 +92,17 @@ const PER_STREAM_CAPTURE_CEILING_BYTES = 256 * 1024 * 1024
 const encoder = new TextEncoder()
 const oneCharPerByteDecoder = new TextDecoder("latin1")
 
-// decision: multi-svg-stamps-pdf-header
+/** The `%PDF-1.x` header line rsvg-convert writes; a run over several pages is stamped with the requested version. */
 const pdfHeader = /^%PDF-1\.\d/
 
 /** Whitespace at either edge of a text, line breaks included. */
 const EDGE_WHITESPACE = /^\s+|\s+$/g
 
-const rsvgFormatOf = (request: SvgToPdfRequest): string =>
-  A.length(request.svgPaths) === 1 ? `pdf${request.pdfVersion}` : "pdf"
+/** rsvg-convert takes a versioned format for a single page only; several pages are written as plain `pdf`. */
+const rsvgFormatOf = (request: SvgToPdfRequest): string => {
+  const singlePage = A.length(request.svgPaths) === 1
+  return singlePage ? `pdf${request.pdfVersion}` : "pdf"
+}
 
 /** Relabel a PDF's header line with the requested version, if the bytes open with one. */
 const stampHeader =
@@ -197,20 +201,18 @@ interface Rasterise {
   readonly prefix: string
 }
 
-const invalidRequest =
+/** The failure a cause becomes, for a reason and the message that says what was being done. */
+const failureFor =
+  (reason: PdfToolsErrorReason) =>
   (message: string) =>
   (cause: unknown): PdfToolsError =>
-    PdfToolsError.fromUnknown({ reason: "InvalidRequest", message, cause })
+    PdfToolsError.fromUnknown({ reason, message, cause })
 
-const ioFailure =
-  (message: string) =>
-  (cause: unknown): PdfToolsError =>
-    PdfToolsError.fromUnknown({ reason: "Io", message, cause })
+const invalidRequest = failureFor("InvalidRequest")
 
-const parseFailure =
-  (message: string) =>
-  (cause: unknown): PdfToolsError =>
-    PdfToolsError.fromUnknown({ reason: "Parse", message, cause })
+const ioFailure = failureFor("Io")
+
+const parseFailure = failureFor("Parse")
 
 const makeService = Effect.fn("PdfTools.make")(function* (
   config: PdfToolsConfig
@@ -292,7 +294,7 @@ const makeService = Effect.fn("PdfTools.make")(function* (
         ...A.map(request.svgPaths, (svgPath) => path.resolve(svgPath))
       ],
       env: { SOURCE_DATE_EPOCH: `${request.sourceDateEpoch}`, ...fontconfig },
-      what: `converting ${pageCount} SVG ${pageCount === 1 ? "page" : "pages"} to PDF`
+      what: `converting SVG to PDF (pages: ${pageCount})`
     })
     const written = yield* fs.readFile(converted).pipe(Effect.mapError(ioFailure(`Could not read "${converted}".`)))
     const pdf = yield* stampHeader(request.pdfVersion)(written).pipe(

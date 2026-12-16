@@ -37,10 +37,10 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { OutboxAttachmentDigest } from "./OutboxAttachmentSource.service.ts"
 import type { OutboxBasisPin } from "./OutboxBasis.rules.ts"
-import { basisField, OutboxBasisChangedField } from "./OutboxBasis.rules.ts"
+import { OutboxBasisChangedField, basisField } from "./OutboxBasis.rules.ts"
 import { OutboxSendMismatchField } from "./OutboxSendGuard.rules.ts"
-import { emptyByDefault } from "./internal/OutboxFields.ts"
 import { $I } from "./internal/identity.ts"
+import { emptyByDefault } from "./internal/outboxFields.ts"
 
 const AUDIT_DIRECTORY_MODE = 0o700
 const AUDIT_FILE_MODE = 0o600

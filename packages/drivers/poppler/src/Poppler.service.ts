@@ -112,16 +112,16 @@ export const makePopplerRasterizer = Effect.fn("Poppler.makeRasterizer")(functio
     })
     const output = yield* Run.collect(command, { timeout: `${config.timeoutMillis} millis` }).pipe(
       Effect.provideContext(services),
-      Effect.catchTag("CommandOutputError", () =>
-        Effect.fail(PopplerError.make({ message: `${call.tool} printed more than it may.`, reason: "OutputInvalid" }))
-      ),
-      Effect.catchTag("CommandFailedError", (error) =>
-        Effect.fail(
-          CommandFailureKind.is.Timeout(error.kind)
-            ? PopplerError.make({ message: `${call.tool} exceeded ${config.timeoutMillis} ms.`, reason: "TimedOut" })
-            : PopplerError.make({ message: `${call.tool} could not be started.`, reason: "EngineUnavailable" })
-        )
-      )
+      Effect.catchTags({
+        CommandOutputError: () =>
+          Effect.fail(PopplerError.make({ message: `${call.tool} printed more than it may.`, reason: "OutputInvalid" })),
+        CommandFailedError: (error) =>
+          Effect.fail(
+            CommandFailureKind.is.Timeout(error.kind)
+              ? PopplerError.make({ message: `${call.tool} exceeded ${config.timeoutMillis} ms.`, reason: "TimedOut" })
+              : PopplerError.make({ message: `${call.tool} could not be started.`, reason: "EngineUnavailable" })
+          )
+      })
     )
     if (output.exitCode !== 0) {
       return yield* PopplerError.make({

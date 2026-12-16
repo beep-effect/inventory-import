@@ -40,8 +40,8 @@ import { getSomesStruct } from "@beep/utils/Option"
 import type { M365AppOnlyConfigInput } from "./M365.config.ts"
 import {
   M365AppOnlyCredential,
-  m365AppOnlyScope,
   ResolvedM365Config,
+  m365AppOnlyScope,
   resolveM365AppOnlyAuthority,
   resolveM365Config
 } from "./M365.config.ts"
@@ -341,7 +341,7 @@ const makeDelegatedAuth = Effect.fnUntraced(function* ({
 })
 
 /**
- * The token-provider contract consumed by the {@link M365} service: a
+ * The token-provider contract consumed by the `M365` service: a
  * re-runnable Effect yielding a redacted Graph access token (silent when a
  * cached account exists, interactive otherwise).
  *

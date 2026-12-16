@@ -40,7 +40,7 @@ export const emptyByDefault: {
    * ```ts
    * import * as S from "effect/Schema"
    *
-   * import { emptyByDefault } from "./OutboxFields.ts"
+   * import { emptyByDefault } from "./outboxFields.ts"
    *
    * S.Struct({ to: S.String.pipe(emptyByDefault("The addresses.")) }).make({}).to
    * // => []
@@ -55,7 +55,7 @@ export const emptyByDefault: {
    * ```ts
    * import * as S from "effect/Schema"
    *
-   * import { emptyByDefault } from "./OutboxFields.ts"
+   * import { emptyByDefault } from "./outboxFields.ts"
    *
    * S.decodeUnknownSync(S.Struct({ to: emptyByDefault(S.String, "The addresses.") }))({}).to
    * // => []

@@ -63,6 +63,7 @@ import {
 import { Sha256Hex } from "@beep/schema/Sha256"
 
 import { $I } from "../../src/internal/identity.ts"
+import { everyVerb } from "./M365Verbs.ts"
 
 /**
  * The one mailbox the handlers address.
@@ -504,46 +505,18 @@ const StubM365Layer = Layer.effect(
       )
     })
 
-    const createMasterCategory: M365Shape["createMasterCategory"] = notScripted
-    const deleteEvent: M365Shape["deleteEvent"] = notScripted
-    const deltaDriveItems: M365Shape["deltaDriveItems"] = notScripted
-    const downloadDriveItemContent: M365Shape["downloadDriveItemContent"] = notScripted
-    const ensureMasterCategories: M365Shape["ensureMasterCategories"] = notScripted
-    const findEventsByIdempotencyKey: M365Shape["findEventsByIdempotencyKey"] = notScripted
-    const getListItem: M365Shape["getListItem"] = notScripted
-    const getMessageAuthoredText: M365Shape["getMessageAuthoredText"] = notScripted
-    const getSite: M365Shape["getSite"] = notScripted
-    const listDriveItemVersions: M365Shape["listDriveItemVersions"] = notScripted
-    const listDrives: M365Shape["listDrives"] = notScripted
-    const listEvents: M365Shape["listEvents"] = notScripted
-    const listMasterCategories: M365Shape["listMasterCategories"] = notScripted
-    const listSites: M365Shape["listSites"] = notScripted
-
     return M365.of({
+      ...everyVerb(notScripted),
       addMessageAttachment,
       createDraftMessage,
       createEvent,
-      createMasterCategory,
       deleteDraftMessage,
-      deleteEvent,
-      deltaDriveItems,
-      downloadDriveItemContent,
       downloadMessageAttachment,
-      ensureMasterCategories,
-      findEventsByIdempotencyKey,
       getEvent,
-      getListItem,
       getMailFolder,
       getMessage,
-      getMessageAuthoredText,
-      getSite,
-      listDriveItemVersions,
-      listDrives,
-      listEvents,
-      listMasterCategories,
       listMessageAttachments,
       listMessages,
-      listSites,
       sendDraftMessage,
       updateEvent,
       updateMessageCategories

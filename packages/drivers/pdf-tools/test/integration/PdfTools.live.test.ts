@@ -20,7 +20,7 @@ import type * as Scope from "effect/Scope"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import { PDFArray, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, rgb, StandardFonts } from "pdf-lib"
+import { PDFArray, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, StandardFonts, rgb } from "pdf-lib"
 import type { TestContext } from "vitest"
 
 import { PdfTools } from "@beep/pdf-tools/PdfTools"

@@ -32,6 +32,7 @@ import {
 } from "@beep/m365/M365Graph"
 
 import { $I } from "../../src/internal/identity.ts"
+import { everyVerb } from "./M365Verbs.ts"
 
 class NotExposedByMcp extends S.TaggedError<NotExposedByMcp, { readonly brand: unique symbol }>(
   $I.id("NotExposedByMcp")
@@ -69,36 +70,20 @@ const listItem = GraphListItem.make({ id: "list-item-id", fields: O.none() })
 
 const notExposedByMcp = () => Effect.die(NotExposedByMcp.make({}))
 
-const addMessageAttachment: M365Shape["addMessageAttachment"] = notExposedByMcp
-const createDraftMessage: M365Shape["createDraftMessage"] = notExposedByMcp
-const createEvent: M365Shape["createEvent"] = notExposedByMcp
-const createMasterCategory: M365Shape["createMasterCategory"] = notExposedByMcp
-const deleteDraftMessage: M365Shape["deleteDraftMessage"] = notExposedByMcp
-const deleteEvent: M365Shape["deleteEvent"] = notExposedByMcp
 const deltaDriveItems: M365Shape["deltaDriveItems"] = () =>
   Effect.succeed(M365DriveItemCollection.make({ value: [item] }))
 const downloadDriveItemContent: M365Shape["downloadDriveItemContent"] = () =>
   Effect.succeed(M365DownloadedContent.make({ bytes: encoder.encode("ok"), item }))
-const downloadMessageAttachment: M365Shape["downloadMessageAttachment"] = notExposedByMcp
-const ensureMasterCategories: M365Shape["ensureMasterCategories"] = notExposedByMcp
-const findEventsByIdempotencyKey: M365Shape["findEventsByIdempotencyKey"] = notExposedByMcp
 const getEvent: M365Shape["getEvent"] = () => Effect.succeed(event)
 const getListItem: M365Shape["getListItem"] = () => Effect.succeed(listItem)
-const getMailFolder: M365Shape["getMailFolder"] = notExposedByMcp
 const getMessage: M365Shape["getMessage"] = () => Effect.succeed(message)
-const getMessageAuthoredText: M365Shape["getMessageAuthoredText"] = notExposedByMcp
 const getSite: M365Shape["getSite"] = () => Effect.succeed(site)
 const listDriveItemVersions: M365Shape["listDriveItemVersions"] = () =>
   Effect.succeed(M365DriveItemVersionCollection.make({ value: [version] }))
 const listDrives: M365Shape["listDrives"] = () => Effect.succeed(M365DriveCollection.make({ value: [drive] }))
 const listEvents: M365Shape["listEvents"] = () => Effect.succeed(M365EventCollection.make({ value: [event] }))
-const listMasterCategories: M365Shape["listMasterCategories"] = notExposedByMcp
-const listMessageAttachments: M365Shape["listMessageAttachments"] = notExposedByMcp
 const listMessages: M365Shape["listMessages"] = () => Effect.succeed(M365MessageCollection.make({ value: [message] }))
 const listSites: M365Shape["listSites"] = () => Effect.succeed(M365SiteCollection.make({ value: [site] }))
-const sendDraftMessage: M365Shape["sendDraftMessage"] = notExposedByMcp
-const updateEvent: M365Shape["updateEvent"] = notExposedByMcp
-const updateMessageCategories: M365Shape["updateMessageCategories"] = notExposedByMcp
 
 /**
  * The driver double as a layer.
@@ -108,32 +93,17 @@ const updateMessageCategories: M365Shape["updateMessageCategories"] = notExposed
 export const ReadOnlyM365Layer: Layer.Layer<M365> = Layer.succeed(
   M365,
   M365.of({
-    addMessageAttachment,
-    createDraftMessage,
-    createEvent,
-    createMasterCategory,
-    deleteDraftMessage,
-    deleteEvent,
+    ...everyVerb(notExposedByMcp),
     deltaDriveItems,
     downloadDriveItemContent,
-    downloadMessageAttachment,
-    ensureMasterCategories,
-    findEventsByIdempotencyKey,
     getEvent,
     getListItem,
-    getMailFolder,
     getMessage,
-    getMessageAuthoredText,
     getSite,
     listDriveItemVersions,
     listDrives,
     listEvents,
-    listMasterCategories,
-    listMessageAttachments,
     listMessages,
-    listSites,
-    sendDraftMessage,
-    updateEvent,
-    updateMessageCategories
+    listSites
   })
 )

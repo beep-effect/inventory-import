@@ -11,9 +11,9 @@ import * as Struct from "effect/Struct"
 import { OutboxAttachmentDigest } from "@beep/m365-mcp/OutboxAttachmentSource"
 import type { OutboxSendMismatch, OutboxSendMismatchField } from "@beep/m365-mcp/OutboxSendGuard"
 import {
-  checkSendExpectation,
   OutboxSendCheck,
   OutboxSendExpectation,
+  checkSendExpectation,
   sameAttachments
 } from "@beep/m365-mcp/OutboxSendGuard"
 import { GraphEmailAddress, GraphMessage, GraphRecipient } from "@beep/m365/M365Graph"
