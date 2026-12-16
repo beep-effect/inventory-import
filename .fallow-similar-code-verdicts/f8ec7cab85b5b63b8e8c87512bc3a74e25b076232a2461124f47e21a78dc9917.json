@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f8ec7cab85b5b63b8e8c87512bc3a74e25b076232a2461124f47e21a78dc9917",
+  "review_key": "similar-code:review:v1:11b72cbce3e055f37267120804d8c35e57e54b6aa0fd407e7dbde2785852fc54",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Tika scripts a connection refusal on either the version or metadata route. The inventory app uses unreachable as its default for every outbound request and reports a different diagnostic. Sharing the fixture would couple a driver test to the app's server harness."
+}
