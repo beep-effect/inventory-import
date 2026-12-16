@@ -91,10 +91,13 @@ declare const calls: number
 const measure = step("control measurement unavailable")
 type Observation = { readonly value: string; readonly detail: string }
 
-const readControl = Effect.fn("journey.uiVerification.readControl")(function* (
-  page: Page,
-  trial: Trial
-): Effect.fn.Return<Observation, CommandFailed> {
+const readControl = Effect.fn("journey.uiVerification.readControl")(function* ({
+  page,
+  trial
+}: {
+  readonly page: Page
+  readonly trial: Trial
+}): Effect.fn.Return<Observation, CommandFailed> {
   const trigger = page.getByRole("button", { name: "Take back this import", exact: true })
   switch (trial.name) {
     case "Name":
@@ -150,11 +153,15 @@ const readControl = Effect.fn("journey.uiVerification.readControl")(function* (
 })
 
 const observe = Effect.fn("journey.uiVerification.observe")(
-  function* (
-    browser: Browser,
-    script: string,
-    trial: Trial
-  ): Effect.fn.Return<Observation, CommandFailed, Scope.Scope> {
+  function* ({
+    browser,
+    script,
+    trial
+  }: {
+    readonly browser: Browser
+    readonly script: string
+    readonly trial: Trial
+  }): Effect.fn.Return<Observation, CommandFailed, Scope.Scope> {
     const page = yield* Effect.acquireRelease(
       step("page unavailable")(() => browser.newPage({ viewport })),
       (page) => Effect.promise(() => page.close())
@@ -165,7 +172,7 @@ const observe = Effect.fn("journey.uiVerification.observe")(
     yield* mount(() => page.addScriptTag({ content: script }))
     yield* mount(() => page.locator("#next").waitFor())
     yield* step("missing bridge")(() => page.waitForFunction(() => typeof uiSdkAgent !== "undefined"))
-    return yield* readControl(page, trial).pipe(
+    return yield* readControl({ page, trial }).pipe(
       Effect.timeoutOrElse({
         duration: "10 seconds",
         orElse: () => Effect.fail(CommandFailed.make({ message: "control measurement timed out" }))
@@ -199,9 +206,9 @@ const verify = Effect.gen(function* () {
             Effect.map(Str.replace(/data-agent-confirm="[^"]+"/, "")),
             Effect.flatMap(bundle),
             Effect.mapError(() => "marker comparison bundle unavailable"),
-            Effect.flatMap((source) => observe(browser, source, trial))
+            Effect.flatMap((source) => observe({ browser, script: source, trial }))
           )
-      : observe(browser, normal, trial)
+      : observe({ browser, script: normal, trial })
   )
   for (const row of result.rows) {
     yield* Console.log(

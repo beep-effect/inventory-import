@@ -943,7 +943,7 @@ describe("the check an allocated job runs on its plan", () => {
         ? pkg({ ...entry, dependencies: [...entry.dependencies, "@inventory/ui"] })
         : entry
     )
-    const extrasForChange = (file: string, event: PlanEvent) => {
+    const extrasForChange = (event: PlanEvent) => (file: string) => {
       const plan = planFor({
         event,
         change: ChangeRead.cases.Read.make({
@@ -970,12 +970,12 @@ describe("the check an allocated job runs on its plan", () => {
       "package.json",
       "bun.lock"
     ]) {
-      expect(extrasForChange(file, "pull_request"), file).toContain("UiVerification")
+      expect(extrasForChange("pull_request")(file), file).toContain("UiVerification")
     }
-    expect(extrasForChange("docs/qa/QA.md", "pull_request")).not.toContain("UiVerification")
-    expect(extrasForChange("package.json", "merge_group")).toContain("UiVerification")
-    expect(extrasForChange("apps/inventory/test/AgentBridge.test.ts", "pull_request")).toContain("UiVerification")
-    expect(extrasForChange("apps/inventory/test/AgentBridge.test.ts", "pull_request")).not.toContain("DataGrid")
+    expect(extrasForChange("pull_request")("docs/qa/QA.md")).not.toContain("UiVerification")
+    expect(extrasForChange("merge_group")("package.json")).toContain("UiVerification")
+    expect(extrasForChange("pull_request")("apps/inventory/test/AgentBridge.test.ts")).toContain("UiVerification")
+    expect(extrasForChange("pull_request")("apps/inventory/test/AgentBridge.test.ts")).not.toContain("DataGrid")
 
     const monotonePlan = planFor({
       event: "pull_request",
