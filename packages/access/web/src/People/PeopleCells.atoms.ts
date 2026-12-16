@@ -21,6 +21,7 @@ import { hasRole } from "@inventory/kernel/Role"
 
 import { actor as signedIn } from "../Session/Session.atoms.ts"
 import { changeRole, peopleRows, peopleWritePath, remove } from "./People.atoms.ts"
+import { isOnlyAdmin } from "./People.rules.ts"
 import type { PersonRow } from "./values/PersonRow.value.ts"
 
 /**
@@ -75,7 +76,8 @@ export const roleCellOf = perKey((memberId: string) =>
 )
 
 /**
- * What a member's Remove cell takes: the person, the member signed in, and what to do once the removal is confirmed.
+ * What a member's Remove cell takes: the person, the member signed in, whether they are the only admin of the list as
+ * shown (their Remove is then held), and what to do once the removal is confirmed.
  *
  * @category getters
  */
@@ -86,9 +88,11 @@ export const removeCellOf = perKey((memberId: string) =>
     ): O.Option<{
       readonly person: Person
       readonly actor: O.Option<Member>
+      readonly onlyAdmin: boolean
       readonly onRemove: (person: Person) => void
     }> => {
       const actor = get(signedIn)
+      const shown = A.map(get(peopleRows), ({ person }) => person)
       const registry = get.registry
       const pressedAs = get(memberKey)
       const path = get(peopleWritePath)
@@ -99,6 +103,7 @@ export const removeCellOf = perKey((memberId: string) =>
         O.map(({ person }) => ({
           person,
           actor,
+          onlyAdmin: isOnlyAdmin({ people: shown, person }),
           onRemove: (gone: Person) => {
             if (sameMemberKey(pressedAs, registry.get(memberKey))) registry.set(remove, gone)
           }

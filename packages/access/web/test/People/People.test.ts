@@ -74,6 +74,7 @@ import { DisplayName, Sentence } from "@inventory/kernel/Text"
 import * as Dialogs from "@inventory/ui/components/dialog"
 import { Select } from "@inventory/ui/components/select"
 
+import { isOnlyAdmin } from "../../src/People/People.rules.ts"
 import { accessRegistry, mount } from "../Fixtures.ts"
 
 // A refusal is toasted by the client's `Toast.browser.ts`, which reaches ui-sdk's toast itself; the Add dialog's own
@@ -126,6 +127,7 @@ const sam = Person.make({
 })
 const reconciledSam = Person.make(Struct.assign(sam, { name: "Samuel Okafor" }))
 const danaAsEditor = Person.make(Struct.assign(dana, { role: "editor" as const }))
+const samAsAdmin = Person.make(Struct.assign(sam, { role: "admin" as const }))
 const admin = Member.make({
   id: dana.memberId,
   name: DisplayName.make(dana.name),
@@ -707,6 +709,42 @@ it.effect.each(cases)(
   })
 )
 
+it.each([
+  { situation: "one admin", list: [dana, sam], only: [true, false] },
+  { situation: "two admins", list: [dana, samAsAdmin], only: [false, false] },
+  { situation: "no admin", list: [danaAsEditor, sam], only: [false, false] }
+] as const)("says who is the only admin of a list with $situation", ({ list, only }) => {
+  expect(A.map(list, (person) => isOnlyAdmin({ people: list, person }))).toEqual(only)
+})
+
+it.effect(
+  "holds the first admin's Remove as soon as the second is made an editor, before the server answers",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, RosterFailure, Scope.Scope> {
+    const sent = yield* Deferred.make<void>()
+    const neverAnswers: ModelClient["ChangeRole"] = () =>
+      Deferred.succeed(sent, undefined).pipe(Effect.andThen(Effect.never))
+    const twoAdmins: ModelClient["People"] = () => Effect.succeed([dana, samAsAdmin])
+    const model = AccessMemberApi.Client.of({
+      ChangeRole: neverAnswers,
+      RemoveMember: acceptWrite,
+      People: twoAdmins,
+      AuditTrail: emptyAuditTrail
+    })
+    const registry = yield* onModel({ model, seen: () => undefined, who: asAdmin() })
+    yield* AtomRegistry.mount(registry, people)
+    yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
+    const onlyAdminOf = (person: Person) => {
+      const cell = registry.get(removeCellOf(person.memberId))
+      assert(O.isSome(cell), `${person.name}'s Remove is drawn`)
+      return cell.value.onlyAdmin
+    }
+    expect([onlyAdminOf(dana), onlyAdminOf(samAsAdmin)]).toEqual([false, false])
+    changeRole(registry)({ person: samAsAdmin, role: "editor" })
+    yield* Deferred.await(sent)
+    expect([onlyAdminOf(dana), onlyAdminOf(samAsAdmin)]).toEqual([true, false])
+  })
+)
+
 it.effect.each([
   { role: "editor", canEdit: false },
   { role: "admin", canEdit: true }
@@ -814,6 +852,15 @@ it.effect.each([
       expect(textOf(PeopleTableRemoveCell(removeProps.value))).toContain(
         "They lose access to Prairie Tools at once. Their account and what they imported stay."
       )
+      expect(removeProps.value.onlyAdmin).toBe(false)
+      // Dana is the list's only admin: her Remove asks nothing and says why beside it, the whole reason its description.
+      const danaRemove = registry.get(removeCellOf(dana.memberId))
+      assert(O.isSome(danaRemove), "Dana's Remove is drawn")
+      expect(danaRemove.value.onlyAdmin).toBe(true)
+      const held = textOf(PeopleTableRemoveCell(danaRemove.value))
+      expect(held).toContain("Only admin")
+      expect(held).toContain("Dana Whitfield is the only admin. Make someone else an admin first.")
+      expect(held).not.toContain("They lose access")
 
       const change = samRole.props.onValueChange
       assertDefined(change)
