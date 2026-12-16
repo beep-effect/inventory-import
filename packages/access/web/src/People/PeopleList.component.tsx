@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 
-import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -22,7 +22,7 @@ import type { DisplayColumn } from "@inventory/data-table/HeldTable.rules"
 import { ReadFailed } from "@inventory/ui/ReadFailed.component"
 import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 
-import { people } from "./People.atoms.ts"
+import { askPeopleAgain, people } from "./People.atoms.ts"
 import { readFailure } from "./People.rules.ts"
 import { adminPeopleBinding, peopleBinding } from "./PeopleTable.atoms.ts"
 import { peopleTable } from "./PeopleTable.data.ts"
@@ -67,35 +67,41 @@ const skeletonColumns = (binding: typeof peopleBinding) =>
  */
 export function PeopleList({ admin }: { readonly admin: boolean }) {
   const list = useAtomValue(people)
-  const askAgain = useAtomRefresh(people)
+  const askAgain = useAtomSet(askPeopleAgain)
   const binding = admin ? adminPeopleBinding : peopleBinding
-  return O.match(readFailure(list), {
-    onSome: (error) => (
-      <ReadFailed
-        title="The people could not be loaded"
-        sentence={sayError(error, { fields: {} }).sentence}
-        reference={sayError(error, { fields: {} }).reference}
-        onRetry={askAgain}
-      />
-    ),
-    onNone: () =>
-      O.match(AsyncResult.value(list), {
-        onNone: () => <TableSkeleton caption="People in the organization" columns={skeletonColumns(binding)} />,
-        onSome: () =>
-          Result.match(binding, {
-            // The table could not be read from People's row: said, never a guess at a table.
-            onFailure: () => <p role="alert">The people table could not be drawn. Reload the page.</p>,
-            onSuccess: (bound) => (
-              // The gutters are the page's; the table fills what is left and scrolls inside its own frame.
-              <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-9">
-                <HeldTable
-                  key={bound.id}
-                  binding={bound}
-                  failed={<p role="alert">The people could not be shown. Reload the page.</p>}
-                />
-              </div>
-            )
+  return list.pipe(
+    readFailure,
+    O.match({
+      onSome: (error) => (
+        <ReadFailed
+          title="The people could not be loaded"
+          sentence={sayError(error, { fields: {} }).sentence}
+          reference={sayError(error, { fields: {} }).reference}
+          onRetry={askAgain}
+        />
+      ),
+      onNone: () =>
+        list.pipe(
+          AsyncResult.value,
+          O.match({
+            onNone: () => <TableSkeleton caption="People in the organization" columns={skeletonColumns(binding)} />,
+            onSome: () =>
+              Result.match(binding, {
+                // The table could not be read from People's row: said, never a guess at a table.
+                onFailure: () => <p role="alert">The people table could not be drawn. Reload the page.</p>,
+                onSuccess: (bound) => (
+                  // The gutters are the page's; the table fills what is left and scrolls inside its own frame.
+                  <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-9">
+                    <HeldTable
+                      key={bound.id}
+                      binding={bound}
+                      failed={<p role="alert">The people could not be shown. Reload the page.</p>}
+                    />
+                  </div>
+                )
+              })
           })
-      })
-  })
+        )
+    })
+  )
 }

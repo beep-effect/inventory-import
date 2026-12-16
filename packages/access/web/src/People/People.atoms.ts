@@ -73,32 +73,21 @@ const currentPath = (result: Atom.Type<typeof writePath>): O.Option<PeopleWriteP
  */
 export const peopleWritePath = Atom.map(writePath, currentPath)
 
-const rosterRefresh = (includeModel: boolean) =>
-  Atom.readable((get) => {
-    if (O.isSome(get.self<boolean>())) {
-      O.match(get.once(peopleWritePath), {
-        onNone: () => get.refresh(writePath),
-        onSome: (path) =>
-          PeopleWritePath.match(path, {
-            Stored: () => get.refresh(storedPeople),
-            Model: () => {
-              if (includeModel) get.refresh(modelPeople)
-            }
-          })
+// Asked again from outside a read: a read that refreshed its own source was built twice, and asked the server twice.
+const askRosterAgain = (registry: AtomRegistry.AtomRegistry): void =>
+  O.match(registry.get(peopleWritePath), {
+    onNone: () => registry.refresh(writePath),
+    onSome: (path) =>
+      PeopleWritePath.match(path, {
+        Stored: () => registry.refresh(storedPeople),
+        Model: () => registry.refresh(modelPeople)
       })
-    }
-    return true
   })
-
-const reloadRoster = rosterRefresh(true)
-const reloadStoredRoster = rosterRefresh(false)
 
 type RosterError = Atom.Failure<typeof writePath | typeof storedPeople | typeof modelPeople>
 
 const roster = Atom.readable(
   (get): AsyncResult.AsyncResult<ReadonlyArray<Person>, RosterError> => {
-    get(reloadRoster)
-    get(reloadStoredRoster)
     const selection = get(writePath)
     if (AsyncResult.isFailure(selection)) return AsyncResult.failure(selection.cause)
     return selection.pipe(
@@ -109,7 +98,11 @@ const roster = Atom.readable(
       })
     )
   },
-  (refresh) => refresh(reloadRoster)
+  // Only the list the page reads is watched, so only it is asked again.
+  (refresh) => {
+    refresh(storedPeople)
+    refresh(modelPeople)
+  }
 )
 
 /** The selected roster with outstanding changes drawn over it.
@@ -123,8 +116,16 @@ export const people = shown(roster)
 const settlingPeople = Struct.assign(people, {
   source: Atom.readable(
     (get) => get(roster),
-    (refresh) => refresh(reloadStoredRoster)
+    (refresh) => refresh(storedPeople)
   )
+})
+
+/** Asks for the people again: the selected list, or the selection itself while it is not known.
+ *
+ * @category programs
+ */
+export const askPeopleAgain = Atom.fnSync((_: void, get) => {
+  askRosterAgain(get.registry)
 })
 
 /** The page owns the retry lifetime. Leaving People ends outstanding list recovery.
@@ -353,7 +354,7 @@ export const changeRole =
 const recoverOldAdd = (answer: ListBehind): Effect.Effect<void, never, AtomRegistry.AtomRegistry> =>
   AtomRegistry.AtomRegistry.pipe(
     Effect.flatMap((registry) =>
-      Effect.sync(() => registry.refresh(roster)).pipe(
+      Effect.sync(() => askRosterAgain(registry)).pipe(
         Effect.andThen(AtomRegistry.getResult(registry, roster, { suspendOnWaiting: true })),
         Effect.map(A.some((person: Person) => person.memberId === answer.person.memberId)),
         Effect.orElseSucceed(() => false),
@@ -389,7 +390,7 @@ const recoverAdd = ({
             Effect.sync(() => {
               if (!here()) return
               if (O.exists(registry.get(peopleWritePath), PeopleWritePath.guards.Model)) registry.set(modelPeople, list)
-              else registry.refresh(roster)
+              else askRosterAgain(registry)
             })
           ),
           Effect.asVoid
@@ -408,7 +409,7 @@ export const refreshAfterAdd = apiRuntime.fn<O.Option<ListBehind>>()(
       const here = () => sameMemberKey(pressed, registry.get(memberKey))
       const refresh = Effect.sync(() => {
         if (!here()) return
-        registry.refresh(roster)
+        askRosterAgain(registry)
         invalidate(accessKeys.activity)
       })
       return O.match(behind, {

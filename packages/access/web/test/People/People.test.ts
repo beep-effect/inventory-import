@@ -255,7 +255,7 @@ const onModel = (fixture: {
           AtomRegistry.mount(registry, setRole),
           AtomRegistry.mount(registry, remove)
         ],
-        { discard: true }
+        { concurrency: 1, discard: true }
       )
     )
   )
