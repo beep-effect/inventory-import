@@ -49,7 +49,7 @@ import { Role } from "@inventory/kernel/Role"
 import { StorageUnavailable, storageUnreachable } from "@inventory/kernel/Storage"
 import { DisplayName, Instant } from "@inventory/kernel/Text"
 
-import { accessProjectionMarker } from "./AccessProjectionMarker.table.ts"
+import { accessProjectionMarker, memberRowsProjection } from "./AccessProjectionMarker.table.ts"
 import { activity } from "./Activity.table.ts"
 import { member } from "./Member.table.ts"
 import { PeopleListD1 } from "./PeopleList.adapter.ts"
@@ -316,7 +316,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
           .where(
             and(
               eq(accessProjectionMarker.organizationId, organization),
-              eq(accessProjectionMarker.projection, "MemberRows")
+              eq(accessProjectionMarker.projection, memberRowsProjection)
             )
           )
           .limit(1)

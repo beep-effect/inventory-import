@@ -3,10 +3,9 @@
  * `CrossSiteRequest` (403) before they reach the models; the app's own are handed to the
  * member Api of the model their address names (`/api/model/usage/member`, `/api/model/catalog/member`), and to nothing
  * else; an unhosted model or obsolete address reaches nothing. A live read forwards its addressed member
- * so the model can compare the address against its own session verdict. A named operator's founding is sent under ids
- * minted here, and one that names an organization of its own is refused before anything is sent. What it does not hold: a 101
- * coming back with its socket (Node's `Response` takes no 101), which the harness test beside the stack test and the
- * browser hold, and the model's own refusal, which the model Worker's own tests exercise.
+ * so the model can compare the address against its own session verdict. A named operator can found with an existing
+ * founder account and a UUID idempotency key. The route derives both ids from the same key on each resend. The model
+ * Worker's tests exercise its own session check.
  *
  * @packageDocumentation
  */
@@ -23,13 +22,17 @@ import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import type * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, noVerdict } from "@inventory/kernel/SessionLookup"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { FoundingAccounts } from "../../src/server/FoundingAccounts.service.ts"
 import { ModelRoute } from "../../src/server/Model.route.ts"
 import type { ModelsShape } from "../../src/server/Models.service.ts"
 import { Models } from "../../src/server/Models.service.ts"
@@ -46,6 +49,7 @@ interface Forwarded {
 const forwarded = MutableRef.make<ReadonlyArray<Forwarded>>([])
 /** The foundings sent to the access model, in order. */
 const foundings = MutableRef.make<ReadonlyArray<FoundOrganization.Command>>([])
+const loseNextFoundingAnswer = MutableRef.make(false)
 const RecordingModels = Layer.sync(Models, () => {
   const usageServer: ModelsShape["usageServer"] = Effect.die(
     Invariant.make({ message: "The route never reaches the server Api." })
@@ -71,9 +75,12 @@ const RecordingModels = Layer.sync(Models, () => {
   const accessMember: ModelsShape["accessMember"] = Effect.die(
     Invariant.make({ message: "The route never builds an access client." })
   )
-  const found: ModelsShape["found"] = Effect.fn("RecordingModels.found")(({ command }) =>
-    Effect.sync(() => MutableRef.update(foundings, (all) => [...all, command]))
-  )
+  const found: ModelsShape["found"] = Effect.fn("RecordingModels.found")(function* ({ command }) {
+    MutableRef.update(foundings, (all) => [...all, command])
+    if (MutableRef.getAndSet(loseNextFoundingAnswer, false)) {
+      return yield* StorageUnavailable.make({ during: "Write" })
+    }
+  })
   return Models.of({ usageServer, catalogServer, catalogMember, member, accessServer, accessMember, found })
 })
 
@@ -90,7 +97,22 @@ const OperatorLookup = Layer.sync(SessionLookup, () => {
   return SessionLookup.of({ verdictOf, memberNow, operatorOf })
 })
 
-const App = TestFetch.layer(ModelRoute.pipe(Layer.provide(Layer.merge(RecordingModels, OperatorLookup))))
+const KnownFounders = Layer.sync(FoundingAccounts, () => {
+  const canFound: FoundingAccounts["Service"]["canFound"] = (id) => Effect.succeed(id === "usr_hal")
+  return FoundingAccounts.of({ canFound })
+})
+
+const App = TestFetch.layer(
+  ModelRoute.pipe(Layer.provide(Layer.mergeAll(KnownFounders, RecordingModels, OperatorLookup)))
+)
+const foundingKey = "0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"
+const foundingBody = (fields: { readonly founder?: string; readonly organizationId?: string }) =>
+  UnknownValue.FromJson.encodeEffect({
+    name: "Harbor Goods",
+    founder: "usr_hal",
+    idempotencyKey: foundingKey,
+    ...fields
+  }).pipe(Effect.orDie)
 
 /** A request as a page of `from` sends it: `Sec-Fetch-Site` and `Origin` as a browser sets them. */
 const from = (site: "Own" | "Other") =>
@@ -278,7 +300,7 @@ layer(App)("the route a page reaches the models by", (it) => {
     "founds for a named operator's own call under ids minted here, and for nobody else",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const operator = { [operatorHeader]: "user_operator", "content-type": "application/json" }
-      const asked = JSON.stringify({ name: "Harbor Goods", founder: "usr_hal" })
+      const asked = yield* foundingBody({})
       const call = yield* sent("/api/model/access/admin", {
         method: "POST",
         headers: { ...from("Own"), ...operator },
@@ -313,17 +335,55 @@ layer(App)("the route a page reaches the models by", (it) => {
     "refuses a founding that names an organization of its own, a stored one included, and sends nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
       const operator = { [operatorHeader]: "user_operator", "content-type": "application/json" }
+      const body = yield* foundingBody({ organizationId: "org_prairie" })
       const call = yield* sent("/api/model/access/admin", {
         method: "POST",
         headers: { ...from("Own"), ...operator },
-        body: JSON.stringify({ organizationId: "org_prairie", name: "Prairie Tools", founder: "usr_dana" })
+        body
       })
       expect([call.status, call.body, MutableRef.get(foundings)]).toEqual([
         400,
         {
-          reason:
-            "Send the organization's name and the founder's account id, and nothing else: the organization's id is made here."
+          reason: "Send only the organization's name, the founder's account id and a UUID idempotency key."
         },
+        []
+      ])
+    })
+  )
+
+  it.effect(
+    "resends the same ids after a lost answer and when the operator resubmits the request",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const body = yield* foundingBody({})
+      const request: RouteRequest = {
+        method: "POST",
+        headers: { ...from("Own"), [operatorHeader]: "user_operator", "content-type": "application/json" },
+        body
+      }
+      MutableRef.set(loseNextFoundingAnswer, true)
+      const first = yield* sent("/api/model/access/admin", request)
+      const writes = MutableRef.get(foundings)
+      expect(first.status).toBe(201)
+      expect(writes).toHaveLength(2)
+      expect(writes[1]).toEqual(writes[0])
+      const resend = yield* sent("/api/model/access/admin", request)
+      expect([resend.status, resend.body]).toEqual([201, first.body])
+      expect(MutableRef.get(foundings)).toEqual([writes[0]])
+    })
+  )
+
+  it.effect(
+    "refuses an unknown founder with a 400 and sends no founding",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const body = yield* foundingBody({ founder: "usr_missing" })
+      const refused = yield* sent("/api/model/access/admin", {
+        method: "POST",
+        headers: { ...from("Own"), [operatorHeader]: "user_operator", "content-type": "application/json" },
+        body
+      })
+      expect([refused.status, refused.body, MutableRef.get(foundings)]).toEqual([
+        400,
+        { reason: "Choose a founder with an account on this stage's member roster." },
         []
       ])
     })

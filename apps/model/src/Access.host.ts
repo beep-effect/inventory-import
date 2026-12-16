@@ -1,9 +1,8 @@
 /**
  * Hosts the access model's member and server APIs behind the Worker's session. The deployed Worker writes `MemberRows`
  * and reads the two queries through the D1 adapters, the names of the people through Better Auth's adapter, and the
- * audit trail with the confirm and take-back lines the catalog's model keeps, as the Activity page reads it; tests
- * supply the in-memory stores. Nothing a person sees reaches it yet: no route of the site forwards to it, and no
- * organization is founded, so it records nothing.
+ * audit trail with the confirm and take-back lines the catalog's model keeps, as the Activity page reads it. The
+ * deployed host chooses the organization mirror for its authentication store, and tests supply in-memory stores.
  *
  * **Details**
  *
@@ -20,6 +19,7 @@ import type { D1 } from "@beep/d1/D1"
 
 import type { AccessModelPorts } from "@inventory/access-domain/Access.model"
 import { Access, AccessHandlers } from "@inventory/access-domain/Access.model"
+import type { OrganizationMirror } from "@inventory/access-domain/People/OrganizationMirror.port"
 import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
 import { MemberRowStoreD1 } from "@inventory/access-host/MemberRowStoreD1"
 import { PeopleListD1 } from "@inventory/access-host/PeopleListD1"
@@ -58,8 +58,8 @@ export const AccessHosted = Access.layer(AccessHandlers, accessLayerOptions)
  *
  * @category layers
  */
-export const AccessStoresD1: Layer.Layer<AccessModelPorts, never, BetterAuth | D1 | D1Client.D1Client> = Layer.mergeAll(
-  MemberRowStoreD1,
-  PeopleListD1,
-  AuditTrailStoreD1.pipe(Layer.provide(ImportLinesFromCatalogD1))
-)
+export const AccessStoresD1: Layer.Layer<
+  AccessModelPorts,
+  never,
+  BetterAuth | D1 | D1Client.D1Client | OrganizationMirror
+> = Layer.mergeAll(MemberRowStoreD1, PeopleListD1, AuditTrailStoreD1.pipe(Layer.provide(ImportLinesFromCatalogD1)))

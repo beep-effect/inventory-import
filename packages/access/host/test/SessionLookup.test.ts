@@ -245,15 +245,20 @@ const lookupNaming = ({ operators, auth }: { readonly operators: string; readonl
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ AUTH_OPERATOR_EMAILS: operators })))
   )
 
-layer(lookupNaming({ operators: danaAccount.email, auth: danaVerified(true) }))("Dana signed in, and named on the operator list", (it) => {
-  it.effect(
-    "is an operator, as her account",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
-      const operator = yield* operatorOf(Headers.empty)
-      assertSome(operator, UserId.make(danaAccount.userId))
-    })
-  )
-})
+layer(lookupNaming({ operators: danaAccount.email, auth: danaVerified(true) }))(
+  "Dana signed in, and named on the operator list",
+  (it) => {
+    it.effect(
+      "is an operator, as her account",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
+        const operator = yield* operatorOf(Headers.empty)
+        assertSome(operator, UserId.make(danaAccount.userId))
+        const verdict = yield* verdictOf(Headers.empty)
+        expect(verdict.operator).toBe(true)
+      })
+    )
+  }
+)
 
 layer(lookupNaming({ operators: danaAccount.email, auth: danaVerified(1) }))(
   "Dana signed in, named, and her email verified as the bit D1 stores",
@@ -276,30 +281,38 @@ layer(lookupNaming({ operators: danaAccount.email, auth: danaVerified(false) }))
       Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
         const operator = yield* operatorOf(Headers.empty)
         assertNone(operator)
+        const verdict = yield* verdictOf(Headers.empty)
+        expect(verdict.operator).toBe(false)
       })
     )
   }
 )
 
-layer(lookupNaming({ operators: danaAccount.email, auth: danaSignedIn }))("Dana signed in and named, her account's row not found", (it) => {
-  it.effect(
-    "is no operator",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
-      const operator = yield* operatorOf(Headers.empty)
-      assertNone(operator)
-    })
-  )
-})
+layer(lookupNaming({ operators: danaAccount.email, auth: danaSignedIn }))(
+  "Dana signed in and named, her account's row not found",
+  (it) => {
+    it.effect(
+      "is no operator",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
+        const operator = yield* operatorOf(Headers.empty)
+        assertNone(operator)
+      })
+    )
+  }
+)
 
-layer(lookupNaming({ operators: "someone.else@example.com", auth: danaVerified(true) }))("Dana signed in, and not on the operator list", (it) => {
-  it.effect(
-    "is no operator",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
-      const operator = yield* operatorOf(Headers.empty)
-      assertNone(operator)
-    })
-  )
-})
+layer(lookupNaming({ operators: "someone.else@example.com", auth: danaVerified(true) }))(
+  "Dana signed in, and not on the operator list",
+  (it) => {
+    it.effect(
+      "is no operator",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
+        const operator = yield* operatorOf(Headers.empty)
+        assertNone(operator)
+      })
+    )
+  }
+)
 
 layer(lookupOver(BetterAuthTest.signedOut))("nobody signed in, asked for an operator", (it) => {
   it.effect(

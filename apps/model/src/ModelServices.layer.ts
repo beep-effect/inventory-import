@@ -20,10 +20,12 @@ import type { AuditTrailStoreShape } from "@inventory/access-domain/Activity/Aud
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import type { MemberRowStoreShape } from "@inventory/access-domain/People/MemberRowStore.port"
 import { MemberRowStore } from "@inventory/access-domain/People/MemberRowStore.port"
+import { OrganizationMirror } from "@inventory/access-domain/People/OrganizationMirror.port"
 import type { PeopleListShape } from "@inventory/access-domain/People/PeopleList.port"
 import { PeopleList } from "@inventory/access-domain/People/PeopleList.port"
 import { trialDirectory } from "@inventory/access-host/DirectoryHandoff"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
+import { OrganizationMirrorBetterAuth } from "@inventory/access-host/OrganizationMirrorBetterAuth"
 import { trialBrowserDatabaseLayer, trialConnection } from "@inventory/access-host/TrialPostgres"
 import { ItemsBeforeTheModelD1 } from "@inventory/catalog-host/ItemsBeforeTheModelD1"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -80,10 +82,16 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
           )
           // The access model's stores name people through the Better Auth each lookup was built on.
           const primaryAccess = yield* Layer.build(
-            AccessStoresD1.pipe(Layer.provide(Layer.succeedContext(primaryContext)))
+            AccessStoresD1.pipe(
+              Layer.provide(OrganizationMirror.none),
+              Layer.provide(Layer.succeedContext(primaryContext))
+            )
           )
           const integratedAccess = yield* Layer.build(
-            AccessStoresD1.pipe(Layer.provide(Layer.succeedContext(integratedContext)))
+            AccessStoresD1.pipe(
+              Layer.provide(OrganizationMirrorBetterAuth),
+              Layer.provide(Layer.succeedContext(integratedContext))
+            )
           )
           const primary = Context.merge(primaryContext, primaryAccess)
           const integrated = Context.merge(integratedContext, integratedAccess)

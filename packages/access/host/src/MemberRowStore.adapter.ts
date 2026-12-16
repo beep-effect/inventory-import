@@ -3,6 +3,7 @@
  * first admin's member row on the founding, a member's row and its "Added a person" line on a join, the row's role and
  * its "Changed a role" line, the row's unlinking and its "Removed a person" line. Every statement is conditional on
  * the event's marker in `accessProjectionMarker`, which the batch inserts last, so an event handed twice writes once.
+ * On a PostgreSQL auth stage the founding ensures the organization row there before applying the D1 batch.
  * The marker is read first, so an event already written reads and writes nothing more. The rows and names a batch
  * needs are read before it: a member's name is copied into their row when they join and never refreshed, and a line
  * names the people as they are called when it is written.
@@ -48,6 +49,7 @@ import { markerKey, markerOf, unmarked } from "@beep/d1/ProjectionMarker"
 
 import type { MemberRowStoreShape } from "@inventory/access-domain/People/MemberRowStore.port"
 import { MemberRowStore, adoptable } from "@inventory/access-domain/People/MemberRowStore.port"
+import { OrganizationMirror } from "@inventory/access-domain/People/OrganizationMirror.port"
 import { MemberRowWrite, lineIdOf } from "@inventory/access-domain/People/values/MemberRowWrite.value"
 import { MemberRowsMark } from "@inventory/access-domain/People/values/MemberRowsMark.value"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
@@ -57,15 +59,13 @@ import { Role } from "@inventory/kernel/Role"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import type { DisplayName } from "@inventory/kernel/Text"
 
-import { accessProjectionMarker } from "./AccessProjectionMarker.table.ts"
+import { accessProjectionMarker, memberRowsProjection as projection } from "./AccessProjectionMarker.table.ts"
 import { activity } from "./Activity.table.ts"
 import { member } from "./Member.table.ts"
 import { organization } from "./Organization.table.ts"
 import type { StoredMember } from "./internal/authRead.ts"
 import { AuthModels, findAuthRow, resolveMemberName } from "./internal/authRead.ts"
 import { readRefused, writeRefused } from "./internal/storage.ts"
-
-const projection = "MemberRows"
 
 /** The row of `memberId` in the organization of `at`. */
 const rowOf = ({ at, memberId }: { readonly at: MemberRowsMark.Encoded; readonly memberId: string }): SQL | undefined =>
@@ -118,11 +118,16 @@ const lineOf = (write: MemberRowWrite): Effect.Effect<ActivityId> =>
  *
  * @category layers
  */
-export const MemberRowStoreD1: Layer.Layer<MemberRowStore, never, BetterAuth | D1 | D1Client.D1Client> = Layer.effect(
+export const MemberRowStoreD1: Layer.Layer<
+  MemberRowStore,
+  never,
+  BetterAuth | D1 | D1Client.D1Client | OrganizationMirror
+> = Layer.effect(
   MemberRowStore,
   Effect.gen(function* () {
     const { adapter } = yield* BetterAuth
     const { batch } = yield* D1
+    const mirror = yield* OrganizationMirror
     const query = yield* drizzleReads
 
     // The organization's row; one already there keeps what it holds.
@@ -381,6 +386,7 @@ export const MemberRowStoreD1: Layer.Layer<MemberRowStore, never, BetterAuth | D
       const done = yield* written(at).pipe(readRefused("MemberRowStore.write"))
       if (done) return
       const statements = yield* statementsOf(self).pipe(readRefused("MemberRowStore.write"))
+      if (MemberRowWrite.guards.Founded(self)) yield* mirror.founded(self)
       yield* batch(statements).pipe(writeRefused("MemberRowStore.write"))
     })
 

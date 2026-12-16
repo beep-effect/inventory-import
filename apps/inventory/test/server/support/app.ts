@@ -104,6 +104,7 @@ import type { Api } from "../../../src/api/v1/Api.contract.ts"
 import { AddressLimit } from "../../../src/server/AddressLimit.service.ts"
 import { Handlers } from "../../../src/server/App.handlers.ts"
 import { McpItemsFromImports, makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
+import { FoundingAccounts } from "../../../src/server/FoundingAccounts.service.ts"
 import { ImportCommandsOverCatalog, ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
 import * as Observability from "../../../src/server/Observability.layer.ts"
 import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
@@ -380,7 +381,12 @@ export const inMemoryAppLimited = <E, R>({
 }) => {
   const access = InMemoryAccess(member)
   const models = InMemoryModels.pipe(Layer.provide(access))
+  const foundingAccounts = Layer.sync(FoundingAccounts, () => {
+    const canFound: FoundingAccounts["Service"]["canFound"] = () => Effect.succeed(false)
+    return FoundingAccounts.of({ canFound })
+  })
   return makeRoutes({ development: false, docs, identity: HeaderIdentity, limit }).pipe(
+    Layer.provide(foundingAccounts),
     Layer.provide(http),
     Layer.provide(InMemoryStorage.pipe(Layer.provide(Layer.mergeAll(access, ai, models)))),
     Layer.provide(models),

@@ -9,7 +9,9 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Data from "effect/Data"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
@@ -20,8 +22,8 @@ import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tracer from "effect/Tracer"
-import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -34,8 +36,11 @@ import * as Domain from "@alchemy.run/domain"
 import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import type { HttpEffect } from "alchemy/Http"
 
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { AuthEmail, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { accessMemory } from "@inventory/access-domain/Access.memory"
 import { AccessAdminApi } from "@inventory/access-domain/AccessAdmin.api"
 import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
@@ -45,6 +50,7 @@ import * as AddMember from "@inventory/access-domain/People/commands/AddMember.c
 import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole.command"
 import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
 import { UsernameServerApi, usernameServerPath } from "@inventory/access-domain/Username/UsernameServer.api"
+import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
@@ -52,10 +58,7 @@ import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejectio
 import type { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
-import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
-import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { ApiSegment } from "@inventory/model-app/HostedModel"
 import { HostedModel, addressedMemberHeader } from "@inventory/model-app/HostedModel"
 import { HostedModels, modelsOn, modelsWorker, processReceiptKey } from "@inventory/model-app/Models"
@@ -501,34 +504,52 @@ describe("the model's Worker", () => {
   })
 })
 
-/** The account of the one operator the admin address's tests name. */
-const operatorAccount = UserId.make("u-op")
-
-/** The headers of a call from the operator's own session. */
+const listedEmail = "operator@example.test"
+const unverifiedEmail = "unverified-operator@example.test"
 const asOperator = { headers: { "x-test-person": "op" } }
+const asUnverified = { headers: { "x-test-person": "unverified" } }
+const asImpersonating = { headers: { "x-test-person": "impersonating" } }
 
-/**
- * The tests' lookup with one operator named: a call whose person header is `op` is the operator's own session, a
- * person of the tests' lookup is no operator, and a call that names nobody is not signed in. Everything else is the
- * tests' lookup, so the Worker's own `AdminSession` is what judges the admin address.
- */
-const OperatorNamed = Layer.effect(
-  SessionLookup,
-  Effect.gen(function* () {
-    const lookup = yield* SessionLookup
-    const verdictOf: SessionLookupShape["verdictOf"] = lookup.verdictOf
-    const memberNow: SessionLookupShape["memberNow"] = lookup.memberNow
-    const operatorOf: SessionLookupShape["operatorOf"] = Effect.fn("SessionLookup.operatorOf")(function* (
-      headers: Headers.Headers
-    ): Effect.fn.Return<O.Option<UserId>, NotSignedIn> {
-      const person = yield* Effect.fromOption(Headers.get(headers, "x-test-person")).pipe(
-        Effect.mapError(() => NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
-      )
-      return person === "op" ? O.some(operatorAccount) : O.none()
-    })
-    return SessionLookup.of({ verdictOf, memberNow, operatorOf })
+/** Better Auth sessions for the real Worker lookup, including listed accounts that cannot act as operators. */
+const testAdminSession = (person: string): AuthSession => {
+  const email = person === "unverified" ? unverifiedEmail : person === hal.memberId ? "hal@example.test" : listedEmail
+  const impersonatorName = person === "impersonating" ? O.some("Another operator") : O.none()
+  return AuthSession.make({
+    userId: AuthUserId.make(`usr_${person}`),
+    email: Result.getOrThrow(AuthEmail.decodeResult(email)),
+    activeOrganizationId: O.none(),
+    impersonatorName,
+    expiresAt: DateTime.makeUnsafe("1970-01-08T00:00:00.000Z")
   })
-).pipe(Layer.provide(PeopleStillIn))
+}
+
+const adminAuthSessions = BetterAuth.sessionsOnly((headers) =>
+  O.fromNullOr(headers.get("x-test-person")).pipe(O.map(testAdminSession), Effect.succeed)
+)
+
+const AdminAuth = Layer.effect(
+  BetterAuth,
+  Effect.gen(function* () {
+    const auth = yield* BetterAuth
+    const adapter: BetterAuth["Service"]["adapter"] = Struct.assign(auth.adapter, {
+      findOne: (query: Parameters<BetterAuth["Service"]["adapter"]["findOne"]>[0]) =>
+        Effect.succeedSome({ emailVerified: !A.some(query.where, (clause) => clause.value === "usr_unverified") })
+    })
+    const { api, endpoint, handle, publicOrigin, session } = auth
+    return BetterAuth.of({ adapter, api, endpoint, handle, publicOrigin, session })
+  })
+).pipe(Layer.provide(adminAuthSessions))
+
+const OperatorNamed = SessionLookupLive.pipe(
+  Layer.provide(Layer.merge(AdminAuth, accessMemory())),
+  Layer.provide(
+    ConfigProvider.layer(
+      ConfigProvider.fromUnknown({
+        AUTH_OPERATOR_EMAILS: `${listedEmail},${unverifiedEmail}`
+      })
+    )
+  )
+)
 
 /** The founding of an organization under `organizationId`, its first admin an account of its own, not the operator's. */
 const foundingOf = (organizationId: string) =>
@@ -550,32 +571,44 @@ describe("the model's Worker at the access model's admin address", () => {
     })
   )("behind its own operator check", (it) => {
     it.effect(
-      "founds for the operator's own session, refuses a member and a call with no session, and records only the first",
+      "records one founding for the verified operator and refuses unlisted, unverified, impersonating and signed-out callers",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | Scope.Scope> {
         const client = yield* binding
         const admin = yield* AccessAdminApi.clientHttp(at(accessAdminPath)).pipe(
           Effect.provideService(HttpClient.HttpClient, client)
         )
-        const byMember = yield* admin.FoundOrganization(foundingOf("org_by_member"), as(hal)).pipe(
-          Effect.flip,
-          Effect.orDie
-        )
+        const byMember = yield* admin
+          .FoundOrganization(foundingOf("org_by_member"), as(hal))
+          .pipe(Effect.flip, Effect.orDie)
         const byNobody = yield* admin.FoundOrganization(foundingOf("org_by_nobody")).pipe(Effect.flip, Effect.orDie)
-        expect([byMember._tag, byNobody._tag]).toEqual(["NotAnOperator", "NotSignedIn"])
-        const founded = yield* admin
-          .FoundOrganization(foundingOf("org_by_operator"), asOperator)
-          .pipe(Effect.orDie)
+        const byUnverified = yield* admin
+          .FoundOrganization(foundingOf("org_by_unverified"), asUnverified)
+          .pipe(Effect.flip, Effect.orDie)
+        const byImpersonating = yield* admin
+          .FoundOrganization(foundingOf("org_by_impersonating"), asImpersonating)
+          .pipe(Effect.flip, Effect.orDie)
+        expect([byMember._tag, byUnverified._tag, byImpersonating._tag, byNobody._tag]).toEqual([
+          "NotAnOperator",
+          "NotAnOperator",
+          "NotAnOperator",
+          "NotSignedIn"
+        ])
+        const founding = foundingOf("org_by_operator")
+        const headers = { ...asOperator, commandId: "founding-test-replay" }
+        const founded = yield* admin.FoundOrganization(founding, headers).pipe(Effect.orDie)
+        const resent = yield* admin.FoundOrganization(founding, headers).pipe(Effect.orDie)
+        expect(resent.commits).toEqual(founded.commits)
         const models = yield* HostedModels
         const server = yield* AccessServerApi.clientInProcess.pipe(Effect.provideContext(models.access))
         const records = yield* Effect.forEach(
-          ["org_by_operator", "org_by_member", "org_by_nobody"],
+          ["org_by_operator", "org_by_member", "org_by_unverified", "org_by_impersonating", "org_by_nobody"],
           (organization) =>
             server.OrganizationRecord.get(OrganizationId.make(organization), { atLeast: founded.commits }),
           { concurrency: 1 }
         ).pipe(Effect.orDie)
         expect(
           A.map(records, (record) => O.fromNullOr(record).pipe(O.exists(OrganizationState.guards.Founded)))
-        ).toEqual([true, false, false])
+        ).toEqual([true, false, false, false, false])
       }, Effect.scoped)
     )
   })

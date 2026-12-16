@@ -50,6 +50,7 @@ import type { AddressLimit } from "./AddressLimit.service.ts"
 import { LimitedByAddress } from "./AddressLimit.service.ts"
 import { unanswered, unsecuredAnswer } from "./ApiResponse.rules.ts"
 import { Handlers } from "./App.handlers.ts"
+import { FoundingAccounts } from "./FoundingAccounts.service.ts"
 import { ModelLive } from "./Model.layer.ts"
 import { ModelRoute } from "./Model.route.ts"
 import type { Models } from "./Models.service.ts"
@@ -272,6 +273,7 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
     limit: options.limit
   }).pipe(
     Layer.provide(options.http),
+    Layer.provide(FoundingAccounts.layer),
     Layer.provide(
       servicesWith({
         access: options.access,

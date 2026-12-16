@@ -6,9 +6,8 @@
  * and to nothing else: a name the model's Worker does not host (`HostedModel`) is not found, and no path here reaches a
  * server Api, which only the site's own code holds (`Models.usageServer`). One more address, `/api/model/access/admin`,
  * founds a new organization on the access model, and only for a session the operator list names: any other is not
- * found, so a page is not told the address is there. The operator sends the name and the founder's account; both ids
- * are minted here, and a founding that names an organization of its own is refused, so no founding meets rows already
- * stored.
+ * found, so a page is not told the address is there. The operator sends the name, the founder's account and a UUID
+ * idempotency key. The operator and key determine both ids, so resending the request cannot found another organization.
  *
  * **Details**
  *
@@ -22,21 +21,21 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Headers from "effect/http/Headers"
 import type * as HttpBody from "effect/http/HttpBody"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
+import { nameUuidOf } from "@beep/text/NameUuid"
+
 import { OrganizationName } from "@inventory/access-domain/Organization/values/OrganizationName.value"
 import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
-import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { MemberId, OrganizationId, RequestId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -46,6 +45,7 @@ import { HostedModel } from "@inventory/model-app/HostedModel"
 
 import { modelLiveMemberParam, modelRoutePrefix } from "../api/Model.contract.ts"
 import { $I } from "../internal/identity.ts"
+import { FoundingAccounts } from "./FoundingAccounts.service.ts"
 import { Models } from "./Models.service.ts"
 import { logRefused, requestSourceOf } from "./SameOrigin.layer.ts"
 
@@ -161,119 +161,163 @@ const crossSiteRefusal = Effect.fnUntraced(function* (
   return O.some(refusal)
 })
 
-/** What a named operator asks to found: the new organization's name, and the account that becomes its first admin. */
+/**
+ * An operator's request to found an organization with an idempotency key
+ *
+ * @see {@link FoundingAsked.Encoded} for the JSON request
+ */
 class FoundingAsked extends S.Opaque<FoundingAsked, { readonly brand: unique symbol }>()(
   S.Struct({
     name: OrganizationName.pipe(S.annotateKey({ description: "The new organization's name" })),
-    founder: UserId.pipe(S.annotateKey({ description: "The account that becomes the organization's first admin" }))
+    founder: UserId.pipe(S.annotateKey({ description: "The account that becomes the organization's first admin" })),
+    idempotencyKey: RequestId.pipe(S.annotateKey({ description: "The UUID to reuse when resending this founding" }))
   }).pipe(
     $I.annotate("FoundingAsked", {
-      description: "What a named operator asks to found: a new organization's name and its first admin's account"
+      description: "An operator's request to found an organization with an idempotency key"
     })
   )
 ) {}
 
-/** The encoded form of `FoundingAsked`: the JSON body an operator sends. */
 declare namespace FoundingAsked {
+  /**
+   * The JSON body an operator sends.
+   *
+   * @see {@link FoundingAsked} for the request it decodes to
+   */
   export interface Encoded {
     readonly name: OrganizationName.Encoded
     readonly founder: UserId.Encoded
+    readonly idempotencyKey: RequestId.Encoded
   }
 }
 
-/** The organization founded, under the ids minted here, and its first admin's membership. */
+/**
+ * The ids of the founded organization and its first admin's membership
+ *
+ * @see {@link Founded.Encoded} for the JSON response
+ */
 class Founded extends S.Opaque<Founded, { readonly brand: unique symbol }>()(
   S.Struct({
     organizationId: OrganizationId.pipe(S.annotateKey({ description: "The id minted for the new organization" })),
     memberId: MemberId.pipe(S.annotateKey({ description: "The id minted for its first admin's membership" }))
   }).pipe(
     $I.annotate("Founded", {
-      description: "The organization founded, under the ids minted here, and its first admin's membership"
+      description: "The ids of the founded organization and its first admin's membership"
     })
   )
 ) {}
 
-/** The encoded form of `Founded`: the JSON body of a founding taken. */
 declare namespace Founded {
+  /**
+   * The JSON body of a recorded founding.
+   *
+   * @see {@link Founded} for the response it decodes to
+   */
   export interface Encoded {
     readonly organizationId: OrganizationId.Encoded
     readonly memberId: MemberId.Encoded
   }
 }
 
-/** A founding refused before it was sent: its body was not a name and a founder alone. */
-class FoundingNotRead extends S.Opaque<FoundingNotRead, { readonly brand: unique symbol }>()(
+/**
+ * What the operator can do when a founding needs attention
+ *
+ * @see {@link FoundingMessage.Encoded} for the JSON response
+ */
+class FoundingMessage extends S.Opaque<FoundingMessage, { readonly brand: unique symbol }>()(
   S.Struct({
     reason: Sentence.pipe(S.annotateKey({ description: "What to send instead, in words" }))
   }).pipe(
-    $I.annotate("FoundingNotRead", {
-      description: "A founding refused before it was sent: its body was not a name and a founder alone"
+    $I.annotate("FoundingMessage", {
+      description: "What the operator can do when a founding needs attention"
     })
   )
 ) {}
 
-/** The encoded form of `FoundingNotRead`: the JSON body of the 400. */
-declare namespace FoundingNotRead {
+declare namespace FoundingMessage {
+  /**
+   * The JSON body explaining a founding response.
+   *
+   * @see {@link FoundingMessage} for the response it decodes to
+   */
   export interface Encoded {
     readonly reason: Sentence.Encoded
   }
 }
 
-/**
- * Why a founding is not read: its body must name the organization and its founder, and nothing else. The ids are
- * minted here, so a body naming an organization (one already stored, or any other) is refused.
- */
-const notRead = FoundingNotRead.make({
-  reason: Sentence.make(
-    "Send the organization's name and the founder's account id, and nothing else: the organization's id is made here."
-  )
-})
-
 /** The refusals the access model answers a founding with, read by their tag. */
 const FoundingRefusal = S.Union([...FoundOrganization.Command.rejects]).pipe(S.toTaggedUnion("_tag"))
 
 /** An answer whose body did not encode: each body here is a value of its own schema, so this is a defect. */
-const encodedOrDie = <A, R>(
-  self: Effect.Effect<A, HttpBody.HttpBodyError, R>
-): Effect.Effect<A, never, R> =>
+const encodedOrDie = <A, R>(self: Effect.Effect<A, HttpBody.HttpBodyError, R>): Effect.Effect<A, never, R> =>
   Effect.catchTag(self, "HttpBodyError", () =>
     Effect.die(Invariant.make({ message: "An answer of the founding route did not encode" }))
   )
 
-/** The model's refusal of a founding, with the status the refusal declares, or the records not reached (503). */
-const foundingRefused = (
-  failure: FoundOrganization.Refusal | StorageUnavailable
-): Effect.Effect<HttpServerResponse.HttpServerResponse> =>
-  StorageUnavailable.is(failure)
-    ? HttpServerResponse.schemaJson(StorageUnavailable)(failure, { status: 503 }).pipe(encodedOrDie)
-    : HttpServerResponse.schemaJson(FoundingRefusal)(failure, {
-        status: FoundingRefusal.match(failure, { FounderIsTheOperator: () => 403, AlreadyFounded: () => 409 })
-      }).pipe(encodedOrDie)
+const foundingMessage = ({ status, reason }: { readonly status: number; readonly reason: Sentence }) =>
+  HttpServerResponse.schemaJson(FoundingMessage)(FoundingMessage.make({ reason }), { status }).pipe(encodedOrDie)
 
-/** Founds what an operator asked, under two ids minted here, and answers with them or with why it was not done. */
+/** The model's refusal of a founding, or an acknowledgement that could not be confirmed. */
+const foundingRefused = Effect.fnUntraced(function* (
+  failure: FoundOrganization.Refusal | StorageUnavailable
+): Effect.fn.Return<HttpServerResponse.HttpServerResponse> {
+  if (StorageUnavailable.is(failure))
+    return yield* foundingMessage({
+      status: 503,
+      reason: Sentence.make(
+        "The founding could not be confirmed. Resend the same request with the same idempotency key."
+      )
+    })
+  const status = FoundingRefusal.match(failure, { FounderIsTheOperator: () => 403, AlreadyFounded: () => 409 })
+  if (status === 409) yield* Effect.logWarning("The access model refused a founding under an existing organization id")
+  return yield* HttpServerResponse.schemaJson(FoundingRefusal)(failure, { status }).pipe(encodedOrDie)
+})
+
+/** Derives a stable id for a founding. The installed digest supplies the UUID on all hosts. */
+const foundingId = (name: string): Effect.Effect<string> =>
+  nameUuidOf(name).pipe(
+    Effect.fromOption,
+    Effect.catchTag("NoSuchElementError", () =>
+      Effect.die(Invariant.make({ message: "The founding id could not be derived" }))
+    )
+  )
+
+/** Sends a founding only for an account that exists and can be linked by the D1 member roster. */
 const founding = ({
   models,
-  random
+  accounts
 }: {
   readonly models: Models["Service"]
-  readonly random: SecureRandom.SecureRandom["Service"]
+  readonly accounts: FoundingAccounts["Service"]
 }) =>
   Effect.fnUntraced(function* ({
     asked,
-    headers
+    headers,
+    operator
   }: {
     readonly asked: FoundingAsked
     readonly headers: Headers.Headers
+    readonly operator: UserId
   }): Effect.fn.Return<HttpServerResponse.HttpServerResponse> {
-    const organization = yield* random.uuidV4()
-    const member = yield* random.uuidV4()
+    const known = yield* accounts.canFound(asked.founder).pipe(Effect.result)
+    if (Result.isFailure(known)) return yield* foundingRefused(known.failure)
+    if (!known.success)
+      return yield* foundingMessage({
+        status: 400,
+        reason: Sentence.make("Choose a founder with an account on this stage's member roster.")
+      })
+    const key = `${operator}:${asked.idempotencyKey}`
+    const organization = yield* foundingId(`FoundOrganization:organization:${key}`)
+    const member = yield* foundingId(`FoundOrganization:member:${key}`)
     const command = FoundOrganization.Command.make({
       organizationId: OrganizationId.make(organization),
       name: asked.name,
       memberId: MemberId.make(member),
       userId: asked.founder
     })
-    const sent = yield* models.found({ command, headers }).pipe(Effect.result)
+    const sent = yield* models
+      .found({ command, headers })
+      .pipe(Effect.retry({ times: 1, while: StorageUnavailable.is }), Effect.result)
     if (Result.isFailure(sent)) return yield* foundingRefused(sent.failure)
     const answer = Founded.make({ organizationId: command.organizationId, memberId: command.memberId })
     return yield* HttpServerResponse.schemaJson(Founded)(answer, { status: 201 }).pipe(encodedOrDie)
@@ -281,19 +325,19 @@ const founding = ({
 
 /**
  * A founding, judged before it is sent: a POST from this site, from a session the operator list names, whose body is a
- * name and a founder alone. A session the list does not name is not found, with no body, so nobody else learns the
- * address is there; the model's Worker judges the session again.
+ * name, a founder and an idempotency key. An unlisted session gets an empty 404. The model's Worker judges the session
+ * again.
  */
 const forwardAdmin = ({
   models,
   sessions,
-  random
+  accounts
 }: {
   readonly models: Models["Service"]
   readonly sessions: SessionLookup["Service"]
-  readonly random: SecureRandom.SecureRandom["Service"]
+  readonly accounts: FoundingAccounts["Service"]
 }) => {
-  const found = founding({ models, random })
+  const found = founding({ models, accounts })
   return Effect.fnUntraced(function* (): Effect.fn.Return<
     HttpServerResponse.HttpServerResponse,
     never,
@@ -309,8 +353,11 @@ const forwardAdmin = ({
       Effect.option
     )
     if (O.isNone(asked))
-      return yield* HttpServerResponse.schemaJson(FoundingNotRead)(notRead, { status: 400 }).pipe(encodedOrDie)
-    return yield* found({ asked: asked.value, headers: request.headers })
+      return yield* foundingMessage({
+        status: 400,
+        reason: Sentence.make("Send only the organization's name, the founder's account id and a UUID idempotency key.")
+      })
+    return yield* found({ asked: asked.value, headers: request.headers, operator: operator.value })
   })
 }
 
@@ -319,22 +366,18 @@ const withRouter = HttpRouter.use
 
 /**
  * The route on the app's router. Calls and upgrades reach `/api/model/:model/member`. A legacy address can still
- * supply the member as a suffix. A named operator's founding reaches `/api/model/access/admin`, its ids minted here.
+ * supply the member as a suffix. A named operator's founding reaches `/api/model/access/admin`, its ids derived here.
  *
  * @category layers
  */
 export const ModelRoute = withRouter(
-  Effect.fnUntraced(function* (router): Effect.fn.Return<
-    void,
-    never,
-    Models | SessionLookup | SecureRandom.SecureRandom
-  > {
+  Effect.fnUntraced(function* (router): Effect.fn.Return<void, never, FoundingAccounts | Models | SessionLookup> {
     const models = yield* Models
     const sessions = yield* SessionLookup
-    const random = yield* SecureRandom.SecureRandom
+    const accounts = yield* FoundingAccounts
     const answer = forward(models)
-    yield* router.add("*", adminRoute, forwardAdmin({ models, sessions, random })())
+    yield* router.add("*", adminRoute, forwardAdmin({ models, sessions, accounts })())
     yield* router.add("*", memberRoute, Effect.flatMap(addressedNow, answer))
     yield* router.add("*", `${memberRoute}/:member`, Effect.flatMap(addressedNow, answer))
   })
-).pipe(Layer.provide(SecureRandom.layerWebCrypto))
+)

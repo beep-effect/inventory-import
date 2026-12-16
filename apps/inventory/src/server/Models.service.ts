@@ -44,6 +44,7 @@ import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
 import * as Span from "@beep/observability/Span"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+import { nameUuidOf } from "@beep/text/NameUuid"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
@@ -300,8 +301,8 @@ export interface ModelsShape {
   readonly accessMember: Effect.Effect<ClientOf<typeof AccessMemberApi>, never, Scope.Scope>
   /**
    * A named operator's founding of a new organization, sent to the access model's admin Api as the operator's own
-   * session (the headers a model call carries), which the Api judges again (`AdminSession`). The route sends only for
-   * a session the operator list names, and mints both ids itself. A refusal the command declares comes back typed;
+   * session (the headers a model call carries), which the Api judges again (`AdminSession`). The route derives both
+   * ids from the operator's idempotency key. A refusal the command declares comes back typed;
    * anything else (the model not reached, a session it refuses) is the records not reached.
    */
   readonly found: (founding: {
@@ -716,9 +717,19 @@ const foundOver = (admin: Effect.Effect<ClientOf<typeof AccessAdminApi>, never, 
     command,
     headers
   }): Effect.fn.Return<void, FoundOrganization.Refusal | StorageUnavailable, Scope.Scope> {
+    // Decisions replay an accepted receipt by command id without comparing the payload. Scope the receipt to the
+    // input so a changed request under the same key reaches the already-founded check for the same organization.
+    const commandId = yield* nameUuidOf(
+      `FoundOrganization:command:${command.organizationId}:${command.memberId}:${command.userId}:${command.name}`
+    ).pipe(
+      Effect.fromOption,
+      Effect.catchTag("NoSuchElementError", () =>
+        Effect.die(Invariant.make({ message: "The founding command id could not be derived" }))
+      )
+    )
     const client = yield* admin
     yield* client
-      .FoundOrganization(command, { headers: carriedOf(headers) })
+      .FoundOrganization(command, { commandId, headers: carriedOf(headers) })
       .pipe(Effect.catchIf(FoundingRefused.is, Effect.fail, workerFailed({ step: "Models.found", during: "Write" })))
   }, Effect.scoped)
 

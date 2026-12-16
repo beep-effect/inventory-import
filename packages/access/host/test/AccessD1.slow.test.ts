@@ -36,6 +36,8 @@ import { ReaderSettings } from "@inventory/access-contract/Session/values/Reader
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
+import { MemberRowStore } from "@inventory/access-domain/People/MemberRowStore.port"
+import { OrganizationMirror } from "@inventory/access-domain/People/OrganizationMirror.port"
 import {
   AddPersonWrite,
   PeopleStore,
@@ -45,6 +47,7 @@ import {
 } from "@inventory/access-domain/People/PeopleStore.port"
 import { Account } from "@inventory/access-domain/People/values/Account.value"
 import { AddWrite } from "@inventory/access-domain/People/values/AddWrite.value"
+import { MemberRowWrite } from "@inventory/access-domain/People/values/MemberRowWrite.value"
 import { RemoveWrite } from "@inventory/access-domain/People/values/RemoveWrite.value"
 import { RoleWrite } from "@inventory/access-domain/People/values/RoleWrite.value"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
@@ -53,12 +56,14 @@ import { HeaderSessions, withActingHeaders } from "@inventory/access-host/Access
 import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
 import { GroupStoreD1 } from "@inventory/access-host/GroupStoreD1"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
+import { MemberRowStoreD1 } from "@inventory/access-host/MemberRowStoreD1"
 import { PeopleStoreD1 } from "@inventory/access-host/PeopleStoreD1"
 import { ReaderPreferences, ReaderPreferencesD1 } from "@inventory/access-host/ReaderPreferences"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
+import { WritePlace } from "@inventory/kernel/EventPlace"
 import { ActivityId, MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
@@ -72,6 +77,7 @@ const adapters = Layer.mergeAll(
   PeopleStoreD1,
   GroupStoreD1,
   MemberDirectoryD1,
+  MemberRowStoreD1.pipe(Layer.provide(OrganizationMirror.none)),
   AuditTrailStoreD1,
   ReaderPreferencesD1
 ).pipe(Layer.provideMerge(signInLayer), Layer.provideMerge(database), Layer.provide(testConfig))
@@ -934,13 +940,27 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
   // projection marked for it.
   it.effect(
     "reads an organization's rows as written by the model once a MemberRows marker stands for it",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | SqlClient.SqlClient> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      MemberRowStore | PeopleStore | SqlClient.SqlClient
+    > {
       const people = yield* PeopleStore
+      const rows = yield* MemberRowStore
       const sql = yield* SqlClient.SqlClient
       const before = yield* people.rowsWritten(prairie)
+      yield* rows.write(
+        MemberRowWrite.cases.Founded.make({
+          organizationId: prairie,
+          place: WritePlace.make({ stream: "Organization/org_prairie", seq: 1 }),
+          at: DateTime.makeUnsafe("2026-12-16T09:00:00.000Z"),
+          name: "Prairie Tools",
+          founder: MemberId.make("mem_dana"),
+          account: UserId.make("usr_dana")
+        })
+      )
       yield* sql`INSERT INTO accessProjectionMarker (organizationId, projection, stream, seq)
-        VALUES (${prairie}, 'MemberRows', 'Organization/org_prairie', 1),
-               (${northline}, 'AnotherProjection', 'Organization/org_northline', 1)`.pipe(Effect.orDie)
+        VALUES (${northline}, 'AnotherProjection', 'Organization/org_northline', 1)`.pipe(Effect.orDie)
       const written = yield* Effect.all([people.rowsWritten(prairie), people.rowsWritten(northline)])
       expect([before, ...written]).toEqual([false, true, false])
     })

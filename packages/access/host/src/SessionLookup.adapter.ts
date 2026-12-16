@@ -25,6 +25,7 @@ import * as Span from "@beep/observability/Span"
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { accessHandlers } from "@inventory/access-domain/Access.handlers"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import type { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -57,7 +58,17 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
         Effect.die(Invariant.make({ message: "AUTH_OPERATOR_EMAILS is not a comma-separated list of emails" }))
       )
     )
-    const operatorEmail = (email: string) => namesOperator(operators, email)
+    const verifiedOperator = Effect.fnUntraced(function* (
+      user: SignedInUser
+    ): Effect.fn.Return<boolean, StorageUnavailable> {
+      if (!namesOperator(operators, Redacted.value(user.email))) return false
+      const account = yield* findAuthRow({
+        adapter: auth.adapter,
+        spec: AuthModels.verification,
+        where: [{ field: "id", value: user.userId }]
+      }).pipe(readRefused("SessionLookup.verifiedOperator"))
+      return O.exists(account, (row) => row.emailVerified)
+    })
     const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
       headers: Headers.Headers
     ): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable> {
@@ -80,12 +91,14 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
         }
       }
       const now = yield* DateTime.now
+      const asSomebodyElse = O.exists(session, (signedInAs) => O.isSome(signedInAs.impersonatorName))
+      const operator = O.isSome(user) && !asSomebodyElse ? yield* verifiedOperator(user.value) : false
       // The session's own end, as its stored row says now: a verdict is never trusted past it.
       const verdict = SessionVerdict.judged({
         member,
         at: now,
         sessionEnds: O.map(session, (signedInAs) => signedInAs.expiresAt),
-        operator: O.exists(user, (signedInAs) => operatorEmail(signedInAs.email.pipe(Redacted.value))),
+        operator,
         impersonator: O.flatMap(session, (signedInAs) =>
           O.flatMap(signedInAs.impersonatorName, (name) => DisplayName.decodeOption(name))
         )
@@ -108,13 +121,9 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
         return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
       }
       const asSomebodyElse = O.exists(session, (signedInAs) => O.isSome(signedInAs.impersonatorName))
-      if (asSomebodyElse || !operatorEmail(user.value.email.pipe(Redacted.value))) return O.none()
-      const account = yield* findAuthRow({
-        adapter: auth.adapter,
-        spec: AuthModels.verification,
-        where: [{ field: "id", value: user.value.userId }]
-      }).pipe(readRefused("SessionLookup.operatorOf"))
-      return O.liftPredicate(user.value.userId, () => O.exists(account, (row) => row.emailVerified))
+      if (asSomebodyElse) return O.none()
+      const named = yield* verifiedOperator(user.value)
+      return named ? O.some(user.value.userId) : O.none()
     }, Span.outcome())
     return SessionLookup.of({ verdictOf, memberNow, operatorOf })
   })
