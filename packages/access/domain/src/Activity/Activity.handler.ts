@@ -1,5 +1,5 @@
 /**
- * Reads of the actor's organization's audit trail.
+ * Reads the audit trail from {@link AuditTrailStore} for the organization identified by {@link CurrentActor}.
  *
  * @packageDocumentation
  */

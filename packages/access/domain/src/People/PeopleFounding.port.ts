@@ -13,7 +13,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { $I } from "../internal/identity.ts"
 
 /**
- * The founding read used to select the organization's People writer.
+ * The read that {@link PeopleFounding} provides to select the organization's People writer.
  *
  * @category services
  */

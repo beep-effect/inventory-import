@@ -1,5 +1,5 @@
 /**
- * `PeopleList` in memory: the people of an organization read from the rows `MemberRows` writes to its twin
+ * {@link PeopleList} in memory: the people of an organization read from the rows `MemberRows` writes to its twin
  * (`MemberRowStore.memory.ts`), so a story and an Api test read back what the projection wrote, as the D1 list reads
  * what the D1 adapter wrote. The one thing not to break: a removed member is not listed, and a list names one
  * organization only.
@@ -48,8 +48,7 @@ const personOf = ([at, row]: readonly [MemberAt, StoredMember]): O.Option<Person
   )
 
 /**
- * `PeopleList` over the rows `MemberRowsMemory` holds: every member of the organization still linked to an account,
- * by name.
+ * {@link PeopleList} lists the organization’s members who are still linked to an account, ordered by name.
  *
  * @see {@link MemberRowsMemory} for the projected memberships this layer reads
  * @category layers

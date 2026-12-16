@@ -261,9 +261,9 @@ const lineOf = Effect.fnUntraced(function* ({
 })
 
 /**
- * A member row made, or one already there adopted: linked to the account, at the role, not removed. A row already
- * there is adopted only when it links no account or the same one and was never removed; one linked to another account,
- * or removed, is a defect, as D1's adapter dies on it too: a removed member's id is never used again.
+ * A member row made, or one already there adopted: linked to the account, at the role, not removed.
+ * The {@link adoptable} check allows an existing row only if it links no account or the same one and was never removed.
+ * A different account or a removed row is a defect here and in D1's adapter. A removed member's id is never used again.
  */
 const joinedRow = Effect.fnUntraced(function* ({
   state,
@@ -474,6 +474,7 @@ export interface MemberRowsMemoryShape {
 /**
  * The twin's state, which a test reads.
  *
+ * @see {@link MemberRowsState} for the rows, lines and marks a test reads
  * @category services
  */
 export class MemberRowsMemory extends Context.Service<MemberRowsMemory, MemberRowsMemoryShape>()(

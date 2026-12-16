@@ -102,6 +102,7 @@ export const noAgentActs = (span: string): Asked =>
  *
  * `span` is the name of the decision's own rule, as the trace shows it.
  *
+ * @see {@link CurrentActor} for the session identity checked against the sender and organization
  * @see {@link MemberState.isAdminIn} for how the membership record establishes admin rights
  * @category constructors
  */
@@ -117,7 +118,7 @@ export const onlyAnAdminInTheRecord = (span: string): Asked =>
   })
 
 /**
- * The member changed was in, in a founded organization.
+ * Before the change, the member was in the {@link MemberState.In} state in a founded organization.
  *
  * @see {@link OrganizationState.Founded} for the organization state required before a change
  * @category predicates
@@ -129,6 +130,7 @@ export const wasInAFoundedOrganization = ({ before }: Pick<MemberStep, "before">
  * The organization's count of admins moved exactly as the member's adminship did: up one when they became an admin,
  * down one when they stopped being one, and not at all otherwise.
  *
+ * @see {@link OrganizationState.Founded} for the state that records the admin count before and after the change
  * @see {@link MemberState.isAdminIn} for how each membership contributes to the count
  * @category predicates
  */
