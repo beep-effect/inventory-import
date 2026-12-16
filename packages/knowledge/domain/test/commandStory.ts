@@ -352,7 +352,10 @@ export const openHost = Effect.gen(function* () {
     const observed = Result.match(outcome, {
       onFailure: (error) => ({ result: error._tag, events: A.empty<string>(), receipt: O.none() }),
       onSuccess: (receipt) => {
-        const events = !O.exists(HashMap.get(versions, receipt.stream), (seen) => seen >= receipt.version)
+        const events = !versions.pipe(
+          HashMap.get(receipt.stream),
+          O.exists((seen) => seen >= receipt.version)
+        )
           ? A.map(receipt.events, (event) => event._tag)
           : A.empty<string>()
         if (A.isArrayNonEmpty(events)) {

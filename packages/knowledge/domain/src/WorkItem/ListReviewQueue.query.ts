@@ -78,7 +78,7 @@ export const ListReviewQueueLive = ListReviewQueue.toLayer(
       const actor = yield* reviewer
       const streams = yield* store.rows
       const pending = pendingOf(actor.organizationId)(streams)
-      const groups = A.groupBy(pending, (r) => `${r.proposal.item}/${r.proposal.state}`)
+      const groups = A.groupBy(pending, (r): string => `${r.proposal.item}/${r.proposal.state}`)
       const rows = A.map(R.values(groups), (group) => {
         const proposals = A.map(group, (r) => r.proposal)
         const evidence = A.flatMap(proposals, (p) => p.support)

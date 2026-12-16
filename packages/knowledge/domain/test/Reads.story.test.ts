@@ -20,7 +20,7 @@ import {
   versionStory
 } from "./readStory.ts"
 
-const encodeReply = S.encodeSync(S.fromJsonString(S.Unknown))
+const encodeReply = S.encodeEffect(S.fromJsonString(S.Unknown))
 
 it.effect(
   "44. the queue counts distinct sessions and sources and drops withdrawn steps",
@@ -54,12 +54,14 @@ it.effect(
 
 it.effect(
   "45. only the private queue carries the proposal note",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
     const { queue, item, mine, versions, blockers, pulse, measures } = yield* privacyStory("review-only-5e73")
-    expect(encodeReply(queue)).toContain("review-only-5e73")
+    const privateReply = yield* encodeReply(queue)
+    expect(privateReply).toContain("review-only-5e73")
     for (const reply of [item, mine, versions, blockers, pulse, measures]) {
       expect(reply).toBeDefined()
-      expect(encodeReply(reply)).not.toContain("review-only-5e73")
+      const encoded = yield* encodeReply(reply)
+      expect(encoded).not.toContain("review-only-5e73")
     }
   })
 )

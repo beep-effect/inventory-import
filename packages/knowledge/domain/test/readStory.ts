@@ -191,11 +191,14 @@ export const versionStory = Effect.gen(function* () {
     proposer: Proposer.guards.Recheck(version.proposer) ? "system" : version.proposer.memberId,
     ruler: version.ruledBy
   }))
-  const answers = yield* Effect.forEach([11, 22, 25], (time) =>
-    admin.GetWorkItem({ item, validAt: at(time), knownAt: at(time) }).pipe(
-      Effect.map((x) => x.sentence),
-      Effect.orDie
-    )
+  const answers = yield* Effect.forEach(
+    [11, 22, 25],
+    (time) =>
+      admin.GetWorkItem({ item, validAt: at(time), knownAt: at(time) }).pipe(
+        Effect.map((x) => x.sentence),
+        Effect.orDie
+      ),
+    { concurrency: 1 }
   )
   return { versions, withdrawal: { at: DateTime.toEpochMillis(closed.at), ruledBy: closed.ruledBy }, answers }
 })
@@ -213,11 +216,14 @@ export const blockerStory = Effect.gen(function* () {
   const { admin, commit } = yield* story
   yield* populate(commit)
   const page = yield* admin.ListOpenBlockers(cutoff).pipe(Effect.orDie)
-  const answers = yield* Effect.forEach([item, step(2), step(3)], (ref) =>
-    admin.GetWorkItem({ item: ref, ...cutoff }).pipe(
-      Effect.map((answer) => ({ ref, answer })),
-      Effect.orDie
-    )
+  const answers = yield* Effect.forEach(
+    [item, step(2), step(3)],
+    (ref) =>
+      admin.GetWorkItem({ item: ref, ...cutoff }).pipe(
+        Effect.map((answer) => ({ ref, answer })),
+        Effect.orDie
+      ),
+    { concurrency: 1 }
   )
   const folded = A.flatMap(answers, ({ ref, answer }) =>
     WorkItemAnswer.guards.Answered(answer) && BlockerState.is.Blocked(answer.state)
