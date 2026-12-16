@@ -4,14 +4,9 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
-import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core"
-
-import { columnChecks, encodedRules } from "@beep/d1/ViolationRules"
+import { checksForRow } from "@beep/d1/ViolationRules"
 
 import { OrganizationId } from "@inventory/kernel/Ids"
 
@@ -39,10 +34,4 @@ class AccessProjectionMarkerRow extends S.Opaque<AccessProjectionMarkerRow, { re
  *
  * @category constructors
  */
-export const markerChecks = (columns: R.ReadonlyRecord<string, AnySQLiteColumn>) =>
-  columnChecks(
-    A.map(
-      encodedRules({ table: "accessProjectionMarker", columns: R.values(columns), row: AccessProjectionMarkerRow }),
-      Result.getOrThrow
-    )
-  )
+export const markerChecks = checksForRow({ table: "accessProjectionMarker", row: AccessProjectionMarkerRow })

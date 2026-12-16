@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Cookies from "effect/http/Cookies"
 import * as Headers from "effect/http/Headers"
 
@@ -23,7 +24,8 @@ import { D1Binding } from "@beep/d1/D1"
 
 import { DemoEntry } from "@inventory/access-contract/Session/values/DemoEntry.value"
 import { DemoSession } from "@inventory/access-contract/Session/values/DemoSession.value"
-import { type DemoTicket, demoPaths } from "@inventory/access-contract/Session/values/DemoTicket.value"
+import type { DemoTicket } from "@inventory/access-contract/Session/values/DemoTicket.value"
+import { demoPaths } from "@inventory/access-contract/Session/values/DemoTicket.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { OrganizationMirror } from "@inventory/access-domain/People/OrganizationMirror.port"
 import type { DemoDeliveryShape } from "@inventory/access-domain/Session/DemoInvitations.port"
@@ -78,7 +80,7 @@ const reviewSite = Effect.gen(function* () {
   )
   const auth = Context.get(website, BetterAuth)
 
-  const open = Effect.fnUntraced(function* (firstUse: boolean) {
+  const open = Effect.fnUntraced(function* (firstUse: boolean): Effect.fn.Return<Member, unknown> {
     const next = yield* Ref.getAndSet(outbox, O.none())
     const ticket = yield* Effect.fromOption(next)
     const body = yield* encode(DemoEntry.make({ ticket }))
@@ -115,31 +117,30 @@ const reviewSite = Effect.gen(function* () {
 
 it.live(
   "founds distinct reviewer workspaces and reopens the first one through its real session",
-  () =>
-    Effect.gen(function* () {
-      const services = yield* Layer.build(
-        Layer.merge(
-          TestDatabase,
-          settingsLayer({
-            ...testSettings,
-            BETTER_AUTH_URL: site.origin,
-            PWNED_PASSWORD_CHECK: "false"
-          })
-        )
-      )
-      const { invitations, open } = yield* reviewSite.pipe(Effect.provideContext(services))
-      const first = yield* AccountEmail.decodeEffect("delivered+amber@resend.dev")
-      const second = yield* AccountEmail.decodeEffect("delivered+blue@resend.dev")
-      const issuerId = UserId.make("user_demo_operator")
-      yield* invitations.issue({ email: first, issuerId })
-      const amber = yield* open(true)
-      yield* invitations.issue({ email: second, issuerId })
-      const blue = yield* open(true)
-      expect(blue.organizationId).not.toBe(amber.organizationId)
-      expect(blue.id).not.toBe(amber.id)
-      yield* invitations.request(first)
-      const returning = yield* open(false)
-      expect(Member.key(returning)).toBe(Member.key(amber))
-    }),
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+    const services = yield* TestDatabase.pipe(
+      Layer.merge(
+        settingsLayer({
+          ...testSettings,
+          BETTER_AUTH_URL: site.origin,
+          PWNED_PASSWORD_CHECK: "false"
+        })
+      ),
+      Layer.build
+    )
+    const { invitations, open } = yield* reviewSite.pipe(Effect.provideContext(services))
+    const first = yield* AccountEmail.decodeEffect("delivered+amber@resend.dev")
+    const second = yield* AccountEmail.decodeEffect("delivered+blue@resend.dev")
+    const issuerId = UserId.make("user_demo_operator")
+    yield* invitations.issue({ email: first, issuerId })
+    const amber = yield* open(true)
+    yield* invitations.issue({ email: second, issuerId })
+    const blue = yield* open(true)
+    expect(blue.organizationId).not.toBe(amber.organizationId)
+    expect(blue.id).not.toBe(amber.id)
+    yield* invitations.request(first)
+    const returning = yield* open(false)
+    expect(Member.key(returning)).toBe(Member.key(amber))
+  }),
   120_000
 )

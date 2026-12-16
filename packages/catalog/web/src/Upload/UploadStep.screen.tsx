@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 
-import { useAtomSet, useAtomSubscribe, useAtomValue } from "@effect/atom-react"
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
@@ -19,7 +19,8 @@ import { catalogRuntime } from "../Catalog.runtime.ts"
 import { resultOf } from "../Catalog/Drawn.rules.ts"
 import { NewerVersion } from "../Catalog/NewerVersion.component.tsx"
 import { openImports as openImportsRead } from "../Import/Imports.atoms.ts"
-import { DemoSampleScope, demoSampleReady } from "./DemoSample.runtime.ts"
+import { DemoSample } from "./DemoSample.component.tsx"
+import { DemoSampleScope } from "./DemoSample.runtime.ts"
 import { startUpload, uploadProblem } from "./Upload.atoms.ts"
 import * as UploadState from "./Upload.state.ts"
 import { UploadBox } from "./UploadBox.component.tsx"
@@ -30,12 +31,6 @@ import { uploadState } from "./UploadProgress.atoms.ts"
 import { UploadSamples } from "./UploadSamples.component.tsx"
 import { continueOffered, stoppedOf } from "./UploadStep.rules.ts"
 import { sendFile, takeSample } from "./UploadStep.runtime.ts"
-
-function DemoSample() {
-  const receive = useAtomValue(DemoSampleScope.use())
-  useAtomSubscribe(demoSampleReady, receive, { immediate: true })
-  return null
-}
 
 /**
  * The permissions that control the upload stage and its read-only view.

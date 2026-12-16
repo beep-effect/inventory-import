@@ -100,7 +100,7 @@ const makeHandler = ({
       }),
       store: authStore,
       declared: authPlugins({
-        passkeySite: AuthStore.is.Postgres(authStore) || O.isSome(demo) ? O.some(origin) : O.none(),
+        passkeySite: AuthStore.is.Postgres(authStore) ? O.some(origin) : O.as(demo, origin),
         demo,
         operators: [reviewer.email],
         challenge: O.none(),
@@ -348,8 +348,9 @@ const demoSite = Effect.gen(function* () {
   return { app, issued, revoked, requested, founded, post, store, spent }
 })
 
-it.effect("keeps the issuing and revoking actions with a verified operator and the return answer neutral", () =>
-  Effect.gen(function* () {
+it.effect(
+  "keeps the issuing and revoking actions with a verified operator and the return answer neutral",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
     const { post, issued, requested, revoked, spent } = yield* demoSite
     const body = { email: privateEmail }
     const anonymous = yield* post({ path: demoPaths.issue, body })
@@ -386,8 +387,9 @@ it.effect("keeps the issuing and revoking actions with a verified operator and t
   })
 )
 
-it.effect("opens one regular session after founding, then permits optional passkey registration", () =>
-  Effect.gen(function* () {
+it.effect(
+  "opens one regular session after founding, then permits optional passkey registration",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
     const { app, founded, store, spent, post } = yield* demoSite
     const url = new URL("/api/auth" + demoPaths.redeem, origin)
     const prefetch = yield* Effect.promise(() => app(new Request(url)))

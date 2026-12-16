@@ -9,7 +9,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * The state of a single use of an emailed link in the current page.
+ * What the browser knows about opening an emailed link
  *
  * @category models
  */

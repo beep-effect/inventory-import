@@ -19,6 +19,38 @@ interface WithId<Target> {
   readonly id: NoInfer<Target>
 }
 
+/**
+ * A passkey belongs to the same account on both stores. Each store supplies its own counter, backup flag and
+ * uniqueness declaration for the browser's credential ID.
+ *
+ * @category constructors
+ */
+export const passkeyFields = <Id, Text, Required, Instant, Target, Owned, Credential, Counter, Flag>(input: {
+  readonly kinds: {
+    readonly id: Named<Id>
+    readonly text: Named<Text>
+    readonly required: Named<Required>
+    readonly instant: Named<Instant>
+    readonly ownedBy: Linking<Target, Owned>
+  }
+  readonly user: WithId<Target>
+  readonly credentialID: Credential
+  readonly counter: Counter
+  readonly backedUp: Flag
+}) => ({
+  id: input.kinds.id("id"),
+  name: input.kinds.text("name"),
+  publicKey: input.kinds.required("publicKey"),
+  userId: input.kinds.ownedBy({ name: "userId", target: () => input.user.id }),
+  credentialID: input.credentialID,
+  counter: input.counter,
+  deviceType: input.kinds.required("deviceType"),
+  backedUp: input.backedUp,
+  transports: input.kinds.text("transports"),
+  createdAt: input.kinds.instant("createdAt"),
+  aaguid: input.kinds.text("aaguid")
+})
+
 /** `oauthClient`, which the MCP tables refer to by its `clientId`. */
 interface WithClientId<Target> {
   readonly clientId: NoInfer<Target>

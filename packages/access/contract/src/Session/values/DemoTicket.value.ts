@@ -11,7 +11,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * A random 32-byte value in lowercase hex, redacted as soon as the browser or server reads it
+ * One private, single-use proof from a demo email
  *
  * @category models
  */

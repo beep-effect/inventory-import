@@ -23,7 +23,10 @@ const encodeGrant = S.encodeEffect(S.fromJsonString(DemoGrant))
  * @category constructors
  */
 export const demoFounding = (binding: ModelBinding): DemoFoundingShape => {
-  const found: DemoFoundingShape["found"] = Effect.fn("DemoFounding.found")(function* (grant) {
+  const found: DemoFoundingShape["found"] = Effect.fn("DemoFounding.found")(function* (grant): Effect.fn.Return<
+    void,
+    DemoEntryRefused | StorageUnavailable
+  > {
     const unavailable = StorageUnavailable.make({ during: "Read" })
     const body = yield* encodeGrant(grant).pipe(Effect.mapError(() => DemoEntryRefused.make({})))
     const request = new Request("http://model" + demoFoundingPath, {

@@ -4,15 +4,10 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
-import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core"
-
 import { D1Instant } from "@beep/d1/D1Instant"
-import { columnChecks, encodedRules } from "@beep/d1/ViolationRules"
+import { checksForRow } from "@beep/d1/ViolationRules"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { RequestId, UserId } from "@inventory/kernel/Ids"
@@ -20,7 +15,7 @@ import { RequestId, UserId } from "@inventory/kernel/Ids"
 import { $I } from "./identity.ts"
 
 /**
- * A SHA-256 digest of the origin and secret proof, encoded in lowercase hex.
+ * An origin-scoped demo link digest
  *
  * @category models
  */
@@ -69,10 +64,4 @@ class DemoInvitationRow extends S.Opaque<DemoInvitationRow, { readonly brand: un
  *
  * @category constructors
  */
-export const demoInvitationChecks = (columns: R.ReadonlyRecord<string, AnySQLiteColumn>) =>
-  columnChecks(
-    A.map(
-      encodedRules({ table: "demoInvitation", columns: R.values(columns), row: DemoInvitationRow }),
-      Result.getOrThrow
-    )
-  )
+export const demoInvitationChecks = checksForRow({ table: "demoInvitation", row: DemoInvitationRow })

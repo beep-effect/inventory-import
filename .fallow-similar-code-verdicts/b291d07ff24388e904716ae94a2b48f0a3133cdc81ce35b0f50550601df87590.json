@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b291d07ff24388e904716ae94a2b48f0a3133cdc81ce35b0f50550601df87590",
+  "review_key": "similar-code:review:v1:83374467d75496f49aecf95028b24828ae7b119ad9ef7ea461e2410d296a94d9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The website stand-in provides a service layer from an effectful handler. The mail test needs an actual client plus the ordered messages from that client, passed directly to the mailbox constructor without installing a layer."
+}

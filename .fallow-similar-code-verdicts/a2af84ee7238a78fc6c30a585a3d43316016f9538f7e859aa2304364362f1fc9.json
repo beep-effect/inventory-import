@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a2af84ee7238a78fc6c30a585a3d43316016f9538f7e859aa2304364362f1fc9",
+  "review_key": "similar-code:review:v1:cd95fff6eec8716663c3793ebba8274fe4d50a465badb3189fe89e7a917fb9da",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The blob test extracts a URL, headers and serialized bytes for an S3 callback. The mail fixture retains the original request so the test can inspect the message and exercise its link. Their response contracts differ."
+}

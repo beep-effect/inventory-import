@@ -10,7 +10,7 @@ import { $I } from "../../internal/identity.ts"
 import { AccountEmail } from "../../values/AccountEmail.value.ts"
 
 /**
- * An address for issuing, replacing or revoking a demo email
+ * One recipient address, normalized and redacted
  *
  * @category models
  */
@@ -21,6 +21,7 @@ export class DemoMailbox extends S.Opaque<DemoMailbox, { readonly brand: unique 
 ) {
   static readonly encodeEffect = S.encodeEffect(this)
   static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
 export declare namespace DemoMailbox {

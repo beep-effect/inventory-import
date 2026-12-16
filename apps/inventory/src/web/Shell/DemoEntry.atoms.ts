@@ -74,6 +74,12 @@ export const dismissDemo = Atom.fnSync((_: void, get) => {
 
 const disabled = Atom.map(sessionView, (view) => O.exists(view.features, (site) => !O.contains(site.demoLinks, true)))
 
+const settled = Atom.readable((get) => {
+  if (get(signedInAsked) || O.isSome(get(stalePage))) return false
+  const view = get(sessionView)
+  return SessionView.guards.Ready(view) && O.isNone(view.error)
+})
+
 /**
  * Advance only once the current session has settled, or dismiss a link on a site without invitations.
  *
@@ -82,9 +88,7 @@ const disabled = Atom.map(sessionView, (view) => O.exists(view.features, (site) 
 export const demoReady = Atom.readable((get) => {
   if (get(demoClosed) || get(demoEntered)) return false
   if (get(disabled)) return true
-  if (get(signedInAsked) || O.isSome(get(stalePage))) return false
-  const view = get(sessionView)
-  return SessionView.guards.Ready(view) && O.isNone(view.error) && O.isSome(get(currentDemo))
+  return get(settled) && O.isSome(get(currentDemo))
 })
 
 /**
@@ -104,6 +108,11 @@ export const enterDemo = Atom.fnSync((ready: boolean, { registry }) => {
   if (!passkey) registry.set(dismissDemo, undefined)
 })
 
+const acceptsDemoLink = (answer: Atom.Type<typeof session>) => {
+  if (!AsyncResult.isSuccess(answer) || answer.waiting) return false
+  return SessionState.guards.SignedOut(answer.value) && O.contains(answer.value.features.demoLinks, true)
+}
+
 const mayRedeem = (input: {
   readonly trusted: boolean
   readonly checking: boolean
@@ -112,9 +121,7 @@ const mayRedeem = (input: {
 }) => {
   if (!input.trusted || input.checking) return false
   if (DemoSignIn.is.Opening(input.current) || DemoSignIn.is.Opened(input.current)) return false
-  const answer = input.answer
-  if (!AsyncResult.isSuccess(answer) || answer.waiting) return false
-  return SessionState.guards.SignedOut(answer.value) && O.contains(answer.value.features.demoLinks, true)
+  return acceptsDemoLink(input.answer)
 }
 
 /**

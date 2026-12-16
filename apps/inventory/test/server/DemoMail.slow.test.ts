@@ -7,14 +7,16 @@
 import { expect, layer } from "@effect/vitest"
 import { assertDefined, assertInstanceOf, assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
+
+import { vi } from "vitest"
 
 import { D1Binding } from "@beep/d1/D1"
 
@@ -39,7 +41,7 @@ const configFor = S.encodeEffect(
 )
 const settings = { origin, key: "synthetic", from: "reviews@example.test", recipients: [to] }
 
-const fakeModel = { fetch: () => Effect.runPromise(Effect.succeed(new Response(null, { status: 204 }))) }
+const fakeModel = { fetch: vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response(null, { status: 204 })) }
 const site = Effect.gen(function* () {
   const database = yield* D1Binding
   const config = yield* configFor(settings)
@@ -60,25 +62,30 @@ const fakeOutbox = () => {
 const readMail = S.decodeEffect(
   S.fromJsonString(S.Struct({ text: S.String, to: S.Array(S.String), subject: S.String }))
 )
-const readProof = (request: HttpClientRequest.HttpClientRequest) =>
-  Effect.gen(function* () {
-    expect(request.url).toBe("https://api.resend.com/emails")
-    assertInstanceOf(request.body, HttpBody.Uint8Array)
-    const message = yield* readMail(new TextDecoder().decode(request.body.body))
-    expect(message.to).toEqual([to])
-    const link = yield* Effect.fromOption(A.get(Str.split(message.text, "\n\n"), 1))
-    const url = new URL(link)
-    expect(url.origin).toBe(origin)
-    expect(url.pathname).toBe("/")
-    expect(url.search).toBe("")
-    expect(Str.startsWith(demoPaths.fragment)(url.hash)).toBe(true)
-    const ticket = yield* DemoTicket.decodeEffect(Str.slice(demoPaths.fragment.length)(url.hash))
-    return { message, ticket }
-  })
+const readProof = Effect.fn("readProof")(function* (
+  request: HttpClientRequest.HttpClientRequest
+): Effect.fn.Return<
+  { readonly message: Effect.Success<ReturnType<typeof readMail>>; readonly ticket: DemoTicket },
+  S.SchemaError | Cause.NoSuchElementError
+> {
+  expect(request.url).toBe("https://api.resend.com/emails")
+  assertInstanceOf(request.body, HttpBody.Uint8Array)
+  const message = yield* readMail(new TextDecoder().decode(request.body.body))
+  expect(message.to).toEqual([to])
+  const link = yield* Effect.fromOption(A.get(Str.split(message.text, "\n\n"), 1))
+  const url = new URL(link)
+  expect(url.origin).toBe(origin)
+  expect(url.pathname).toBe("/")
+  expect(url.search).toBe("")
+  expect(Str.startsWith(demoPaths.fragment)(url.hash)).toBe(true)
+  const ticket = yield* DemoTicket.decodeEffect(Str.slice(demoPaths.fragment.length)(url.hash))
+  return { message, ticket }
+})
 
 layer(TestDatabase, { timeout: "120 seconds" })("demo review mail", (it) => {
-  it.effect("requires the private binding, the exact HTTPS site and a provider test inbox on previews", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "requires the private binding, the exact HTTPS site and a provider test inbox on previews",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
       const bindings = yield* site
       const elsewhere = yield* configFor({ ...settings, recipients: ["someone@example.test"] })
       const mixed = yield* configFor({ ...settings, recipients: [to, "someone@example.test"] })
@@ -92,8 +99,9 @@ layer(TestDatabase, { timeout: "120 seconds" })("demo review mail", (it) => {
     })
   )
 
-  it.effect("mails an invitation and one short-lived return link only to the configured inbox", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "mails an invitation and one short-lived return link only to the configured inbox",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
       const bindings = yield* site
       const { http, sent } = fakeOutbox()
       const open = yield* Effect.fromOption(demoMailbox(bindings))

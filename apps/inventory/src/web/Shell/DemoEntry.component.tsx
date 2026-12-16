@@ -116,19 +116,25 @@ function LinkBody({ close }: Dismiss) {
   const view = useAtomValue(sessionView)
   const checking = useAtomValue(signedInAsked)
   const state = useAtomValue(demoRedemption)
-  const matched = useAtomValue(currentDemo)
   if (DemoSignIn.is.Opening(state)) return <p role="status">Opening your workspace…</p>
   if (O.isSome(view.error)) return <CheckAgain close={close} />
   if (checking || SessionView.guards.Loading(view)) return <p role="status">Checking your session…</p>
-  if (DemoSignIn.is.Opened(state))
-    return O.isSome(matched) ? <p role="status">Opening your workspace…</p> : <CheckAgain close={close} />
-  return <ReviewLink close={close} />
+  if (DemoSignIn.is.Opened(state)) return <VerifiedSession close={close} />
+  return <ReviewLink close={close} signedOut={SessionView.guards.SignedOut(view)} state={state} />
 }
 
-function ReviewLink({ close }: Dismiss) {
-  const view = useAtomValue(sessionView)
-  const state = useAtomValue(demoRedemption)
-  if (!SessionView.guards.SignedOut(view) || DemoSignIn.is.AccountOpen(state))
+function VerifiedSession({ close }: Dismiss) {
+  const matched = useAtomValue(currentDemo)
+  if (O.isNone(matched)) return <CheckAgain close={close} />
+  return <p role="status">Opening your workspace…</p>
+}
+
+function ReviewLink({
+  close,
+  signedOut,
+  state
+}: Dismiss & { readonly signedOut: boolean; readonly state: DemoSignIn }) {
+  if (!signedOut || DemoSignIn.is.AccountOpen(state))
     return (
       <>
         <p>
@@ -156,18 +162,25 @@ function ReviewLink({ close }: Dismiss) {
   return <OpenButton close={close} />
 }
 
+function Enrollment({ close }: Dismiss) {
+  const stale = useAtomValue(stalePage)
+  const matching = useAtomValue(currentDemo)
+  if (O.isNone(matching) || O.isSome(stale)) return null
+  return <PasskeyOffer close={close} />
+}
+
+type DemoEntryScreenProps = { readonly children: React.ReactNode }
+
 /**
  * Wait for the signed-in member to match the receipt before offering the food sample or a passkey.
  *
  * @category constructors
  */
-export function DemoEntryScreen({ children }: { readonly children: React.ReactNode }) {
+export function DemoEntryScreen({ children }: DemoEntryScreenProps) {
   const closed = useAtomValue(demoClosed)
   const entered = useAtomValue(demoEntered)
   const close = useAtomSet(dismissDemo)
   const enter = useAtomSet(enterDemo)
-  const stale = useAtomValue(stalePage)
-  const matching = useAtomValue(currentDemo)
   useAtomSubscribe(demoReady, enter, { immediate: true })
 
   if (closed) return <>{children}</>
@@ -175,7 +188,7 @@ export function DemoEntryScreen({ children }: { readonly children: React.ReactNo
     return (
       <>
         {children}
-        {O.isSome(matching) && O.isNone(stale) ? <PasskeyOffer close={close} /> : null}
+        <Enrollment close={close} />
       </>
     )
 
@@ -187,8 +200,10 @@ export function DemoEntryScreen({ children }: { readonly children: React.ReactNo
             <h1 className="text-xl font-semibold tracking-tight">Open your demo workspace</h1>
           </CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-3 text-sm">
-          <LinkBody close={close} />
+        <CardContent>
+          <div className="grid gap-3 text-sm">
+            <LinkBody close={close} />
+          </div>
         </CardContent>
       </Card>
     </AppShell>

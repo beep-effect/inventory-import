@@ -75,6 +75,14 @@ export const accessServerPath = HostedModel.serverPath(HostedModel.Enum.access)
  */
 export const accessAdminPath = "/access/admin"
 
+/** Private routes have exact paths. A member request can never select the administrative or founding operation. */
+const privateApi = ({ hosted, at }: { readonly hosted: HostedApis; readonly at: (path: string) => boolean }) => {
+  if (at(usernameServerPath)) return O.some(hosted.usernameServer.fetch)
+  if (at(demoFoundingPath)) return O.some(hosted.demoFounding)
+  if (at(accessAdminPath)) return O.some(hosted.accessAdmin.fetch)
+  return O.none()
+}
+
 /**
  * The Worker's `fetch`: the Api of the hosted model its path names, and a 404 with no body for any other path, so
  * nothing about the models is said to a request that names none of them.
@@ -92,9 +100,8 @@ export const routeByModel = Effect.fnUntraced(function* (
   const url = HttpServerRequest.toURL(request)
   // The HTTP RPC client joins the endpoint to an empty POST path, adding one trailing slash.
   const at = (path: string) => O.exists(url, ({ pathname }) => pathname === path || pathname === path + "/")
-  if (at(usernameServerPath)) return yield* hosted.usernameServer.fetch
-  if (at(demoFoundingPath)) return yield* hosted.demoFounding
-  if (at(accessAdminPath)) return yield* hosted.accessAdmin.fetch
+  const dedicated = privateApi({ hosted, at })
+  if (O.isSome(dedicated)) return yield* dedicated.value
   const served = O.flatMap(url, (url) => ModelAddress.decodeOption(url.pathname))
   if (O.isNone(served)) return HttpServerResponse.empty({ status: 404 })
   const { model, api } = served.value

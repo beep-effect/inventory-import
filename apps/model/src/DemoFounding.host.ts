@@ -17,7 +17,9 @@ import { DemoGrant } from "@inventory/access-domain/Session/values/DemoGrant.val
  *
  * @category programs
  */
-export const serveDemoFounding = Effect.fnUntraced(function* (found: DemoFoundingShape["found"]) {
+export const serveDemoFounding = Effect.fnUntraced(function* (
+  found: DemoFoundingShape["found"]
+): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest> {
   const request = yield* HttpServerRequest.HttpServerRequest
   if (request.method !== "POST") return HttpServerResponse.empty({ status: 405 })
   return yield* request.json.pipe(

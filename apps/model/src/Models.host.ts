@@ -104,21 +104,8 @@ export interface HostedModelsShape {
  */
 export class HostedModels extends Context.Service<HostedModels, HostedModelsShape>()($I.id("HostedModels")) {}
 
-/**
- * Every model of the Worker on `platform`, with the Worker's session in front of each, every session and every guarded
- * read judged by `sessions`, the one session lookup: the usage model, the catalog's (host-14) and the access model's.
- * The platform, the lookup and the stores are built once and each model is built over them, so they share one
- * platform and one workflow engine, and each keeps its own context. The catalog's projections and queries write and
- * read `catalogStores`: the Worker's D1 stores (`CatalogStoresD1`), on a test database or their twins in a test. The
- * access model's projection and queries write and read `accessStores` the same way (`AccessStoresD1`, or
- * `AccessModelStoresMemory` in a test). Every model's Apis sign their receipts with the one key `receipts` builds, so
- * a member's read waits for a write the server's Api took (`Domain.ReceiptKey`): without it, a read sent with the receipt of a write it may not yet
- * see is refused at once. This is what the Worker exports apart from its platform, so a test builds it whole on the
- * memory host.
- *
- * @category constructors
- */
-export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5>(host: {
+/** Inputs common to the model layers and the Worker's dispatcher. */
+interface ModelInputs<A, E, R, E2, R2, E3, R3, E4, R4, E5, R5> {
   readonly platform: Layer.Layer<A, E, R>
   readonly sessions: Layer.Layer<SessionLookup, E2, R2>
   readonly catalogStores: Layer.Layer<
@@ -140,7 +127,25 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5>(host: {
   readonly accessStores: Layer.Layer<AccessModelPorts, E5, R5>
   readonly receipts: Layer.Layer<Domain.ReceiptKey, E4, R4>
   readonly demoClaims?: DemoClaimsShape
-}) =>
+}
+
+/**
+ * Every model of the Worker on `platform`, with the Worker's session in front of each, every session and every guarded
+ * read judged by `sessions`, the one session lookup: the usage model, the catalog's (host-14) and the access model's.
+ * The platform, the lookup and the stores are built once and each model is built over them, so they share one
+ * platform and one workflow engine, and each keeps its own context. The catalog's projections and queries write and
+ * read `catalogStores`: the Worker's D1 stores (`CatalogStoresD1`), on a test database or their twins in a test. The
+ * access model's projection and queries write and read `accessStores` the same way (`AccessStoresD1`, or
+ * `AccessModelStoresMemory` in a test). Every model's Apis sign their receipts with the one key `receipts` builds, so
+ * a member's read waits for a write the server's Api took (`Domain.ReceiptKey`): without it, a read sent with the receipt of a write it may not yet
+ * see is refused at once. This is what the Worker exports apart from its platform, so a test builds it whole on the
+ * memory host.
+ *
+ * @category constructors
+ */
+export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5>(
+  host: ModelInputs<A, E, R, E2, R2, E3, R3, E4, R4, E5, R5>
+) =>
   Layer.effect(
     HostedModels,
     Effect.gen(function* () {
@@ -209,29 +214,11 @@ export const modelsWorker = Effect.gen(function* () {
  *
  * @category programs
  */
-export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(host: {
-  readonly platform: Layer.Layer<A, E, R>
-  readonly sessions: Layer.Layer<SessionLookup, E2, R2>
-  readonly catalogStores: Layer.Layer<
-    | DraftStore
-    | ItemRowStore
-    | ConfirmPlanStore
-    | HeldItems
-    | ItemPages
-    | ImportBatchStore
-    | ImportResultStore
-    | TakeBackPreviewStore
-    | SuggestionStore
-    | Context.Service.Identifier<typeof Suggester>
-    | Context.Service.Identifier<typeof SuggesterStatus>
-    | ImportListStore,
-    E4,
-    R4
-  >
-  readonly accessStores: Layer.Layer<AccessModelPorts, E6, R6>
-  readonly receipts: Layer.Layer<Domain.ReceiptKey, E5, R5>
-  readonly telemetry: Layer.Layer<never, E3, R3>
-}) =>
+export const workerOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
+  host: ModelInputs<A, E, R, E2, R2, E4, R4, E5, R5, E6, R6> & {
+    readonly telemetry: Layer.Layer<never, E3, R3>
+  }
+) =>
   Layer.merge(modelsOn(host), host.telemetry).pipe(
     Layer.build,
     Effect.flatMap((services) => Effect.provideContext(modelsWorker, services))

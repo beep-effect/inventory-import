@@ -56,6 +56,7 @@ import type { Query } from "@inventory/client/Api.runtime"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { AccessReason } from "@inventory/kernel/AccessError"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 import { MemberKey } from "@inventory/kernel/Member"
 import type { SessionVerdict } from "@inventory/kernel/SessionLookup"
@@ -87,7 +88,9 @@ const auth: {
   readonly hold: MutableRef.MutableRef<O.Option<Deferred.Deferred<void>>>
 } = { refuses: MutableRef.make(false), hold: MutableRef.make(O.none()) }
 vi.mock("@beep/better-auth/Client", () => ({
-  memberPasskeys: { add: () => Effect.die("Only a person can choose to register a passkey.") },
+  memberPasskeys: {
+    add: () => Effect.die(Invariant.make({ message: "Only a person can choose to register a passkey." }))
+  },
   betterAuthClient: {
     currentUsername: Effect.succeedNone,
     claimUsername: () => Effect.void,
@@ -229,7 +232,15 @@ describe("opening a private demo from an email", () => {
     passkey: O.some(true)
   })
   const expected = "mem_dana/org_prairie"
-  const visit = Effect.fnUntraced(function* (input: { readonly firstUse: boolean; readonly member: string }) {
+  interface DemoVisit {
+    readonly registry: AtomRegistry.AtomRegistry
+    readonly entry: typeof import("../../../src/web/Shell/DemoEntry.atoms.ts")
+    readonly sample: typeof import("@inventory/catalog-web/Upload/DemoSample.atoms")
+  }
+  const visit = Effect.fnUntraced(function* (input: {
+    readonly firstUse: boolean
+    readonly member: string
+  }): Effect.fn.Return<DemoVisit, never, Scope.Scope> {
     const visitor = yield* SessionState.FromJson.encodeEffect(SignedOut.make({ features })).pipe(Effect.orDie)
     const t = yield* loadAs({ ...pageStart(), at: "/" + demoPaths.fragment + Str.repeat(32)("ab") }, visitor)
     const [entry, sample] = yield* Effect.all(
@@ -277,8 +288,9 @@ describe("opening a private demo from an email", () => {
     return { registry, entry, sample }
   })
 
-  it.effect("offers the sample once to the member who first opened the link, even if they skip the passkey", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "offers the sample once to the member who first opened the link, even if they skip the passkey",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { entry, sample, registry } = yield* visit({ firstUse: true, member: expected })
       expect(registry.get(entry.demoEntered)).toBe(true)
       expect(registry.get(entry.demoClosed)).toBe(false)
@@ -291,16 +303,18 @@ describe("opening a private demo from an email", () => {
     })
   )
 
-  it.effect("leaves a returning member's existing workspace alone", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "leaves a returning member's existing workspace alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { entry, sample, registry } = yield* visit({ firstUse: false, member: expected })
       expect(registry.get(entry.demoClosed)).toBe(true)
       assertNone(registry.get(sample.demoSampleFor))
     })
   )
 
-  it.effect("starts nothing if the session answers for a different organization", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "starts nothing if the session answers for a different organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { entry, sample, registry } = yield* visit({ firstUse: true, member: "mem_dana/org_northline" })
       expect(registry.get(entry.demoEntered)).toBe(false)
       expect(registry.get(entry.demoClosed)).toBe(false)

@@ -57,9 +57,11 @@ const unavailable = () =>
     message: "The demo could not open. Try requesting a new link in a minute."
   })
 
-const publicFailure = (cause: unknown) => (S.is(DemoEntryRefused)(cause) ? refused() : unavailable())
+const publicFailure = (cause: unknown) => (DemoEntryRefused.is(cause) ? refused() : unavailable())
 
-const signedOut = Effect.fn("DemoLinks.signedOut")(function* (ctx: GenericEndpointContext) {
+const signedOut = Effect.fn("DemoLinks.signedOut")(function* (
+  ctx: GenericEndpointContext
+): Effect.fn.Return<void, APIError> {
   const session = yield* Effect.tryPromise({
     try: () => getAuthoritativeSessionFromCtx(ctx),
     catch: unavailable
@@ -75,7 +77,7 @@ const openSession = Effect.fn("DemoLinks.openSession")(function* (input: {
   readonly grant: DemoGrant
   readonly links: WorkspaceLinks
   readonly eligible: (email: AccountEmail) => boolean
-}) {
+}): Effect.fn.Return<void, APIError> {
   const { ctx, grant, links, eligible } = input
   const adapter = ctx.context.internalAdapter
   const account = yield* Effect.tryPromise({
@@ -120,7 +122,9 @@ export const workspaceLinks = ({
       Effect.fromOption,
       Effect.mapError(() => APIError.fromStatus("FORBIDDEN"))
     )
-  const operator = Effect.fn("DemoLinks.operator")(function* (ctx: GenericEndpointContext) {
+  const operator = Effect.fn("DemoLinks.operator")(function* (
+    ctx: GenericEndpointContext
+  ): Effect.fn.Return<UserId, APIError> {
     yield* fromSite(ctx)
     const actor = yield* requireOperator({ operators, ctx })
     return yield* UserId.decodeEffect(actor.user.id).pipe(Effect.mapError(unavailable))
@@ -129,52 +133,46 @@ export const workspaceLinks = ({
   const issueDemo = createAuthEndpoint(
     demoPaths.issue,
     { method: "POST", body: addressBody, metadata: { noStore: true } },
-    (ctx) =>
-      Effect.gen(function* () {
-        const issuerId = yield* operator(ctx)
-        const email = ctx.body.email
-        if (!eligible(email)) return yield* Effect.fail(refused())
-        yield* links.invitations.issue({ email, issuerId }).pipe(Effect.mapError(publicFailure))
-        return { status: true }
-      }).pipe(hook)
+    Effect.fn("DemoLinks.issue")(function* (ctx): Effect.fn.Return<{ readonly status: boolean }, APIError> {
+      const issuerId = yield* operator(ctx)
+      const email = ctx.body.email
+      if (!eligible(email)) return yield* Effect.fail(refused())
+      yield* links.invitations.issue({ email, issuerId }).pipe(Effect.mapError(publicFailure))
+      return { status: true }
+    }, hook)
   )
   const revokeDemo = createAuthEndpoint(
     demoPaths.revoke,
     { method: "POST", body: addressBody, metadata: { noStore: true } },
-    (ctx) =>
-      Effect.gen(function* () {
-        yield* operator(ctx)
-        yield* links.invitations.revoke(ctx.body.email).pipe(Effect.mapError(publicFailure))
-        return { status: true }
-      }).pipe(hook)
+    Effect.fn("DemoLinks.revoke")(function* (ctx): Effect.fn.Return<{ readonly status: boolean }, APIError> {
+      yield* operator(ctx)
+      yield* links.invitations.revoke(ctx.body.email).pipe(Effect.mapError(publicFailure))
+      return { status: true }
+    }, hook)
   )
   const requestDemo = createAuthEndpoint(
     demoPaths.request,
     { method: "POST", body: addressBody, metadata: { noStore: true } },
-    (ctx) =>
-      Effect.gen(function* () {
-        yield* fromSite(ctx)
-        if (eligible(ctx.body.email))
-          yield* links.invitations
-            .request(ctx.body.email)
-            .pipe(Effect.catch(() => Effect.logWarning("Could not send a demo sign-in email.")))
-        return { status: true }
-      }).pipe(hook)
+    Effect.fn("DemoLinks.request")(function* (ctx): Effect.fn.Return<{ readonly status: boolean }, APIError> {
+      yield* fromSite(ctx)
+      if (eligible(ctx.body.email))
+        yield* links.invitations
+          .request(ctx.body.email)
+          .pipe(Effect.catch(() => Effect.logWarning("Could not send a demo sign-in email.")))
+      return { status: true }
+    }, hook)
   )
   const redeemDemo = createAuthEndpoint(
     demoPaths.redeem,
     { method: "POST", body: linkBody, metadata: { noStore: true } },
-    (ctx) =>
-      Effect.gen(function* () {
-        yield* fromSite(ctx)
-        yield* signedOut(ctx)
-        const { grant, firstUse } = yield* links.invitations
-          .redeem(ctx.body.ticket)
-          .pipe(Effect.mapError(publicFailure))
-        yield* openSession({ ctx, grant, links, eligible })
-        const { memberId, organizationId } = DemoGrant.workspace(grant)
-        return DemoSession.make({ firstUse, member: Member.key({ id: memberId, organizationId }) })
-      }).pipe(hook)
+    Effect.fn("DemoLinks.redeem")(function* (ctx): Effect.fn.Return<DemoSession, APIError> {
+      yield* fromSite(ctx)
+      yield* signedOut(ctx)
+      const { grant, firstUse } = yield* links.invitations.redeem(ctx.body.ticket).pipe(Effect.mapError(publicFailure))
+      yield* openSession({ ctx, grant, links, eligible })
+      const { memberId, organizationId } = DemoGrant.workspace(grant)
+      return DemoSession.make({ firstUse, member: Member.key({ id: memberId, organizationId }) })
+    }, hook)
   )
 
   return {

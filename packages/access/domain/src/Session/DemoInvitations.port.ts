@@ -20,13 +20,15 @@ import type { SignInCodeUndelivered } from "./SignInCodeDelivery.port.ts"
 import type { DemoGrant } from "./values/DemoGrant.value.ts"
 
 /**
- * One refusal for invalid, expired, revoked or spent links, including a conflict with an existing account
+ * The private link cannot be used to open a demo
  *
  * @category errors
  */
 export class DemoEntryRefused extends S.TaggedError<DemoEntryRefused, { readonly brand: unique symbol }>(
   $I.id("DemoEntryRefused")
-)("DemoEntryRefused", {}, { description: "The private link cannot be used to open a demo" }) {}
+)("DemoEntryRefused", {}, { description: "The private link cannot be used to open a demo" }) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace DemoEntryRefused {
   /**
@@ -69,10 +71,9 @@ export interface DemoInvitationsShape {
   /** Send a short-lived sign-in link only for a claimed demo account. Unknown addresses receive the same answer. */
   readonly request: (email: AccountEmail) => Effect.Effect<void, SignInCodeUndelivered | StorageUnavailable>
   /** Spend the proof once. An initial claim and creation of its new account are one database operation. */
-  readonly redeem: (ticket: DemoTicket) => Effect.Effect<
-    { readonly grant: DemoGrant; readonly firstUse: boolean },
-    DemoEntryRefused | StorageUnavailable
-  >
+  readonly redeem: (
+    ticket: DemoTicket
+  ) => Effect.Effect<{ readonly grant: DemoGrant; readonly firstUse: boolean }, DemoEntryRefused | StorageUnavailable>
 }
 
 /**

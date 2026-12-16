@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c3fc7490106eabe2ba705a46fd3aac7fb591cf4e080ea28b4220c65fadb3e46a",
+  "review_key": "similar-code:review:v1:896f5dab85553e8cc2fa42b7f73b5ae29577ea94f224bd13c91614b3d6debeb3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The erasure test hashes arbitrary bytes to check a tool's receipt. The website hashes the origin and a redacted demo ticket with its own framing. A tool test cannot supply the access adapter's proof semantics."
+}

@@ -38,6 +38,9 @@ const notTenantData = [
   "user",
   "session",
   "account",
+  // Passkeys belong to accounts. An invitation predates the workspace it founds.
+  "passkey",
+  "demoInvitation",
   "verification",
   "invitation",
   "rateLimit",

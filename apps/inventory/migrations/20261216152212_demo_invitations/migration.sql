@@ -1,5 +1,5 @@
 CREATE TABLE `demoInvitation` (
-	`invitationId` text PRIMARY KEY,
+	`invitationId` text PRIMARY KEY NOT NULL,
 	`origin` text NOT NULL,
 	`email` text NOT NULL,
 	`issuerId` text NOT NULL,
@@ -20,7 +20,7 @@ CREATE TABLE `demoInvitation` (
 );
 --> statement-breakpoint
 CREATE TABLE `passkey` (
-	`id` text PRIMARY KEY,
+	`id` text PRIMARY KEY NOT NULL,
 	`name` text,
 	`publicKey` text NOT NULL,
 	`userId` text NOT NULL,

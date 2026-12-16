@@ -1,6 +1,5 @@
 /**
  * A first claim can only insert a new account. Execute this statement in the proof redemption batch.
- *
  * decision: the-first-demo-claim-and-account-commit-together
  *
  * @packageDocumentation
@@ -28,7 +27,7 @@ const account = alias(user, "existingAccount")
 /**
  * An occupied address remains with its original account even if sign-up raced the invitation.
  *
- * @category predicates
+ * @category constructors
  */
 export const unoccupied = (input: { readonly db: DrizzleBuilders; readonly email: string | typeof invitation.email }) =>
   notExists(
@@ -41,7 +40,7 @@ export const unoccupied = (input: { readonly db: DrizzleBuilders; readonly email
 /**
  * The current proof must still belong to the issuing site and be live at the instant of redemption.
  *
- * @category predicates
+ * @category constructors
  */
 export const liveProof = ({
   origin,
@@ -54,7 +53,7 @@ export const liveProof = ({
 }) => and(eq(invitation.origin, origin), eq(invitation.digest, digest), gt(invitation.expiresAt, now))
 
 /**
- * All inputs are determined by the handler after the browser supplies its proof.
+ * A proof redemption and the new user id reserved for a first claim
  *
  * @category models
  */

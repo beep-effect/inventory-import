@@ -6,9 +6,9 @@
 
 import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
-import { date } from "@beep/d1/DrizzleColumn"
-
 import { user } from "./User.table.ts"
+import { passkeyFields } from "./internal/authColumns.ts"
+import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
@@ -18,21 +18,13 @@ import { oauthChecks } from "./internal/oauthChecks.ts"
  */
 export const passkey = sqliteTable(
   "passkey",
-  {
-    id: text("id").primaryKey(),
-    name: text("name"),
-    publicKey: text("publicKey").notNull(),
-    userId: text("userId")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+  passkeyFields({
+    kinds: d1ColumnKinds,
+    user,
     credentialID: text("credentialID").notNull(),
     counter: integer("counter").notNull(),
-    deviceType: text("deviceType").notNull(),
-    backedUp: integer("backedUp", { mode: "boolean" }).notNull(),
-    transports: text("transports"),
-    createdAt: date("createdAt"),
-    aaguid: text("aaguid")
-  },
+    backedUp: integer("backedUp", { mode: "boolean" }).notNull()
+  }),
   (table) => [
     ...oauthChecks({ table: "passkey", columns: table }),
     uniqueIndex("passkey_credentialID_uidx").on(table.credentialID),

@@ -11,7 +11,7 @@ import { MemberKey } from "@inventory/kernel/Member"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * The signed-in member and whether to offer the first-use sample.
+ * The workspace to expect after signing in
  *
  * @category models
  */

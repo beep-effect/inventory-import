@@ -11,7 +11,7 @@ import { MemberId, OrganizationId, RequestId, UserId } from "@inventory/kernel/I
 import { $I } from "../../internal/identity.ts"
 
 /**
- * The record that authorizes one founding, read from storage after the invitation is claimed
+ * An issued invitation claimed by one new account
  *
  * @category models
  */
@@ -22,6 +22,7 @@ export class DemoGrant extends S.Opaque<DemoGrant, { readonly brand: unique symb
     userId: UserId.pipe(S.annotateKey({ description: "The new account that proved the invited address" }))
   }).pipe($I.annotate("DemoGrant", { description: "An issued invitation claimed by one new account" }))
 ) {
+  static readonly equals = S.toEquivalence(this)
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
   static readonly decodeUnknownOption = S.decodeUnknownOption(this)
 

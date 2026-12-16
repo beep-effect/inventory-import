@@ -5,10 +5,10 @@
  */
 
 import { expect, it } from "@effect/vitest"
-import { assertNone, assertTrue } from "@effect/vitest/utils"
+import { assertNone } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
@@ -26,12 +26,16 @@ it("generates only valid proofs and mailboxes", () => {
 
 it.effect(
   "keeps only the redacted ticket and refuses truncated or malformed values",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const ticket = Str.repeat(32)("ab")
-    const read = DemoEntry.decodeUnknownOption({ ticket, userId: "other", role: "admin", organizationId: "elsewhere" })
-    assertTrue(O.isSome(read))
-    expect(Redacted.isRedacted(read.value.ticket)).toBe(true)
-    const encoded = yield* DemoEntry.encodeEffect(read.value)
+    const read = yield* DemoEntry.decodeUnknownEffect({
+      ticket,
+      userId: "other",
+      role: "admin",
+      organizationId: "elsewhere"
+    })
+    expect(Redacted.isRedacted(read.ticket)).toBe(true)
+    const encoded = yield* DemoEntry.encodeEffect(read)
     expect(encoded).toEqual({ ticket })
     assertNone(DemoTicket.decodeOption(Str.repeat(31)("ab")))
     assertNone(DemoTicket.decodeOption(Str.repeat(64)("g")))
@@ -39,9 +43,11 @@ it.effect(
   })
 )
 
-it("normalizes the address before comparison and keeps it redacted", () => {
-  const read = DemoMailbox.decodeUnknownOption({ email: " Casey@Example.Test " })
-  assertTrue(O.isSome(read))
-  expect(Redacted.value(read.value.email)).toBe("casey@example.test")
-  assertNone(DemoMailbox.decodeUnknownOption({ email: "casey" }))
-})
+it.effect(
+  "normalizes the address before comparison and keeps it redacted",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+    const read = yield* DemoMailbox.decodeUnknownEffect({ email: " Casey@Example.Test " })
+    expect(Redacted.value(read.email)).toBe("casey@example.test")
+    assertNone(DemoMailbox.decodeUnknownOption({ email: "casey" }))
+  })
+)

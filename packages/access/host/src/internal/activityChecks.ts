@@ -5,15 +5,10 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
-import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
-import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core"
-
-import { columnChecks, encodedRules } from "@beep/d1/ViolationRules"
+import { checksForRow } from "@beep/d1/ViolationRules"
 
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
@@ -37,7 +32,4 @@ class ActivityStorageRow extends S.Opaque<ActivityStorageRow, { readonly brand: 
  *
  * @category getters
  */
-export const activityChecks = (columns: R.ReadonlyRecord<string, AnySQLiteColumn>) =>
-  columnChecks(
-    A.map(encodedRules({ table: "activity", columns: R.values(columns), row: ActivityStorageRow }), Result.getOrThrow)
-  )
+export const activityChecks = checksForRow({ table: "activity", row: ActivityStorageRow })

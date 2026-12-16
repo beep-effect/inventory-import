@@ -10,12 +10,15 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import type * as S from "effect/Schema"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Hex from "effect/encoding/Hex"
 
 import type { D1Database } from "@cloudflare/workers-types"
 import { and, eq, isNotNull } from "drizzle-orm"
 
 import { D1 } from "@beep/d1/D1"
+import type { D1Error } from "@beep/d1/D1Error"
 import { Drizzle } from "@beep/d1/Drizzle"
 
 import { DemoTicket } from "@inventory/access-contract/Session/values/DemoTicket.value"
@@ -36,7 +39,10 @@ import { readRefused, writeRefused } from "./internal/storage.ts"
 const overDatabase = (db: D1Database) => {
   const context = Layer.build(Drizzle.layer.pipe(Layer.provideMerge(D1.layer({ db }))))
   return <Value, Failure>(program: Effect.Effect<Value, Failure, D1 | Drizzle>) =>
-    Effect.scoped(Effect.flatMap(context, (services) => Effect.provideContext(program, services)))
+    context.pipe(
+      Effect.flatMap((services) => Effect.provideContext(program, services)),
+      Effect.scoped
+    )
 }
 
 const digestAt = ({ origin, ticket }: { readonly origin: string; readonly ticket: DemoTicket }) =>
@@ -44,12 +50,16 @@ const digestAt = ({ origin, ticket }: { readonly origin: string; readonly ticket
     crypto.subtle.digest("SHA-256", new TextEncoder().encode(origin + "\n" + Redacted.value(ticket)))
   ).pipe(Effect.map((digest) => Hex.encode(new Uint8Array(digest))))
 
-const newProof = (origin: string) =>
-  Effect.gen(function* () {
-    const ticket = yield* DemoTicket.decodeEffect(Hex.encode(crypto.getRandomValues(new Uint8Array(32))))
+const newProof = Effect.fn("newProof")(
+  function* (
+    origin: string
+  ): Effect.fn.Return<{ readonly ticket: DemoTicket; readonly digest: string }, S.SchemaError> {
+    const ticket = yield* DemoTicket.decodeEffect(Hex.encode(SecureRandom.randomBytesUnsafe(32)))
     const digest = yield* digestAt({ origin, ticket })
     return { ticket, digest }
-  }).pipe(Effect.catch(() => Effect.die(Invariant.make({ message: "Generated demo proof has an invalid shape" }))))
+  },
+  Effect.catch(() => Effect.die(Invariant.make({ message: "Generated demo proof has an invalid shape" })))
+)
 
 const refuse = () => DemoEntryRefused.make({})
 
@@ -68,65 +78,78 @@ export const demoInvitations = ({
   readonly delivery: DemoDeliveryShape
 }): DemoInvitationsShape => {
   const execute = overDatabase(database)
-  const issue: DemoInvitationsShape["issue"] = ({ email, issuerId }) =>
-    Effect.gen(function* () {
-      const { run } = yield* D1
-      const statements = yield* demoInvitationStatements
-      const { ticket, digest } = yield* newProof(origin)
-      const now = yield* DateTime.now
-      const rows = yield* run(
-        statements.issue({
-          origin,
-          email,
-          issuerId,
-          invitationId: RequestId.make(crypto.randomUUID()),
-          digest,
-          expiresAt: DateTime.add(now, { days: 7 })
-        })
-      ).pipe(writeRefused("DemoInvitations.issue"))
-      if (A.isReadonlyArrayEmpty(rows)) return yield* refuse()
-      yield* delivery.deliver({ to: email, ticket, firstUse: true })
-    }).pipe(execute)
-  const revoke: DemoInvitationsShape["revoke"] = (email) =>
-    Effect.gen(function* () {
-      const { run } = yield* D1
-      const statements = yield* demoInvitationStatements
-      const rows = yield* run(statements.revoke({ origin, email })).pipe(writeRefused("DemoInvitations.revoke"))
-      if (A.isReadonlyArrayEmpty(rows)) return yield* refuse()
-    }).pipe(execute)
-  const request: DemoInvitationsShape["request"] = (email) =>
-    Effect.gen(function* () {
-      const { run } = yield* D1
-      const statements = yield* demoInvitationStatements
-      const { ticket, digest } = yield* newProof(origin)
-      const now = yield* DateTime.now
-      const rows = yield* run(
-        statements.request({
-          origin,
-          email,
-          digest,
-          now,
-          expiresAt: DateTime.add(now, { minutes: 10 }),
-          resendAt: DateTime.add(now, { minutes: 1 })
-        })
-      ).pipe(writeRefused("DemoInvitations.request"))
-      if (A.isReadonlyArrayNonEmpty(rows)) yield* delivery.deliver({ to: email, ticket, firstUse: false })
-    }).pipe(execute)
-  const redeem: DemoInvitationsShape["redeem"] = (ticket) =>
-    Effect.gen(function* () {
-      const statements = yield* demoInvitationStatements
-      const digest = yield* digestAt({ origin, ticket })
-      const now = yield* DateTime.now
-      const input = { origin, digest, now, freshUserId: UserId.make(crypto.randomUUID()) }
-      const [, first, returning] = yield* statements.redeem(input).pipe(writeRefused("DemoInvitations.redeem"))
-      const claimed = A.head(first)
-      if (O.isSome(claimed)) return { grant: claimed.value, firstUse: true }
-      return yield* A.head(returning).pipe(
-        O.map((grant) => ({ grant, firstUse: false })),
-        Effect.fromOption,
-        Effect.mapError(refuse)
-      )
-    }).pipe(execute)
+  const issue: DemoInvitationsShape["issue"] = Effect.fn("DemoInvitations.issue")(function* ({
+    email,
+    issuerId
+  }: Parameters<DemoInvitationsShape["issue"]>[0]): Effect.fn.Return<
+    void,
+    Effect.Error<ReturnType<DemoInvitationsShape["issue"]>>,
+    D1 | Drizzle
+  > {
+    const { run } = yield* D1
+    const statements = yield* demoInvitationStatements
+    const { ticket, digest } = yield* newProof(origin)
+    const now = yield* DateTime.now
+    const rows = yield* run(
+      statements.issue({
+        origin,
+        email,
+        issuerId,
+        invitationId: RequestId.make(SecureRandom.uuidV4Unsafe()),
+        digest,
+        expiresAt: DateTime.add(now, { days: 7 })
+      })
+    ).pipe(writeRefused("DemoInvitations.issue"))
+    if (A.isReadonlyArrayEmpty(rows)) return yield* refuse()
+    yield* delivery.deliver({ to: email, ticket, firstUse: true })
+  }, execute)
+  const revoke: DemoInvitationsShape["revoke"] = Effect.fn("DemoInvitations.revoke")(function* (
+    email: Parameters<DemoInvitationsShape["revoke"]>[0]
+  ): Effect.fn.Return<void, Effect.Error<ReturnType<DemoInvitationsShape["revoke"]>>, D1 | Drizzle> {
+    const { run } = yield* D1
+    const statements = yield* demoInvitationStatements
+    const rows = yield* run(statements.revoke({ origin, email })).pipe(writeRefused("DemoInvitations.revoke"))
+    if (A.isReadonlyArrayEmpty(rows)) return yield* refuse()
+  }, execute)
+  const request: DemoInvitationsShape["request"] = Effect.fn("DemoInvitations.request")(function* (
+    email: Parameters<DemoInvitationsShape["request"]>[0]
+  ): Effect.fn.Return<void, Effect.Error<ReturnType<DemoInvitationsShape["request"]>>, D1 | Drizzle> {
+    const { run } = yield* D1
+    const statements = yield* demoInvitationStatements
+    const { ticket, digest } = yield* newProof(origin)
+    const now = yield* DateTime.now
+    const rows = yield* run(
+      statements.request({
+        origin,
+        email,
+        digest,
+        now,
+        expiresAt: DateTime.add(now, { minutes: 10 }),
+        resendAt: DateTime.add(now, { minutes: 1 })
+      })
+    ).pipe(writeRefused("DemoInvitations.request"))
+    if (A.isReadonlyArrayNonEmpty(rows)) yield* delivery.deliver({ to: email, ticket, firstUse: false })
+  }, execute)
+  const redeem: DemoInvitationsShape["redeem"] = Effect.fn("DemoInvitations.redeem")(function* (
+    ticket: Parameters<DemoInvitationsShape["redeem"]>[0]
+  ): Effect.fn.Return<
+    Effect.Success<ReturnType<DemoInvitationsShape["redeem"]>>,
+    Effect.Error<ReturnType<DemoInvitationsShape["redeem"]>>,
+    D1 | Drizzle
+  > {
+    const statements = yield* demoInvitationStatements
+    const digest = yield* digestAt({ origin, ticket })
+    const now = yield* DateTime.now
+    const input = { origin, digest, now, freshUserId: UserId.make(SecureRandom.uuidV4Unsafe()) }
+    const [, first, returning] = yield* statements.redeem(input).pipe(writeRefused("DemoInvitations.redeem"))
+    const claimed = A.head(first)
+    if (O.isSome(claimed)) return { grant: claimed.value, firstUse: true }
+    return yield* A.head(returning).pipe(
+      O.map((grant) => ({ grant, firstUse: false })),
+      Effect.fromOption,
+      Effect.mapError(refuse)
+    )
+  }, execute)
   return { issue, revoke, request, redeem }
 }
 
@@ -137,8 +160,8 @@ export const demoInvitations = ({
  */
 export const demoClaims = (database: D1Database): DemoClaimsShape => {
   const execute = overDatabase(database)
-  const grant: DemoClaimsShape["grant"] = (invitationId) =>
-    Effect.gen(function* () {
+  const grant: DemoClaimsShape["grant"] = Effect.fn("DemoClaims.grant")(
+    function* (invitationId: RequestId): Effect.fn.Return<O.Option<DemoGrant>, D1Error | S.SchemaError, Drizzle> {
       const rows = yield* Drizzle.query((db) =>
         db
           .select({
@@ -150,9 +173,12 @@ export const demoClaims = (database: D1Database): DemoClaimsShape => {
           .where(and(eq(demoInvitation.invitationId, invitationId), isNotNull(demoInvitation.userId)))
       )
       return yield* O.match(A.head(rows), {
-        onNone: () => Effect.succeed(O.none()),
-        onSome: (row) => DemoGrant.decodeUnknownEffect(row).pipe(Effect.map(O.some))
+        onNone: () => Effect.succeedNone,
+        onSome: (row) => DemoGrant.decodeUnknownEffect(row).pipe(Effect.asSome)
       })
-    }).pipe(readRefused("DemoClaims.grant"), execute)
+    },
+    readRefused("DemoClaims.grant"),
+    execute
+  )
   return { grant }
 }

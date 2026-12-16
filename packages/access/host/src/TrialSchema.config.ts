@@ -20,11 +20,13 @@ import {
   oauthRefreshTokenFields,
   oauthResourceFields,
   organizationRoleFields,
+  passkeyFields,
   sessionFields,
   subscriptionFields,
   teamFields,
   teamMemberFields
 } from "./internal/authColumns.ts"
+import { authJoins } from "./internal/authJoins.ts"
 import { operatorActivityFields } from "./internal/operatorActivityColumns.ts"
 import { trialColumnKinds } from "./internal/trialColumnKinds.ts"
 
@@ -139,21 +141,13 @@ export const twoFactor = pgTable(
  */
 export const passkey = pgTable(
   "passkey",
-  {
-    id: text("id").primaryKey(),
-    name: text("name"),
-    publicKey: text("publicKey").notNull(),
-    userId: text("userId")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+  passkeyFields({
+    kinds: trialColumnKinds,
+    user,
     credentialID: text("credentialID").notNull().unique(),
     counter: bigint("counter", { mode: "number" }).notNull(),
-    deviceType: text("deviceType").notNull(),
-    backedUp: boolean("backedUp").notNull(),
-    transports: text("transports"),
-    createdAt: timestamp("createdAt"),
-    aaguid: text("aaguid")
-  },
+    backedUp: boolean("backedUp").notNull()
+  }),
   (table) => [index("passkey_userId_idx").on(table.userId)]
 )
 
@@ -871,128 +865,85 @@ export const authRelations = defineRelationsPart(
     agentCapabilityGrant,
     approvalRequest
   },
-  (r) => ({
-    user: {
-      sessions: r.many.session({
-        from: r.user.id,
-        to: r.session.userId
-      }),
-      passkeys: r.many.passkey({ from: r.user.id, to: r.passkey.userId }),
-      twoFactor: r.one.twoFactor({ from: r.user.id, to: r.twoFactor.userId }),
-      accounts: r.many.account({
-        from: r.user.id,
-        to: r.account.userId
-      }),
-      members: r.many.member({
-        from: r.user.id,
-        to: r.member.userId
-      }),
-      invitations: r.many.invitation({
-        from: r.user.id,
-        to: r.invitation.inviterId
-      }),
-      scimIdentityTombstones: r.many.scimIdentityTombstone({
-        from: r.user.id,
-        to: r.scimIdentityTombstone.userId
-      }),
-      scimSubject: r.one.scimSubject({
-        from: r.user.id,
-        to: r.scimSubject.userId
-      }),
-      scimUsers: r.many.scimUser({
-        from: r.user.id,
-        to: r.scimUser.userId
-      }),
-      scimProjectionGrants: r.many.scimProjectionGrant({
-        from: r.user.id,
-        to: r.scimProjectionGrant.userId
-      })
-    },
-    passkey: { user: r.one.user({ from: r.passkey.userId, to: r.user.id }) },
-    twoFactor: {
-      user: r.one.user({ from: r.twoFactor.userId, to: r.user.id })
-    },
-    session: {
-      user: r.one.user({ from: r.session.userId, to: r.user.id })
-    },
-    account: {
-      user: r.one.user({ from: r.account.userId, to: r.user.id })
-    },
-    organization: {
-      members: r.many.member({ from: r.organization.id, to: r.member.organizationId }),
-      invitations: r.many.invitation({ from: r.organization.id, to: r.invitation.organizationId }),
-      teams: r.many.team({ from: r.organization.id, to: r.team.organizationId })
-    },
-    team: {
-      organization: r.one.organization({ from: r.team.organizationId, to: r.organization.id }),
-      teamMember: r.many.teamMember({ from: r.team.id, to: r.teamMember.teamId })
-    },
-    teamMember: {
-      team: r.one.team({ from: r.teamMember.teamId, to: r.team.id }),
-      user: r.one.user({ from: r.teamMember.userId, to: r.user.id })
-    },
-    organizationRole: {
-      organization: r.one.organization({ from: r.organizationRole.organizationId, to: r.organization.id })
-    },
-    member: {
-      organization: r.one.organization({ from: r.member.organizationId, to: r.organization.id }),
-      user: r.one.user({ from: r.member.userId, to: r.user.id })
-    },
-    invitation: {
-      organization: r.one.organization({ from: r.invitation.organizationId, to: r.organization.id }),
-      user: r.one.user({ from: r.invitation.inviterId, to: r.user.id })
-    },
-    scimIdentityTombstone: {
-      user: r.one.user({
-        from: r.scimIdentityTombstone.userId,
-        to: r.user.id
-      })
-    },
-    scimSubject: {
-      user: r.one.user({
-        from: r.scimSubject.userId,
-        to: r.user.id
-      })
-    },
-    scimUser: {
-      user: r.one.user({
-        from: r.scimUser.userId,
-        to: r.user.id
-      }),
-      scimProjectionGrants: r.many.scimProjectionGrant({
-        from: r.scimUser.id,
-        to: r.scimProjectionGrant.scimUserId
-      }),
-      scimGroupMembers: r.many.scimGroupMember({
-        from: r.scimUser.id,
-        to: r.scimGroupMember.scimUserId
-      })
-    },
-    scimProjectionGrant: {
-      scimUser: r.one.scimUser({
-        from: r.scimProjectionGrant.scimUserId,
-        to: r.scimUser.id
-      }),
-      user: r.one.user({
-        from: r.scimProjectionGrant.userId,
-        to: r.user.id
-      })
-    },
-    scimGroup: {
-      scimGroupMembers: r.many.scimGroupMember({
-        from: r.scimGroup.id,
-        to: r.scimGroupMember.groupId
-      })
-    },
-    scimGroupMember: {
-      scimGroup: r.one.scimGroup({
-        from: r.scimGroupMember.groupId,
-        to: r.scimGroup.id
-      }),
-      scimUser: r.one.scimUser({
-        from: r.scimGroupMember.scimUserId,
-        to: r.scimUser.id
-      })
+  (r) => {
+    const common = authJoins(r)
+    return {
+      ...common,
+      user: {
+        ...common.user,
+        twoFactor: r.one.twoFactor({ from: r.user.id, to: r.twoFactor.userId }),
+        scimIdentityTombstones: r.many.scimIdentityTombstone({
+          from: r.user.id,
+          to: r.scimIdentityTombstone.userId
+        }),
+        scimSubject: r.one.scimSubject({
+          from: r.user.id,
+          to: r.scimSubject.userId
+        }),
+        scimUsers: r.many.scimUser({
+          from: r.user.id,
+          to: r.scimUser.userId
+        }),
+        scimProjectionGrants: r.many.scimProjectionGrant({
+          from: r.user.id,
+          to: r.scimProjectionGrant.userId
+        })
+      },
+      twoFactor: {
+        user: r.one.user({ from: r.twoFactor.userId, to: r.user.id })
+      },
+      scimIdentityTombstone: {
+        user: r.one.user({
+          from: r.scimIdentityTombstone.userId,
+          to: r.user.id
+        })
+      },
+      scimSubject: {
+        user: r.one.user({
+          from: r.scimSubject.userId,
+          to: r.user.id
+        })
+      },
+      scimUser: {
+        user: r.one.user({
+          from: r.scimUser.userId,
+          to: r.user.id
+        }),
+        scimProjectionGrants: r.many.scimProjectionGrant({
+          from: r.scimUser.id,
+          to: r.scimProjectionGrant.scimUserId
+        }),
+        scimGroupMembers: r.many.scimGroupMember({
+          from: r.scimUser.id,
+          to: r.scimGroupMember.scimUserId
+        })
+      },
+      scimProjectionGrant: {
+        scimUser: r.one.scimUser({
+          from: r.scimProjectionGrant.scimUserId,
+          to: r.scimUser.id
+        }),
+        user: r.one.user({
+          from: r.scimProjectionGrant.userId,
+          to: r.user.id
+        })
+      },
+      scimGroup: {
+        scimGroupMembers: r.many.scimGroupMember({
+          from: r.scimGroup.id,
+          to: r.scimGroupMember.groupId
+        })
+      },
+      scimGroupMember: {
+        scimGroup: r.one.scimGroup({
+          from: r.scimGroupMember.groupId,
+          to: r.scimGroup.id
+        }),
+        scimUser: r.one.scimUser({
+          from: r.scimGroupMember.scimUserId,
+          to: r.scimUser.id
+        })
+      }
     }
-  })
+  }
 )

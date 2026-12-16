@@ -8,7 +8,7 @@ import * as O from "effect/Option"
 
 import { captureDemoFragment } from "@inventory/access-web/Session/DemoFragment.browser"
 
-let launch = typeof window === "undefined" ? O.none() : captureDemoFragment(window)
+let launch = O.fromUndefinedOr(globalThis.window).pipe(O.flatMap(captureDemoFragment))
 
 /**
  * Whether this page opened from a demo link.

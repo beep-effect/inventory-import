@@ -10,7 +10,7 @@ import { $I } from "../../internal/identity.ts"
 import { DemoTicket } from "./DemoTicket.value.ts"
 
 /**
- * A request to use the identity and workspace already bound to a link
+ * A request to open the demo named by an emailed link
  *
  * @category models
  */
@@ -21,6 +21,7 @@ export class DemoEntry extends S.Opaque<DemoEntry, { readonly brand: unique symb
 ) {
   static readonly encodeEffect = S.encodeEffect(this)
   static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
 export declare namespace DemoEntry {

@@ -63,6 +63,32 @@ const gridGallery = import.meta.env.DEV
     )
   : O.none()
 
+function SignedInPage({ path }: { readonly path: string }) {
+  const consent = path === "/consent"
+  const device = path === "/device"
+  const title = pageTitle({ consent, device })
+  return (
+    <SignedIn title={title}>
+      {consent ? (
+        <Consent />
+      ) : device ? (
+        <Device />
+      ) : (
+        <React.Suspense
+          fallback={
+            // The workspace's code is on its way: the shell's frame with a page-sized placeholder, nothing that moves.
+            <AppShell title="Inventory import">
+              <Skeleton aria-label="Loading" className="mx-4 mt-6 h-80 sm:mx-9" />
+            </AppShell>
+          }
+        >
+          <LazyScreen screen={workspaceScreen} props={{}} />
+        </React.Suspense>
+      )}
+    </SignedIn>
+  )
+}
+
 /**
  * The app: the sign-in screen for anyone not signed in, the workspace for a member of an organization.
  *
@@ -84,36 +110,14 @@ export default function App() {
       </React.Suspense>
     )
   }
-  const consent = path === "/consent"
-  const device = path === "/device"
-  const title = pageTitle({ consent, device })
-  const signedIn = (
-    <SignedIn title={title}>
-      {consent ? (
-        <Consent />
-      ) : device ? (
-        <Device />
-      ) : (
-        <React.Suspense
-          fallback={
-            // The workspace's code is on its way: the shell's frame with a page-sized placeholder, nothing that moves.
-            <AppShell title="Inventory import">
-              <Skeleton aria-label="Loading" className="mx-4 mt-6 h-80 sm:mx-9" />
-            </AppShell>
-          }
-        >
-          <LazyScreen screen={workspaceScreen} props={{}} />
-        </React.Suspense>
-      )}
-    </SignedIn>
-  )
+  const signedIn = <SignedInPage path={path} />
   return (
     <>
       <StalePage />
       {openedFromDemoLink ? (
         <React.Suspense
           fallback={
-            <AppShell title={title}>
+            <AppShell title="Inventory import">
               <Skeleton aria-label="Loading" className="mx-auto h-48 w-full max-w-sm" />
             </AppShell>
           }

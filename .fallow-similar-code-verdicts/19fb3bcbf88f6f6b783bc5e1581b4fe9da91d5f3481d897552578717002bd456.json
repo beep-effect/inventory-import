@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:19fb3bcbf88f6f6b783bc5e1581b4fe9da91d5f3481d897552578717002bd456",
+  "review_key": "similar-code:review:v1:a5bdb08ebe5e921cbc30aa4504d9d07d9370a7106732a59033e9e118ea473748",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The passkey fixture selects the account store and can install a claim handler. The SSO fixture models unique verification rows and known accounts on the PostgreSQL trial. They exercise different adapters and plugins over the shared composeAuth."
+}

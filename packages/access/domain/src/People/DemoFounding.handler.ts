@@ -36,17 +36,17 @@ export const demoFoundingOn = ({
   readonly claims: DemoClaimsShape
   readonly sessions: SessionLookupShape
 }) =>
-  Effect.fn("DemoFounding.found")(function* (asked: DemoGrant) {
+  Effect.fn("DemoFounding.found")(function* (
+    asked: DemoGrant
+  ): Effect.fn.Return<
+    void,
+    DemoEntryRefused | StorageUnavailable,
+    Founding | Member | OrganizationRecord | Effect.Services<ReturnType<typeof MemberRows.caughtUp>>
+  > {
     const completed = yield* claims.grant(asked.invitationId)
     if (O.isNone(completed)) return yield* DemoEntryRefused.make({})
     const grant = completed.value
-    if (
-      grant.invitationId !== asked.invitationId ||
-      grant.issuerId !== asked.issuerId ||
-      grant.userId !== asked.userId
-    ) {
-      return yield* DemoEntryRefused.make({})
-    }
+    if (!DemoGrant.equals(grant, asked)) return yield* DemoEntryRefused.make({})
 
     const workspace = DemoGrant.workspace(grant)
     const founding = yield* Founding

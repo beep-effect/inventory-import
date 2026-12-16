@@ -14,7 +14,10 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
+import type * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as InMemory from "@alchemy.run/domain/InMemory"
@@ -25,6 +28,7 @@ import { AccessServerApi, demoFoundingPath } from "@inventory/access-domain/Acce
 import { Actor, CurrentActor } from "@inventory/access-domain/Actor/Actor.context"
 import { Session } from "@inventory/access-domain/Actor/Session.middleware"
 import { Member as AccessMember } from "@inventory/access-domain/Member/Member.aggregate"
+import type { MemberRowsMemoryShape } from "@inventory/access-domain/People/MemberRowStore.memory"
 import { MemberAt, MemberRowsMemory } from "@inventory/access-domain/People/MemberRowStore.memory"
 import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
 import * as RemoveMember from "@inventory/access-domain/People/commands/RemoveMember.command"
@@ -45,26 +49,45 @@ const grant = DemoGrant.make({
 })
 const { memberId, organizationId, name, userId } = DemoGrant.workspace(grant)
 
-const setup = Effect.fnUntraced(function* (manual: boolean) {
+const fixture = ({
+  hosted,
+  ref,
+  control
+}: {
+  readonly hosted: Context.Context<HostedModels>
+  readonly ref: MemberRowsMemoryShape["ref"]
+  readonly control: InMemory.Control
+}) => {
+  const { access, demoFounding } = Context.get(hosted, HostedModels)
+  const members = Context.get(access, AccessMember)
+  const founder = members.get(AccessMember.ref(`${organizationId}/${memberId}`))
+  return { access, hosted, found: demoFounding.found, founder, roster: Ref.get(ref), control }
+}
+
+const setup = Effect.fnUntraced(function* (
+  manual: boolean
+): Effect.fn.Return<ReturnType<typeof fixture>, never, Scope.Scope> {
   const memory = InMemory.make({ manual })
   const stores = yield* Layer.build(AccessModelStoresMemory)
   const { ref } = Context.get(stores, MemberRowsMemory)
-  const memberNow: SessionLookupShape["memberNow"] = ({ id, organizationId }) =>
-    Ref.get(ref).pipe(
-      Effect.map((rows) =>
-        HashMap.get(rows.members, MemberAt.make({ organizationId, memberId: id })).pipe(
-          O.filter((row) => O.isSome(row.account)),
-          O.map((row) => Member.make({ id, organizationId, organizationName: name, role: row.role, name: row.name }))
+  const sessions = Layer.sync(SessionLookup, () => {
+    const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
+    const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+    const memberNow: SessionLookupShape["memberNow"] = ({ id, organizationId }) =>
+      Ref.get(ref).pipe(
+        Effect.map((rows) =>
+          HashMap.get(rows.members, MemberAt.make({ organizationId, memberId: id })).pipe(
+            O.filter((row) => O.isSome(row.account)),
+            O.map((row) => Member.make({ id, organizationId, organizationName: name, role: row.role, name: row.name }))
+          )
         )
       )
-    )
+    return SessionLookup.of({ verdictOf, operatorOf, memberNow })
+  })
   const hosted = yield* Layer.build(
     modelsOn({
       platform: memory.layer,
-      sessions: Layer.succeed(
-        SessionLookup,
-        SessionLookup.of({ verdictOf: noVerdict, operatorOf: noOperator, memberNow })
-      ),
+      sessions,
       catalogStores: CatalogTwins,
       accessStores: Layer.succeedContext(stores),
       receipts: processReceiptKey,
@@ -73,27 +96,26 @@ const setup = Effect.fnUntraced(function* (manual: boolean) {
       }
     })
   )
-  const { access, demoFounding } = Context.get(hosted, HostedModels)
-  const members = yield* AccessMember.pipe(Effect.provideContext(access))
-  const founder = members.get(AccessMember.ref(`${organizationId}/${memberId}`))
-  return { access, hosted, found: demoFounding.found, founder, roster: Ref.get(ref), control: memory.control }
+  return fixture({ hosted, ref, control: memory.control })
 })
 
-it.live("checks the completed claim before founding and deduplicates concurrent sends", () =>
-  Effect.gen(function* () {
+it.live(
+  "checks the completed claim before founding and deduplicates concurrent sends",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
     const { hosted, found, founder, roster } = yield* setup(false)
-    const unknown = DemoGrant.make({
-      ...grant,
+    const unknown = Struct.assign(grant, {
       invitationId: RequestId.make("f038f906-577a-4354-adec-5707e0debdaf")
     })
-    const changedIssuer = DemoGrant.make({ ...grant, issuerId: UserId.make("u_wrong_issuer") })
-    const changedAccount = DemoGrant.make({ ...grant, userId: UserId.make("u_wrong_account") })
+    const changedIssuer = Struct.assign(grant, { issuerId: UserId.make("u_wrong_issuer") })
+    const changedAccount = Struct.assign(grant, { userId: UserId.make("u_wrong_account") })
     for (const asked of [unknown, changedIssuer, changedAccount]) {
       const refusal = yield* Effect.flip(found(asked))
       expect(refusal).toBeInstanceOf(DemoEntryRefused)
     }
     const worker = yield* modelsWorker.pipe(Effect.provideContext(hosted))
-    const send = Effect.fnUntraced(function* (asked: DemoGrant) {
+    const send = Effect.fnUntraced(function* (
+      asked: DemoGrant
+    ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, S.SchemaError, Scope.Scope> {
       const body = yield* S.encodeEffect(S.fromJsonString(DemoGrant))(asked)
       const request = HttpServerRequest.fromWeb(
         new Request(`https://model.test${demoFoundingPath}`, {
@@ -121,8 +143,9 @@ it.live("checks the completed claim before founding and deduplicates concurrent 
   })
 )
 
-it.effect("reopening a claim waits for the original founding after a request is interrupted", () =>
-  Effect.gen(function* () {
+it.effect(
+  "reopening a claim waits for the original founding after a request is interrupted",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
     const { found, founder, roster, control } = yield* setup(true)
     const first = yield* found(grant).pipe(Effect.timeoutOption("200 millis"), Effect.forkChild)
     yield* TestClock.adjust("200 millis")
@@ -140,13 +163,14 @@ it.effect("reopening a claim waits for the original founding after a request is 
   })
 )
 
-it.live("reopening a claim cannot restore a removed founder", () =>
-  Effect.gen(function* () {
+it.live(
+  "reopening a claim cannot restore a removed founder",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
     const { access, found, founder, roster, control } = yield* setup(false)
     yield* found(grant)
     const other = { memberId: MemberId.make("m_successor_fixture"), userId: UserId.make("u_successor_fixture") }
     const firstAdmin = Actor.make({ organizationId, memberId, role: "admin", agent: O.none(), operator: "None" })
-    const nextAdmin = Actor.make({ ...firstAdmin, memberId: other.memberId })
+    const nextAdmin = Struct.assign(firstAdmin, { memberId: other.memberId })
     const server = yield* AccessServerApi.clientInProcess.pipe(
       Effect.provideService(
         Session,
@@ -170,7 +194,7 @@ it.live("reopening a claim cannot restore a removed founder", () =>
     const removed = yield* founder
     const current = yield* roster
     expect(removed.status).toBe("Removed")
-    const row = yield* Effect.fromOption(HashMap.get(current.members, MemberAt.make({ organizationId, memberId })))
+    const row = yield* current.members.pipe(HashMap.get(MemberAt.make({ organizationId, memberId })), Effect.fromOption)
     expect(row.account).toEqual(O.none())
   })
 )

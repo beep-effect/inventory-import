@@ -6,7 +6,7 @@
 
 // @vitest-environment jsdom
 import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -34,18 +34,20 @@ describe("demo link entry", () => {
     window.history.replaceState(null, "", "/")
   })
 
-  it("scrubs a valid link in place, preserves the path and query, and keeps proof redacted", () => {
-    const start = address(demoPaths.fragment + proof)
-    window.history.replaceState({ page: true }, "", start.href)
-    const length = window.history.length
-    const entry = O.flatten(captureDemoFragment(start))
-    assertTrue(O.isSome(entry))
-    expect(Redacted.isRedacted(entry.value.ticket)).toBe(true)
-    expect(window.location.hash).toBe("")
-    expect(window.location.search).toBe("?agent=1")
-    expect(window.history.state).toEqual({ page: true })
-    expect(window.history.length).toBe(length)
-  })
+  it.effect(
+    "scrubs a valid link in place, preserves the path and query, and keeps proof redacted",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError> {
+      const start = address(demoPaths.fragment + proof)
+      window.history.replaceState({ page: true }, "", start.href)
+      const length = window.history.length
+      const entry = yield* captureDemoFragment(start).pipe(O.flatten, Effect.fromOption)
+      expect(Redacted.isRedacted(entry.ticket)).toBe(true)
+      expect(window.location.hash).toBe("")
+      expect(window.location.search).toBe("?agent=1")
+      expect(window.history.state).toEqual({ page: true })
+      expect(window.history.length).toBe(length)
+    })
+  )
 
   it("scrubs a malformed demo fragment and leaves unrelated fragments alone", () => {
     const broken = address(demoPaths.fragment + "cut-short")
@@ -57,8 +59,9 @@ describe("demo link entry", () => {
     expect(window.location.hash).toBe("#help")
   })
 
-  it.effect("starts no request at capture, then sends only the proof", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "starts no request at capture, then sends only the proof",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const post = vi
         .fn<typeof fetch>()
         .mockResolvedValueOnce(Response.json({ firstUse: true, member }))
@@ -66,7 +69,7 @@ describe("demo link entry", () => {
       vi.stubGlobal("fetch", post)
       const start = address(demoPaths.fragment + proof)
       window.history.replaceState(null, "", start.href)
-      const entry = yield* Effect.fromOption(O.flatten(captureDemoFragment(start)))
+      const entry = yield* captureDemoFragment(start).pipe(O.flatten, Effect.fromOption)
       const redeem = redeemDemoLink(entry)
       expect(post).not.toHaveBeenCalled()
       const first = yield* redeem
@@ -76,7 +79,7 @@ describe("demo link entry", () => {
       expect(post).toHaveBeenCalledTimes(2)
       expect(post).toHaveBeenNthCalledWith(
         1,
-        "/api/auth" + demoPaths.redeem,
+        new URL("/api/auth" + demoPaths.redeem, window.location.origin),
         expect.objectContaining({
           method: "POST",
           credentials: "same-origin",
@@ -88,8 +91,9 @@ describe("demo link entry", () => {
     })
   )
 
-  it.effect("refuses a missing member, a spent link, and a browser with an active session", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a missing member, a spent link, and a browser with an active session",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const post = vi
         .fn<typeof fetch>()
         .mockResolvedValueOnce(Response.json({ firstUse: true }))
@@ -98,7 +102,7 @@ describe("demo link entry", () => {
       vi.stubGlobal("fetch", post)
       const start = address(demoPaths.fragment + proof)
       window.history.replaceState(null, "", start.href)
-      const entry = yield* Effect.fromOption(O.flatten(captureDemoFragment(start)))
+      const entry = yield* captureDemoFragment(start).pipe(O.flatten, Effect.fromOption)
       const redeem = Effect.result(redeemDemoLink(entry))
       const missing = yield* redeem
       const expired = yield* redeem
@@ -109,8 +113,9 @@ describe("demo link entry", () => {
     })
   )
 
-  it.effect("requests an email with only the address and accepts the generic response", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "requests an email with only the address and accepts the generic response",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const post = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ status: true }))
       vi.stubGlobal("fetch", post)
       const email = "invitee@example.test"
@@ -118,7 +123,7 @@ describe("demo link entry", () => {
       yield* requestDemoLink(mailbox)
       expect(post).toHaveBeenCalledOnce()
       expect(post).toHaveBeenCalledWith(
-        "/api/auth" + demoPaths.request,
+        new URL("/api/auth" + demoPaths.request, window.location.origin),
         expect.objectContaining({ method: "POST", body: `{"email":"${email}"}` })
       )
     })

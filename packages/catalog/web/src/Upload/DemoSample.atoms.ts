@@ -8,7 +8,8 @@ import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { type MemberKey, sameMemberKey } from "@inventory/kernel/Member"
+import type { MemberKey } from "@inventory/kernel/Member"
+import { sameMemberKey } from "@inventory/kernel/Member"
 
 /**
  * The member whose first demo entry offers the sample. Held only in this page's registry.

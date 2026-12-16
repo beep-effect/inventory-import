@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestClock from "effect/testing/TestClock"
 
 import { D1Binding } from "@beep/d1/D1"
@@ -53,7 +54,7 @@ const setup = Effect.gen(function* () {
           'INSERT INTO user (id, name, email, emailVerified, "createdAt", "updatedAt") VALUES (?, ?, ?, 1, ?, ?)'
         )
         .bind(
-          crypto.randomUUID(),
+          SecureRandom.uuidV4Unsafe(),
           "Existing account",
           Redacted.value(email),
           "2026-01-01T00:00:00.000Z",
@@ -65,8 +66,9 @@ const setup = Effect.gen(function* () {
 })
 
 layer(database, { timeout: "120 seconds" })("demo invitation ledger", (it) => {
-  it.effect("expires a first proof at seven days, with an unclaimed mailbox still replaceable", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "expires a first proof at seven days, with an unclaimed mailbox still replaceable",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
       const { issue, ledger } = yield* setup
       const email = mailbox("expired")
       const first = yield* issue(email)
@@ -79,8 +81,9 @@ layer(database, { timeout: "120 seconds" })("demo invitation ledger", (it) => {
     })
   )
 
-  it.effect("replaces a pending proof and records the operator who issued the winning proof", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "replaces a pending proof and records the operator who issued the winning proof",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
       const { issue, latest, ledger } = yield* setup
       const email = mailbox("replacement")
       const first = yield* issue(email)
@@ -97,8 +100,9 @@ layer(database, { timeout: "120 seconds" })("demo invitation ledger", (it) => {
     })
   )
 
-  it.effect("revokes an unclaimed link without leaving a complete grant", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "revokes an unclaimed link without leaving a complete grant",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
       const { db, issue, ledger } = yield* setup
       const email = mailbox("revoked")
       const { ticket } = yield* issue(email)
@@ -123,8 +127,9 @@ layer(database, { timeout: "120 seconds" })("demo invitation ledger", (it) => {
     })
   )
 
-  it.effect("lets one racing redemption create exactly a verified user and a durable grant", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "lets one racing redemption create exactly a verified user and a durable grant",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
       const { db, issue, ledger } = yield* setup
       const email = mailbox("race")
       const { ticket } = yield* issue(email)
@@ -163,8 +168,9 @@ layer(database, { timeout: "120 seconds" })("demo invitation ledger", (it) => {
     })
   )
 
-  it.effect("rolls the new account back if the batch cannot record the first claim", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "rolls the new account back if the batch cannot record the first claim",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
       const { db, issue, ledger } = yield* setup
       const email = mailbox("rollback")
       const { ticket } = yield* issue(email)
@@ -188,8 +194,9 @@ layer(database, { timeout: "120 seconds" })("demo invitation ledger", (it) => {
     })
   )
 
-  it.effect("refuses an ordinary account at issue and an account created after issue", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses an ordinary account at issue and an account created after issue",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
       const { addOrdinary, issue, ledger, outbox } = yield* setup
       const existing = mailbox("existing")
       const later = mailbox("registered-later")
@@ -207,8 +214,9 @@ layer(database, { timeout: "120 seconds" })("demo invitation ledger", (it) => {
     })
   )
 
-  it.effect("isolates proofs and mail requests by origin on a shared database", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "isolates proofs and mail requests by origin on a shared database",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
       const { issue, ledger, other, outbox } = yield* setup
       const email = mailbox("isolated")
       const { ticket } = yield* issue(email)
@@ -220,8 +228,9 @@ layer(database, { timeout: "120 seconds" })("demo invitation ledger", (it) => {
     })
   )
 
-  it.effect("recovers the same grant with a fresh proof and throttles concurrent mail requests", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "recovers the same grant with a fresh proof and throttles concurrent mail requests",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
       const { issue, ledger, outbox, latest } = yield* setup
       const email = mailbox("returning")
       const first = yield* issue(email)
@@ -250,8 +259,9 @@ layer(database, { timeout: "120 seconds" })("demo invitation ledger", (it) => {
     })
   )
 
-  it.effect("refuses returning links for a blocked user or a mailbox that changed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses returning links for a blocked user or a mailbox that changed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, D1Binding> {
       const { db, issue, ledger, outbox, latest } = yield* setup
       const email = mailbox("ineligible")
       const { ticket } = yield* issue(email)
