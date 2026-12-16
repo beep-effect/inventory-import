@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b5e89838dfee87c9e90df5f864350c3a8e4e563df382ef50c8908709bcff7282",
+  "review_key": "similar-code:review:v1:dd30e5b11341b3a3250bbea96328d13aed5e3d83d57de96efe752342dbe6f45a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The CLI's hasSessionCookie asks whether a held cookie jar names a session token; the SSO test's asks whether a web Response sets a non-empty one. Different inputs and a different test of the value, and a test of access-host may not import the app's CLI."
+}

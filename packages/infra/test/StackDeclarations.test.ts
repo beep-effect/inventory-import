@@ -209,9 +209,15 @@ layer(
         ["OPENROUTER_API_KEY", "Production"],
         ["CLOUDFLARE_API_TOKEN", "Preview"],
         ["PREVIEW_TEST_ACCOUNT_PASSWORD", "Preview"],
+        ["SEED_OPERATOR_EMAIL", "Preview"],
+        ["SEED_OPERATOR_PASSWORD", "Preview"],
+        ["PREVIEW_AGENT_CLIENT_ID", "Preview"],
+        ["PREVIEW_AGENT_CLIENT_SECRET", "Preview"],
         ["PREVIEW_ACCESS", "Preview"],
         ["STAGING_CLOUDFLARE_API_TOKEN", "Staging"],
         ["STAGING_TEST_ACCOUNT_PASSWORD", "Staging"],
+        ["SEED_OPERATOR_EMAIL", "Staging"],
+        ["SEED_OPERATOR_PASSWORD", "Staging"],
         ["TURBO_CACHE_READ_TOKEN", undefined],
         ["TURBO_CACHE_WRITE_TOKEN", "TurboCacheWrite"]
       ])
@@ -409,9 +415,15 @@ layer(declarationLayer({ stage: "prod", env: { ...repoSettings, DEPLOY_WITHOUT_M
           ["SIGN_UP", "Production"],
           ["CLOUDFLARE_API_TOKEN", "Preview"],
           ["PREVIEW_TEST_ACCOUNT_PASSWORD", "Preview"],
+          ["SEED_OPERATOR_EMAIL", "Preview"],
+          ["SEED_OPERATOR_PASSWORD", "Preview"],
+          ["PREVIEW_AGENT_CLIENT_ID", "Preview"],
+          ["PREVIEW_AGENT_CLIENT_SECRET", "Preview"],
           ["PREVIEW_ACCESS", "Preview"],
           ["STAGING_CLOUDFLARE_API_TOKEN", "Staging"],
-          ["STAGING_TEST_ACCOUNT_PASSWORD", "Staging"]
+          ["STAGING_TEST_ACCOUNT_PASSWORD", "Staging"],
+          ["SEED_OPERATOR_EMAIL", "Staging"],
+          ["SEED_OPERATOR_PASSWORD", "Staging"]
         ])
         expect(A.filter(R.keys(stack.resources), Str.startsWith("TurboCache"))).toEqual([])
       })
