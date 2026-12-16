@@ -156,3 +156,31 @@ same two Turbo tasks from the cache. Count each suite once.
 | --- | --- | --- | --- |
 | 11 payload cases | [First CLI group](https://github.com/beep-effect/inventory-import/actions/runs/49650995010/job/152924574144) | [First CLI group on main](https://github.com/beep-effect/inventory-import/actions/runs/49653727529/job/152933733963) | `9655a42d2b22c923` |
 | 28 hook and 8 pressure cases | [Second CLI group](https://github.com/beep-effect/inventory-import/actions/runs/49650995010/job/152924574319) | [Second CLI group on main](https://github.com/beep-effect/inventory-import/actions/runs/49653727529/job/152933733981) | `108e69f42ed5e090` |
+
+## Live timing and forwarded replies
+
+On December 16 UTC the DankStation clone at `ef2bec793f` read an interval after the timing
+hook landed and before the coverage week. The command was
+`bun run beep check pressure --since 2026-12-15T20:10:00Z --until 2026-12-15T20:20:00Z --budget 12 --json`.
+The census completed in ten GitHub calls. It reported 41 edit calls, a p95 of 4,096 ms and a peak
+of 552,235,008 bytes. The three useful replies had a median of 3,645 ms and a p90 of 3,708 ms.
+There were no generic replies and 12 unknowns across all stages.
+
+| Harness | Check | Useful | Unknown | Median (ms) | p90 (ms) |
+| --- | --- | --- | --- | --- | --- |
+| Claude Code | shapes | 1 | 0 | 2,410 | 2,410 |
+| Claude Code | defaults | 2 | 0 | 3,645 | 3,708 |
+| Claude Code | edit, no law recorded | 0 | 3 | unknown | unknown |
+
+Each of the three timed refusals overlapped a longer refusal with no law and no fix pass.
+The [forwarding path](../../../packages/tooling/tool/cli/src/commands/Hook/EditHook.task.ts)
+can launch a second hook in another worktree. Both calls append to the
+[same record](../../../packages/tooling/tool/cli/src/commands/Hook/EditRecords.service.ts).
+The inner hook can time its own response before the outer hook delivers it. The outer hook
+forwards the refusal text without the structured findings. No shared identifier proves that
+two overlapping calls represent one edit. Preserve the unknowns and avoid pairing by timestamp.
+
+The report returned `DifferentDuration` and zero useful late replies. Neither the three recorded
+timings nor the call count establishes end-to-end delivery for distinct edits. Before using
+forwarded replies in a comparison week, exercise a refusal through two worktrees sharing one
+record. Require one measured delivery at the outer reply and keep an undelivered reply unknown.
