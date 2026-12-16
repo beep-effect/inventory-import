@@ -41,7 +41,7 @@ const codePointOf = (body: string): number =>
 const decodeEntity = (body: string): string =>
   Str.startsWith("#")(body)
     ? String.fromCodePoint(codePointOf(body))
-    : R.get(NAMED_ENTITIES, body).pipe(O.match({ onNone: () => body, onSome: (text) => text }))
+    : A.reduce(R.toEntries(NAMED_ENTITIES), body, (text, [name, character]) => (text === name ? character : text))
 
 /** A text with its entities decoded: splitting on the captured entity puts each body at an odd index. */
 const decodeText = (text: string): string =>

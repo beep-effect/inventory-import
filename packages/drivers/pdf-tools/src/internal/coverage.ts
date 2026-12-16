@@ -6,7 +6,6 @@
  */
 
 import * as Num from "effect/Number"
-import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 
@@ -138,6 +137,7 @@ export const inkCoverageOf = (input: CoverageInput): Result.Result<InkCoverage, 
       baseInkPixels: base.count,
       coveredPixels: covered,
       markedInkPixels: markedInk.count,
-      coverage: O.match(Num.divide(covered, base.count), { onNone: () => 0, onSome: (ratio) => ratio })
+      // Covered ink is part of the base ink, so a page with none divides 0 by 1 and reads as 0.
+      coverage: Num.divideUnsafe(covered, Num.max(base.count, 1))
     })
   })
