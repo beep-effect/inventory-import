@@ -189,12 +189,12 @@ it.effect(
       )
     const founded = yield* accessRegistry({
       network: server(PeopleWritePath.cases.Model.make({})),
-      model: Layer.succeedContext(access),
+      model: O.some(Layer.succeedContext(access)),
       initialValues: [provideMember(Atom.make<O.Option<Member>>(O.some(admin)))]
     })
     const stored = yield* accessRegistry({
       network: server(PeopleWritePath.cases.Stored.make({})),
-      model: Layer.succeedContext(access),
+      model: O.some(Layer.succeedContext(access)),
       initialValues: [
         provideMember(
           Atom.make<O.Option<Member>>(
@@ -226,16 +226,13 @@ it.effect(
 
 const onModel = (fixture: {
   readonly model: ModelClient
-  readonly requests: Array<string>
-  readonly who?: Atom.Writable<O.Option<Member>>
+  readonly seen: (route: string) => void
+  readonly who: O.Option<Atom.Writable<O.Option<Member>>>
 }) => {
-  const who = O.match(O.fromUndefinedOr(fixture.who), {
-    onNone: () => Atom.make<O.Option<Member>>(O.some(admin)),
-    onSome: (who) => who
-  })
+  const who = O.getOrElse(fixture.who, () => Atom.make<O.Option<Member>>(O.some(admin)))
   const network = HttpClient.make((request, url) =>
     Effect.sync(() => {
-      fixture.requests.push(`${request.method} ${url.pathname}`)
+      fixture.seen(`${request.method} ${url.pathname}`)
       const response =
         url.pathname === "/api/v1/people/write-path"
           ? Response.json(PeopleWritePath.cases.Model.make({}))
@@ -245,7 +242,7 @@ const onModel = (fixture: {
   )
   return accessRegistry({
     network,
-    model: Layer.succeed(AccessMemberApi.Client, fixture.model),
+    model: O.some(Layer.succeed(AccessMemberApi.Client, fixture.model)),
     initialValues: [provideMember(who), [signedIn, O.some(admin)]]
   }).pipe(
     Effect.tap((registry) =>
@@ -310,7 +307,7 @@ it.effect.each(["role", "removal"] as const)(
       AuditTrail: emptyAuditTrail,
       People: readPeople
     })
-    const registry = yield* onModel({ model, requests })
+    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: O.none() })
     yield* AtomRegistry.mount(registry, peopleRows)
     yield* AtomRegistry.mount(registry, auditEvents)
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
@@ -372,7 +369,7 @@ it.effect.each([
       People: listPeople,
       AuditTrail: emptyAuditTrail
     })
-    const registry = yield* onModel({ model, requests })
+    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: O.none() })
     yield* AtomRegistry.mount(registry, peopleRows)
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
     changeRole(registry)({ person: dana, role: "viewer" })
@@ -401,7 +398,7 @@ it.effect(
         return HttpClientResponse.fromWeb(request, new Response(null, { status: 403 }))
       })
     )
-    const registry = yield* accessRegistry({ network, initialValues: [] })
+    const registry = yield* accessRegistry({ network, model: O.none(), initialValues: [] })
     yield* AtomRegistry.mount(registry, people)
     yield* Effect.flip(AtomRegistry.getResult(registry, people, { suspendOnWaiting: true }))
     registry.set(remove, sam)
@@ -438,7 +435,7 @@ it.effect(
       AuditTrail: emptyAuditTrail
     })
     const requests: Array<string> = []
-    const registry = yield* onModel({ model, requests })
+    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: O.none() })
     yield* AtomRegistry.mount(registry, people)
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
     changeRole(registry)({ person: sam, role: "editor" })
@@ -471,7 +468,7 @@ it.effect(
       AuditTrail: emptyAuditTrail,
       People: readPeople
     })
-    const registry = yield* onModel({ model, requests })
+    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: O.none() })
     yield* AtomRegistry.mount(registry, peopleRows)
     yield* AtomRegistry.mount(registry, refreshAfterAdd)
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
@@ -506,7 +503,7 @@ it.effect(
       AuditTrail: emptyAuditTrail,
       People: readPeople
     })
-    const registry = yield* onModel({ model, requests, who })
+    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: O.some(who) })
     yield* AtomRegistry.mount(registry, peopleRows)
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
     registry.set(remove, sam)
@@ -659,7 +656,7 @@ it.effect.each(cases)(
         return HttpClientResponse.fromWeb(request, response)
       })
     )
-    const registry = yield* accessRegistry({ network, initialValues: [] })
+    const registry = yield* accessRegistry({ network, model: O.none(), initialValues: [] })
     yield* AtomRegistry.mount(registry, setRole)
     yield* AtomRegistry.mount(registry, remove)
     yield* AtomRegistry.mount(registry, peopleRows)
@@ -748,7 +745,7 @@ it.effect.each([
         return HttpClientResponse.fromWeb(request, response)
       })
     )
-    const registry = yield* accessRegistry({ network, initialValues: [[signedIn, O.some(actor)]] })
+    const registry = yield* accessRegistry({ network, model: O.none(), initialValues: [[signedIn, O.some(actor)]] })
     yield* AtomRegistry.mount(registry, setRole)
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true }).pipe(Effect.orDie)
     const page = drawPeople(registry)
@@ -864,7 +861,7 @@ it.effect(
         return yield* Effect.never
       })
     )
-    const registry = yield* accessRegistry({ network, initialValues: [[signedIn, O.some(admin)]] })
+    const registry = yield* accessRegistry({ network, model: O.none(), initialValues: [[signedIn, O.some(admin)]] })
     yield* AtomRegistry.mount(registry, addOpen)
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true }).pipe(Effect.orDie)
     const originalDialog = Dialogs.Dialog

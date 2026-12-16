@@ -388,7 +388,7 @@ const answeringAs = (writer: PeopleWritePath) =>
         return HttpClientResponse.fromWeb(request, response)
       })
     )
-    const registry = yield* accessRegistry({ network, initialValues: [] })
+    const registry = yield* accessRegistry({ network, model: O.none(), initialValues: [] })
     yield* AtomRegistry.mount(registry, addOpen)
     yield* AtomRegistry.mount(registry, refreshAfterAdd)
     registry.set(addOpen, true)

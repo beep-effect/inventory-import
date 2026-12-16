@@ -36,7 +36,9 @@ const MemberActRefusal = S.Union([
  * @category programs
  */
 export const notPermittedNow: {
+  /** Data-last. The sender first, for the handler of a refusal a pipeline caught. */
   (actor: Member): (refusal: Membership.NotPermitted) => Effect.Effect<never, Forbidden>
+  /** Data-first. The refusal and the sender it was given to. */
   (refusal: Membership.NotPermitted, actor: Member): Effect.Effect<never, Forbidden>
 } = dual(2, (refusal: Membership.NotPermitted, actor: Member): Effect.Effect<never, Forbidden> =>
   Effect.fail(

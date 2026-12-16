@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as HttpClient from "effect/http/HttpClient"
@@ -31,7 +32,7 @@ export const accessRegistry = ({
 }: {
   readonly network: HttpClient.HttpClient
   readonly initialValues: ReadonlyArray<readonly [Atom.Atom<unknown>, unknown]>
-  readonly model?: Layer.Layer<typeof AccessMemberApi.Client.Identifier>
+  readonly model: O.Option<Layer.Layer<typeof AccessMemberApi.Client.Identifier>>
 }) => {
   const http = HttpApiClient.make(accessGroups, { baseUrl: "http://localhost" }).pipe(
     Layer.effect(AccessClient),
@@ -40,7 +41,7 @@ export const accessRegistry = ({
   return makeRegistry({
     initialValues: [
       ...initialValues,
-      model === undefined ? provideApi(http) : http.pipe(Layer.merge(model), provideApi)
+      O.match(model, { onNone: () => provideApi(http), onSome: (given) => http.pipe(Layer.merge(given), provideApi) })
     ]
   })
 }

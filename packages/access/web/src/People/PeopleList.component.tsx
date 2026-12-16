@@ -61,11 +61,16 @@ const skeletonColumns = (binding: typeof peopleBinding) =>
     })
   )
 
+/** What the list is drawn for: an admin gets Remove. */
+interface PeopleListProps {
+  readonly admin: boolean
+}
+
 /** The people of the organization, drawn for an admin with Remove and for anyone else without it.
  *
  * @category constructors
  */
-export function PeopleList({ admin }: { readonly admin: boolean }) {
+export function PeopleList({ admin }: PeopleListProps) {
   const list = useAtomValue(people)
   const askAgain = useAtomSet(askPeopleAgain)
   const binding = admin ? adminPeopleBinding : peopleBinding
