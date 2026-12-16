@@ -22,9 +22,9 @@ import { countsOf } from "../src/commands/Journey/ImportSample.rules.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
 import { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
 import { Journey } from "../src/commands/Journey/Journey.service.ts"
+import { isolatedSample } from "../src/commands/Journey/Sample.task.ts"
 import type { TookBackSeen } from "../src/commands/Journey/TakeBack.rules.ts"
 import { itemsListed, removedIn, safeToRecover, takeBackDifferences } from "../src/commands/Journey/TakeBack.rules.ts"
-import { isolatedSample } from "../src/commands/Journey/TakeBackSample.task.ts"
 import { built, cliOf, noTools, ranIn } from "./support/folder.ts"
 
 /** What the journey reads on the messy sample against a fresh Dev stack, imported and taken back. */

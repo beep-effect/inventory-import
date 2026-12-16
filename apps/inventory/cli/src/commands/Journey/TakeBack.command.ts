@@ -10,8 +10,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Clock from "effect/Clock"
-import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
@@ -31,16 +29,16 @@ import type { BrowserContext, Page } from "playwright-core"
 import { $I } from "../../../../src/internal/identity.ts"
 import { examples } from "../../Door.data.ts"
 import type { PreviewGate } from "./ImportSample.command.ts"
-import { gateOf, judged, opened, play, preview, shot, step, stepLimit } from "./ImportSample.command.ts"
+import { gateOf, judged, opened, play, preview, shot } from "./ImportSample.command.ts"
 import { differences, sampleFile, seenLines, spaced } from "./ImportSample.rules.ts"
 import type { BrowserMissing } from "./Journey.errors.ts"
 import { JourneyFailed, StepThrew } from "./Journey.errors.ts"
 import { threwLine } from "./Journey.rules.ts"
 import type { Journey } from "./Journey.service.ts"
+import { baselineOn, itemsLine, step, stepLimit } from "./Sample.task.ts"
 import type { TookBackSeen } from "./TakeBack.rules.ts"
 import {
   activityWords,
-  itemsListed,
   takeBackDifferences,
   takeBackWords,
   tookBackDiffer,
@@ -176,64 +174,6 @@ export const openItemsTab = Effect.fn("journey.takeBack.openItemsTab")(function*
   yield* step(() => other.goto(origin))
   return other
 })
-
-/**
- * Reload the separate Items tab while the import’s items arrive or leave.
- *
- * @category programs
- */
-export const itemsLine = Effect.fn("journey.takeBack.itemsLine")(function* (input: {
-  readonly page: Page
-  readonly expected?: number
-}): Effect.fn.Return<string, StepThrew> {
-  const { page, expected } = input
-  yield* step(() => page.getByRole("link", { name: "Items", exact: true }).first().click())
-  const line = page.getByText(/^(\d[\d,]* items?\b|No items yet)/).first()
-  const read = Effect.fnUntraced(function* (): Effect.fn.Return<string, StepThrew> {
-    yield* step(() => line.waitFor({ timeout: stepLimit }))
-    return yield* step(() => line.innerText()).pipe(Effect.map(spaced))
-  })
-  return yield* settledItems({ expected, read: read(), reload: step(() => page.reload()).pipe(Effect.asVoid) })
-})
-
-/**
- * Follow the Items count across reloads and keep the last observation for the verdict even on timeout.
- *
- * @category programs
- */
-export const settledItems = Effect.fn("journey.takeBack.settledItems")(function* (input: {
-  readonly expected: number | undefined
-  readonly read: Effect.Effect<string, StepThrew>
-  readonly reload: Effect.Effect<void, StepThrew>
-}): Effect.fn.Return<string, StepThrew> {
-  const start = yield* Clock.currentTimeMillis
-  let words = yield* input.read
-  const expected = input.expected
-  if (expected === undefined) return words
-  let observations = [words]
-  for (let attempt = 0; attempt < 15; attempt++) {
-    if (O.contains(itemsListed(words), expected)) break
-    yield* Effect.sleep("2 seconds")
-    yield* input.reload
-    words = yield* input.read
-    observations = [...observations, words]
-  }
-  const elapsed = (yield* Clock.currentTimeMillis) - start
-  yield* Console.log(
-    `Items: expected ${expected}, ${A.length(observations) - 1} reloads in ${elapsed} ms: ${A.join(observations, " → ")}`
-  )
-  return words
-})
-
-const baselineOn = (page: Page) =>
-  Effect.fnUntraced(function* (expected?: number): Effect.fn.Return<number, StepThrew | JourneyFailed> {
-    const initial = yield* itemsLine({ page, ...(expected === undefined ? {} : { expected }) })
-    const count = itemsListed(initial)
-    if (O.isNone(count)) return yield* JourneyFailed.make({ message: `Could not read initial inventory: ${initial}` })
-    if (expected !== undefined && count.value !== expected)
-      return yield* JourneyFailed.make({ message: `After recovery, expected ${expected} items but read ${initial}` })
-    return count.value
-  })
 
 /**
  * Open Activity and read this file’s take-back row if it appears in time.

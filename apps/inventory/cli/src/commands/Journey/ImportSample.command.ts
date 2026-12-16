@@ -22,6 +22,7 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { BrowserContext, Page } from "playwright-core"
 
@@ -35,33 +36,19 @@ import {
   differWords,
   differences,
   firstNumber,
-  nothingToImport,
   passedLine,
   recordJson,
+  reviewRefusal,
   sampleFile,
   seenLines,
   spaced
 } from "./ImportSample.rules.ts"
-import type { BrowserMissing } from "./Journey.errors.ts"
-import { JourneyFailed, StepThrew } from "./Journey.errors.ts"
+import type { BrowserMissing, StepThrew } from "./Journey.errors.ts"
+import { JourneyFailed } from "./Journey.errors.ts"
 import { threwLine } from "./Journey.rules.ts"
 import { Journey } from "./Journey.service.ts"
+import { baselineOn, itemsLine, step, stepLimit, writeSample } from "./Sample.task.ts"
 import { noBrowser } from "./TwoReviewers.rules.ts"
-
-/**
- * How long one step of the import has to show what the journey waits for.
- *
- * @category constants
- */
-export const stepLimit = 60_000
-
-/**
- * One promise of the page, failing as `StepThrew` with what it threw.
- *
- * @category constructors
- */
-export const step = <A>(run: Parameters<typeof Effect.promise<A>>[0]): Effect.Effect<A, StepThrew> =>
-  Effect.tryPromise({ try: run, catch: StepThrew.fromCause })
 
 /**
  * A screenshot of the whole page, written to the evidence folder under `name`.
@@ -107,7 +94,7 @@ export const play = Effect.fn("journey.importSample.play")(function* (input: {
     page.getByRole("group", { name: "Show", exact: true }).getByRole("button").allInnerTexts()
   ).pipe(Effect.map(countsOf))
   yield* shot({ page, folder, name: "02-review.png" })
-  const nothing = nothingToImport(review)
+  const nothing = reviewRefusal({ review, expected: upload?.expected })
   if (O.isSome(nothing)) return yield* JourneyFailed.make({ message: nothing.value })
 
   yield* step(() =>
@@ -322,14 +309,51 @@ export const opened = Effect.fn("journey.opened")(function* (input: {
   return { fs, pages, page, problems, headers, folder }
 })
 
+/** A separate upload leaves the existing inventory in place and checks what the Items page gained. */
+const repeatImport = Effect.fn("journey.importSample.repeat")(function* (input: {
+  readonly page: Page
+  readonly origin: string
+  readonly folder: string
+  readonly samplePath: string
+  readonly problems: MutableRef.MutableRef<ReadonlyArray<string>>
+}): Effect.fn.Return<Seen, StepThrew | JourneyFailed, FileSystem.FileSystem> {
+  const { page, folder, origin } = input
+  yield* step(() => page.goto(origin))
+  yield* step(() => page.getByText(sampleFile.firstScreen).first().waitFor({ timeout: stepLimit }))
+  const readBaseline = baselineOn(page)
+  const baseline = yield* readBaseline()
+  yield* shot({ page, folder, name: "00-items-before.png" })
+  const run = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe())
+  const name = `import-sample-${run}.csv`
+  const file = yield* writeSample({ folder, samplePath: input.samplePath, name, run })
+  const seen = yield* play({ ...input, upload: { ...file, name, beforeConfirm: () => Effect.void } })
+  yield* step(() => page.goto(origin))
+  const after = yield* itemsLine({ page, expected: baseline + file.expected })
+  yield* shot({ page, folder, name: "05-items-after.png" })
+  return {
+    ...seen,
+    problems: MutableRef.get(input.problems),
+    inventory: {
+      fileName: name,
+      baseline,
+      expected: file.expected,
+      after
+    }
+  }
+})
+
 /** Chromium on the running app, the import played, and the record written beside the screenshots. */
 const played = Effect.fn("journey.importSample.played")(function* (input: {
+  readonly repeatable: boolean
+  readonly samplePath: string
   readonly origin: string
   readonly folder: string
   readonly gate: O.Option<PreviewGate>
 }): Effect.fn.Return<Seen, StepThrew | JourneyFailed | BrowserMissing, Journey | FileSystem.FileSystem | Scope.Scope> {
   const { fs, page, problems, folder } = yield* opened({ name: "import-sample", ...input })
-  const seen = yield* play({ page, origin: input.origin, folder, problems })
+  const seen = yield* input.repeatable
+    ? repeatImport({ ...input, page, problems, folder })
+    : play({ page, origin: input.origin, folder, problems })
   const record = A.join([...seenLines(seen), ...differences(seen)], "\n")
   yield* fs
     .writeFileString(`${folder}/record.json`, recordJson({ origin: input.origin, seen }))
@@ -392,6 +416,7 @@ export const judged = Effect.fn("journey.judged")(function* <A>(input: {
  * @category commands
  */
 export const importSample = (input: {
+  readonly repeatable: boolean
   readonly origin: URL
   readonly evidence: string
   readonly gate: O.Option<PreviewGate>
@@ -399,7 +424,7 @@ export const importSample = (input: {
   judged({
     name: "import-sample",
     ...input,
-    played,
+    played: (where) => played({ ...where, repeatable: input.repeatable }),
     lines: seenLines,
     differences,
     passed: passedLine,
@@ -408,7 +433,7 @@ export const importSample = (input: {
 
 const origin = Flag.String("origin").pipe(
   Flag.withSchema(S.URLFromString),
-  Flag.withDescription("The running app, local or a preview, on a database that has not imported items_messy.csv yet")
+  Flag.withDescription("The running app, local or a preview. Use --repeatable if the sample was already imported")
 )
 
 const evidence = Flag.String("evidence").pipe(
@@ -431,12 +456,22 @@ export const preview = Flag.Boolean("preview").pipe(
 )
 
 /**
- * `journey import-sample --origin <url> [--preview] [--evidence <folder>]`.
+ * `journey import-sample --origin <url> [--repeatable] [--preview] [--evidence <folder>]`.
  *
  * @category commands
  */
-export const importSampleCommand = Command.make("import-sample", { origin, evidence, preview }, (input) =>
-  gateOf(input).pipe(Effect.flatMap((gate) => importSample({ ...input, gate })))
+export const importSampleCommand = Command.make(
+  "import-sample",
+  {
+    origin,
+    evidence,
+    preview,
+    repeatable: Flag.Boolean("repeatable").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription("Upload a uniquely named sample with fresh SKUs. Each run leaves 155 new items on the site")
+    )
+  },
+  (input) => gateOf(input).pipe(Effect.flatMap((gate) => importSample({ ...input, gate })))
 ).pipe(
   Command.withDescription(
     "Import the messy sample from the first screen to the Result step and check its counts against the confirm"
