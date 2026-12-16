@@ -282,6 +282,10 @@ layer(NodeServices.layer)("the project's settings", (it) => {
       ["hook", "ask"],
       ["hook", "schema-idiom"],
       ["hook", "redact"],
+      ["hook", "defaults"],
+      ["hook", "shapes"],
+      ["hook", "idioms"],
+      ["laws", "format-hook"],
       ["laws", "scripts-hook"]
     ])
       assertSome(hookEnvironment(args), "CLAUDE_PROJECT_DIR")
@@ -298,7 +302,11 @@ layer(NodeServices.layer)("the project's settings", (it) => {
     assertSome(hookEnvironment(["ci", "pre-push", "--", "origin", "url"]), "BEEP_GIT_PRE_PUSH")
     for (const args of [
       ["hook", "edit"],
-      ["hook", "idioms"],
+      ["hook", "ask", "--help"],
+      ["commits", "prepare", "--help"],
+      ["commits", "prepare", "message", "--help"],
+      ["conflicts", "regenerate", "--help"],
+      ["lint", "fix", "--staged", "--help"],
       ["ci", "preflight", "HEAD"],
       ["lint", "fix"],
       ["deps", "lockfile"],

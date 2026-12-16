@@ -89,11 +89,11 @@ No harness can undo an edit from this hook: each hears the refusal after the fil
 
 ### Share hook programs across worktrees
 
-Each worktree starts its own CLI. Once it has the shared loader, it can run the latest merged
-hook programs from a dedicated checkout of `origin/main`. Worktrees with the original edit loader
-need one more sync to share the other hooks. After that, updates to those programs need no branch
-merges. Changes to which hooks are installed or how an agent launches them still travel with the
-checkout's settings.
+The shared loader runs merged hook programs from a dedicated checkout of `origin/main`.
+The CLI in a new worktree includes this loader. An older worktree can reach the same programs
+through a workstation adapter before its own CLI starts. With either route, changes to the
+programs need no branch merges. A new hook registration still needs to reach the checkout's
+settings.
 
 The [user service](../packages/tooling/tool/cli/systemd/inventory-import-edit-hook.service)
 fetches main in the background. Its [timer](../packages/tooling/tool/cli/systemd/inventory-import-edit-hook.timer)
@@ -104,7 +104,8 @@ A failed fetch leaves the last copy in place. Existing installations keep the sa
 - All five agents share the edit program. The edited worktree supplies the file, formatter and
   ledgers. An edit in a different clone still goes to that clone's hook.
 - Claude Code also shares its Bash and question guards, script check, schema hint and redaction
-  hook. The CLI recognises these commands by their arguments and `CLAUDE_PROJECT_DIR`.
+  hook. Older registrations for formatting, defaults, shapes and idioms each keep their own
+  command. The CLI recognises these calls by their arguments and `CLAUDE_PROJECT_DIR`.
 - Git supplies `GIT_EXEC_PATH` for staged lint and lockfile fixes, commit trailers, merge page
   regeneration, orphan folder cleanup and boundary sync. The publication hook uses
   `BEEP_GIT_PRE_PUSH=1`. Git's branch, index, input and arguments stay with the invoking
@@ -115,6 +116,23 @@ A failed fetch leaves the last copy in place. Existing installations keep the sa
 If the copy is missing, has changed CLI sources, is outside the clone or has not landed on main,
 the local hook takes over. A copy with only the edit loader still serves edits. Once a hook
 starts, its result stands. A refusal or failure never triggers a second run.
+
+#### Worktrees that predate the loader
+
+The optional workstation adapter belongs to one clone. On the shared workstation, the two
+worktree parent directories supply a local mise configuration for agents that already launch
+Bun through mise. Git uses the clone's own hook launchers. The adapter recognises the CLI
+entry and the registered command, verifies the worktree against the clone's Git directory and
+checks the detached source before it reads any input. Existing Bun options take precedence.
+An unrelated CLI, an edit relay or a command asking for help keeps its own entry point.
+
+The adapter leaves tracked files, missing registrations and other clones alone. An agent
+that bypasses mise still needs a checkout with the loader. Reinstalling Lefthook can replace
+its launcher files, so check their adapter registration after an install. The shared checkout
+must support the caller's origin before it can supply the Bash guard and the per-file hints
+and rules. Until then those calls stay local.
+
+#### Install the shared checkout
 
 On a Linux workstation with the user manager running, run these commands once from the primary
 clone with dependencies installed. Use an unused directory for the dedicated checkout.
