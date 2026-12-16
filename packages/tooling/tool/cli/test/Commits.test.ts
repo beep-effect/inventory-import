@@ -53,7 +53,7 @@ import {
   RecordedCommit,
   RecordedCommits
 } from "../src/commands/Commits/Commits.schema.ts"
-import { notes, record } from "../src/commands/Commits/Commits.task.ts"
+import { notes, prepare, record } from "../src/commands/Commits/Commits.task.ts"
 import { committed, inGitTree } from "./support/tree.ts"
 
 describe("the encoded sides", () => {
@@ -525,6 +525,26 @@ describe("first-parent merge notes", () => {
         expect(yield* read).toEqual([out("Change-Class: test")])
         yield* replace("broken")
         expect(yield* read).toEqual(reconstructed)
+      })
+    )
+  )
+})
+
+describe("commit message preparation in a fresh repository", () => {
+  it.effect("reads the staged paths and goal branch when Git supplies a message", () =>
+    inGitTree(
+      { "goals/commit-record/PLAN.md": "plan", "docs/ui.md": "start" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.run("git", ["checkout", "-qb", "commit-record/example"])
+        yield* repo.write(repo.join(repo.root, "docs/ui.md"), "change")
+        yield* repo.run("git", ["add", "docs/ui.md"])
+        const file = repo.join(repo.root, ".git", "COMMIT_EDITMSG")
+        yield* repo.write(file, "docs(repo): update the guide\n")
+        yield* prepare({ file, source: O.some("message") })
+        const message = yield* repo.text(file)
+        expect(message).toContain("Change-Class: docs")
+        expect(message).toContain("Advances: goals/commit-record")
       })
     )
   )

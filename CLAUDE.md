@@ -78,6 +78,8 @@ would have to memorize is a poor measure of how well agents can work here.
   scope names a place (workspace, exploration, `scratch` or `repo`). The `Change-Class:` trailer lists the classes
   derived from staged paths. Add `doc-comment` for a documentation comment. The hook also fills `Advances: goals/<slug>`
   on a goal branch. Append `#<step>` to name a numbered plan step. Check with `bun run beep commits check origin/main..HEAD`.
+  CI enforces this check on every non-merge commit added by a pull request opened from 2026-12-16 22:52:51 UTC
+  onward. Earlier pull requests keep reporting on each push and reopen.
   Read a landed record with `bun run beep commits record --trailers <merge>`. Fetch the notes first with
   `git fetch origin refs/notes/commit-record:refs/notes/commit-record` once published. Without a readable note the CLI
   reconstructs the record from branch history. Run `bun run check:changed` before every commit and
