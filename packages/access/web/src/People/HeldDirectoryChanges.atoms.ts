@@ -22,7 +22,7 @@ export const directoryChanges = accessApi.query((api) => api.people.directoryCha
   reactivityKeys: O.some(accessKeys.directoryChanges)
 })
 
-/** Confirm as the acting admin and refresh the membership and Activity reads after the model projects the act.
+/** Confirm as the acting admin and refresh the membership and Activity reads after the membership write.
  *
  * @category programs
  */

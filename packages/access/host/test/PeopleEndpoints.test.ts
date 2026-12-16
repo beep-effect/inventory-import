@@ -30,14 +30,18 @@ import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { PeopleApi } from "@inventory/access-contract/Access.contract"
+import { DirectoryChangeRefused } from "@inventory/access-contract/People/HeldDirectoryChange.rejection"
 import { HeldDirectoryKey } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
 import { adminPluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
 import type { Team } from "@inventory/access-contract/People/values/Team.value"
 import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import type { GroupStoreShape } from "@inventory/access-domain/People/GroupStore.port"
 import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
+import { HeldDirectoryChanges } from "@inventory/access-domain/People/HeldDirectoryChanges.port"
+import { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
 import type { PeopleFoundingShape } from "@inventory/access-domain/People/PeopleFounding.port"
 import { PeopleFounding } from "@inventory/access-domain/People/PeopleFounding.port"
+import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import { peopleEndpoints } from "@inventory/access-host/Http"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
@@ -47,6 +51,7 @@ import { MemberId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { Sentence } from "@inventory/kernel/Text"
 
 import { dana, danaAccount, danaMembership } from "./support/dana.ts"
 
@@ -257,6 +262,53 @@ layer(twins)("directory review authorization", (it) => {
         endpoints.dismissDirectoryChange({ payload: key }).pipe(Effect.flip)
       ]).pipe(Effect.provideService(CurrentActor, viewer))
       expect(A.every(refused, S.is(Forbidden))).toBe(true)
+    })
+  )
+})
+
+layer(twins)("directory review actions", (it) => {
+  it.effect("passes the stored People services and preserves a superseded review's refusal", () =>
+    Effect.gen(function* () {
+      const admin = Member.make(Struct.assign(dana, { role: "admin" as const }))
+      const old = HeldDirectoryKey.make({ linkId: "staff-1", revision: 1 })
+      const latest = HeldDirectoryKey.make({ linkId: "staff-1", revision: 2 })
+      const replaced = DirectoryChangeRefused.make({
+        reason: Sentence.make("A newer directory change replaced this one.")
+      })
+      const refuseOld = (key: HeldDirectoryKey) => (key.revision === old.revision ? Effect.fail(replaced) : Effect.void)
+      const store = yield* PeopleStore
+      const writes = MemberCommands.of({
+        founded,
+        add: () => Effect.succeed([]),
+        remove: () => Effect.succeed([]),
+        changeRole: () => Effect.succeed([]),
+        people: () => Effect.succeed([])
+      })
+      const review = HeldDirectoryChanges.of({
+        hold: () => Effect.void,
+        list: () => Effect.succeed([]),
+        dismiss: refuseOld,
+        confirm: (key) =>
+          Effect.gen(function* () {
+            const actor = yield* CurrentActor
+            const model = yield* MemberCommands
+            expect(yield* model.founded(actor.organizationId)).toBe(false)
+            expect(actor).toEqual(admin)
+            expect(yield* PeopleStore).toBe(store)
+            yield* SecureRandom.SecureRandom
+            yield* refuseOld(key)
+          })
+      })
+      const endpoints = yield* peopleEndpoints.pipe(
+        Effect.provideService(HeldDirectoryChanges, review),
+        Effect.provideService(MemberCommands, writes)
+      )
+      yield* endpoints.confirmDirectoryChange({ payload: latest }).pipe(Effect.provideService(CurrentActor, admin))
+      const refusals = yield* Effect.all([
+        endpoints.confirmDirectoryChange({ payload: old }).pipe(Effect.flip),
+        endpoints.dismissDirectoryChange({ payload: old }).pipe(Effect.flip)
+      ]).pipe(Effect.provideService(CurrentActor, admin))
+      expect(refusals).toEqual([replaced, replaced])
     })
   )
 })

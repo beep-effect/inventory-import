@@ -6,6 +6,7 @@
 
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
+import type * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { DirectoryChangeRefused } from "@inventory/access-contract/People/HeldDirectoryChange.rejection"
 import type {
@@ -18,6 +19,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
 import type { MemberCommands } from "./MemberCommands.port.ts"
+import type { PeopleStore } from "./PeopleStore.port.ts"
 
 /** Holds directory changes and gives the current organization's admins control over them.
  *
@@ -28,12 +30,18 @@ export interface HeldDirectoryChangesShape {
   readonly hold: (change: HeldDirectoryChange) => Effect.Effect<void, StorageUnavailable>
   /** Read pending changes for the current admin's organization. */
   readonly list: () => Effect.Effect<ReadonlyArray<HeldDirectoryChange>, Forbidden | StorageUnavailable, CurrentActor>
-  /** Send the ordinary member command as the current admin and settle the change after it succeeds. */
+  /** Apply the change as the current admin through the organization’s People writer, then mark it confirmed. */
   readonly confirm: (
     key: HeldDirectoryKey
-  ) => Effect.Effect<void, DirectoryChangeRefused | Forbidden | StorageUnavailable, CurrentActor | MemberCommands>
-  /** Settle the change without sending a member command. */
-  readonly dismiss: (key: HeldDirectoryKey) => Effect.Effect<void, Forbidden | StorageUnavailable, CurrentActor>
+  ) => Effect.Effect<
+    void,
+    DirectoryChangeRefused | Forbidden | StorageUnavailable,
+    CurrentActor | MemberCommands | PeopleStore | SecureRandom.SecureRandom
+  >
+  /** Dismiss the held change without changing membership. */
+  readonly dismiss: (
+    key: HeldDirectoryKey
+  ) => Effect.Effect<void, DirectoryChangeRefused | Forbidden | StorageUnavailable, CurrentActor>
 }
 
 /** The pending directory changes an admin can confirm or dismiss.

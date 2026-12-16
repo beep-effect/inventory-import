@@ -9,22 +9,33 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import type * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type * as Query from "@alchemy.run/domain/Query"
-import { boolean, integer, pgTable, primaryKey, text } from "drizzle-orm/pg-core"
+import { integer, pgTable, primaryKey, text } from "drizzle-orm/pg-core"
 import type { Pool, PoolClient } from "pg"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { DirectoryChangeRefused } from "@inventory/access-contract/People/HeldDirectoryChange.rejection"
 import type { HeldDirectoryKey } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
 import { HeldDirectoryChange } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
+import { accessHandlers } from "@inventory/access-domain/Access.handlers"
 import type { HeldDirectoryChangesShape } from "@inventory/access-domain/People/HeldDirectoryChanges.port"
 import { HeldDirectoryChanges } from "@inventory/access-domain/People/HeldDirectoryChanges.port"
+import type { MemberCommandsShape } from "@inventory/access-domain/People/MemberCommands.port"
 import { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
+import { peopleFounded } from "@inventory/access-domain/People/PeopleFounding.rules"
+import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
 import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole.command"
 import * as RemoveMember from "@inventory/access-domain/People/commands/RemoveMember.command"
+import { Account } from "@inventory/access-domain/People/values/Account.value"
+import type { Forbidden } from "@inventory/kernel/AccessError"
+import type { CurrentActor } from "@inventory/kernel/Actor"
 import { requireRole } from "@inventory/kernel/Actor"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -33,6 +44,11 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Sentence } from "@inventory/kernel/Text"
 
 import type { Link } from "./DirectoryHandoff.adapter.ts"
+import { $I } from "./internal/identity.ts"
+
+const HeldDirectoryState = LiteralKit(["Held", "Confirmed", "Dismissed", "Superseded"]).pipe(
+  $I.annotate("HeldDirectoryState", { description: "The review state of a stored directory revision" })
+)
 
 /** Review records share the directory link's PostgreSQL transaction.
  *
@@ -45,7 +61,7 @@ export const heldDirectoryChange = pgTable(
     linkId: text("linkId").notNull(),
     revision: integer("revision").notNull(),
     payload: text("payload").notNull(),
-    settled: boolean("settled").notNull().default(false)
+    state: text("state", { enum: HeldDirectoryState.literals }).notNull().default(HeldDirectoryState.Enum.Held)
   },
   (row) => [primaryKey({ name: "heldDirectoryChange_pkey", columns: [row.organizationId, row.linkId, row.revision] })]
 )
@@ -94,11 +110,25 @@ export const lockedDirectoryLink = <A, E, R>(
     )
   )
 
-/** Capture a revision once, including across retries of the SCIM response.
+/** Close older reviews when the directory supersedes their assertion, under the same link lock.
  *
  * @category programs
  */
-export const holdDirectoryChange = (client: Pool | PoolClient, change: HeldDirectoryChange) =>
+export const supersedeDirectoryChanges = (client: PoolClient, organizationId: OrganizationId, key: HeldDirectoryKey) =>
+  Effect.tryPromise({
+    try: () =>
+      client.query(
+        'UPDATE "heldDirectoryChange" SET state=$4 WHERE "organizationId"=$1 AND "linkId"=$2 AND revision<$3 AND state=$5',
+        [organizationId, key.linkId, key.revision, HeldDirectoryState.Enum.Superseded, HeldDirectoryState.Enum.Held]
+      ),
+    catch: writeFailed
+  }).pipe(Effect.asVoid)
+
+/** Capture a revision once under the directory link's lock, including across retries of the SCIM response.
+ *
+ * @category programs
+ */
+export const holdDirectoryChange = (client: PoolClient, change: HeldDirectoryChange) =>
   S.encodeEffect(storedChange)(change).pipe(
     Effect.catch(() => Effect.die(badPayload())),
     Effect.flatMap((payload) =>
@@ -112,19 +142,22 @@ export const holdDirectoryChange = (client: Pool | PoolClient, change: HeldDirec
         catch: writeFailed
       })
     ),
-    Effect.asVoid
+    Effect.andThen(supersedeDirectoryChanges(client, change.organizationId, change.key))
   )
 
 const refused = (reason: string) => DirectoryChangeRefused.make({ reason: Sentence.make(reason) })
 
-const send = Effect.fn("HeldDirectoryChanges.send")(function* (
-  change: HeldDirectoryChange,
-  actor: Member
-): Effect.fn.Return<Query.AtLeastInput, DirectoryChangeRefused | StorageUnavailable, MemberCommands> {
-  const model = yield* MemberCommands
-  if (!(yield* model.founded(actor.organizationId))) {
-    return yield* refused("This organization's People records are not ready for directory changes.")
-  }
+const grantRequired = () => refused("The directory has not granted a role for this person.")
+
+const send = Effect.fn("HeldDirectoryChanges.send")(function* ({
+  change,
+  actor,
+  model
+}: {
+  readonly change: HeldDirectoryChange
+  readonly actor: Member
+  readonly model: MemberCommandsShape
+}): Effect.fn.Return<Query.AtLeastInput, DirectoryChangeRefused | StorageUnavailable> {
   const commandId = `directory/${change.key.linkId}/${change.key.revision}`
   const actorInput = { organizationId: actor.organizationId, by: actor.id }
   const act = HeldDirectoryChange.match(change, {
@@ -132,7 +165,7 @@ const send = Effect.fn("HeldDirectoryChanges.send")(function* (
       model.remove(RemoveMember.Command.make({ ...actorInput, memberId, userId }), commandId),
     Reactivation: ({ newMemberId, userId, role }) =>
       Effect.fromOption(role).pipe(
-        Effect.mapError(() => refused("The directory has not granted a role for this person.")),
+        Effect.mapError(grantRequired),
         Effect.flatMap((granted) =>
           model.add(AddMember.Command.make({ ...actorInput, memberId: newMemberId, userId, role: granted }), commandId)
         )
@@ -148,12 +181,92 @@ const send = Effect.fn("HeldDirectoryChanges.send")(function* (
   )
 })
 
-const settle = (client: PoolClient, organizationId: OrganizationId, key: HeldDirectoryKey) =>
+const writeStored = (change: HeldDirectoryChange) =>
+  HeldDirectoryChange.match(change, {
+    Deactivation: ({ memberId }) =>
+      // The stored removal may have committed before the review transaction could record confirmation.
+      // A missing membership with this ID already satisfies the removal.
+      accessHandlers.removeStoredPerson(memberId).pipe(Effect.catchTag("PersonNotFound", () => Effect.void)),
+    Reactivation: ({ userId, name, role }) =>
+      Effect.fromOption(role).pipe(
+        Effect.mapError(grantRequired),
+        Effect.flatMap((granted) =>
+          accessHandlers.addStoredAccount({ account: Account.make({ userId, name }), role: granted })
+        ),
+        Effect.flatMap((outcome) =>
+          Result.isFailure(outcome) ? Effect.fail(refused(outcome.failure.todo)) : Effect.void
+        )
+      ),
+    ViewerGrant: ({ memberId, role }) => accessHandlers.changeStoredRole({ member: memberId, role }).pipe(Effect.asVoid)
+  }).pipe(
+    Effect.mapError((error) => {
+      if (error._tag === "LastAdmin" || error._tag === "PersonNotFound") return refused(error.reason)
+      return error
+    })
+  )
+
+const apply = Effect.fn("HeldDirectoryChanges.apply")(function* (input: {
+  readonly change: HeldDirectoryChange
+  readonly actor: Member
+}): Effect.fn.Return<
+  O.Option<Query.AtLeastInput>,
+  DirectoryChangeRefused | Forbidden | StorageUnavailable,
+  CurrentActor | MemberCommands | PeopleStore | SecureRandom.SecureRandom
+> {
+  const model = yield* MemberCommands
+  const store = yield* PeopleStore
+  if (yield* peopleFounded({ store, commands: model })(input.actor.organizationId)) {
+    return yield* send({ ...input, model }).pipe(Effect.asSome)
+  }
+  yield* writeStored(input.change)
+  return O.none()
+})
+
+const replaced = () => refused("A newer directory change replaced this one.")
+
+const pending = Effect.fn("HeldDirectoryChanges.pending")(function* ({
+  client,
+  link,
+  organizationId,
+  key
+}: {
+  readonly client: PoolClient
+  readonly link: Link
+  readonly organizationId: OrganizationId
+  readonly key: HeldDirectoryKey
+}): Effect.fn.Return<O.Option<string>, DirectoryChangeRefused | StorageUnavailable> {
+  const found = yield* Effect.tryPromise({
+    try: () =>
+      client.query<{ readonly payload: string; readonly state: typeof HeldDirectoryState.Type }>(
+        'SELECT payload, state FROM "heldDirectoryChange" WHERE "organizationId"=$1 AND "linkId"=$2 AND revision=$3',
+        [organizationId, key.linkId, key.revision]
+      ),
+    catch: readFailed
+  })
+  const row = A.head(found.rows)
+  if (O.isNone(row)) return O.none()
+  if (row.value.state === HeldDirectoryState.Enum.Superseded) return yield* replaced()
+  if (row.value.state !== HeldDirectoryState.Enum.Held) return O.none()
+  if (link.revision !== key.revision) return yield* replaced()
+  return O.some(row.value.payload)
+})
+
+const settle = ({
+  client,
+  organizationId,
+  key,
+  state
+}: {
+  readonly client: PoolClient
+  readonly organizationId: OrganizationId
+  readonly key: HeldDirectoryKey
+  readonly state: typeof HeldDirectoryState.Enum.Confirmed | typeof HeldDirectoryState.Enum.Dismissed
+}) =>
   Effect.tryPromise({
     try: () =>
       client.query(
-        'UPDATE "heldDirectoryChange" SET settled=true WHERE "organizationId"=$1 AND "linkId"=$2 AND revision=$3',
-        [organizationId, key.linkId, key.revision]
+        'UPDATE "heldDirectoryChange" SET state=$4 WHERE "organizationId"=$1 AND "linkId"=$2 AND revision=$3 AND state=$5',
+        [organizationId, key.linkId, key.revision, state, HeldDirectoryState.Enum.Held]
       ),
     catch: writeFailed
   }).pipe(Effect.asVoid)
@@ -166,7 +279,16 @@ export const heldDirectoryChanges = (connection: Effect.Effect<Pool, never, Scop
   Layer.succeed(
     HeldDirectoryChanges,
     HeldDirectoryChanges.of({
-      hold: (change) => Effect.scoped(Effect.flatMap(connection, (pool) => holdDirectoryChange(pool, change))),
+      hold: (change) =>
+        Effect.scoped(
+          Effect.flatMap(connection, (pool) =>
+            lockedDirectoryLink(
+              { pool, organizationId: change.organizationId, bindingId: change.key.linkId },
+              (client, link) =>
+                link.revision === change.key.revision ? holdDirectoryChange(client, change) : Effect.void
+            )
+          )
+        ).pipe(Effect.asVoid),
       list: () =>
         Effect.scoped(
           Effect.gen(function* () {
@@ -175,8 +297,8 @@ export const heldDirectoryChanges = (connection: Effect.Effect<Pool, never, Scop
             const rows = yield* Effect.tryPromise({
               try: () =>
                 pool.query<{ readonly payload: string }>(
-                  'SELECT payload FROM "heldDirectoryChange" WHERE "organizationId"=$1 AND NOT settled ORDER BY "linkId",revision',
-                  [actor.organizationId]
+                  'SELECT payload FROM "heldDirectoryChange" WHERE "organizationId"=$1 AND state=$2 ORDER BY "linkId",revision',
+                  [actor.organizationId, HeldDirectoryState.Enum.Held]
                 ),
               catch: readFailed
             })
@@ -192,25 +314,13 @@ export const heldDirectoryChanges = (connection: Effect.Effect<Pool, never, Scop
               { pool, organizationId: actor.organizationId, bindingId: key.linkId },
               (client, link) =>
                 Effect.gen(function* () {
-                  const found = yield* Effect.tryPromise({
-                    try: () =>
-                      client.query<{ readonly payload: string }>(
-                        'SELECT payload FROM "heldDirectoryChange" WHERE "organizationId"=$1 AND "linkId"=$2 AND revision=$3 AND NOT settled',
-                        [actor.organizationId, key.linkId, key.revision]
-                      ),
-                    catch: readFailed
-                  })
-                  const row = A.head(found.rows)
-                  if (O.isNone(row)) return O.none()
-                  if (link.revision !== key.revision) {
-                    return yield* refused(
-                      "The directory has changed this person's access request since this change arrived."
-                    )
-                  }
-                  const change = yield* decodeChange(row.value.payload)
-                  const commits = yield* send(change, actor)
-                  yield* settle(client, actor.organizationId, key)
-                  return O.some(commits)
+                  const scope = { client, link, organizationId: actor.organizationId, key }
+                  const payload = yield* pending(scope)
+                  if (O.isNone(payload)) return O.none()
+                  const change = yield* decodeChange(payload.value)
+                  const commits = yield* apply({ change, actor })
+                  yield* settle({ ...scope, state: HeldDirectoryState.Enum.Confirmed })
+                  return commits
                 })
             )
             // Wait outside the link lock so other reviews can proceed. A committed command still settles if the
@@ -229,7 +339,13 @@ export const heldDirectoryChanges = (connection: Effect.Effect<Pool, never, Scop
             const pool = yield* connection
             yield* lockedDirectoryLink(
               { pool, organizationId: actor.organizationId, bindingId: key.linkId },
-              (client) => settle(client, actor.organizationId, key)
+              (client, link) =>
+                Effect.gen(function* () {
+                  const scope = { client, link, organizationId: actor.organizationId, key }
+                  if (O.isSome(yield* pending(scope))) {
+                    yield* settle({ ...scope, state: HeldDirectoryState.Enum.Dismissed })
+                  }
+                })
             )
           })
         )

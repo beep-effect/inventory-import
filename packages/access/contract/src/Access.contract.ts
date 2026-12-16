@@ -186,7 +186,7 @@ export class PeopleApi extends HttpApiGroup.make("people")
     HttpApiEndpoint.post("dismissDirectoryChange", "/directory-changes/dismiss", {
       payload: HeldDirectoryKey,
       success: HttpApiSchema.NoContent,
-      error: [Forbidden, StorageUnavailable]
+      error: [DirectoryChangeRefused, Forbidden, StorageUnavailable]
     }).annotate(OpenApi.Summary, "Dismiss a held directory change"),
     HttpApiEndpoint.get("listTeams", "/teams", {
       success: S.Array(Team).annotate({ description: "The organization's teams" }),

@@ -1,5 +1,5 @@
 /**
- * A held directory change the current admin could not confirm.
+ * A directory change the current admin could not act on.
  *
  * @packageDocumentation
  */
@@ -10,7 +10,7 @@ import { Sentence } from "@inventory/kernel/Text"
 
 import { $I } from "../internal/identity.ts"
 
-/** A directory change could not be confirmed and remains available to review.
+/** A requested directory review action was refused.
  *
  * @category errors
  */
@@ -18,8 +18,8 @@ export class DirectoryChangeRefused extends S.TaggedError<DirectoryChangeRefused
   $I.id("DirectoryChangeRefused")
 )(
   "DirectoryChangeRefused",
-  { reason: Sentence.pipe(S.annotateKey({ description: "Why the change could not be confirmed" })) },
-  { description: "A directory change could not be confirmed", httpApiStatus: 409 }
+  { reason: Sentence.pipe(S.annotateKey({ description: "Why the review action was refused" })) },
+  { description: "A directory review action was refused", httpApiStatus: 409 }
 ) {
   static readonly is = S.is(this)
 }

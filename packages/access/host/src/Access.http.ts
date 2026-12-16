@@ -158,7 +158,8 @@ export const peopleEndpoints = Effect.gen(function* () {
         O.match(commands, {
           onNone: () =>
             requireRole("admin").pipe(Effect.andThen(Effect.fail(StorageUnavailable.make({ during: "Write" })))),
-          onSome: (model) => service.confirm(payload).pipe(Effect.provideService(MemberCommands, model))
+          onSome: (model) =>
+            service.confirm(payload).pipe(Effect.provideContext(ports), Effect.provideService(MemberCommands, model))
         })
     })
   const dismissDirectoryChange = ({ payload }: { readonly payload: HeldDirectoryKey }) =>

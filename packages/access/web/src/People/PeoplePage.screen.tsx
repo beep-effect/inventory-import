@@ -11,7 +11,6 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
-import { PeopleWritePath } from "@inventory/access-contract/People/PeopleWritePath.read"
 import { hasRole } from "@inventory/kernel/Role"
 import {
   PageHeader,
@@ -72,7 +71,7 @@ export function PeoplePage() {
           </PageHeaderActions>
         ) : null}
       </PageHeader>
-      {admin ? <HeldDirectoryChangesPanel canConfirm={O.exists(writer, PeopleWritePath.guards.Model)} /> : null}
+      {admin ? <HeldDirectoryChangesPanel /> : null}
       <PeopleList admin={admin} />
       {admin ? <GroupsPanel /> : null}
     </div>

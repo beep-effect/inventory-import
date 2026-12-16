@@ -8624,12 +8624,12 @@
     {
       "schema": "public",
       "table": "heldDirectoryChange",
-      "name": "settled",
-      "type": "boolean",
+      "name": "state",
+      "type": "text",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
-      "default": "false",
+      "default": "'Held'",
       "generated": null,
       "identity": null,
       "entityType": "columns"

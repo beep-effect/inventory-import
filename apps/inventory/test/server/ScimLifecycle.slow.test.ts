@@ -24,12 +24,16 @@ import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import { D1, D1Binding } from "@beep/d1/D1"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
+import { DirectoryChangeRefused } from "@inventory/access-contract/People/HeldDirectoryChange.rejection"
 import {
   HeldDirectoryChange,
   HeldDirectoryKey
 } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
+import { accessMemory } from "@inventory/access-domain/Access.memory"
 import { HeldDirectoryChanges } from "@inventory/access-domain/People/HeldDirectoryChanges.port"
 import { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
+import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import { directoryLink, directoryRecords, linkedDirectory } from "@inventory/access-host/DirectoryHandoff"
 import { heldDirectoryChanges } from "@inventory/access-host/HeldDirectoryChanges"
 import { AccessAdaptersD1, AccessLive, accessServices } from "@inventory/access-host/Host"
@@ -124,7 +128,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
   "the rest of the directory lifecycle",
   (it) => {
     it.effect(
-      "holds directory changes without writing membership or dropping either session",
+      "holds directory changes until confirmation and uses the organization’s People writer",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         PlatformError.PlatformError | S.SchemaError | Effect.Error<typeof temporaryPostgres>,
@@ -271,9 +275,12 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           authed({ path: "/api/v1/people/directory-changes", cookie, method: "GET", body: O.none() })
         const pending = yield* listHeld(prairieCookie)
         expect(pending.status).toBe(200)
-        expect(yield* Effect.promise(() => pending.json())).toMatchObject([
-          { kind: "ViewerGrant", memberId: "mem_dana", role: "viewer" }
-        ])
+        const readHeld = (response: Response) =>
+          Effect.promise(() => response.json()).pipe(
+            Effect.flatMap(S.decodeUnknownEffect(S.Array(HeldDirectoryChange)))
+          )
+        const first = yield* readHeld(pending)
+        expect(first).toMatchObject([{ kind: "ViewerGrant", memberId: "mem_dana", role: "viewer" }])
         expect((yield* listHeld(northlineCookie)).status).toBe(403)
         const renamed = yield* send({
           method: "PATCH",
@@ -327,6 +334,10 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         expect(restoredGroup.status).toBe(201)
         const me4 = yield* identity(prairieCookie)
         expect(me4.status).toBe(200)
+        const beforeDeactivation = yield* readHeld(yield* listHeld(prairieCookie))
+        const oldGrant = A.findFirst(beforeDeactivation, HeldDirectoryChange.guards.ViewerGrant)
+        assert.isTrue(O.isSome(oldGrant))
+        if (O.isNone(oldGrant)) return
         const deactivated = yield* send({
           method: "PATCH",
           path: userPath,
@@ -339,24 +350,47 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         expect(me6.status).toBe(200)
         const membership2 = yield* prairieMembership()
         expect(membership2).toEqual(membership1)
-        const removals = yield* listHeld(prairieCookie)
-        const changes = yield* S.decodeUnknownEffect(S.Array(HeldDirectoryChange))(
-          yield* Effect.promise(() => removals.json())
-        )
+        const changes = yield* readHeld(yield* listHeld(prairieCookie))
+        expect(changes).toHaveLength(1)
         const removal = A.findFirst(changes, HeldDirectoryChange.guards.Deactivation)
         assert.isTrue(O.isSome(removal))
         if (O.isNone(removal)) return
-        const payload = yield* UnknownValue.FromJson.encodeEffect(removal.value.key)
-        const decide = (action: "confirm" | "dismiss", cookie: string) =>
-          authed({
-            path: "/api/v1/people/directory-changes/" + action,
-            cookie,
+        expect(removal.value.key.revision).toBeGreaterThan(oldGrant.value.key.revision)
+        const decide = Effect.fnUntraced(function* (input: {
+          readonly action: "confirm" | "dismiss"
+          readonly cookie: string
+          readonly key: HeldDirectoryKey
+        }): Effect.fn.Return<Response, S.SchemaError> {
+          const payload = yield* UnknownValue.FromJson.encodeEffect(input.key)
+          return yield* authed({
+            path: "/api/v1/people/directory-changes/" + input.action,
+            cookie: input.cookie,
             method: "POST",
             body: O.some(payload)
           })
-        expect((yield* decide("confirm", northlineCookie)).status).toBe(403)
-        expect((yield* decide("confirm", prairieCookie)).status).toBe(409)
-        expect((yield* decide("dismiss", prairieCookie)).status).toBe(204)
+        })
+        for (const action of ["confirm", "dismiss"] as const) {
+          const stale = yield* decide({ action, cookie: prairieCookie, key: oldGrant.value.key })
+          expect(stale.status).toBe(409)
+          const reason = yield* Effect.promise(() => stale.json()).pipe(
+            Effect.flatMap(S.decodeUnknownEffect(DirectoryChangeRefused))
+          )
+          expect(reason.reason).toBe("A newer directory change replaced this one.")
+        }
+        const previous = yield* Effect.promise(() =>
+          pool.query(
+            'SELECT state FROM "heldDirectoryChange" WHERE "organizationId"=$1 AND "linkId"=$2 AND revision=$3',
+            ["org_prairie", oldGrant.value.key.linkId, oldGrant.value.key.revision]
+          )
+        )
+        expect(previous.rows).toEqual([{ state: "Superseded" }])
+        expect((yield* decide({ action: "confirm", cookie: northlineCookie, key: removal.value.key })).status).toBe(403)
+        const lastAdmin = yield* decide({ action: "confirm", cookie: prairieCookie, key: removal.value.key })
+        expect(lastAdmin.status).toBe(409)
+        expect(yield* Effect.promise(() => lastAdmin.json())).toMatchObject({
+          reason: expect.stringContaining("only admin")
+        })
+        expect((yield* decide({ action: "dismiss", cookie: prairieCookie, key: removal.value.key })).status).toBe(204)
         const afterDismiss = yield* listHeld(prairieCookie)
         expect(yield* Effect.promise(() => afterDismiss.json())).not.toEqual(
           expect.arrayContaining([expect.objectContaining({ kind: "Deactivation" })])
@@ -398,8 +432,12 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         expect(me7.status).toBe(200)
         expect((yield* identity(northlineCookie)).status).toBe(200)
         yield* Effect.orDie(readModel)
-        const services = yield* Layer.build(reviewStore)
+        const services = yield* Layer.build(
+          Layer.mergeAll(reviewStore, accessMemory({ accounts: [], memberships: [] }), SecureRandom.layerWebCrypto)
+        )
         const review = Context.get(services, HeldDirectoryChanges)
+        const store = Context.get(services, PeopleStore)
+        const random = Context.get(services, SecureRandom.SecureRandom)
         const actor = yield* S.decodeUnknownEffect(Member)(againBody)
         const acted: Array<unknown> = []
         const commands = MemberCommands.of({
@@ -422,7 +460,12 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           people: () => Effect.succeed([])
         })
         const asAdmin = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-          effect.pipe(Effect.provideService(CurrentActor, actor), Effect.provideService(MemberCommands, commands))
+          effect.pipe(
+            Effect.provideService(CurrentActor, actor),
+            Effect.provideService(MemberCommands, commands),
+            Effect.provideService(PeopleStore, store),
+            Effect.provideService(SecureRandom.SecureRandom, random)
+          )
         const heldAtEnd = yield* asAdmin(review.list()).pipe(Effect.orDie)
         const recorded = A.findLast(heldAtEnd, HeldDirectoryChange.guards.Deactivation)
         assert.isTrue(O.isSome(recorded))
@@ -477,6 +520,112 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         expect(northlineMembership).toEqual({ userId: "usr_dana", role: "viewer", removedAt: null })
         const membership4 = yield* prairieMembership()
         expect(membership4).toEqual(membership1)
+        yield* Effect.promise(() =>
+          db.insert(directoryLink).values({
+            id: "prairie-staff-2",
+            connectionId: "prairie-directory",
+            organizationId: "org_prairie",
+            externalId: "employee-2",
+            userId: "usr_marcus",
+            memberId: "mem_marcus",
+            actorId: "mem_directory",
+            active: true,
+            desiredRole: null,
+            revision: 0,
+            applied: 0
+          })
+        )
+        const marcusCreated = yield* send({
+          method: "POST",
+          path: "Users",
+          resource: O.some({
+            schemas: [coreUser],
+            externalId: "employee-2",
+            userName: "directory-marcus@example.test",
+            emails: [{ value: "directory-marcus@example.test", primary: true }]
+          })
+        })
+        expect(marcusCreated.status).toBe(201)
+        const marcus = yield* Effect.promise(() => marcusCreated.json()).pipe(
+          Effect.flatMap(ScimResource.decodeUnknownEffect)
+        )
+        const viewerGroup = yield* Effect.promise(() => restoredGroup.json()).pipe(
+          Effect.flatMap(ScimResource.decodeUnknownEffect)
+        )
+        const granted = yield* send({
+          method: "PATCH",
+          path: "Groups/" + viewerGroup.id,
+          resource: O.some({
+            schemas: [patch],
+            Operations: [{ op: "add", path: "members", value: [{ value: marcus.id }] }]
+          })
+        })
+        expect(granted.status).toBe(200)
+        const writePath = yield* authed({
+          path: "/api/v1/people/write-path",
+          cookie: prairieCookie,
+          method: "GET",
+          body: O.none()
+        })
+        expect(writePath.status).toBe(200)
+        expect(yield* Effect.promise(() => writePath.json())).toMatchObject({ _tag: "Stored" })
+        const confirmMarcus = Effect.fnUntraced(function* (
+          kind: HeldDirectoryChange["kind"]
+        ): Effect.fn.Return<void, S.SchemaError> {
+          const held = yield* readHeld(yield* listHeld(prairieCookie))
+          expect(held).toHaveLength(1)
+          const current = A.findFirst(held, (change) => change.kind === kind && change.userId === "usr_marcus")
+          assert.isTrue(O.isSome(current))
+          if (O.isNone(current)) return
+          const confirmed = yield* decide({ action: "confirm", cookie: prairieCookie, key: current.value.key })
+          expect(confirmed.status).toBe(204)
+        })
+        yield* confirmMarcus("ViewerGrant")
+        const activeMarcus = () =>
+          Effect.promise(() =>
+            source
+              .prepare(
+                "SELECT id, role FROM member WHERE organizationId='org_prairie' AND userId='usr_marcus' AND removedAt IS NULL"
+              )
+              .first()
+          )
+        expect(yield* activeMarcus()).toEqual({ id: "mem_marcus", role: "viewer" })
+        const setMarcusActive = (active: boolean) =>
+          send({
+            method: "PATCH",
+            path: "Users/" + marcus.id,
+            resource: O.some({ schemas: [patch], Operations: [{ op: "replace", path: "active", value: active }] })
+          })
+        expect((yield* setMarcusActive(false)).status).toBe(200)
+        yield* confirmMarcus("Deactivation")
+        expect(yield* activeMarcus()).toBeNull()
+        expect((yield* setMarcusActive(true)).status).toBe(200)
+        yield* confirmMarcus("Reactivation")
+        const returnedMarcus = yield* activeMarcus()
+        expect(returnedMarcus).toEqual({ id: expect.any(String), role: "viewer" })
+        expect(returnedMarcus).not.toMatchObject({ id: "mem_marcus" })
+        const activity = yield* authed({
+          path: "/api/v1/activity",
+          cookie: prairieCookie,
+          method: "GET",
+          body: O.none()
+        })
+        expect(activity.status).toBe(200)
+        const lines = yield* Effect.promise(() => activity.json()).pipe(
+          Effect.flatMap(S.decodeUnknownEffect(AuditTrail))
+        )
+        expect(lines).toEqual(
+          expect.arrayContaining(
+            A.map(["ChangedRole", "RemovedPerson", "AddedPerson"], (action) =>
+              expect.objectContaining({
+                action,
+                actorId: "mem_dana",
+                actorName: "Dana Whitfield",
+                detail: expect.stringContaining("Marcus Oyelaran")
+              })
+            )
+          )
+        )
       }, Effect.scoped),
       120000
     )

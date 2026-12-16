@@ -41,7 +41,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
-import { holdDirectoryChange, lockedDirectoryLink } from "./HeldDirectoryChanges.adapter.ts"
+import { holdDirectoryChange, lockedDirectoryLink, supersedeDirectoryChanges } from "./HeldDirectoryChanges.adapter.ts"
 import { AuthModels, findAuthRow } from "./internal/authRead.ts"
 import { readRefused } from "./internal/storage.ts"
 
@@ -281,6 +281,8 @@ export const captureDirectoryIntent = Effect.fn("Access.captureDirectoryIntent")
         O.exists(current, (member) => member.role !== "viewer")
       ) {
         yield* holdDirectoryChange(client, HeldDirectoryChange.cases.ViewerGrant.make({ ...common, role: "viewer" }))
+      } else {
+        yield* supersedeDirectoryChanges(client, input.organizationId, common.key)
       }
       yield* Effect.tryPromise({
         try: () =>

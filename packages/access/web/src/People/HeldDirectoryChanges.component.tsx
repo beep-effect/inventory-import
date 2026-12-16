@@ -28,7 +28,7 @@ const actLabel = HeldDirectoryChange.match({
  *
  * @category constructors
  */
-export function HeldDirectoryChangesPanel({ canConfirm }: { readonly canConfirm: boolean }) {
+export function HeldDirectoryChangesPanel() {
   const result = useAtomValue(directoryChanges)
   const [confirmed, confirm] = useAtom(confirmDirectoryChange)
   const [dismissed, dismiss] = useAtom(dismissDirectoryChange)
@@ -59,11 +59,7 @@ export function HeldDirectoryChangesPanel({ canConfirm }: { readonly canConfirm:
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={
-                      saving ||
-                      !canConfirm ||
-                      (HeldDirectoryChange.guards.Reactivation(change) && O.isNone(change.role))
-                    }
+                    disabled={saving || (HeldDirectoryChange.guards.Reactivation(change) && O.isNone(change.role))}
                     onClick={() => confirm(change.key)}
                   >
                     Confirm
