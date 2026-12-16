@@ -407,7 +407,7 @@ export class M365Error extends S.TaggedError<M365Error, { readonly brand: unique
      *
      * import { M365Error } from "@beep/m365/M365Error"
      *
-     * Effect.isEffect(M365Error.failEffectFromReason("Transport")) // => true
+     * Effect.isEffect(M365Error.failEffectFromReason("Transport", { resource: "messages" })) // => true
      * ```
      */
     (self: M365ErrorReason, options?: M365ErrorOptions): Effect.Effect<never, M365Error>
@@ -451,7 +451,7 @@ export class M365Error extends S.TaggedError<M365Error, { readonly brand: unique
      *
      * import { M365Error } from "@beep/m365/M365Error"
      *
-     * const later = M365Error.failEffectFromReasonThunk("Transport")
+     * const later = M365Error.failEffectFromReasonThunk("Transport", { resource: "messages" })
      * Effect.isEffect(later()) // => true
      * ```
      */

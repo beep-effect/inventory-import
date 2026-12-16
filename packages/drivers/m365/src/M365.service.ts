@@ -4274,7 +4274,7 @@ export class M365 extends Context.Service<M365, M365Shape>()($I.id("M365")) {
      * import { M365 } from "@beep/m365/M365"
      * import { M365ConfigInput } from "@beep/m365/M365Config"
      *
-     * const live = M365.makeLiveLayer(M365ConfigInput.make({ tenantId: "common", clientId: "client-id" }))
+     * const live = M365.makeLiveLayer(M365ConfigInput.make({ tenantId: "common", clientId: "client-id" }), {})
      * Layer.isLayer(live) // => true
      * ```
      */

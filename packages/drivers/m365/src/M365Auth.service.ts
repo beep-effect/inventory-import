@@ -410,7 +410,7 @@ export class M365Auth extends Context.Service<M365Auth, M365AuthShape>()($I.id("
      * import { M365Auth } from "@beep/m365/M365Auth"
      * import { M365ConfigInput } from "@beep/m365/M365Config"
      *
-     * const auth = M365Auth.makeLayer(M365ConfigInput.make({ tenantId: "common", clientId: "client-id" }))
+     * const auth = M365Auth.makeLayer(M365ConfigInput.make({ tenantId: "common", clientId: "client-id" }), {})
      * Layer.isLayer(auth) // => true
      * ```
      */
