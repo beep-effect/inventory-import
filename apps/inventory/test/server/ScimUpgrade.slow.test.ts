@@ -622,8 +622,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         source.prepare("SELECT actorId,actorName FROM activity WHERE action='RoleChanged'").all()
       )
       expect(audit.results).toEqual([])
-      // The dedicated stage's browser handler reads credentials from PostgreSQL and chooses the user's
-      // surviving D1 membership. The local recipient keeps the code redacted until the redemption request.
+      // The dedicated stage's browser handler reads credentials from PostgreSQL and chooses one of the user's
+      // D1 memberships. The local recipient keeps the code redacted until the redemption request.
       const trial = yield* openSite(true)
       const accessTrial = yield* openSite(false)
       const post = Effect.fnUntraced(function* ({
@@ -684,7 +684,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       )
       expect(signedIn.status).toBe(200)
       const current = yield* Effect.promise(() => signedIn.json())
-      expect(current).toMatchObject({ id: "mem_dana_northline", organizationId: "org_northline", role: "viewer" })
+      // The directory's deactivation is held for an admin, so Dana's Prairie membership still stands and is chosen.
+      expect(current).toMatchObject({ id: "mem_dana", organizationId: "org_prairie", role: "admin" })
       yield* checkBrowserHandoff({ site: trial, cookie: signedInCookie })
     }),
     60000

@@ -386,7 +386,15 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         expect(previous.rows).toEqual([{ state: "Superseded" }])
         expect((yield* decide({ action: "confirm", cookie: northlineCookie, key: removal.value.key })).status).toBe(403)
         const lastAdmin = yield* decide({ action: "confirm", cookie: prairieCookie, key: removal.value.key })
-        expect(lastAdmin.status).toBe(409)
+        // Where a confirm the rule should refuse went: the review's state and the admin's membership after it.
+        const afterConfirm = yield* Effect.promise(() =>
+          pool.query(
+            'SELECT state FROM "heldDirectoryChange" WHERE "organizationId"=$1 AND "linkId"=$2 AND revision=$3',
+            ["org_prairie", removal.value.key.linkId, removal.value.key.revision]
+          )
+        )
+        const membershipAfter = yield* prairieMembership()
+        expect(lastAdmin.status, JSON.stringify({ review: afterConfirm.rows, membership: membershipAfter })).toBe(409)
         expect(yield* Effect.promise(() => lastAdmin.json())).toMatchObject({
           reason: expect.stringContaining("only admin")
         })
