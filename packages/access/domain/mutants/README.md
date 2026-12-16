@@ -4,13 +4,15 @@ What the access package's tests are worth, measured by breaking its rules on pur
 (`rule`, `proof`, `story`, `neither`, `timeout`, `error`), how a run compares with what each mutant keeps, and how to
 add one are the review's: `packages/catalog/domain/mutants/README.md`. This page says only what is here.
 
-No proof reads this package: it has no model, only rules, ports, their in-memory twins and the handlers. So no mutant
-names a `proof`; each runs against the eight test files `mutants.json` names in `stories` (every test file of the
-package), only a story can hold it, and each is kept as `expect: "Story"`. A failing test of any of the eight is a
-story in what follows.
+Each mutant runs against the eleven test files `mutants.json` names in `stories` (every test file of the package); a
+failing test of any of them is a story in what follows. The first 45, in the table, break the rules, ports, in-memory
+twins and handlers, which no proof reads: none names a `proof`, only a story can hold it, and each is kept as
+`expect: "Story"`. The people model's decisions have proofs: each mutant of a decision, a command's `decide` or an
+event's `evolve` names its decision's proof in `proof`, and `expect` says whether a rule or only a story holds it, as
+"The add of a person" and "The account's claim" below say for theirs.
 
-`mutants.json` holds 45: 31 remove or loosen a check, 11 give a recorded field or a refusal a wrong value, and 3 make
-an act do nothing.
+`mutants.json` holds 105: 56 remove or loosen a check, 45 give a recorded field or a refusal a wrong value, and 4 make
+an act do nothing. The table counts the first 45 only.
 
 | Target | File | What is changed |
 | --- | --- | --- |
@@ -61,6 +63,36 @@ so any other value there is no organization at all: the change could only empty 
 reads a list already shows, and it would tell nothing about a rule. The twins' own scoping (`store-find-org`,
 `store-list-org`, `store-candidates-org`, `audit-trail-org`, `directory-active-org`) is where a wrong organization
 could come from, and each has its mutant.
+
+## The add of a person
+
+Sixteen mutants of the add (`adding-*` but for the three of the claim below, and `evolve-joincounted`), each with `test/AddingMember.prove.test.ts` as its
+proof: the calls of `openSession` and of `openSender` in `openAdding` dropped; each branch of the member check in
+`AddMember.decide` dropped (a member who is in, another account under the id, the same role, a member removed) and the
+member and the role the refusal names; each field of `MemberJoined` and `JoinCounted` the add records; and the count
+`JoinCounted` adds. A branch whose add records nothing (another account under the id, the same role) is held by a
+story, not a rule: `Prove` checks a decision's rules only on a step that records. Their `expect`, `trialRules` and
+`trialStories` are predictions read from the code, not a run's: no mutant has been run on them yet, and the first run
+that differs rewrites them. Three anchors of the membership checks moved with the split of `openRecords`:
+`membership-unfounded`, `membership-sender` and `membership-held-record` now anchor on `const openSender`, and the add
+reaches them too. Three story names followed their stories: the two operator stories and the story of another
+organization now name the add too.
+
+## The account's claim
+
+Ten mutants of the claim an account holds in an organization (`MemberAccount`), each with the proof of the decision
+it breaks: the add's refusal of an account held under another member id dropped, and the member that refusal names
+swapped for the one asked; the member the add's claim is recorded for; the member `AccountClaimed` holds in its
+`evolve`; the founding's refusal of a claimed account dropped, and the member its claim is recorded for; the removal's
+check that the account named is the member's dropped; the removal's release turned round, so a claim the member holds
+stays held, and its release made for any claim held, so a claim another member holds is released too; and
+`AccountReleased` made to change nothing. As with the add, their `expect`, `trialRules` and
+`trialStories` are predictions read from the code, not a run's: the first run that differs rewrites them.
+
+The release made for any claim held (`removemember-release-any`) changes no state, because `AccountReleased`'s
+`evolve` frees a claim only for the member it names; it is held by a story alone, which gives bo's claim held under
+another member id and finds the removal records nothing on it. Two story names followed
+their stories: the first add and the first founding now say the account is claimed.
 
 ## The sample
 

@@ -125,6 +125,7 @@ import { TypedLintFinding, typedLint } from "./TypedLint.check.ts"
 import { UncheckedFinding, unchecked } from "./Unchecked.check.ts"
 import { UnionsFinding, unions } from "./Unions.check.ts"
 import { unrunExamples } from "./UnrunExamples.check.ts"
+import { utf8ByteSize } from "./Utf8ByteSize.check.ts"
 import { waits, waitsExceptions, waitsSentence } from "./Waits.check.ts"
 import { WordsFinding, words } from "./Words.check.ts"
 import { WorkflowFingerprintsFinding, workflowFingerprints } from "./WorkflowFingerprints.check.ts"
@@ -398,6 +399,25 @@ export const diagnosticsCommand = Command.make("diagnostics", {}, () =>
 ).pipe(
   Command.withDescription(`No ${diagnosticDirective} directive turns a rule off, in any code file git would commit`),
   example({ does: "Checks that no Effect diagnostics directive turns a rule off" })
+)
+
+/**
+ * Checks for the immediate loss of an Effect returned by a sync thunk.
+ *
+ * @category programs
+ */
+export const discardedNestedEffectCommand = Command.make("discarded-nested-effect", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./DiscardedNestedEffect.check.ts")),
+    ({ discardedNestedEffect }) =>
+      Effect.flatMap(
+        discardedNestedEffect(),
+        emit((line: Line) => line)
+      )
+  )
+).pipe(
+  Command.withDescription("Find Effect.sync calls whose inner Effect is immediately discarded"),
+  example({ does: "Checks that asVoid and as do not discard an Effect returned by a sync thunk" })
 )
 
 /**
@@ -1607,6 +1627,23 @@ export const tryCommand = Command.make("try", {}, () =>
 )
 
 /**
+ * `laws utf8-byte-size`: production UTF-8 text measurements use the shared text module.
+ *
+ * @category programs
+ */
+export const utf8ByteSizeCommand = Command.make("utf8-byte-size", {}, () =>
+  Effect.flatMap(
+    utf8ByteSize(),
+    emit((line) => line)
+  )
+).pipe(
+  Command.withDescription(
+    "Production UTF-8 text measurement uses @beep/text/Utf8: check TypeScript-resolved TextEncoder length reads and Node Buffer.byteLength calls on text"
+  ),
+  example({ does: "Checks production code for duplicate UTF-8 byte measurements" })
+)
+
+/**
  * `laws silenced`: no comment turns a linter's or the compiler's check off in code of ours.
  *
  * @category programs
@@ -1900,6 +1937,7 @@ export const lawsCommand = Command.make("laws").pipe(
     diagnosticsCommand.pipe(withReach("offered to beep-effect")),
     dieCommand.pipe(withReach("offered to beep-effect")),
     directionLawCommand.pipe(withReach("own")),
+    discardedNestedEffectCommand.pipe(withReach("offered to beep-effect")),
     docAnnotationLeadsCommand.pipe(withReach("offered to beep-effect")),
     docBlocksCommand.pipe(withReach("offered to beep-effect")),
     docCategoriesCommand.pipe(withReach("offered to beep-effect")),
@@ -1981,6 +2019,7 @@ export const lawsCommand = Command.make("laws").pipe(
     uncheckedCommand.pipe(withReach("offered to beep-effect")),
     unionsCommand.pipe(withReach("offered to beep-effect")),
     unrunExamplesCommand.pipe(withReach("offered to beep-effect")),
+    utf8ByteSizeCommand.pipe(withReach("own")),
     waitsCommand.pipe(withReach("offered to beep-effect")),
     wordsCommand.pipe(withReach("own")),
     workflowFingerprintsCommand.pipe(withReach("own"))

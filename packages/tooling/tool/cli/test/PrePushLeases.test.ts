@@ -139,6 +139,12 @@ describe("a lease's owner", () => {
 })
 
 describe("a lease's TMPDIR", () => {
+  it("counts a multibyte socket path and reserves one byte for its NUL terminator", () => {
+    const atLimit = `/${Str.repeat(53)("é")}`
+    assertTrue(fitsUnixSocket(atLimit))
+    assertFalse(fitsUnixSocket(atLimit + "x"))
+  })
+
   it("holds a socket a step binds in a folder of its own under it, where the lease folder's tmp did not", () => {
     const cache = "/people/someone/.cache"
     const nonce = "k3x9q2"

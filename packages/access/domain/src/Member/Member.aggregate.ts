@@ -1,8 +1,8 @@
 /**
  * One member of an organization as its own instance, keyed `<organizationId>/<memberId>`: their account and role
- * while they are in, and their ids once removed. It decides nothing alone: `Founding`, `ChangingRole` and
- * `RemovingMember` record its events beside the organization's. The one thing not to break: a member holds ids and a
- * role only, never a name or an email.
+ * while they are in, and their ids once removed. It decides nothing alone: `Founding`, `AddingMember`, `ChangingRole`
+ * and `RemovingMember` record its events beside the organization's. The one thing not to break: a member holds ids
+ * and a role only, never a name or an email.
  *
  * **Details**
  *

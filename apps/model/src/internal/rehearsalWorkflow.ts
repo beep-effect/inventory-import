@@ -10,6 +10,7 @@ import type { WorkflowEvent, WorkflowStep } from "cloudflare:workers"
 import { NonRetryableError } from "cloudflare:workflows"
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -18,13 +19,18 @@ import * as Str from "effect/String"
 
 import type { D1Database } from "@cloudflare/workers-types"
 
+import * as Utf8 from "@beep/text/Utf8"
+
 import { $I } from "./identity.ts"
 import { readCapsule, storeCapsule } from "./rehearsalCapsules.ts"
 import type { RehearsalCaptureReceipt, RehearsalRestoreReceipt } from "./rehearsalEntrypoints.ts"
 import type { RehearsalAuthorizationRun, RehearsalBinding, RehearsalScope } from "./rehearsalEnvelope.ts"
 import { RehearsalModel, signRehearsalRequest } from "./rehearsalEnvelope.ts"
 
-const logicalName = S.NonEmptyString.check(S.makeFilter((value) => new TextEncoder().encode(value).length <= 1024))
+const logicalNameLimit = ByteSize.kibibytes(1)
+const logicalName = S.NonEmptyString.check(
+  S.makeFilter((value) => ByteSize.isLessThanOrEqualTo(Utf8.size(value), logicalNameLimit))
+)
 const digest = S.String.check(S.isPattern(/^[a-f0-9]{64}$/))
 const common = { runId: S.NonEmptyString, model: RehearsalModel }
 class Capture extends S.Opaque<Capture, { readonly brand: unique symbol }>()(

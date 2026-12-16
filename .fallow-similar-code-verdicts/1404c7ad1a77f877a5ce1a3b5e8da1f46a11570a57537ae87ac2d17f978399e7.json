@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1404c7ad1a77f877a5ce1a3b5e8da1f46a11570a57537ae87ac2d17f978399e7",
+  "review_key": "similar-code:review:v1:b353e7caf2658dd1b411b6dabaf8f0187ed53bc83e0ee3b6d24406f5d580495a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Only the Promise checker recovers from the TypeScript tuple failure by splitting its batch. General queries must surface that failure as RepoError. Both paths already use failedTo for ordinary errors."
+}

@@ -33,7 +33,9 @@ export class Event extends Domain.Event(
   $I.named("OrganizationFounded", {
     description: "An operator founded the organization under a name, with its first admin"
   })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * What an organization is after `OrganizationFounded`: founded, with one admin.

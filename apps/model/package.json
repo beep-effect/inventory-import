@@ -35,6 +35,7 @@
     "@beep/identity": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@beep/text": "workspace:*",
     "@cloudflare/workers-types": "catalog:",
     "@effect/sql-d1": "catalog:",
     "@inventory/access-domain": "workspace:*",

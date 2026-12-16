@@ -28,8 +28,9 @@ import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.v
 import { active, discontinued, inactive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 
 import { ItemInsert, ItemsPiece } from "../src/internal/importRows.ts"
-import { jsonPieces, pieceBytes } from "../src/internal/pieces.ts"
+import { jsonPieces } from "../src/internal/pieces.ts"
 
+const pieceBytes = 1_000_000
 const runs = { arbitrary: { runs: 200 } }
 
 const anItem = Arbitrary.schema(ItemInsert)

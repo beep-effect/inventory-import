@@ -44,4 +44,20 @@ passed, including both directions in HTML, Markdown and JSON-LD. Both tests in
 failed when a separate generated-pages test timed out.
 
 The [documentation laws](https://github.com/beep-effect/inventory-import/actions/runs/49677137318/job/153023084274)
-were cancelled during `doc-ledgers:check`. Verification of `bun run beep docs check` remains pending.
+were cancelled during `doc-ledgers:check`.
+
+## Hosted results on `08c0b18faa`
+
+[Step 4](https://github.com/beep-effect/inventory-import/pull/1952) merged as `77f2174`.
+After the DOC-9 and skill edits, the [root laws](https://github.com/beep-effect/inventory-import/actions/runs/49694553300/job/153078323525)
+ran the CLI's `docs check` and passed, checking 3,452 documents and 13,151 repository links.
+The [documentation laws](https://github.com/beep-effect/inventory-import/actions/runs/49694553300/job/153078323441)
+passed with 9,622 missing directions, zero repeats and four deferrals. The missing directions
+are the workspace count at this revision. The gate compares individual directions across revisions.
+
+Both [reference tests](https://github.com/beep-effect/inventory-import/actions/runs/49694553300/job/153078323689)
+passed again. The [slow suite](https://github.com/beep-effect/inventory-import/actions/runs/49694553300/job/153078323656)
+also reported both companion tests passing. The suite itself failed on generated-page merge hooks.
+The [CLI job](https://github.com/beep-effect/inventory-import/actions/runs/49694553300/job/153078323723)
+reported the shared Fleet fixture and publication failures. The navigation checks above ran
+independently of those failures.

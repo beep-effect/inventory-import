@@ -145,7 +145,6 @@
     "RootDeclaration:Value:@beep/nlp-mcp/internal/identity.$I": "4b7fc17a8e35b29010171f7c8fcd48cd9a07cdbcb34d2eabc5ddbddd499ca7e4:65f76d9ba56e3ecce58cb1f9da7a157c4143d943699d98df62cfc13f463f68fb",
     "RootDeclaration:Value:@beep/nlp-mcp/internal/lines.collapseWhitespace": "d20f25307338a0050c3f072bf778beab2093c485f2608b61b231f6b785f725e9:cab10cceb5f739910c70bdf5bd9e2a52cf0b53f204e7339bc6efd13da038f22a",
     "RootDeclaration:Value:@beep/nlp-mcp/internal/lines.sampleInOrder": "050c9bca8957f50135eb2cf8fbdf20c4e0cd0fad0d6e7cc43896cf5102a108ba:4cbaf63bfd201126ce9095f24bfef3da25be40625fa04d02899b9ce7d0c1719a",
-    "RootDeclaration:Value:@beep/nlp-mcp/internal/lines.trimEnds": "a0d95fcf8feb65dbac35e626cdc611d6bd9772814236401f846ae7ef2649abfa:975ef3e9aaa560eebd7cd734c35534e7ffa0a27fee93a972b86ed6953ce64a0a",
-    "RootDeclaration:Value:@beep/nlp-mcp/internal/lines.utf8ByteLength": "10ded971fd75390b5cf8f5ea7f8d192d7917eecfd1469432148a0d520f898f01:68e03ebb51674ad605b2fb60cb4f54809db71676586fc123a157c4c7887c872a"
+    "RootDeclaration:Value:@beep/nlp-mcp/internal/lines.trimEnds": "a0d95fcf8feb65dbac35e626cdc611d6bd9772814236401f846ae7ef2649abfa:975ef3e9aaa560eebd7cd734c35534e7ffa0a27fee93a972b86ed6953ce64a0a"
   }
 }
