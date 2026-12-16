@@ -10,7 +10,7 @@ description: Audit all workspaces, migrate owned manifests in reviewed batches a
 
 | # | Step | Proof | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Enumerate workspaces and classify owners with the shared policy. | Reconcile counts, paths, exemptions and current drift. | Creator parity | todo |
+| 1 | Enumerate workspaces and classify owners with the shared policy. | Reconcile counts, paths, exemptions and current drift. | Creator parity | done [inventory](history/2026-12-16-inventory.md) |
 | 2 | Add check, preview and scoped repair. | Negative tests and repeated runs prove preservation and deterministic diagnostics. | 1 | todo |
 | 3 | Review ambiguous cases and migrate owned families in batches. | Record each diff, package count, reviewer findings and rollback commit. | 2 | todo |
 | 4 | Verify the baseline and enable the CI gate. | Zero owned drift, a clean second pass and a negative CI fixture. | 3 | todo |
