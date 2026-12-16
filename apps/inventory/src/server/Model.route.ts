@@ -318,21 +318,23 @@ const founding = ({
     if (!known.success)
       return yield* foundingMessage({
         status: 400,
-        reason: Sentence.make(
-          O.match(storedKey, {
+        reason: storedKey.pipe(
+          O.match({
             onNone: () => "Choose a founder with an account on this stage's member roster.",
             onSome: () => "Restore the earliest eligible admin's account on this stage, then resend the founding."
-          })
+          }),
+          Sentence.make
         )
       })
     // An accepted receipt can be replayed without comparing its payload. Bind the id to the command's input,
     // and for stored organizations also to the operator and request key, since their row ids are fixed.
     const input = `${command.organizationId}:${command.memberId}:${command.userId}:${command.name}`
-    const commandId = yield* foundingId(
-      O.match(storedKey, {
+    const commandId = yield* storedKey.pipe(
+      O.match({
         onNone: () => `FoundOrganization:command:${input}`,
         onSome: (key) => `FoundOrganization:stored:${key}:${input}`
-      })
+      }),
+      foundingId
     )
     const sent = yield* models
       .found({ command, headers, commandId })
