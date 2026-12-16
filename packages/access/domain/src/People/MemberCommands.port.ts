@@ -37,15 +37,18 @@ export interface MemberCommandsShape {
   readonly founded: (organization: OrganizationId) => Effect.Effect<boolean, StorageUnavailable>
   /** Send the add as the person making the request; answers where the model committed it. */
   readonly add: (
-    command: AddMember.Command
+    command: AddMember.Command,
+    commandId?: string
   ) => Effect.Effect<Query.AtLeastInput, AddMember.Refusal | StorageUnavailable>
   /** Send the change of a role as the person making the request; answers where the model committed it. */
   readonly changeRole: (
-    command: ChangeRole.Command
+    command: ChangeRole.Command,
+    commandId?: string
   ) => Effect.Effect<Query.AtLeastInput, ChangeRole.Refusal | StorageUnavailable>
   /** Send the removal as the person making the request; answers where the model committed it. */
   readonly remove: (
-    command: RemoveMember.Command
+    command: RemoveMember.Command,
+    commandId?: string
   ) => Effect.Effect<Query.AtLeastInput, RemoveMember.Refusal | StorageUnavailable>
   /**
    * The requester's organization's people, once the model's rows hold the acts `atLeast` names: `ConsistencyTimeout`
@@ -63,8 +66,7 @@ export interface MemberCommandsShape {
  *
  * The site gives it over the model's two Apis (`AccessServerApi` for `founded` and the add, `AccessMemberApi` for the
  * change of a role, the removal and the list), carrying the request's session, so the model judges the sender
- * itself. A People handler reads it as optional: where none is given (a test of today's path, the directory's
- * handoff), every organization is written as today.
+ * itself. A People handler reads it as optional: where none is given (a test of today's path), every organization is written as today.
  *
  * **Gotchas**
  *

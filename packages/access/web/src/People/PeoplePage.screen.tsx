@@ -11,6 +11,7 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
+import { PeopleWritePath } from "@inventory/access-contract/People/PeopleWritePath.read"
 import { hasRole } from "@inventory/kernel/Role"
 import {
   PageHeader,
@@ -23,6 +24,7 @@ import {
 import { actor as signedIn } from "../Session/Session.atoms.ts"
 import { AddPersonDialog } from "./AddPerson.component.tsx"
 import { GroupsPanel } from "./Groups.component.tsx"
+import { HeldDirectoryChangesPanel } from "./HeldDirectoryChanges.component.tsx"
 import { people, peoplePage, peopleWritePath, refreshAfterAdd, remove, setRole } from "./People.atoms.ts"
 import { readFailure } from "./People.rules.ts"
 import { PeopleList } from "./PeopleList.component.tsx"
@@ -70,6 +72,7 @@ export function PeoplePage() {
           </PageHeaderActions>
         ) : null}
       </PageHeader>
+      {admin ? <HeldDirectoryChangesPanel canConfirm={O.exists(writer, PeopleWritePath.guards.Model)} /> : null}
       <PeopleList admin={admin} />
       {admin ? <GroupsPanel /> : null}
     </div>

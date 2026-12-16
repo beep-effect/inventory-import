@@ -23,7 +23,6 @@ import { MemberRowStore } from "@inventory/access-domain/People/MemberRowStore.p
 import { OrganizationMirror } from "@inventory/access-domain/People/OrganizationMirror.port"
 import type { PeopleListShape } from "@inventory/access-domain/People/PeopleList.port"
 import { PeopleList } from "@inventory/access-domain/People/PeopleList.port"
-import { trialDirectory } from "@inventory/access-host/DirectoryHandoff"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { OrganizationMirrorBetterAuth } from "@inventory/access-host/OrganizationMirrorBetterAuth"
 import { trialBrowserDatabaseLayer, trialConnection } from "@inventory/access-host/TrialPostgres"
@@ -76,7 +75,7 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
           const integratedContext = yield* Layer.build(
             sessionsOver({
               auth: trialBrowserDatabaseLayer({ connection, database }),
-              directory: trialDirectory(connection),
+              directory: MemberDirectoryD1,
               secureCookies
             })
           )

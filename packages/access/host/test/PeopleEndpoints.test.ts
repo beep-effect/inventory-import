@@ -14,7 +14,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -30,6 +30,7 @@ import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { PeopleApi } from "@inventory/access-contract/Access.contract"
+import { HeldDirectoryKey } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
 import { adminPluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
 import type { Team } from "@inventory/access-contract/People/values/Team.value"
 import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
@@ -243,3 +244,19 @@ it.effect(
     )
   })
 )
+
+layer(twins)("directory review authorization", (it) => {
+  it.effect("requires an admin to list, confirm and dismiss directory changes", () =>
+    Effect.gen(function* () {
+      const endpoints = yield* peopleEndpoints
+      const viewer = Member.make(Struct.assign(dana, { role: "viewer" }))
+      const key = HeldDirectoryKey.make({ linkId: "staff-1", revision: 1 })
+      const refused = yield* Effect.all([
+        endpoints.directoryChanges().pipe(Effect.flip),
+        endpoints.confirmDirectoryChange({ payload: key }).pipe(Effect.flip),
+        endpoints.dismissDirectoryChange({ payload: key }).pipe(Effect.flip)
+      ]).pipe(Effect.provideService(CurrentActor, viewer))
+      expect(A.every(refused, S.is(Forbidden))).toBe(true)
+    })
+  )
+})

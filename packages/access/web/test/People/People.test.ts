@@ -33,6 +33,7 @@ import { readerTags } from "@beep/locale/LocaleTag"
 import { ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { PeopleWritePath } from "@inventory/access-contract/People/PeopleWritePath.read"
+import { HeldDirectoryKey } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import type { PeopleRow } from "@inventory/access-contract/People/values/PeopleRow.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
@@ -47,6 +48,7 @@ import * as Membership from "@inventory/access-domain/People/Membership.rejectio
 import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
 import { drawnFormOf, readerAddPersonForm } from "@inventory/access-web/People/AddPerson.atoms"
+import { confirmDirectoryChange, dismissDirectoryChange } from "@inventory/access-web/People/HeldDirectoryChanges.atoms"
 import {
   addOpen,
   changeRole,
@@ -965,4 +967,29 @@ it.effect(
     assertDefined(reopened)
     expect(reopened.state.values).toEqual({ email: "", role: "editor" })
   })
+)
+
+it.effect("sends the reviewed link revision to the directory action", () =>
+  Effect.gen(function* () {
+    const paths: Array<string> = []
+    const network = HttpClient.make((request, url) =>
+      Effect.sync(() => {
+        paths.push(url.pathname)
+        return HttpClientResponse.fromWeb(request, new Response(null, { status: 204 }))
+      })
+    )
+    const registry = yield* accessRegistry({
+      network,
+      model: O.none(),
+      initialValues: [provideMember(Atom.make<O.Option<Member>>(O.some(admin)))]
+    })
+    const key = HeldDirectoryKey.make({ linkId: "staff-1", revision: 3 })
+    yield* AtomRegistry.mount(registry, confirmDirectoryChange)
+    yield* AtomRegistry.mount(registry, dismissDirectoryChange)
+    registry.set(confirmDirectoryChange, key)
+    yield* AtomRegistry.getResult(registry, confirmDirectoryChange, { suspendOnWaiting: true })
+    registry.set(dismissDirectoryChange, key)
+    yield* AtomRegistry.getResult(registry, dismissDirectoryChange, { suspendOnWaiting: true })
+    expect(paths).toEqual(["/api/v1/people/directory-changes/confirm", "/api/v1/people/directory-changes/dismiss"])
+  }).pipe(Effect.scoped)
 )
