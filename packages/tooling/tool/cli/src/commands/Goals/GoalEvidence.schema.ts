@@ -99,6 +99,7 @@ class GoalRun extends S.Opaque<GoalRun, { readonly brand: unique symbol }>()(
 const conclusion = S.OptionFromNullOr(S.String)
 class GoalJob extends S.Opaque<GoalJob, { readonly brand: unique symbol }>()(
   S.Struct({
+    id: number.annotateKey({ description: "Individual job ID across pages" }),
     name: S.String.annotateKey({ description: "Job name as reported by GitHub" }),
     run_id: number.annotateKey({ description: "Run containing this job" }),
     run_attempt: number.annotateKey({ description: "Attempt that executed this job" }),
@@ -126,7 +127,14 @@ export const evidenceSource = {
     )
   ),
   jobs: S.decodeEffect(
-    S.fromJsonString(S.Struct({ jobs: S.Array(GoalJob).annotateKey({ description: "Jobs in this attempt" }) }))
+    S.fromJsonString(
+      S.Struct({
+        total_count: S.Int.check(S.isGreaterThanOrEqualTo(0)).annotateKey({
+          description: "Job count across all pages of this attempt"
+        }),
+        jobs: S.Array(GoalJob).annotateKey({ description: "Jobs on this page" })
+      })
+    )
   )
 }
 

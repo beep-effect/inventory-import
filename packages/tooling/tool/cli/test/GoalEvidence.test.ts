@@ -52,8 +52,10 @@ const head = Effect.gen(function* () {
 const hosted = (source: string) => ({
   source,
   available: true,
+  missingJobs: 0,
   jobs: [
     {
+      id: 8,
       name: "Domain verification",
       head_sha: source,
       run_id: 7,
@@ -67,6 +69,13 @@ const hosted = (source: string) => ({
     }
   ]
 })
+
+const jobPages = (input: ReturnType<typeof hosted>) => {
+  const total = input.jobs.length + input.missingJobs
+  if (A.isReadonlyArrayEmpty(input.jobs)) return [json({ total_count: total, jobs: [] })]
+  const pages = A.chunksOf(input.jobs, 100)
+  return A.map(pages, (jobs) => json({ total_count: total, jobs }))
+}
 
 const main = (input: ReturnType<typeof hosted>) =>
   Effect.flatMap(Repo, (repo) => {
@@ -82,8 +91,9 @@ const main = (input: ReturnType<typeof hosted>) =>
         event: "push",
         path: ".github/workflows/ci.yml"
       }
+      const pages = jobPages(input)
       const stdout = A.contains(args, "repos/{owner}/{repo}/actions/runs/7/attempts/2/jobs?per_page=100")
-        ? json({ jobs: input.jobs })
+        ? A.join(A.contains(args, "--paginate") ? pages : A.take(pages, 1), "\n")
         : json({ workflow_runs: [workflow] })
       return Effect.succeed(
         toolAnswer({
@@ -107,6 +117,25 @@ const verdictOf = (slug: string) =>
 const currentRun = Effect.map(head, hosted)
 const price = verdictOf("price")
 const complete = "out: goals/price: complete"
+
+it.effect("checks every job page before accepting a unique domain result", () =>
+  inGitTree(
+    tree,
+    Effect.gen(function* () {
+      const run = yield* currentRun
+      const job = yield* Effect.fromOption(A.head(run.jobs))
+      const others = A.makeBy(100, (index) => ({ ...job, id: 1000 + index, name: "Other check" }))
+      const duplicate = yield* price({ ...run, jobs: [job, ...others, { ...job, id: 9 }] })
+      expect(duplicate).toContain("no unique Domain verification job")
+      const secondPage = yield* price({ ...run, jobs: [...others, job] })
+      expect(secondPage).toBe(complete)
+      const truncated = yield* price({ ...run, missingJobs: 1 })
+      expect(truncated).toContain("incomplete job listing")
+      const repeated = yield* price({ ...run, jobs: [job, ...others, ...others] })
+      expect(repeated).toContain("incomplete job listing")
+    })
+  )
+)
 
 it.effect("rejects a job from another attempt and a skipped full step with a successful namesake", () =>
   inGitTree(

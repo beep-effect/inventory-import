@@ -13,7 +13,7 @@ import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
 import { ghOf } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
-import { readLine } from "../../Text.schema.ts"
+import { readLine, readLines } from "../../Text.schema.ts"
 import { isDocument } from "../Check/CheckProfile.schema.ts"
 import { VerificationDomain, VerificationFolders } from "../Check/Verification.schema.ts"
 import { acceptanceItems } from "./GoalDone.rules.ts"
@@ -55,6 +55,25 @@ export const goalRevision = Effect.fn("Goals.revision")(function* (): Effect.fn.
 })
 
 type Witness = Pick<GoalReceipts[number], "runner" | "reference" | "result" | "source" | "problems">
+type JobPage = Effect.Success<ReturnType<typeof evidenceSource.jobs>>
+
+// A matching job on one page cannot establish uniqueness across a truncated or repeated listing.
+const attemptJobs = Effect.fn("GoalEvidence.attemptJobs")(function* (input: {
+  readonly runner: string
+  readonly raw: string
+}): Effect.fn.Return<JobPage["jobs"], RepoError> {
+  const lines = yield* readLines(input.raw)
+  const pages = yield* Effect.forEach(
+    lines,
+    (line) => evidenceSource.jobs(line).pipe(Effect.mapError(RepoError.fromGhCodecError(input.runner))),
+    { concurrency: 1 }
+  )
+  const jobs = A.flatMap(pages, (part) => part.jobs)
+  const ids = A.map(jobs, (job) => job.id)
+  if (A.some(pages, (part) => part.total_count !== jobs.length) || A.dedupe(ids).length !== jobs.length)
+    return yield* invalid(`${input.runner} has an incomplete job listing or repeated job IDs`)
+  return jobs
+})
 
 const latest = Effect.fn("GoalEvidence.latest")(function* (): Effect.fn.Return<Witness, RepoError, Repo> {
   const repo = yield* Repo
@@ -73,10 +92,10 @@ const latest = Effect.fn("GoalEvidence.latest")(function* (): Effect.fn.Return<W
   const runner = `GitHub Actions CI run ${id} attempt ${run_attempt}`
   const raw = yield* gh({
     step: runner,
-    args: ["api", `${api}/runs/${id}/attempts/${run_attempt}/jobs?per_page=100`],
+    args: ["api", `${api}/runs/${id}/attempts/${run_attempt}/jobs?per_page=100`, "--paginate", "--jq", "tojson"],
     stdin: ""
   })
-  const { jobs } = yield* evidenceSource.jobs(raw).pipe(Effect.mapError(RepoError.fromGhCodecError(runner)))
+  const jobs = yield* attemptJobs({ runner, raw })
   const matches = A.filter(
     jobs,
     (job) =>
