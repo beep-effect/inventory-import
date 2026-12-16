@@ -72,7 +72,7 @@ const docsPolicy = (scriptHashes: ReadonlyArray<string>) =>
   )
 
 /** Only the exercise's HTML shell needs its own assets. Data, errors and other pages keep the API policy. */
-const isPurchasingPage = (request: Request, response: Response) =>
+const isPurchasingPage = ({ request, response }: { readonly request: Request; readonly response: Response }) =>
   request.method === "GET" &&
   new URL(request.url).pathname === "/purchasing/" &&
   response.status === 200 &&
@@ -183,7 +183,7 @@ export const withSecurityHeaders: {
     request: Request
   ): Effect.fn.Return<Response, UnreadablePage, Digest.Digest> {
     const secured = secure(new Response(response.body, response))
-    if (isPurchasingPage(request, response)) {
+    if (isPurchasingPage({ request, response })) {
       secured.headers.set("Content-Security-Policy", purchasingPolicy)
       return secured
     }

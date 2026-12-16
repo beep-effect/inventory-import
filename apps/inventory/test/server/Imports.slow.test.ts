@@ -457,7 +457,7 @@ layer(PurchasingSampleApp)("the food supplier sample", (it) => {
       TestApiNeeds<"imports"> | PurchasingSample | TestFetch
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports"])
-      const readSample = yield* PurchasingSample
+      const { read: readSample } = yield* PurchasingSample
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([foodSuppliers], "food_suppliers.csv"))
       const staged = yield* upload({ client, table }).pipe(marcus)

@@ -5,6 +5,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -13,7 +14,10 @@ import { cancelBody, request } from "./Http.browser.ts"
 const capability = Atom.make(
   request("/api/purchasing/available", { method: "GET", redirect: "error" }).pipe(
     Effect.tap((response) =>
-      response.body !== null ? cancelBody("Purchasing availability closed")(response.body) : Effect.void
+      O.match(O.fromNullishOr(response.body), {
+        onNone: () => Effect.void,
+        onSome: cancelBody("Purchasing availability closed")
+      })
     ),
     Effect.map((response) => response.status === 204 && response.headers.get("x-purchasing") === "available"),
     Effect.orElseSucceed(() => false)

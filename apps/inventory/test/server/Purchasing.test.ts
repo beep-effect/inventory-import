@@ -8,6 +8,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import type * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
 import {
@@ -111,10 +112,19 @@ layer(Digest.layerWebCrypto)("the purchasing website boundary", (it) => {
         assertTrue(denied instanceof Response)
         expect(denied.status).toBe(403)
       }
-      const duplicate = new Request(url + "api/desk", { headers: { ...headers, cookie: guest + "; " + saved } })
-      const denied = yield* purchasingRequest({ request: duplicate, member })
-      assertTrue(denied instanceof Response)
-      expect(denied.status).toBe(400)
+      const invalid = "__Secure-purchase=invalid"
+      for (const cookie of [
+        guest + "; " + saved,
+        invalid,
+        guest + "; " + invalid,
+        invalid + "; " + saved,
+        guest + "; " + guest
+      ]) {
+        const request = new Request(url + "api/desk", { headers: { ...headers, cookie } })
+        const denied = yield* purchasingRequest({ request, member })
+        assertTrue(denied instanceof Response)
+        expect(denied.status).toBe(400)
+      }
     })
   )
 
@@ -129,7 +139,7 @@ layer(Digest.layerWebCrypto)("the purchasing website boundary", (it) => {
       expect(policy).toContain("frame-ancestors 'none'")
       expect(html.headers.get("cache-control")).toBe("no-store")
       for (const path of ["api/desk", "other", ""]) {
-        const response = path !== "" ? page() : Response.json({})
+        const response = Str.isNonEmpty(path) ? page() : Response.json({})
         const other = yield* withSecurityHeaders(response, new Request(url + path))
         expect(other.headers.get("content-security-policy")).toBe("default-src 'none'; frame-ancestors 'none'")
       }

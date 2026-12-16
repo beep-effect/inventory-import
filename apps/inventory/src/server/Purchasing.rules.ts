@@ -16,16 +16,21 @@ const prefix = "/purchasing/"
 const service = "https://purchasing.internal"
 const sessionHeader = "X-Purchasing-Session"
 const principalHeader = "X-Purchasing-Principal"
-const cookieHeader = (request: Request) => O.fromNullishOr(request.headers.get("cookie"))
-const cookieOf = (request: Request) =>
-  cookieHeader(request).pipe(
-    O.flatMap(Str.match(/(?:^|;\s*)__Secure-purchase=([gm]\.[0-9a-f-]{36}\.[0-9a-f-]{36})(?:;|$)/u)),
-    O.flatMap((match) => A.get(match, 1))
+// Count every named occurrence before accepting a value. A malformed second cookie must not disappear.
+const sessionOf = (request: Request) => {
+  const cookies = A.flatMap(O.toArray(O.fromNullishOr(request.headers.get("cookie"))), (header) =>
+    A.flatMap(Str.split(header, ";"), (part) =>
+      Str.match(part, /^\s*__Secure-purchase=(.*)$/u).pipe(
+        O.flatMap((match) => A.get(match, 1)),
+        O.toArray
+      )
+    )
   )
-const sessionCookies = (request: Request) =>
-  A.flatMap(O.toArray(cookieHeader(request)), (value) =>
-    A.filter(Str.split(value, ";"), (part) => /^\s*__Secure-purchase=/u.test(part))
-  )
+  const cookie = O.filter(A.head(cookies), (value) => /^[gm]\.[0-9a-f-]{36}\.[0-9a-f-]{36}$/u.test(value))
+  const invalid = A.length(cookies) > 1 || (O.isNone(cookie) && A.isReadonlyArrayNonEmpty(cookies))
+  return { cookie, invalid }
+}
+const isMember = (cookie: O.Option<string>) => O.exists(cookie, Str.startsWith("m."))
 const api = (path: string) => Str.startsWith(path, prefix + "api/")
 
 /**
@@ -34,7 +39,7 @@ const api = (path: string) => Str.startsWith(path, prefix + "api/")
  * @category predicates
  */
 export const needsPurchasingMember = (request: Request) =>
-  api(new URL(request.url).pathname) && O.exists(cookieOf(request), Str.startsWith("m."))
+  api(new URL(request.url).pathname) && isMember(sessionOf(request).cookie)
 
 /**
  * The session lookup supplies both identifiers. Only their joint digest is bound to the session.
@@ -97,59 +102,61 @@ const writes = [
 ]
 const missing = () => deny(404)("Unknown purchasing page.")
 
-const validRead = (request: Request, path: string) => {
-  const origin = request.headers.get("origin")
-  const site = request.headers.get("sec-fetch-site")
-  if (origin !== null && origin !== new URL(request.url).origin) return false
-  if (site !== null && site !== "same-origin") return false
+interface Target {
+  readonly request: Request
+  readonly path: string
+}
+
+interface ApiTarget extends Target {
+  readonly member: O.Option<PurchasingMember>
+}
+
+const validRead = ({ request, path }: Target) => {
+  if (request.headers.has("origin") && request.headers.get("origin") !== new URL(request.url).origin) return false
+  if (request.headers.has("sec-fetch-site") && request.headers.get("sec-fetch-site") !== "same-origin") return false
   return path === "/api/knowledge/stream" || request.headers.get("X-Purchasing-Client") === "desk"
 }
 
-const approvedRoute = (method: string, path: string) =>
-  method === "POST" ? A.contains(writes, path) : method === "GET" && A.contains(reads, path)
+const approvedRoute = ({ request, path }: Target) =>
+  request.method === "POST" ? A.contains(writes, path) : request.method === "GET" && A.contains(reads, path)
 
-const writeHeaders = (request: Request, path: string, headers: Headers) => {
+const writeHeaders = ({ request, path, headers }: Target & { readonly headers: Headers }) => {
   headers.set("Content-Type", "application/json")
   if (request.headers.get("X-Purchasing-Mode") !== "live" || !A.contains(liveActions, path)) return
   headers.set("X-Purchasing-Mode", "live")
-  const grant = request.headers.get("X-Order-Grant")
-  if (grant !== null && grant !== "" && path === "/api/live/purchase") headers.set("X-Order-Grant", grant)
+  const grant = O.filter(O.fromNullishOr(request.headers.get("X-Order-Grant")), Str.isNonEmpty)
+  if (path === "/api/live/purchase" && O.isSome(grant)) headers.set("X-Order-Grant", grant.value)
 }
 
-const sessionHeaders = Effect.fnUntraced(function* (
-  request: Request,
-  member: PurchasingMember | undefined
-): Effect.fn.Return<Headers | Response, S.SchemaError, Digest.Digest> {
-  const cookie = cookieOf(request)
-  const cookies = sessionCookies(request)
-  if (A.length(cookies) > 1 || (O.isNone(cookie) && A.isReadonlyArrayNonEmpty(cookies))) {
-    return deny(400)("Use a single exercise session.")
-  }
+const sessionHeaders = Effect.fnUntraced(function* ({
+  request,
+  member
+}: ApiTarget): Effect.fn.Return<Headers | Response, S.SchemaError, Digest.Digest> {
+  const { cookie, invalid } = sessionOf(request)
+  if (invalid) return deny(400)("Use a single exercise session.")
   const headers = new Headers()
   if (O.isSome(cookie)) headers.set(sessionHeader, cookie.value)
-  if (!needsPurchasingMember(request)) return headers
-  if (member === undefined) return deny(401)("Sign in again to reopen this saved sample.")
-  const identity = yield* principal(member)
+  if (!isMember(cookie)) return headers
+  if (O.isNone(member)) return deny(401)("Sign in again to reopen this saved sample.")
+  const identity = yield* principal(member.value)
   headers.set(principalHeader, identity)
   return headers
 })
 
 const apiHeaders = Effect.fnUntraced(function* (
-  request: Request,
-  path: string,
-  member: PurchasingMember | undefined
+  target: ApiTarget
 ): Effect.fn.Return<Headers | Response, S.SchemaError, Digest.Digest> {
-  if (!approvedRoute(request.method, path)) return missing()
-  const write = request.method === "POST"
-  const allowed = write ? purchasingWrite(request) : validRead(request, path)
+  if (!approvedRoute(target)) return missing()
+  const write = target.request.method === "POST"
+  const allowed = write ? purchasingWrite(target.request) : validRead(target)
   if (!allowed) return deny(403)("Open Purchasing from the same website.")
-  const headers = yield* sessionHeaders(request, member)
+  const headers = yield* sessionHeaders(target)
   if (headers instanceof Response) return headers
-  if (write) writeHeaders(request, path, headers)
+  if (write) writeHeaders({ ...target, headers })
   return headers
 })
 
-const assetHeaders = (request: Request, path: string) =>
+const assetHeaders = ({ request, path }: Target) =>
   request.method === "GET" && (path === "/" || /^\/[a-z0-9.-]+\.(?:js|css|woff2|svg)$/u.test(path))
     ? new Headers()
     : missing()
@@ -170,9 +177,14 @@ export const purchasingRequest = Effect.fnUntraced(function* ({
   const url = new URL(request.url)
   if (Str.isNonEmpty(url.search) || !Str.startsWith(url.pathname, prefix)) return missing()
   const path = Str.slice(url.pathname, prefix.length - 1)
-  const headers = api(url.pathname) ? yield* apiHeaders(request, path, member) : assetHeaders(request, path)
+  const headers = api(url.pathname)
+    ? yield* apiHeaders({ request, path, member: O.fromNullishOr(member) })
+    : assetHeaders({ request, path })
   if (headers instanceof Response) return headers
-  const stream = request.body !== null ? { body: request.body, duplex: "half" as const } : {}
+  const stream = O.match(O.fromNullishOr(request.body), {
+    onNone: () => ({}),
+    onSome: (body) => ({ body, duplex: "half" as const })
+  })
   return new Request(service + path, {
     method: request.method,
     headers,

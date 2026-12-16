@@ -27,6 +27,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { importBatchRow } from "./ImportBatchRow.table.ts"
 import { importFileRow } from "./ImportFileRow.table.ts"
@@ -110,9 +111,9 @@ const projectItem = Effect.fnUntraced(function* (row: SampleRow): Effect.fn.Retu
  *
  * @category constructors
  */
-const make = Effect.gen(function* () {
+const sampleQuery = Effect.gen(function* () {
   const query = yield* drizzleReads
-  const find = SqlSchema.findAll({
+  return SqlSchema.findAll({
     Request: SampleAsked,
     Result: SampleRow,
     execute: ({ organizationId, importId, batchId }) =>
@@ -158,27 +159,45 @@ const make = Effect.gen(function* () {
           .limit(4)
       )
   })
-  return Effect.fn("PurchasingSample.read")(
-    function* (
-      asked: S.Struct.Type<typeof SampleAsked.fields>
-    ): Effect.fn.Return<O.Option<ConfirmedSample>, StorageFailure> {
-      const rows = yield* find(SampleAsked.make(asked))
-      if (!A.isReadonlyArrayNonEmpty(rows) || !isSample(rows)) return O.none()
-      const items = yield* Effect.forEach(rows, projectItem, { concurrency: 1 })
-      return O.some({ ...asked, at: DateTime.formatIso(A.headNonEmpty(rows).at), items })
-    },
-    storageRefused({ step: "PurchasingSample.read", during: "Read" })
-  )
 })
+
+/**
+ * A read scoped to the signed-in organization and the exact import confirmation.
+ *
+ * @category services
+ */
+export interface PurchasingSampleShape {
+  /** Returns no sample if the stored items have changed or the batch was taken back. */
+  readonly read: (
+    asked: S.Struct.Type<typeof SampleAsked.fields>
+  ) => Effect.Effect<O.Option<ConfirmedSample>, StorageUnavailable>
+}
 
 /**
  * The read-only projection of a saved food supplier sample for the purchasing handoff.
  *
  * @category services
  */
-export class PurchasingSample extends Context.Service<PurchasingSample, Effect.Success<typeof make>>()(
+export class PurchasingSample extends Context.Service<PurchasingSample, PurchasingSampleShape>()(
   $I.id("PurchasingSample")
 ) {
   /** Read the saved offers in the same D1 database as the confirmed items. */
-  static readonly layer = Layer.effect(PurchasingSample, make).pipe(Layer.provide(Drizzle.layer))
+  static readonly layer = Layer.effect(
+    PurchasingSample,
+    Effect.gen(function* () {
+      const find = yield* sampleQuery
+      const read: PurchasingSampleShape["read"] = Effect.fn("PurchasingSample.read")(
+        function* (
+          asked: S.Struct.Type<typeof SampleAsked.fields>
+        ): Effect.fn.Return<O.Option<ConfirmedSample>, StorageFailure> {
+          const rows = yield* find(SampleAsked.make(asked))
+          if (!A.isReadonlyArrayNonEmpty(rows) || !isSample(rows)) return O.none()
+          const items = yield* Effect.forEach(rows, projectItem, { concurrency: 1 })
+          return O.some({ ...asked, at: DateTime.formatIso(A.headNonEmpty(rows).at), items })
+        },
+        storageRefused({ step: "PurchasingSample.read", during: "Read" })
+      )
+      return PurchasingSample.of({ read })
+    })
+  ).pipe(Layer.provide(Drizzle.layer))
 }

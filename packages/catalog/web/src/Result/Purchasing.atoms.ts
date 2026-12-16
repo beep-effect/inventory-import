@@ -5,6 +5,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -26,7 +27,10 @@ export const openPurchasing = Atom.fn(
       redirect: "error"
     }).pipe(
       Effect.tap((response) =>
-        response.body !== null ? cancelBody("Purchasing handoff closed")(response.body) : Effect.void
+        O.match(O.fromNullishOr(response.body), {
+          onNone: () => Effect.void,
+          onSome: cancelBody("Purchasing handoff closed")
+        })
       ),
       Effect.flatMap((response) =>
         response.status === 200

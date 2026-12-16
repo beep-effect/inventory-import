@@ -23,7 +23,6 @@ import { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import type { PurchasingMember } from "./Purchasing.rules.ts"
 import {
   confirmedPurchasingRequest,
   needsPurchasingMember,
@@ -69,29 +68,31 @@ export const purchasingRoutes = (binding: PurchasingBinding | undefined) =>
       SessionLookup | PurchasingSample | Digest.Digest
     > {
       const sessions = yield* SessionLookup
+      const service = O.fromNullishOr(binding)
       yield* router.add(
         "GET",
         "/api/purchasing/available",
         HttpServerResponse.empty({
           status: 204,
-          headers: { "x-purchasing": binding !== undefined ? "available" : "off" }
+          headers: { "x-purchasing": O.isSome(service) ? "available" : "off" }
         })
       )
-      if (binding === undefined) {
+      if (O.isNone(service)) {
         yield* router.add("*", "/purchasing/*", answer(404)("This website has no purchasing exercise."))
         return
       }
 
       const sample = yield* PurchasingSample
       const digest = yield* Digest.Digest
-      const proxy = (request: Request, member?: PurchasingMember) =>
-        purchasingRequest({ request, member }).pipe(Effect.flatMap(forward(binding)))
+      const send = forward(service.value)
+      const proxy = (input: Parameters<typeof purchasingRequest>[0]) =>
+        purchasingRequest(input).pipe(Effect.flatMap(send))
 
       // The router ignores a trailing slash. Only redirect the bare path, never the shell itself.
       const guest = (request: Request) =>
         request.method === "GET" && new URL(request.url).pathname === "/purchasing"
           ? Effect.succeed(HttpServerResponse.redirect("/purchasing/", { status: 308 }))
-          : proxy(request)
+          : proxy({ request })
 
       const editorOf = Effect.fnUntraced(function* (
         request: HttpServerRequest.HttpServerRequest
@@ -116,14 +117,14 @@ export const purchasingRoutes = (binding: PurchasingBinding | undefined) =>
         })
         if (O.isNone(ids)) return answer(400)("Choose a confirmed sample.")
         const { organizationId, id: memberId } = editor
-        const result = yield* sample({ ...ids.value, organizationId })
+        const result = yield* sample.read({ ...ids.value, organizationId })
         if (O.isNone(result))
           return answer(409)(
             "Confirm the full food supplier sample first. The saved items must still match this batch."
           )
         const read = result.value
         const handoff = yield* confirmedPurchasingRequest({ member: { organizationId, memberId }, read })
-        return yield* forward(binding)(handoff)
+        return yield* send(handoff)
       })
 
       const handle = Effect.fnUntraced(
@@ -145,7 +146,7 @@ export const purchasingRoutes = (binding: PurchasingBinding | undefined) =>
           if (O.isNone(active)) return answer(403)("Open the sample in your own import workspace.")
           if (launch) return yield* openConfirmed(active.value)
           const { organizationId, id: memberId } = active.value
-          return yield* proxy(source, { organizationId, memberId })
+          return yield* proxy({ request: source, member: { organizationId, memberId } })
         },
         Effect.provideService(Digest.Digest, digest),
         Effect.catchTag("NotSignedIn", () => Effect.succeed(answer(401)("Sign in again to open this saved sample."))),
