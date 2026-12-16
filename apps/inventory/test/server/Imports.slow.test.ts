@@ -408,6 +408,7 @@ const inspectHandoff = HttpEffect.toWebHandler(
     return yield* HttpServerResponse.json({
       path: new URL(source.url).pathname,
       hasSession: source.headers.has("cookie"),
+      hasExercise: source.headers.has("X-Purchasing-Session"),
       hasPrincipal: source.headers.has("X-Purchasing-Principal"),
       hasOffer: Str.includes(body, "FR-114"),
       hasAccount: Str.includes(body, "mem_marcus"),
@@ -441,6 +442,38 @@ layer(PurchasingSampleApp)("the food supplier sample", (it) => {
       expect(page.json).toMatchObject({ path: "/", hasPrincipal: false })
       const asset = yield* get("/purchasing/main.js")
       expect(asset.json).toMatchObject({ path: "/main.js", hasPrincipal: false })
+    })
+  )
+
+  it.effect(
+    "leaves a saved sample protected until the signed-out visitor chooses a fresh guest desk",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const cookie = "__Secure-purchase=m.cd52e65e-0a6b-4b3a-96bd-e50a4b8691cb.ef498b43-7342-457b-842b-4b00b48b9e5b"
+      const headers = { cookie, origin: testOrigin, "sec-fetch-site": "same-origin", "X-Purchasing-Client": "desk" }
+      const saved = yield* send({
+        method: "GET",
+        path: "/purchasing/api/desk",
+        actingAs: O.none(),
+        headers,
+        body: O.none()
+      }).pipe(as("mem_unknown"))
+      expect(saved.status).toBe(401)
+      expect(saved.headers.has("set-cookie")).toBe(false)
+      const guest = yield* send({
+        method: "POST",
+        path: "/purchasing/api/guest",
+        actingAs: O.none(),
+        headers,
+        body: O.some({ item: "FR-114" })
+      }).pipe(as("mem_unknown"))
+      expect(guest.status).toBe(200)
+      expect(guest.json).toMatchObject({
+        path: "/api/desk",
+        hasSession: false,
+        hasExercise: false,
+        hasPrincipal: false,
+        hasOffer: false
+      })
     })
   )
 
@@ -509,6 +542,7 @@ layer(PurchasingSampleApp)("the food supplier sample", (it) => {
       expect(opened.json).toEqual({
         path: "/internal/confirmed",
         hasSession: false,
+        hasExercise: false,
         hasPrincipal: true,
         hasOffer: true,
         hasAccount: false,

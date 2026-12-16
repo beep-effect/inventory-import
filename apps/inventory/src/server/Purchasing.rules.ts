@@ -32,6 +32,8 @@ const sessionOf = (request: Request) => {
 }
 const isMember = (cookie: O.Option<string>) => O.exists(cookie, Str.startsWith("m."))
 const api = (path: string) => Str.startsWith(path, prefix + "api/")
+const choosingGuest = (request: Request) =>
+  request.method === "POST" && new URL(request.url).pathname === prefix + "api/guest"
 
 /**
  * Data from a confirmed import always requires the member who opened that exercise.
@@ -39,7 +41,7 @@ const api = (path: string) => Str.startsWith(path, prefix + "api/")
  * @category predicates
  */
 export const needsPurchasingMember = (request: Request) =>
-  api(new URL(request.url).pathname) && isMember(sessionOf(request).cookie)
+  !choosingGuest(request) && api(new URL(request.url).pathname) && isMember(sessionOf(request).cookie)
 
 /**
  * The session lookup supplies both identifiers. Only their joint digest is bound to the session.
@@ -101,6 +103,17 @@ const writes = [
   "/api/revoke"
 ]
 const missing = () => deny(404)("Unknown purchasing page.")
+
+// A visitor can leave a saved exercise, but cannot turn its credentials into a guest read.
+// The service replaces the cookie only after a separate fictional exercise opens successfully.
+const fictionalExample = (request: Request) => {
+  if (!purchasingWrite(request) || request.headers.get("X-Purchasing-Client") !== "desk")
+    return deny(403)("Start the example from Purchasing.")
+  const { cookie, invalid } = sessionOf(request)
+  if (invalid) return deny(400)("Use a single exercise session.")
+  if (O.isSome(cookie) && !isMember(cookie)) return deny(409)("The exercise changed. Refresh the page to open it.")
+  return new Request(service + "/api/desk", { redirect: "manual", signal: request.signal })
+}
 
 interface Target {
   readonly request: Request
@@ -176,6 +189,7 @@ export const purchasingRequest = Effect.fnUntraced(function* ({
 }): Effect.fn.Return<Request | Response, S.SchemaError, Digest.Digest> {
   const url = new URL(request.url)
   if (Str.isNonEmpty(url.search) || !Str.startsWith(url.pathname, prefix)) return missing()
+  if (choosingGuest(request)) return fictionalExample(request)
   const path = Str.slice(url.pathname, prefix.length - 1)
   const headers = api(url.pathname)
     ? yield* apiHeaders({ request, path, member: O.fromNullishOr(member) })

@@ -68,6 +68,61 @@ layer(Digest.layerWebCrypto)("the purchasing website boundary", (it) => {
   )
 
   it.effect(
+    "opens a fictional desk only on an explicit same-site choice and sends no saved record or authority",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Digest.Digest> {
+      const choice = post("api/guest")
+      choice.headers.set("cookie", saved)
+      expect(needsPurchasingMember(choice)).toBe(false)
+      const opened = yield* purchasingRequest({ request: choice, member })
+      assertTrue(opened instanceof Request)
+      expect(opened.url).toBe("https://purchasing.internal/api/desk")
+      expect(opened.method).toBe("GET")
+      expect(opened.body).toBeNull()
+      for (const name of [
+        "cookie",
+        "authorization",
+        "X-Purchasing-Session",
+        "X-Purchasing-Principal",
+        "X-Order-Grant",
+        "X-Purchasing-Mode",
+        "X-Purchasing-Client",
+        "content-type"
+      ])
+        expect(opened.headers.has(name)).toBe(false)
+      const navigate = new Request(url + "api/guest", { headers: { ...headers, cookie: saved } })
+      expect(needsPurchasingMember(navigate)).toBe(true)
+      const refused = yield* purchasingRequest({ request: navigate, member })
+      assertTrue(refused instanceof Response)
+      expect(refused.status).toBe(404)
+    })
+  )
+
+  it.effect(
+    "rejects a guest switch from a different site, an ambiguous cookie or an existing guest exercise",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Digest.Digest> {
+      const cross = post("api/guest")
+      cross.headers.set("cookie", saved)
+      cross.headers.set("origin", "https://elsewhere.example")
+      const ambiguous = post("api/guest")
+      ambiguous.headers.set("cookie", saved + "; " + guest)
+      const unmarked = post("api/guest")
+      unmarked.headers.delete("X-Purchasing-Client")
+      for (const [request, status] of [
+        [cross, 403],
+        [unmarked, 403],
+        [ambiguous, 400],
+        [post("api/guest"), 409],
+        [post("api/guest?importId=other"), 404]
+      ] as const) {
+        const denied = yield* purchasingRequest({ request })
+        assertTrue(denied instanceof Response)
+        expect(denied.status).toBe(status)
+        expect(denied.headers.has("set-cookie")).toBe(false)
+      }
+    })
+  )
+
+  it.effect(
     "requires the member to reopen an imported sample and never accepts a browser launch",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Digest.Digest> {
       const request = new Request(url + "api/desk", { headers: { ...headers, cookie: saved } })

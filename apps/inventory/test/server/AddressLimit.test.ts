@@ -102,6 +102,7 @@ describe("which requests count", () => {
     expect(counted({ method: "GET", path: "/purchasing/api/desk" })).toBe(true)
     for (const path of [
       "/api/purchasing/confirmed/imp_1/cfm_1",
+      "/purchasing/api/guest",
       "/purchasing/api/demo/new",
       "/purchasing/api/demo/example",
       "/purchasing/api/lineage/ask",
