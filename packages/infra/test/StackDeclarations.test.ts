@@ -1064,11 +1064,15 @@ for (const stage of ["pr-42", "staging"] as const) {
 layer(
   declarationLayer({
     stage: "pr-42",
-    env: { PREVIEW_ACCESS: previewEmailList, PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword }
+    env: {
+      PREVIEW_ACCESS: previewEmailList,
+      PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
+      GITHUB_HEAD_REF: "fix/purchasing-guest-choice"
+    }
   })
 )("a preview with no operator list", (it) => {
   it.effect(
-    "binds no operator list to either Worker",
+    "binds no operator list to either Worker and leaves the retired preview without Purchasing",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Effect.Error<typeof inventoryForStage>,
@@ -1078,6 +1082,9 @@ layer(
       const stack = yield* Alchemy.Stack
       expect(websiteEnv(stack)).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
       expect(modelEnv(stack)).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
+      expect(A.flatten(R.values(stack.bindings))).not.toContainEqual(
+        expect.objectContaining({ sid: "purchasing-preview" })
+      )
     })
   )
 })
@@ -1194,12 +1201,12 @@ layer(
     env: {
       PREVIEW_ACCESS: previewEmailList,
       PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
-      GITHUB_HEAD_REF: "fix/purchasing-guest-choice"
+      GITHUB_HEAD_REF: "feat/demo-invitations"
     }
   })
 )("purchasing preview", (it) => {
   it.effect(
-    "binds only the private service on the preview Website and keeps the model key out",
+    "binds only the private Purchasing preview on the invitation Website and keeps provider settings out",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Effect.Error<typeof inventoryForStage>,
@@ -1215,6 +1222,7 @@ layer(
         expect.objectContaining({ sid: "purchasing-production" })
       )
       expect(websiteEnv(stack)).not.toHaveProperty("OPENROUTER_API_KEY")
+      expect(websiteEnv(stack)).not.toHaveProperty("DEMO_MAIL")
       expect(resourceProps(stack, "Website")).toMatchObject({
         assets: { runWorkerFirst: expect.arrayContaining(["/purchasing", "/purchasing/*"]) }
       })
