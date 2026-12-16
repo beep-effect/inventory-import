@@ -153,34 +153,24 @@ const failed = (call: FailingCall): void => {
 const save = (cache: ActionCache["Service"]) => cache.save(["a.txt"], "key")
 const restore = (cache: ActionCache["Service"]) => cache.restore(["a.txt"], "key")
 
-// The members a fixture may replace.
-type Replaceable = Pick<FileSystem.FileSystem, "makeTempDirectory" | "readDirectory" | "stat" | "writeFileString">
-
-// The memory file system with the given members replaced.
-const withMember =
-  <K extends keyof Replaceable>(
-    replace: (fs: FileSystem.FileSystem) => Pick<Replaceable, K>
-  ): ((fs: FileSystem.FileSystem) => FileSystem.FileSystem) =>
-  (fs) =>
-    Struct.assign(fs, replace(fs))
-
 describe("cache supplemental failure paths", () => {
   failed({
     name: "archive temp directory failure",
-    options: { fs: withMember(() => ({ makeTempDirectory: () => Effect.fail(fault) })) },
+    options: { fs: (fs) => Struct.assign(fs, { makeTempDirectory: () => Effect.fail(fault) }) },
     operation: save,
     reason: "ArchiveFailed"
   })
   failed({
     name: "manifest write failure",
-    options: { fs: withMember(() => ({ writeFileString: () => Effect.fail(fault) })) },
+    options: { fs: (fs) => Struct.assign(fs, { writeFileString: () => Effect.fail(fault) }) },
     operation: save,
     reason: "ArchiveFailed"
   })
   failed({
     name: "selected path inspection failure",
     options: {
-      fs: withMember((fs) => ({ stat: (path) => (path === "/work/a.txt" ? Effect.fail(fault) : fs.stat(path)) }))
+      fs: (fs) =>
+        Struct.assign(fs, { stat: (path: string) => (path === "/work/a.txt" ? Effect.fail(fault) : fs.stat(path)) })
     },
     operation: (cache) => cache.save(["/work/*.txt"], "key"),
     reason: "ArchiveFailed"
@@ -188,9 +178,10 @@ describe("cache supplemental failure paths", () => {
   failed({
     name: "archive stat failure",
     options: {
-      fs: withMember((fs) => ({
-        stat: (path) => (Str.endsWith("cache.tar.gz")(path) ? Effect.fail(fault) : fs.stat(path))
-      }))
+      fs: (fs) =>
+        Struct.assign(fs, {
+          stat: (path: string) => (Str.endsWith("cache.tar.gz")(path) ? Effect.fail(fault) : fs.stat(path))
+        })
     },
     operation: save,
     reason: "ArchiveFailed"
@@ -210,7 +201,7 @@ describe("cache supplemental failure paths", () => {
   })
   failed({
     name: "enumeration failure",
-    options: { fs: withMember(() => ({ readDirectory: () => Effect.fail(fault) })) },
+    options: { fs: (fs) => Struct.assign(fs, { readDirectory: () => Effect.fail(fault) }) },
     operation: (cache) => cache.save(["**/*.txt"], "key"),
     reason: "ArchiveFailed"
   })
