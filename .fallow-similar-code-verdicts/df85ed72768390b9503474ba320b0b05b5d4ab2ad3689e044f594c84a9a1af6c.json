@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:df85ed72768390b9503474ba320b0b05b5d4ab2ad3689e044f594c84a9a1af6c",
+  "review_key": "similar-code:review:v1:22709a71008fa892e879e32d9c0bb21ac713d095275f5cb338af7c15a5b2ceb4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Oxigraph returns a Result and rejects quoted quads and variables. N3 decodes object terms in Effect with its own literal and error handling."
+}

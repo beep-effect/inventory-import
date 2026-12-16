@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d9ae05676842e9f457715da3483f8f0d6cdb39ba9d3286e7d19f1a64fff5de8a",
+  "review_key": "similar-code:review:v1:25f80881013d63356ca1e19e54f3cfe1d7a5de77da51695e67e7b6db94fa6c3b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Each test double dies with its own service-specific error class and identifies a different makeTest override in the diagnostic."
+}

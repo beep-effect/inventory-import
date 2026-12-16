@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:01737bebe6dc25e8b1eabae8b937913070b21f42f61a5cfef4e9d03881ae177c",
+  "review_key": "similar-code:review:v1:06d139391c8c5a02bd35196cb8dac6e9dd39e20ebbc8d08f14d61c8342502344",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isLengthUse walks outward through parentheses to find a length receiver. isBareName tests whether an identifier stands alone or names a property."
+}

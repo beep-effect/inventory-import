@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5fb58a3e54445c212cb5b6ad03b3ec4ceb5ce0f6d0f4d16cb9cdc5639ae22732",
+  "review_key": "similar-code:review:v1:abbc6180e60150c355b781af419747db286a5cd4cc7794bf0ed143adfee13a80",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both compute unsigned table-based CRC32 with the same initial and final XOR. The Tika integration fixture should not depend on production CLI archive code."
+}

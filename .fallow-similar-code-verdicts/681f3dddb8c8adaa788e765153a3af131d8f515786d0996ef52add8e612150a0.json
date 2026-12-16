@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:681f3dddb8c8adaa788e765153a3af131d8f515786d0996ef52add8e612150a0",
+  "review_key": "similar-code:review:v1:e1728f90e0fde2a3a04f011e7d15308c58c5112d48915420c9155db33cb4f1a1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "YAML memoizes offsets and treats lone CR and CRLF as breaks. Git advances only on LF."
+}

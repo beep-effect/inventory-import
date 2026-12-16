@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:768691562282712e78397ae91cbddbce7881553d84c0852e17b8ca6bcafc1366",
+  "review_key": "similar-code:review:v1:b099b8ac40c3795d7769e0dabd50d89aeb5ad0cceaaf3449861c7e91b2276a49",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both sum byte lengths and copy Uint8Array chunks in order. Sharing would tie a production document driver to a testing filesystem for a small buffer operation."
+}

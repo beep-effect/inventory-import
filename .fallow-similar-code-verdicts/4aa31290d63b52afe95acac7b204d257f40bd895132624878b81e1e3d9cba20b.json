@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4aa31290d63b52afe95acac7b204d257f40bd895132624878b81e1e3d9cba20b",
+  "review_key": "similar-code:review:v1:15682488b91597d0396331cc12b353c5a34f5980281d1f7f6ea88f6d4b0b320c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Git conditionally wraps the value and escapes backspace. Graph quoting escapes carriage returns and leaves delimiters to its caller."
+}

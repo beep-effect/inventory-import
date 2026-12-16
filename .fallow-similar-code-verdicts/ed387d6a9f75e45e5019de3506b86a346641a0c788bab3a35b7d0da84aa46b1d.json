@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ed387d6a9f75e45e5019de3506b86a346641a0c788bab3a35b7d0da84aa46b1d",
+  "review_key": "similar-code:review:v1:7ede7e470263cdc579b7b77f33f95c0926f9c4999007e1edbc1cab756dd2e14e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Libpff offers optional synthetic PST export and rejects text extraction. DocText extracts PDF or DOCX content and rejects archive export."
+}

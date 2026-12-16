@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dd822d948f014c8967838648897f592441f96e9f7f91cb787cd7e4e2eb3baeb2",
+  "review_key": "similar-code:review:v1:c4bdd9a3b3e90c2f9e2febd2631ded770653bf1b8a26b8469efa1ad0e571f549",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The Markdown fixture replaces HTML metacharacters with entities. Git config quotes and backslash-escapes values according to Git syntax."
+}

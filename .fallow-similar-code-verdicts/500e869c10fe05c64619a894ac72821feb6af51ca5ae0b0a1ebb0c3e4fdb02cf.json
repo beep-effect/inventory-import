@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:500e869c10fe05c64619a894ac72821feb6af51ca5ae0b0a1ebb0c3e4fdb02cf",
+  "review_key": "similar-code:review:v1:90ad82463821e687e6ef574b1f729bd09542ff6d33b2c8bcedaed3468468fccd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DocText checks one supplied value through decodeUnknownEffect. npm-spec registers a generated property using a separate generation schema and typed decoding."
+}

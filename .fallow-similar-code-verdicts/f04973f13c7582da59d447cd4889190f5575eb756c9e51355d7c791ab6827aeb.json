@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f04973f13c7582da59d447cd4889190f5575eb756c9e51355d7c791ab6827aeb",
+  "review_key": "similar-code:review:v1:e2433b9509036e50d7fe3d51d2f60529a859413d703e60d93c385e74ff3b2b2a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The claim transition permits release and compares two held states. Removing a different member must leave the original claim held."
+}
