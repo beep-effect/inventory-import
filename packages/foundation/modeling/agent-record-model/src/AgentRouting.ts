@@ -242,6 +242,8 @@ interface LaunchInput {
   readonly plan?: SubscriptionPlan
 }
 
+const isOptionalPlan = S.is(S.UndefinedOr(SubscriptionPlan))
+
 const authenticated = (input: LaunchInput) => {
   const named = SubscriptionPlan.is(input.plan) && input.plan !== "Active"
   const method = named ? "oauth_token" : "claude.ai"
@@ -261,7 +263,7 @@ const authenticated = (input: LaunchInput) => {
  * @category combinators
  */
 export const subscriptionSession = (input: LaunchInput) => {
-  if (input.plan !== undefined && !SubscriptionPlan.is(input.plan)) return Result.fail("Unknown subscription plan.")
+  if (!isOptionalPlan(input.plan)) return Result.fail("Unknown subscription plan.")
   if (!authenticated(input)) return Result.fail("A Claude Code subscription sign-in is required.")
   const controls = [
     "--restricted",
