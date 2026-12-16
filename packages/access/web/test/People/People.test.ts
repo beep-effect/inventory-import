@@ -224,12 +224,15 @@ it.effect(
   })
 )
 
+// The page's member as most cases have it: the admin, in an atom of the case's own.
+const asAdmin = () => Atom.make<O.Option<Member>>(O.some(admin))
+
 const onModel = (fixture: {
   readonly model: ModelClient
   readonly seen: (route: string) => void
-  readonly who: O.Option<Atom.Writable<O.Option<Member>>>
+  readonly who: Atom.Writable<O.Option<Member>>
 }) => {
-  const who = O.getOrElse(fixture.who, () => Atom.make<O.Option<Member>>(O.some(admin)))
+  const { who } = fixture
   const network = HttpClient.make((request, url) =>
     Effect.sync(() => {
       fixture.seen(`${request.method} ${url.pathname}`)
@@ -307,7 +310,7 @@ it.effect.each(["role", "removal"] as const)(
       AuditTrail: emptyAuditTrail,
       People: readPeople
     })
-    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: O.none() })
+    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: asAdmin() })
     yield* AtomRegistry.mount(registry, peopleRows)
     yield* AtomRegistry.mount(registry, auditEvents)
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
@@ -369,7 +372,7 @@ it.effect.each([
       People: listPeople,
       AuditTrail: emptyAuditTrail
     })
-    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: O.none() })
+    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: asAdmin() })
     yield* AtomRegistry.mount(registry, peopleRows)
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
     changeRole(registry)({ person: dana, role: "viewer" })
@@ -435,7 +438,7 @@ it.effect(
       AuditTrail: emptyAuditTrail
     })
     const requests: Array<string> = []
-    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: O.none() })
+    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: asAdmin() })
     yield* AtomRegistry.mount(registry, people)
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
     changeRole(registry)({ person: sam, role: "editor" })
@@ -468,7 +471,7 @@ it.effect(
       AuditTrail: emptyAuditTrail,
       People: readPeople
     })
-    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: O.none() })
+    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: asAdmin() })
     yield* AtomRegistry.mount(registry, peopleRows)
     yield* AtomRegistry.mount(registry, refreshAfterAdd)
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
@@ -503,7 +506,7 @@ it.effect(
       AuditTrail: emptyAuditTrail,
       People: readPeople
     })
-    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who: O.some(who) })
+    const registry = yield* onModel({ model, seen: (route) => requests.push(route), who })
     yield* AtomRegistry.mount(registry, peopleRows)
     yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true })
     registry.set(remove, sam)
