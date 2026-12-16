@@ -13,7 +13,6 @@
  */
 
 import * as A from "effect/Array"
-import * as S from "effect/Schema"
 
 import * as MemberState from "./Member/Member.state.ts"
 import type * as MemberJoined from "./Member/events/MemberJoined.event.ts"
@@ -147,7 +146,7 @@ export const TheClaimsAreTheMembers: Invariant<MembersAndClaims> = (all) =>
  * @category properties
  */
 export const AnOrganizationCanBeFounded: Sometimes = (all) =>
-  A.some(all.Organization, (organization) => A.some(organization.events, S.is(OrganizationFounded.Event)))
+  A.some(all.Organization, (organization) => A.some(organization.events, OrganizationFounded.Event.is))
 
 /**
  * A person can be added to an organization founded already.
@@ -155,7 +154,7 @@ export const AnOrganizationCanBeFounded: Sometimes = (all) =>
  * @category properties
  */
 export const APersonCanBeAdded: Sometimes = (all) =>
-  A.some(all.Organization, (organization) => A.some(organization.events, S.is(JoinCounted.Event)))
+  A.some(all.Organization, (organization) => A.some(organization.events, JoinCounted.Event.is))
 
 /**
  * A member's role can be changed.
@@ -163,7 +162,7 @@ export const APersonCanBeAdded: Sometimes = (all) =>
  * @category properties
  */
 export const ARoleCanBeChanged: Sometimes = (all) =>
-  A.some(all.Member, (member) => A.some(member.events, S.is(RoleChanged.Event)))
+  A.some(all.Member, (member) => A.some(member.events, RoleChanged.Event.is))
 
 /**
  * A member can be removed.
@@ -171,4 +170,4 @@ export const ARoleCanBeChanged: Sometimes = (all) =>
  * @category properties
  */
 export const AMemberCanBeRemoved: Sometimes = (all) =>
-  A.some(all.Member, (member) => A.some(member.events, S.is(MemberRemoved.Event)))
+  A.some(all.Member, (member) => A.some(member.events, MemberRemoved.Event.is))
