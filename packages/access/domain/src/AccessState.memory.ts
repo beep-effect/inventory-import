@@ -1,5 +1,5 @@
 /**
- * The one in-memory state the twins of the four ports share, so a person added through the people store can sign in
+ * The four ports share one {@link AccessMemoryState}, so a person added through the people store can sign in
  * through the directory and their audit line reads back from the audit trail, as on D1. Public because
  * `Access.memory.ts` and the four ports' memory layers name its types; the one thing not to break is that the four
  * twins share this one state.
@@ -54,7 +54,7 @@ const accountToSeed = SchemaGetter.transform(({ userId, name, email }: SeedField
  *
  * **Details**
  *
- * A sign-in account, including the email key normalized when the twin is seeded.
+ * {@link SeedAccount} derives the normalized lookup key from the supplied email address.
  *
  * @see {@link MemoryAccount.Encoded} for the stored account fields including the lookup key
  * @category models

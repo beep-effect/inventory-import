@@ -51,11 +51,11 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * Three aggregates ({@link Organization}, {@link Member}, {@link MemberAccount}) and the four decisions that record
- * on them, the projection that writes each organization's people and their lines, the two queries that read them
- * back ({@link People}, {@link AuditTrail}), and the view that says whether an organization was founded
- * ({@link OrganizationRecord}). Its relation is proved; its two invariants are searched over short sequences and
- * never proved; each `sometimes` rule says only that one sequence records that act's event.
+ * {@link Founding}, {@link AddingMember}, {@link ChangingRole} and {@link RemovingMember} record events on
+ * {@link Organization}, {@link Member} and {@link MemberAccount}. The {@link MemberRows} projection writes the
+ * rows that {@link People} and {@link AuditTrail} read. {@link OrganizationRecord} shows whether an organization
+ * was founded. The relation is proved. The two invariants are checked only over short sequences. Each
+ * `sometimes` rule shows that at least one sequence records that act's event.
  *
  * @see {@link AccessHandlers} for the projection and query handlers a host must provide
  * @category models
@@ -92,10 +92,10 @@ export class Access extends Domain.Model(
 ) {}
 
 /**
- * The ports the model's own blocks may require when their Layers are built: where `MemberRows` writes the people
- * (`MemberRowStore`), where `People` reads them (`PeopleList`), and where `AuditTrail` reads the lines
- * (`AuditTrailStore`). A host gives these; the model gives the rest (its aggregates and decisions) itself. The HTTP
- * handlers that stay have their own ports, `AccessPorts` in `Access.ports.ts`, checked by `handlersOf`.
+ * The host supplies three ports. {@link MemberRows} writes through {@link MemberRowStore}, {@link People} reads
+ * through {@link PeopleList}, and {@link AuditTrail} reads through {@link AuditTrailStore}. The model supplies
+ * its own aggregates and decisions. The remaining HTTP handlers use `AccessPorts` in `Access.ports.ts`,
+ * checked by `handlersOf`.
  *
  * @category services
  */
@@ -103,7 +103,7 @@ export type AccessModelPorts = MemberRowStore | PeopleList | AuditTrailStore
 
 /**
  * What `Access.layer` asks of its handlers: the `toLayer` of its projection and of each query, read from the model
- * itself, so a block added to `Access` and not to `AccessHandlers` is a type error there.
+ * itself. Adding a block to {@link Access} without updating {@link AccessHandlers} causes a type error.
  *
  * @category services
  */
@@ -114,6 +114,7 @@ export type AccessHandled =
  * What `Access.layer` gives the handlers while they are built: a client of each aggregate and decision, and a host of
  * the projection and each query.
  *
+ * @see {@link AccessHandlers} for the layer that consumes these clients and hosts
  * @category services
  */
 export type AccessHosted =

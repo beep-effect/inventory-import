@@ -1,5 +1,5 @@
 /**
- * The access model's ports in memory, on one state: `MemberRows` writes its rows and lines to the twin
+ * The access model's ports share one {@link MemberRowsMemory}. `MemberRows` writes its rows and lines to the twin
  * (`MemberRowStore.memory.ts`), and `People` and `AuditTrail` read them back from it, as on D1 the queries read what the
  * projection wrote. What a story, Verify, an Api test and a host in memory give the model's Layer in place of D1.
  *

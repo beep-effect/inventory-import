@@ -56,7 +56,7 @@ export {
 } from "./AccessState.memory.ts"
 export {
   /**
-   * The mutable access state shared by the in-memory service implementations.
+   * The reference through which the in-memory services share one {@link AccessMemoryState}.
    *
    * @category services
    */

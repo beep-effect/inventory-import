@@ -30,3 +30,16 @@ existing pairs. Other links lead from decisions to their checks, events to state
 tests to their mailbox and proofs to the decisions under test. The edit incorporates the queries
 and in-memory stores added by the time main reached `4f77eb8876`. The earlier report does not
 cover those additions. Both readers must check new and changed evidence before closure.
+
+## First verification checkpoint
+
+[PR #2024](https://github.com/beep-effect/inventory-import/pull/2024) passed all four required
+checks on `c57a3053b6`, including the aggregate build after the documentation laws passed.
+The reread stopped with exit 130 after saving 21 readings. Of 69 paired items, 35 were Keep,
+26 Standalone, six Edit and two split. Eight more items had one reading. This checkpoint
+cannot certify package coverage.
+
+Two items had three consecutive unresolved pairs. Benjamin chose to link the AccessMemoryRef
+re-export to AccessMemoryState and explain how SeedAccount derives MemoryAccount's lookup key.
+The existing link to MemoryAccount.Encoded stays in place. These edits and the six other
+open items in this checkpoint need fresh readings.
