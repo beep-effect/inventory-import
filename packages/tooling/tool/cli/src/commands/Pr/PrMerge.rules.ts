@@ -20,6 +20,7 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
+import { bareJobName } from "../Check/CiPartition.schema.ts"
 import type { CiJob, JobState, MergeInput, MergeTarget, QueueStanding, RunAttempt } from "./PrMerge.schema.ts"
 import { MainLanding, MainRun, MergeSubmission, MergeVerdict, PrRun, RequiredHold } from "./PrMerge.schema.ts"
 import type { PrNumber } from "./Provenance.schema.ts"
@@ -77,7 +78,7 @@ const REQUIRED_PASSING = ["pass", "skipping"]
  * requiredStateOf("cancel") // => "Red"
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const requiredStateOf = (bucket: string): JobState =>
   bucket === "pending" ? "Running" : A.contains(REQUIRED_PASSING, bucket) ? "Passed" : "Red"
@@ -206,7 +207,8 @@ const redOn = (input: {
     None: () => O.none<string>(),
     Found: (main) => {
       const red = inState("Red")(main.jobs)
-      return A.isReadonlyArrayNonEmpty(red) && !A.some(red, (job) => A.contains(input.mends, job.name))
+      return A.isReadonlyArrayNonEmpty(red) &&
+        !A.some(red, (job) => A.some(input.mends, (mended) => bareJobName(mended) === bareJobName(job.name)))
         ? O.some(
             `${input.words} is red on ${named(red)} (run ${main.runId}, on ${short(main.head)}): a merge now lands on a red main. ` +
               `Merge the pull request that mends it first; if #${input.number} is that one, add a line ` +

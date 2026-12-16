@@ -97,7 +97,7 @@ const deliver = Effect.fn("Orchestrator.deliverTell")(function* (ask: {
 })
 
 /**
- * `orchestrator tell`: on the holder's machine, every new red job of an open pull request told to its owner with the
+ * `orchestrator tell`: on the holder's machine, the new red jobs of open pull requests, as many as the core quota allows, each told to its owner with the
  * lines that refused; elsewhere, or with no holder, nothing read. A dry run writes each message out instead, and
  * sends and records nothing.
  *

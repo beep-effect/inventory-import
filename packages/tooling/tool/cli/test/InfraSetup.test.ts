@@ -167,7 +167,7 @@ const world = (over: Partial<World> = {}): MutableRef.MutableRef<World> =>
       "inventory-production": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2"
     },
     tokenAccount: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
-    token: { active: true, allows: O.some(previewTokenNeeds) },
+    token: { active: true, allows: O.some(A.append(previewTokenNeeds, "Access: Apps and Policies Write")) },
     opFails: O.none(),
     opDown: O.none(),
     opRefuses: O.none(),
@@ -1802,6 +1802,20 @@ workstationTests("infra setup: the second account by its token", (it) => {
       A.forEach([locked, other], (w) =>
         expect(A.some(started(w), (entry) => /state bootstrap|alchemy plan|alchemy deploy/.test(entry))).toBe(false)
       )
+    })
+  )
+
+  it.effect(
+    "a test-stage token without Access triggers a warning before publishing it for pull request previews",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
+      const limited = world({
+        token: { active: true, allows: O.some(previewTokenNeeds) },
+        yes: (question) => question !== "Go on with this token?"
+      })
+      const result = yield* run(limited, options({ sizes: ["staging"] }), {})
+      expect(O.getOrElse(result.stopped, () => "")).toContain("Stopped at the previews' token")
+      expect(at(limited, "lacks: Access: Apps and Policies Write")).toBeGreaterThan(-1)
+      expect(A.some(started(limited), Str.includes("alchemy deploy"))).toBe(false)
     })
   )
 

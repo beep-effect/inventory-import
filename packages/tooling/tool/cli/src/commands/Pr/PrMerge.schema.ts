@@ -280,7 +280,7 @@ export declare namespace MainLanding {
  *
  * **Details**
  *
- * The pull request as the gate reads it.
+ * `id` is the GitHub node id that the merge queue's enqueue names. `open`, `draft` and `base` are what admission checks.
  *
  * @category models
  */

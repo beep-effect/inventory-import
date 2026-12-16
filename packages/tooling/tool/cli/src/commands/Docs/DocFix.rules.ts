@@ -327,7 +327,7 @@ const verifiedLead = ({
 /**
  * Plans the edits to one file and counts twin blocks with prose absent from the retained value block.
  *
- * @category getters
+ * @category converting
  */
 export const fixSource = (input: DocFixInput) => {
   const { kind, file, source, records } = input
