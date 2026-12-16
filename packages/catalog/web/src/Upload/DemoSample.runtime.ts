@@ -27,7 +27,12 @@ import * as UploadState from "./Upload.state.ts"
 import { uploadState } from "./UploadProgress.atoms.ts"
 import { sendFile, takeSample } from "./UploadStep.runtime.ts"
 
-type UploadOffer = {
+/**
+ * The workspace and upload controls for a single sample offer.
+ *
+ * @category models
+ */
+export type UploadOffer = {
   readonly scope: ProgressScope
   readonly progress: Parameters<typeof sendFile>[0]["progress"]
   readonly start: (upload: UploadStart) => void

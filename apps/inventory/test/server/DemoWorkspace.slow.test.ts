@@ -6,6 +6,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
@@ -20,6 +21,7 @@ import * as Headers from "effect/http/Headers"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { D1Binding } from "@beep/d1/D1"
 
 import { DemoEntry } from "@inventory/access-contract/Session/values/DemoEntry.value"
@@ -32,9 +34,11 @@ import type { DemoDeliveryShape } from "@inventory/access-domain/Session/DemoInv
 import { demoClaims, demoInvitations } from "@inventory/access-host/DemoInvitations.adapter"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { signIn } from "@inventory/access-host/SignIn"
+import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { AccessStoresD1 } from "@inventory/model-app/AccessHost"
 import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 import { authDatabaseOver, sessionsOver } from "@inventory/model-app/SignIn"
@@ -80,7 +84,12 @@ const reviewSite = Effect.gen(function* () {
   )
   const auth = Context.get(website, BetterAuth)
 
-  const open = Effect.fnUntraced(function* (firstUse: boolean): Effect.fn.Return<Member, unknown> {
+  const open = Effect.fnUntraced(function* (
+    firstUse: boolean
+  ): Effect.fn.Return<
+    Member,
+    Cause.NoSuchElementError | S.SchemaError | BetterAuthError | NotSignedIn | StorageUnavailable
+  > {
     const next = yield* Ref.getAndSet(outbox, O.none())
     const ticket = yield* Effect.fromOption(next)
     const body = yield* encode(DemoEntry.make({ ticket }))

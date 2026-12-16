@@ -11,7 +11,6 @@ import * as O from "effect/Option"
 
 import { member } from "@inventory/client/Member.atoms"
 import { useSavedProgress } from "@inventory/review/SavedProgress/SavedProgress.hook"
-import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { PageHeader, PageHeaderContent, PageHeaderLine, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
 
 import { PastImportsShort } from "../Activity/PastImports.component.tsx"
@@ -20,7 +19,6 @@ import { resultOf } from "../Catalog/Drawn.rules.ts"
 import { NewerVersion } from "../Catalog/NewerVersion.component.tsx"
 import { openImports as openImportsRead } from "../Import/Imports.atoms.ts"
 import { DemoSample } from "./DemoSample.component.tsx"
-import { DemoSampleScope } from "./DemoSample.runtime.ts"
 import { startUpload, uploadProblem } from "./Upload.atoms.ts"
 import * as UploadState from "./Upload.state.ts"
 import { UploadBox } from "./UploadBox.component.tsx"
@@ -88,11 +86,13 @@ export function UploadStep(props: UploadStepProps) {
       data-takes-files={takes ? "" : undefined}
       className="relative h-full overflow-y-auto"
     >
-      {props.canImport && !props.viewOnly && O.isSome(scope) ? (
-        <DemoSampleScope.Provider key={progressKey(scope.value)} value={{ scope: scope.value, progress, start }}>
-          <DemoSample />
-        </DemoSampleScope.Provider>
-      ) : null}
+      <DemoSample
+        canImport={props.canImport}
+        viewOnly={props.viewOnly}
+        scope={scope}
+        progress={progress}
+        start={start}
+      />
       <div className="mx-auto flex w-full max-w-2xl flex-col pb-8">
         <PageHeader>
           <PageHeaderContent>

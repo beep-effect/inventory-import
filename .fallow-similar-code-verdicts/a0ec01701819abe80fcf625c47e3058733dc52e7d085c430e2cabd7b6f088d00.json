@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a0ec01701819abe80fcf625c47e3058733dc52e7d085c430e2cabd7b6f088d00",
+  "review_key": "similar-code:review:v1:8371c3817749d167f26b9afb59496e274b154cab1a8647733ee477f5fb080730",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LinkBody gates the page on session reads and tracks a redemption in progress, including the post-redemption session check. ReviewLink handles an already open account or an unusable ticket and offers a deliberate first press. Folding them together would mix those distinct states."
+}

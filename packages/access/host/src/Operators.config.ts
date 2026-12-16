@@ -141,7 +141,7 @@ const clock = Effect.fn("Operators.clock")(function* (): Effect.fn.Return<
 /**
  * Require the verified, named operator's own session for an administrative action.
  *
- * @category guards
+ * @category programs
  */
 export const requireOperator = Effect.fn("Operators.require")(function* (input: {
   readonly operators: ReadonlyArray<string>

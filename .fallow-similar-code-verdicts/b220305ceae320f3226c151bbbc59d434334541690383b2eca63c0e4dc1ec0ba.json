@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b220305ceae320f3226c151bbbc59d434334541690383b2eca63c0e4dc1ec0ba",
+  "review_key": "similar-code:review:v1:99db72ecd5a8a4121083efbf096e1cc9f7fd2eec931928def8f2cbea24ba353d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "A team member joins a user to a team with a unique membership key. A passkey binds a credential to one account and has no team relation. The user reference already goes through the shared ownership constructor."
+}

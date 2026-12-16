@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:95dac5d729039854d6e3f3e5b5e87dc8a61bf4667a36d9e5b3766dc5ded5a2f0",
+  "review_key": "similar-code:review:v1:9fd6acbaa50f633e817d835e6dbf6fdac6b4e486fc3b5ffcf7e78eb6da53e2f0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The provider account maps an external account to a user and stores token lifetimes. The passkey binds a credential and counter to the user. Those lifetimes and the counter have different storage and uniqueness requirements."
+}

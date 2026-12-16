@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d943e129e2e01e17b98dfb479310a1c2fc502f6260a4e2e0473e0f43a77ba570",
+  "review_key": "similar-code:review:v1:b1e4c69e35803ef14607fa4391844309ce3910a19a7b5b8ed67a0da7f583757a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The API key table carries a reference and configurable refill and rate limits. A passkey relies on its credential identifier, public key and signature counter. The store-specific flag and time builders are already common."
+}

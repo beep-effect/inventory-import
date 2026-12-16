@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:446db0ca499f738f21f6696c2b4aad6a727887e6e5c78b9e8058498879eb47e5",
+  "review_key": "similar-code:review:v1:ee5db8b95147c272b3238b932d723cf3e3d910b7f9d0cca3bece6f326b1754a9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The SSO fixture supplies a trusted issuer, a known-account rule and unique verification rows for the trial. The passkey fixture varies the account store and demo support, returning a WebAuthn handler. Both already reuse the plugin and options composition."
+}

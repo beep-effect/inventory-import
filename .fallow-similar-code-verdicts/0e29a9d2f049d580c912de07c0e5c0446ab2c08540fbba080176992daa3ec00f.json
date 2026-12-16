@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0e29a9d2f049d580c912de07c0e5c0446ab2c08540fbba080176992daa3ec00f",
+  "review_key": "similar-code:review:v1:d44e6999eef749b6f3d858e2bb2f2e45e88c16025c5e9f9161621aecc328db6b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "A team belongs to an organization and tracks its roster size. The passkey belongs to a user and tracks an authenticator counter. These counters represent independent facts and have different column contracts."
+}

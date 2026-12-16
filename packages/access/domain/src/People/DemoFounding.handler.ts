@@ -41,12 +41,15 @@ export const demoFoundingOn = ({
   ): Effect.fn.Return<
     void,
     DemoEntryRefused | StorageUnavailable,
-    Founding | Member | OrganizationRecord | Effect.Services<ReturnType<typeof MemberRows.caughtUp>>
+    | Effect.Services<typeof Founding>
+    | Effect.Services<typeof Member>
+    | Effect.Services<typeof OrganizationRecord>
+    | Effect.Services<ReturnType<typeof MemberRows.caughtUp>>
   > {
     const completed = yield* claims.grant(asked.invitationId)
-    if (O.isNone(completed)) return yield* DemoEntryRefused.make({})
-    const grant = completed.value
-    if (!DemoGrant.equals(grant, asked)) return yield* DemoEntryRefused.make({})
+    const verified = completed.pipe(O.filter((recorded) => DemoGrant.equals(recorded, asked)))
+    if (O.isNone(verified)) return yield* DemoEntryRefused.make({})
+    const grant = verified.value
 
     const workspace = DemoGrant.workspace(grant)
     const founding = yield* Founding

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4737bc1aa8cf827c5e457da04f9d6e3c1f9943378829be4fe08c8bc64365b4cb",
+  "review_key": "similar-code:review:v1:f502bbf8b53891469812ba7457fea478fc390cdc00e58259d4ce6cde9bec9cf7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The OAuth join references both a client ID and a resource identifier. A passkey references one user and carries its credential ID and public key. The shared database column factories handle their only common work."
+}
