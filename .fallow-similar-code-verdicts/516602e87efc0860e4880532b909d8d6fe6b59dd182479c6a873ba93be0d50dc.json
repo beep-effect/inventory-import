@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:516602e87efc0860e4880532b909d8d6fe6b59dd182479c6a873ba93be0d50dc",
+  "review_key": "similar-code:review:v1:921e3a404715c6a895a072be44c955729763c17cef4bbd0a31b7f39f578006ee",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "listsAsObjects rewrites list nodes into indexed entries in a Drawn tree. valueOf materializes JavaScript values, including arrays and nonfinite numbers."
+}

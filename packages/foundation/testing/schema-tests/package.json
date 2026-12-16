@@ -4,6 +4,11 @@
   "private": true,
   "description": "The schema round-trip property and a deliberately ill-typed value, shared by the property and coverage tests of every package",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/testing/schema-tests"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

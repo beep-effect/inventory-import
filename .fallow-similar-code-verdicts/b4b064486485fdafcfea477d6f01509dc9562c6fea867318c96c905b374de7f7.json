@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b4b064486485fdafcfea477d6f01509dc9562c6fea867318c96c905b374de7f7",
+  "review_key": "similar-code:review:v1:4d3ec1b9ba14c2002bba98c003e27cdd63648376fb9239c13893053273b13db0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The trial fixture indexes a required body directly. QuickBooks first unwraps an optional record and uses an own-key lookup before accepting a string."
+}

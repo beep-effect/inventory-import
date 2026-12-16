@@ -1,6 +1,6 @@
 /**
- * The ports of the access context, and the type that keeps its handlers on them. A handler may use the three ports,
- * the kernel's actor and agent and Effect's random source; anything else (a driver, SQL, another context's service)
+ * {@link handlersOf} limits handlers to {@link AccessHandlerContext}. A handler may use {@link AccessPorts}, the
+ * kernel's actor and agent and Effect's random source; anything else (a driver, SQL, another context's service)
  * does not type-check where the handler is registered.
  *
  * @packageDocumentation
@@ -19,25 +19,27 @@ import type { PeopleStore } from "./People/PeopleStore.port.ts"
 import type { MemberDirectory } from "./Session/MemberDirectory.port.ts"
 
 /**
- * The three ports of the access context.
+ * The session directory ({@link MemberDirectory}), membership and group stores ({@link PeopleStore} and
+ * {@link GroupStore}), and activity reader ({@link AuditTrailStore}).
  *
  * @category models
  */
 export type AccessPorts = MemberDirectory | PeopleStore | GroupStore | AuditTrailStore
 
 /**
- * Everything a handler of the access context may require.
+ * The dependencies {@link handlersOf} permits alongside {@link AccessPorts}, including {@link CurrentActor} and
+ * {@link CurrentAgent}.
  *
  * @category models
  */
 export type AccessHandlerContext = AccessPorts | CurrentActor | CurrentAgent | SecureRandom.SecureRandom
 
-/** A handler: any function whose Effect requires nothing beyond `AccessHandlerContext`. */
+/** A handler: any function whose Effect requires nothing beyond {@link AccessHandlerContext}. */
 type PureHandler = (...args: ReadonlyArray<never>) => Effect.Effect<unknown, unknown, AccessHandlerContext>
 
 /**
  * Registers the access handlers. Returns them as they are; its parameter type is the check: a handler that yields a
- * service outside `AccessHandlerContext` is a type error here.
+ * service outside {@link AccessHandlerContext} is a type error here.
  *
  * @category constructors
  */

@@ -18,6 +18,7 @@ import * as RoleChanged from "./RoleChanged.event.ts"
  *
  * **Details**
  *
+ * The union includes {@link MemberJoined.Event}, {@link RoleChanged.Event} and {@link MemberRemoved.Event}.
  * The access model searches these events to find a member whose role changed and one who was removed.
  *
  * **Example** (Recognize a removal)

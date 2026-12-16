@@ -4,6 +4,11 @@
   "private": true,
   "description": "Read a git repository's state, history, notes, config and submodules as a typed Effect service",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/git"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

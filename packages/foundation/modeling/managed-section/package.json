@@ -4,6 +4,11 @@
   "private": true,
   "description": "Managed BEGIN/END sections inside user-owned files",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/managed-section"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

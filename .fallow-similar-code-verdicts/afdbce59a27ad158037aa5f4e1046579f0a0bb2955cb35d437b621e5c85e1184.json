@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:afdbce59a27ad158037aa5f4e1046579f0a0bb2955cb35d437b621e5c85e1184",
+  "review_key": "similar-code:review:v1:ce9fc3b58a3fde12cb716d18e57b1b400e128c88331a14364d9b1c2543faab6d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The storage client dispatches by method and normalized path with previous visits and asserts on missing routes. scriptedFetch records full URLs and defaults to 404."
+}

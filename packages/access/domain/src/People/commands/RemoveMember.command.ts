@@ -38,6 +38,7 @@ import {
  * its claim; it is refused unless it is the member's. `by` is the sender's own member id, so the decision can read the
  * sender's record; it is refused unless it is the person acting.
  *
+ * @see {@link decide} for the checks that precede removing a member
  * @category models
  */
 export class Command extends Domain.Command(
@@ -54,6 +55,7 @@ export class Command extends Domain.Command(
 /**
  * Events recorded by `RemoveMember`.
  *
+ * @see {@link Command} for the request that produces these events
  * @category models
  */
 export type Decided = ReadonlyArray<
@@ -65,6 +67,7 @@ export type Decided = ReadonlyArray<
 /**
  * Refusals returned by `RemoveMember`.
  *
+ * @see {@link decide} for the order in which these refusals are checked
  * @category errors
  */
 export type Refusal = MembershipRefusal | LastAdmin
@@ -81,6 +84,8 @@ export type Refusal = MembershipRefusal | LastAdmin
  * with the role the member held and the sender, and the account's claim `AccountReleased` when this member holds it: a
  * claim another member holds is left as it is.
  *
+ * @see {@link Decided} for the events returned after removing a member
+ * @see {@link Refusal} for the reasons the request can fail
  * @category combinators
  */
 export const decide: {

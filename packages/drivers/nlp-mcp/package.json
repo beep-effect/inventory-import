@@ -4,6 +4,11 @@
   "private": true,
   "description": "Stdio MCP server driver: the NLP toolkit answered by wink, and seventeen streaming file tools over text, JSON Lines and loaded datasets.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/nlp-mcp"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

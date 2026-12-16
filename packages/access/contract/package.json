@@ -4,6 +4,11 @@
   "private": true,
   "description": "What the browser and the rest of the app may ask about who may do what: the session, the people of an organization and the audit trail's read side",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/access/contract"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

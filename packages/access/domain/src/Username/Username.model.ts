@@ -1,6 +1,7 @@
 /**
- * A member's sign-in name and the account that holds each name. Claiming a name or replacing it records every
- * change in one Alchemy decision. Its account key is the authenticated subject's stable user ID.
+ * A member's sign-in name and the account that holds each name. Both {@link ClaimingUsername} and
+ * {@link ReplacingUsername} record all changes in one decision. Its account key is the authenticated subject's
+ * stable user ID.
  *
  * @packageDocumentation
  */
@@ -50,6 +51,8 @@ const usernameOwner = UsernameOwner.toLayer(
 /**
  * The two private account reads, built on the same aggregate instances as the decisions.
  *
+ * @see {@link CurrentUsername} for the name associated with an account
+ * @see {@link UsernameOwner} for the reverse lookup from a name to its owner
  * @category layers
  */
 export const UsernameReads = Layer.merge(currentUsername, usernameOwner)
@@ -57,6 +60,8 @@ export const UsernameReads = Layer.merge(currentUsername, usernameOwner)
 /**
  * The accounts that hold unique sign-in names
  *
+ * @see {@link ClaimingUsername} for how a first name is reserved
+ * @see {@link ReplacingUsername} for how a change releases the previous name
  * @category models
  */
 export class Usernames extends Domain.Model(

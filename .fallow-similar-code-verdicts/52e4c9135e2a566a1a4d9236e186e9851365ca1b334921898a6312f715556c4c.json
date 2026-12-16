@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:52e4c9135e2a566a1a4d9236e186e9851365ca1b334921898a6312f715556c4c",
+  "review_key": "similar-code:review:v1:169b206f4198015bf41f66af7865fa75b58c2eb64b64c96a8a3e6ae85252ee1c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The body cell signals refused values through tone. The footer uses menu sizing and bottom alignment for calculation results."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:22359c9edb7961dc67c429349c040553e5665526a0eca0bacbfe2729335a5505",
+  "review_key": "similar-code:review:v1:4f6a8a32c9b99acfd4f2c993073cf327bb21f4348ede376b917fb476182fc47d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both identity helpers preserve inferred handler types. Each package enforces its own PureHandler context at compile time, so sharing the runtime identity would couple Access and Catalog ports."
+}

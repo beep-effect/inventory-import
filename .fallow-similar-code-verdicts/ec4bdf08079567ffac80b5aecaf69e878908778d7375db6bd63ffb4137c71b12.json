@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ec4bdf08079567ffac80b5aecaf69e878908778d7375db6bd63ffb4137c71b12",
+  "review_key": "similar-code:review:v1:9f01310b7b823c46b264552a3897fa4d0e82539c2fae4886bd2322f44fc7a4be",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The primary header carries sort state, keyboard resizing and grid focus. The subhead only presents a secondary label and alignment."
+}

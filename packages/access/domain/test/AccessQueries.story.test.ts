@@ -1,8 +1,8 @@
 /**
- * The access model's two queries as stories on the model in memory: `People` lists the people of the reader's own
- * organization who are in, from the rows `MemberRows` wrote, and `AuditTrail` its people lines, newest first, a change
- * of role among them once it is decided. The one thing not to break: a reader in one organization never reads
- * another's people or lines.
+ * The access model's two queries as stories on the model in memory: {@link People} lists the people of the reader's
+ * own organization who are in, from the rows `MemberRows` wrote, and {@link AuditTrail} its people lines, newest
+ * first, a change of role among them once it is decided. The one thing not to break: a reader in one organization
+ * never reads another's people or lines.
  *
  * @packageDocumentation
  */

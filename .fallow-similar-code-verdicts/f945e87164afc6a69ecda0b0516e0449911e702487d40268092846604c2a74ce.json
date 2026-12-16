@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f945e87164afc6a69ecda0b0516e0449911e702487d40268092846604c2a74ce",
+  "review_key": "similar-code:review:v1:344f000dd37bb411d7912b34177c2f3a81a47ad5edd80045cceeb8caebe39017",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withRegions lifts the result of withRegionsResult into Effect. Pure callers need the synchronous Result interface."
+}

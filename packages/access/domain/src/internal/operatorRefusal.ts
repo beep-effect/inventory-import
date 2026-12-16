@@ -14,7 +14,7 @@ import { ActingOperator, CurrentActor } from "@inventory/kernel/Actor"
 import { OperatorMembership } from "../People/OperatorMembership.port.ts"
 
 /**
- * Refuse a write handler when the caller is a named operator or an impersonating operator.
+ * Fail with {@link Forbidden} when {@link OperatorMembership} or {@link ActingOperator} is present.
  *
  * @category programs
  */

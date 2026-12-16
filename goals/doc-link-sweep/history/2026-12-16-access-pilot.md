@@ -1,0 +1,85 @@
+---
+type: History
+title: Access documentation pilot
+description: Coverage, review disagreements and corrections for the first full reading of the access domain.
+---
+
+# Access documentation pilot
+
+[Step 1](https://github.com/beep-effect/inventory-import/pull/1984) merged with its hosted CLI
+checks passing. The [fixture cases](2026-12-16-review-receipts.md) cover interrupted reads and
+invalidation. The pilot uses the [full inventory command](../../../docs/agents.md) on the workstation.
+[Subscription selection](https://github.com/beep-effect/inventory-import/pull/2006) let the review
+resume after 419 paired verdicts without using API credits.
+
+## Before edits
+
+At `e835f39417`, 132 batches covered 687 items in 130 files with no exclusions. The resumed
+pass took 73 minutes 40 seconds. It made 214 calls and reused 50 readings with matching evidence.
+Both readers requested edits on 331 items, left 285 standalone, kept 18 and exempted 10.
+They differed on 43 items, 41 between Edit and Standalone and two between Edit and Keep.
+The report left 374 open and escalated none.
+
+The local copy of the report at `.data/docs/baseline-e835/report.json` preserves both verdicts
+and reasons per item. Its SHA-256 is `8a66eba31678910278d3363e584915c10942f78c5dd4435d50c7bb1864a129b4`.
+
+## Corrections awaiting verification
+
+The first edit adds 92 missing directions for 46 schema and encoded input pairs. It preserves
+existing pairs. Other links lead from decisions to their checks, events to state changes, delivery
+tests to their mailbox and proofs to the decisions under test. The edit incorporates the queries
+and in-memory stores added by the time main reached `4f77eb8876`. The earlier report does not
+cover those additions. Both readers must check new and changed evidence before closure.
+
+## First verification checkpoint
+
+[PR #2024](https://github.com/beep-effect/inventory-import/pull/2024) passed all four required
+checks on `c57a3053b6`, including the aggregate build after the documentation laws passed.
+The reread stopped with exit 130 after saving 21 readings. Of 69 paired items, 35 were Keep,
+26 Standalone, six Edit and two split. Eight more items had one reading. This checkpoint
+cannot certify package coverage.
+
+Two items had three consecutive unresolved pairs. Benjamin chose to link the AccessMemoryRef
+re-export to AccessMemoryState and explain how SeedAccount derives MemoryAccount's lookup key.
+The existing link to MemoryAccount.Encoded stays in place. These edits and the six other
+open items in this checkpoint need fresh readings.
+
+## Escalations on 008b409aef
+
+Both readers accepted the AccessMemoryRef and MemoryAccount corrections. For the rest of this pilot,
+Benjamin authorized accepting a unanimous request after three unresolved rounds when the target is
+verified and the link explains a distinct relationship. Record each case and refer splits or ambiguous
+requests to Benjamin. Each correction still needs two fresh readings.
+
+| Block | Decision and evidence |
+| --- | --- |
+| newestTrail | Both readers requested trailPage. It caps the merged result at 500 lines, while ownLinesToRead sets the input size. Link the limit back to the merge as well. |
+| Actor | Link the agent field to AgentRun and the operator field to OperatorPresence, the two schemas used by the constructor. |
+| AdminSession | Link StorageUnavailable, the third error in the operator middleware's union. |
+| Operator | Link UserId and clarify that Operator.Encoded describes the account identifier before decoding. |
+| Session | Link StorageUnavailable to distinguish a failed lookup from a missing session. |
+| Member | Link MemberState.State, the three cases used by the aggregate. |
+| HeldRole | The readers split. Benjamin chose to link roleHeld in Details for the derivation and retain HeldRole.Encoded for representation. |
+| MemberJoined.evolve | Link the Absent guard and the In state the event constructs. |
+| MemberRemoved.evolve | Link the In guard and the Removed state that retains the identifiers. |
+| Organization.state header | Both readers requested the rule behind the minimum administrator count. Link AnOrganizationKeepsAnAdmin where the header states the requirement. |
+| Founded | Both readers requested the same invariant for a different reason. The schema accepts zero, but AnOrganizationKeepsAnAdmin requires at least one admin after founding. Keep Founded.Encoded first. |
+| OrganizationEvent | Both readers requested links from the payload descriptions to the four event schemas. Verified the cases against the union and their fields. Preserve OrganizationEvent.Encoded for the combined representation. |
+| JoinCounted.evolve | The readers split. Benjamin chose an inline link to OrganizationState.Founded for the guard and kept the Event reference for the join payload. |
+| LeaveCounted.evolve | The readers split. Benjamin chose the same state link for the removal guard and retained the Event reference for the departure payload. |
+| RoleChangeCounted.evolve | The readers split. Benjamin chose to link OrganizationState.Founded for the same guard as joining and leaving, preserving Event for the payload. |
+| GroupStore header | Both readers requested the imported Team and DefinedRole types. The header distinguishes grouping members from assigning permissions. |
+| addTeamMember | Both readers requested separate purposes for GroupNotFound and TeamMemberRefused. The lookup checks organization membership and the store checks for a sign-in account. |
+| AdminCandidate | Both readers requested the keepsAnAdmin rule that uses the candidate fields. Keep AdminCandidate.Encoded for their representation. |
+| MemberRowStoreMemory | Both readers requested the service and state links. The layer provides MemberRowStore over MemberRowsMemory and writeOnce explains replay. |
+| MemberRowStoreShape.write | Both readers requested adoptable. Link that shared check where the write contract describes how removal or a different account prevents row adoption. |
+| renameTeam | The readers split. Benjamin chose “for the replacement name” because RenameTeam carries only the name. The handler receives the team ID separately. |
+| MemberRowsLive | Both readers requested a link to MemberRowStore. The layer connects the MemberRows projection to that service. Keep writeOf for the conversion from input to write. |
+| MembershipRefusal | Both readers requested a link to openAdding. Both opening functions return MembershipRefusal in their error channel. Keep the openMembership reference for the order of checks. |
+| roleHeld | Both readers requested the In case. The getter reads the role in that state and returns "none" otherwise. |
+| MemberEvent | Both readers requested links to the role change and removal cases. Verified all three event schemas against the union and preserved MemberEvent.Encoded. |
+| Founding | Both readers requested links to the three records read by the decision. The organization, first admin and account claim use distinct keys. |
+| AddingMember | The readers split. Benjamin chose links to Organization, Member and MemberAccount. Distinguish the member and sender keys, explain when both read the same state, and keep AddMember.decide for the checks and events. |
+| Access.model header | Both readers requested MemberRows. The link identifies the projection that writes the rows the two queries read. |
+| AccessHandlers | Both readers requested MemberRows, People and AuditTrail. The layer combines their three live implementations. Keep AccessModelPorts for the stores they require. |
+| isAdminIn | Both readers requested In. The predicate checks that state before testing for the admin role. |

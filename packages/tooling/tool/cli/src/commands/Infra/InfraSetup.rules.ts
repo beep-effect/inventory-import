@@ -130,14 +130,6 @@ export const previewAccessName = "PREVIEW_ACCESS"
 export const signUpName = "SIGN_UP"
 
 /**
- * Identifies the GitHub repository managed by the infrastructure stack. Setup directs queries to this repository
- * even when the local checkout belongs to a fork or points to another remote.
- *
- * @category constants
- */
-export const gitHubRepository = "beep-effect/inventory-import"
-
-/**
  * Variables that would be used in place of what this command checks and says, were they set outside it. Alchemy
  * takes a provider's credentials from the process's environment and the root `.env` before it looks at any profile
  * (its `resolveProviderConfig`: "CI or not, selected profile or not"), for `plan`, `deploy` and `state bootstrap`

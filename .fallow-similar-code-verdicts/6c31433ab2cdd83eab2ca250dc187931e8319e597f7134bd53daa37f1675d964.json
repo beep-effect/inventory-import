@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6c31433ab2cdd83eab2ca250dc187931e8319e597f7134bd53daa37f1675d964",
+  "review_key": "similar-code:review:v1:f799053390421e56ffa8ae02634a06ba01b629f56144a180ec5321d7e467002a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "useDataGrid assembles table state, refs, handlers and layout options. DataGridViewport consumes them to render the scrollable grid and add-row control."
+}

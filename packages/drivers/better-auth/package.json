@@ -4,6 +4,11 @@
   "private": true,
   "description": "Better Auth as an Effect service: built once from the app's options, its HTTP handler mounted on the router, and a typed session lookup",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/better-auth"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

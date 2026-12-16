@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ff5dc49c29166617306aa6b507480f655b9b25fcb35b3c55652a95af2fb0e2c0",
+  "review_key": "similar-code:review:v1:d7b17570d38d9b92be38565080e00d8090670f7e2ee93d573ce1a0ccc6d071db",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The fixture serializes rate limits into HTTP headers. The driver parses potentially absent headers into an optional snapshot."
+}

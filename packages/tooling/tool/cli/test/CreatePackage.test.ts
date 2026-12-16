@@ -460,6 +460,11 @@ describe("create-package's browser shell", () => {
     expect(manifest.peerDependencies).toStrictEqual(O.none())
     expect(manifest.beep.kind).toStrictEqual(O.some("browser"))
     expect(manifest.description).toBe("Read clipboard text.")
+    expect(manifest.repository).toEqual({
+      type: "git",
+      url: "https://github.com/beep-effect/inventory-import.git",
+      directory: "packages/foundation/browser/clipboard"
+    })
   })
 
   it("a package with screens gets the screen lint and no components.json", () => {

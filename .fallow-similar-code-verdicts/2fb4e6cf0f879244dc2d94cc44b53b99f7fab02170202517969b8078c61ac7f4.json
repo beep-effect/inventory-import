@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2fb4e6cf0f879244dc2d94cc44b53b99f7fab02170202517969b8078c61ac7f4",
+  "review_key": "similar-code:review:v1:05e149efd1709b191c1dc28da9caea261325abb991d35a583ee4e5483c57eb6f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "MenuKeys also suppresses shortcuts within a cell editor via closest. The UI utility only recognizes editable content and native form controls."
+}

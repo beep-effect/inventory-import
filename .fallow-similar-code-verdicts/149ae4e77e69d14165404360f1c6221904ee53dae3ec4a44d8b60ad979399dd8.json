@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:149ae4e77e69d14165404360f1c6221904ee53dae3ec4a44d8b60ad979399dd8",
+  "review_key": "similar-code:review:v1:3d026f0f5724528dbb619e313f95ff66e8a90d1e0a74d14031e2aa884a20879b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "plainProperty excludes computed keys. dynamicProperty requires one and excludes literal and template keys."
+}

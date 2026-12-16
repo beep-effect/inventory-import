@@ -4,6 +4,11 @@
   "private": true,
   "description": "Tesseract OCR driver: page recognition with word confidence, installed language models and script detection",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/tesseract"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

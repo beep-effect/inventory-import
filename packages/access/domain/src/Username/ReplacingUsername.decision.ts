@@ -14,6 +14,7 @@ import * as ReplaceUsername from "./commands/ReplaceUsername.command.ts"
 /**
  * Release the old claim and take its replacement atomically
  *
+ * @see {@link ReplaceUsername.decide} for how the account and name changes are chosen together
  * @category models
  */
 export class ReplacingUsername extends Domain.Decision(

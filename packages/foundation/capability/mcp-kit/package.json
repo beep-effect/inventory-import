@@ -4,6 +4,11 @@
   "private": true,
   "description": "Reusable MCP host-construction kit: credential-keyed toolkit composition, api_key_required envelope, tier-gate dispatch, progressive field-tier projection, span hygiene, and the 2026-07-28 stateless client",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/capability/mcp-kit"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

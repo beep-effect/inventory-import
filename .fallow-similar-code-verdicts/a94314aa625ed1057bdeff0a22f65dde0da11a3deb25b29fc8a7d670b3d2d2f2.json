@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a94314aa625ed1057bdeff0a22f65dde0da11a3deb25b29fc8a7d670b3d2d2f2",
+  "review_key": "similar-code:review:v1:25fae42e5473902ea2893e0f291020022ac17e17162aacf2443de45f6082dd93",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The installer spawner counts calls and records argv. Secret capture builds one handle with controlled stderr and optional nontermination."
+}

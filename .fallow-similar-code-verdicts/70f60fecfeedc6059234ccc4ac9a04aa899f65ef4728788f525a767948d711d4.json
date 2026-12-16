@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:70f60fecfeedc6059234ccc4ac9a04aa899f65ef4728788f525a767948d711d4",
+  "review_key": "similar-code:review:v1:d7cc25f250ff3e52f4c17e1bc03724779a62f1f03e941906d32238bd5c8a4693",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The Twirp fake directly returns a client with native HttpClientResponse values. QuickBooks provides a Layer and adapts effectful web responses."
+}

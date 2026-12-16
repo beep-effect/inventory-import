@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aa6cf772ea5360c93ce6bf317e4f6a3e79c4783925c40247c2f02fff2fc2755e",
+  "review_key": "similar-code:review:v1:4f6a8a32c9b99acfd4f2c993073cf327bb21f4348ede376b917fb476182fc47d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both handlersOf functions return the input unchanged. Access accepts only functions returning Effects constrained to AccessHandlerContext. Catalog also accepts Effects directly and checks CatalogHandlerContext. Sharing the identity body would still require both domain-specific registration signatures."
+}

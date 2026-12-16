@@ -47,6 +47,7 @@ import { RoleWrite } from "./values/RoleWrite.value.ts"
  *
  * The account, its new membership and the audit line written with it.
  *
+ * @see {@link AddPersonWrite.Encoded} for the account, role and audit data supplied together
  * @category models
  */
 export class AddPersonWrite extends S.Opaque<AddPersonWrite, { readonly brand: unique symbol }>()(
@@ -59,6 +60,7 @@ export declare namespace AddPersonWrite {
   /**
    * The member, account, requested role and associated audit line at the write boundary.
    *
+   * @see {@link AddPersonWrite} for the schema that checks an add before it reaches the store
    * @category models
    */
   export interface Encoded {
@@ -76,6 +78,7 @@ export declare namespace AddPersonWrite {
  *
  * The audit line of a role change, for one role the member may hold when the change lands.
  *
+ * @see {@link RoleLine.Encoded} for the stored role paired with its audit line
  * @category models
  */
 export class RoleLine extends S.Opaque<RoleLine, { readonly brand: unique symbol }>()(
@@ -89,6 +92,7 @@ export declare namespace RoleLine {
   /**
    * A stored role and the audit line to use if that role changes.
    *
+   * @see {@link RoleLine} for the schema that associates a prior role with a change record
    * @category models
    */
   export interface Encoded {
@@ -106,6 +110,7 @@ export declare namespace RoleLine {
  * records the line whose `from` is the stored role at that moment, and none when that role is the one asked for, so
  * two overlapping requests record one change and the line names the role that was really replaced.
  *
+ * @see {@link SetRoleWrite.Encoded} for the requested role and candidate audit lines
  * @category models
  */
 export class SetRoleWrite extends S.Opaque<SetRoleWrite, { readonly brand: unique symbol }>()(
@@ -124,6 +129,7 @@ export declare namespace SetRoleWrite {
   /**
    * The requested role and the candidate audit lines for the roles the member could hold.
    *
+   * @see {@link SetRoleWrite} for the schema that checks a role change before the write
    * @category models
    */
   export interface Encoded {
@@ -134,7 +140,7 @@ export declare namespace SetRoleWrite {
 }
 
 /**
- * The line to record when the member's stored role is `stored`: none when that is the role asked for.
+ * Reads the audit entry in {@link SetRoleWrite} for `stored`. A request for the current role produces no line.
  *
  * @category getters
  */
@@ -227,6 +233,7 @@ export const lineFor: {
  *
  * The member to remove and the audit line to write with the removal.
  *
+ * @see {@link RemovePersonWrite.Encoded} for the member and audit data supplied for removal
  * @category models
  */
 export class RemovePersonWrite extends S.Opaque<RemovePersonWrite, { readonly brand: unique symbol }>()(
@@ -239,6 +246,7 @@ export declare namespace RemovePersonWrite {
   /**
    * The target member and the audit information passed to the removal operation.
    *
+   * @see {@link RemovePersonWrite} for the schema that checks a removal before the write
    * @category models
    */
   export interface Encoded {
@@ -286,7 +294,7 @@ export declare namespace AccountMembership {
 }
 
 /**
- * What the people store does: read an organization's people, and add, change or remove one with its audit line.
+ * What {@link PeopleStore} does: read an organization's people, and add, change or remove one with its audit line.
  *
  * @category services
  */
@@ -322,8 +330,8 @@ export interface PeopleStoreShape {
   /** Adds the account as `member` with `role`; the audit line is written only if the member is. */
   readonly add: (write: AddPersonWrite) => Effect.Effect<AddWrite, StorageUnavailable>
   /**
-   * Gives a current `member` the role, unless that would leave no admin. The audit line is the write's line for the
-   * role stored as it lands, written only if that role differs from the one asked for.
+   * Gives a current `member` the role, unless that would leave no admin. {@link lineFor} selects the audit entry
+   * for the role stored as it lands, written only if that role differs from the one asked for.
    */
   readonly setRole: (write: SetRoleWrite) => Effect.Effect<RoleWrite, StorageUnavailable>
   /**
@@ -336,10 +344,11 @@ export interface PeopleStoreShape {
 /**
  * The members of an organization.
  *
+ * @see {@link PeopleStoreShape} for the reads and atomic writes available to membership handlers
  * @category services
  */
 export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>()($I.id("PeopleStore")) {
-  /** The people over the shared in-memory state, deciding the last-admin rule by `keepsAnAdmin`. */
+  /** The people over the shared in-memory state, deciding the last-admin rule by {@link keepsAnAdmin}. */
   static readonly memory: Layer.Layer<PeopleStore, never, AccessMemoryRef> = Layer.effect(
     PeopleStore,
     Effect.gen(function* () {

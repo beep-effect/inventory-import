@@ -4,6 +4,11 @@
   "private": true,
   "description": "Describe kit components and their states for renderers without importing a view framework.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/kit-description"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

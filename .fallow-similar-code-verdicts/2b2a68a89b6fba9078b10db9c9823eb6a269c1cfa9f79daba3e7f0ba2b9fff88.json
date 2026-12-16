@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2b2a68a89b6fba9078b10db9c9823eb6a269c1cfa9f79daba3e7f0ba2b9fff88",
+  "review_key": "similar-code:review:v1:727c6c3fd9a7966d73846dc40cebc62c30779591d2f21dcde9c699769005e6ab",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The installer counts invocations and responds immediately. guardSpawner records lifecycle events and coordinates deferred exit and control signals."
+}

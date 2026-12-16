@@ -10,6 +10,7 @@ import { dual } from "effect/Function"
 /**
  * What an event makes of a state, data-first (`evolve(state, event)`) or data-last (`evolve(event)(state)`).
  *
+ * @see {@link evolveBy} for how to construct a function with both call signatures
  * @category models
  */
 export type Evolve<State, Event> = {

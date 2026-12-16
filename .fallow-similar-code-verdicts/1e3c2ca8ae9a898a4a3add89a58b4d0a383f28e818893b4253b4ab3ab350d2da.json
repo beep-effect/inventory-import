@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e3c2ca8ae9a898a4a3add89a58b4d0a383f28e818893b4253b4ab3ab350d2da",
+  "review_key": "similar-code:review:v1:c49102756af04af095b238cfb55cdbe5bc64432760a4ccb18d7524dfede171c6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "typeFindings consults README and goal metadata for document type checks. graphFindings classifies link targets and counts graph edges."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d0d9014aab8689a40d8e680073004f6696e3fb9e9eef5cc0eba4027fa6431933",
+  "review_key": "similar-code:review:v1:ec58177983b6387151bee9c5a5ed930bfee43e6c45b1a76101522482e3f176d7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "npm constructs one resolved package from a package row. pnpm resolves snapshot metadata through its index and emits an array of packages."
+}

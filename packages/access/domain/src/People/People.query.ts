@@ -8,8 +8,8 @@
  * check: the organization is the signed-in member's, read from the session and never from the input, so nobody reads
  * another organization's people.
  *
- * Where it reads: the rows `MemberRows` writes, through `PeopleList`, so `waitsFor` names it: asked with the receipt of
- * an add, a change of role or a removal, it answers once that change is in the rows.
+ * Where it reads: the rows {@link MemberRows} writes, through {@link PeopleList}, so `waitsFor` names it: asked
+ * with the receipt of an add, a change of role or a removal, it answers once that change is in the rows.
  *
  * @packageDocumentation
  */
@@ -33,9 +33,11 @@ import { PeopleList } from "./PeopleList.port.ts"
  *
  * **Details**
  *
- * Asked with the commits of a command's receipt as `atLeast`, it waits until `MemberRows` has written that command's
- * events, and fails `ConsistencyTimeout` after 10 seconds when it has not, with the command still committed.
+ * Asked with the commits of a command's receipt as `atLeast`, it waits until {@link MemberRows} has written that
+ * command's events, and fails `ConsistencyTimeout` after 10 seconds when it has not, with the command still
+ * committed.
  *
+ * @see {@link PeopleLive} for how the query limits reads to the signed-in member’s organization
  * @category models
  */
 export class People extends Domain.Query(
@@ -52,6 +54,7 @@ export class People extends Domain.Query(
 /**
  * The handler of `People`: the organization of whoever is signed in, then its people.
  *
+ * @see {@link PeopleList} for the read required from the host
  * @category layers
  */
 export const PeopleLive = People.toLayer(

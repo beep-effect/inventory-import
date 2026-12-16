@@ -4,6 +4,11 @@
   "private": true,
   "description": "The repository's own rules as commands: which package may import which, the strictness ceilings, exact exports, the vendored kit, the documents and the Effect imports",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/tooling/tool/cli"
+  },
   "bin": {
     "beep-cli": "./src/bin.main.ts",
     "beep-oxlint": "./src/oxlint.main.ts"
@@ -71,6 +76,7 @@
     "lockfile:check": "bun src/bin.main.ts deps lockfile",
     "loggers:check": "bun src/bin.main.ts laws loggers",
     "logging-privacy:check": "bun src/bin.main.ts laws logging-privacy",
+    "manifests:check": "bun src/bin.main.ts manifests",
     "metrics:check": "bun src/bin.main.ts laws metrics",
     "misused-spread:check": "bun src/bin.main.ts laws misused-spread",
     "model-inputs:check": "bun src/bin.main.ts laws model-inputs",

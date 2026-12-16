@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:996b080eddcf2398587a1ee443ae5e313b717586310ec553c1dfcd6e23d9957f",
+  "review_key": "similar-code:review:v1:e2ee8fa714d10b6e21dcc3971ef64ef2e3df04a9fd3806f5d4c0f68decfda1a0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The record counter excludes optional, generic and spread calls. candidateSync requires one argument and checks the sync member name."
+}

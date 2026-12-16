@@ -21,6 +21,7 @@ import * as MemberAccountState from "../MemberAccount.state.ts"
  *
  * Recorded beside the member's `MemberRemoved`, so the person can be added again later, under a new member id.
  *
+ * @see {@link evolve} for when the claim becomes available again
  * @category models
  */
 export class Event extends Domain.Event(
@@ -53,6 +54,7 @@ export class Event extends Domain.Event(
  * MemberAccountState.guards.Free(free) // => true
  * ```
  *
+ * @see {@link Event} for the AccountReleased event applied to the prior state
  * @category combinators
  */
 export const evolve = evolveBy((s: MemberAccountState.State, e: Event): MemberAccountState.State =>

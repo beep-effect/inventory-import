@@ -4,6 +4,11 @@
   "private": true,
   "description": "What is deployed, per stage: the stage plan as a schema, and the Alchemy stacks for the app and for the repository's GitHub settings",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/infra"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

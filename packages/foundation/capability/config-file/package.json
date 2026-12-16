@@ -4,6 +4,11 @@
   "private": true,
   "description": "Composable Effect config file loading: resolver chains, JSON/JSONC/YAML/TOML codecs, merge strategies, migrations and a ConfigProvider bridge",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/capability/config-file"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

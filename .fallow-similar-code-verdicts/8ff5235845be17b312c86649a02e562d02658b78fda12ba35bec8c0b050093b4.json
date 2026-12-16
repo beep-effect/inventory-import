@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8ff5235845be17b312c86649a02e562d02658b78fda12ba35bec8c0b050093b4",
+  "review_key": "similar-code:review:v1:9cf1a603c00d45bedfc0c453f3f8f1953a19f993480ea6f21522251728d55863",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readingsWith reads host measurements under supplied settings. joinedWith enters a scoped run and inspects peers and files before and after cleanup."
+}

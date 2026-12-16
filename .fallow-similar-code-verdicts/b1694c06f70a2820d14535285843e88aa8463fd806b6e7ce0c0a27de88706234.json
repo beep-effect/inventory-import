@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b1694c06f70a2820d14535285843e88aa8463fd806b6e7ce0c0a27de88706234",
+  "review_key": "similar-code:review:v1:31913295a264776af8214da1aa75e99373e029b3b11e95954993d61cf5c9f909",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "gridHandlers builds callbacks over existing grid state. useDataGrid assembles that state and exposes handlers alongside virtualization and layout options."
+}

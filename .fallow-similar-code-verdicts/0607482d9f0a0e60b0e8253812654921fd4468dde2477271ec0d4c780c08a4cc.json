@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0607482d9f0a0e60b0e8253812654921fd4468dde2477271ec0d4c780c08a4cc",
+  "review_key": "similar-code:review:v1:cac7daf72fde785be011feab332ca5b1b4be59b18f4cb23524415f4081192239",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withUnsetMembers adds an undefined sentinel to objects. withoutPositions removes source location keys from the tree."
+}

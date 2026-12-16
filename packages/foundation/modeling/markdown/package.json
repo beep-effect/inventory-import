@@ -4,6 +4,11 @@
   "private": true,
   "description": "CommonMark 0.31.2 and GFM Markdown parsing, editing, formatting and typed frontmatter as Effect schemas and pure functions",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/markdown"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

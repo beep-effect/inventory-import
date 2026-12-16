@@ -2,6 +2,11 @@
  * The rules of every step of an organization: what a decision may make of the state before it. Each is written with
  * its type on its name: the lock keeps a rule's text, and this is that text.
  *
+ * **Details**
+ *
+ * Each rule compares {@link OrganizationState.State} before and after a decision.
+ * Once founded, an organization stays founded.
+ *
  * @packageDocumentation
  */
 
@@ -15,6 +20,7 @@ type Rule = (transition: Transition) => boolean
 /**
  * A founded organization stays founded: nothing makes it unfounded again.
  *
+ * @see {@link OrganizationState.Founded} for the state preserved after founding
  * @category properties
  */
 export const AFoundedOrganizationStaysFounded: Rule = ({ before, after }) =>

@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  * What a change of role wrote: the person with the new role, nothing because it would leave no admin, or nothing
  * because the member is gone.
  *
+ * @see {@link RoleWrite.Encoded} for the possible stored outcomes of a role change
  * @category models
  */
 export const RoleWrite = S.TaggedUnion({ Changed: { person: Person }, LastAdmin: {}, Missing: {} }).pipe(
@@ -93,6 +94,7 @@ export declare namespace RoleWrite {
   /**
    * The result of the store's role-change operation before decoding.
    *
+   * @see {@link RoleWrite} for the schema that distinguishes a changed role from a refused or missing write
    * @category models
    */
   export type Encoded = changed.Encoded | lastAdmin.Encoded | missing.Encoded

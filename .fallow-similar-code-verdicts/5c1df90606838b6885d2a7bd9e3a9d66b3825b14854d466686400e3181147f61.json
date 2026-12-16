@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5c1df90606838b6885d2a7bd9e3a9d66b3825b14854d466686400e3181147f61",
+  "review_key": "similar-code:review:v1:5e1280514b3317d1be579e5569fc700bb08c05d124f44858f74ea71e6026bc4e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "region projects content from entry. The underlying entry lookup preserves metadata for callers that need it."
+}

@@ -42,6 +42,7 @@ import { MemberRowWrite } from "./values/MemberRowWrite.value.ts"
  * A founding writes no Activity line. A member's name is copied into their row when they join and never refreshed;
  * a line names the people as they are called when it is written.
  *
+ * @see {@link OrganizationEvent} for the events that update member rows
  * @category models
  */
 export class MemberRows extends Domain.Projection(
@@ -60,6 +61,7 @@ export class MemberRows extends Domain.Projection(
 /**
  * One input of `MemberRows`: an organization's event, the organization it is keyed by, and its place.
  *
+ * @see {@link MemberRows} for the projection that receives this input
  * @category models
  */
 export type MemberRowsInput = Projection.InputOf<typeof MemberRows>
@@ -68,6 +70,7 @@ export type MemberRowsInput = Projection.InputOf<typeof MemberRows>
  * What one input writes: the event read as it says, with the organization from its key, and the place and the
  * commit's time from the envelope.
  *
+ * @see {@link MemberRowWrite} for the storage operations produced from one event
  * @category converting
  */
 export const writeOf = (input: MemberRowsInput): MemberRowWrite => {
@@ -88,7 +91,7 @@ export const writeOf = (input: MemberRowsInput): MemberRowWrite => {
 }
 
 /**
- * `MemberRows` on the store `MemberRowStore` gives: each input is one write, in its organization's order.
+ * {@link MemberRows} writes each input through {@link MemberRowStore} in order within each organization.
  *
  * **Details**
  *
@@ -97,6 +100,7 @@ export const writeOf = (input: MemberRowsInput): MemberRowWrite => {
  * Batches hold one input: a people backlog of one organization is a few events, and each write reads the names it
  * shows before its own batch.
  *
+ * @see {@link writeOf} for how a projection input becomes a store write
  * @category layers
  */
 export const MemberRowsLive = MemberRows.toLayer(

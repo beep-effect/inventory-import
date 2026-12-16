@@ -4,6 +4,11 @@
   "private": true,
   "description": "The GitHub driver: a REST and GraphQL client with rate-limit resilience, GitHub App authentication, and typed services for repositories, branches, commits, pull requests, issues, releases, check runs, secrets, variables and rulesets",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/github"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

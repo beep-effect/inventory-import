@@ -4,6 +4,11 @@
   "private": true,
   "description": "GitHub Actions workflow-command grammar: rendering and neutralization as pure functions",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/github-commands"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {
