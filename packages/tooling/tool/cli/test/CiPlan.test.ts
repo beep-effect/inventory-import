@@ -940,7 +940,7 @@ describe("the check an allocated job runs on its plan", () => {
     ]
     const withKit = A.map(uiPackages, (entry) =>
       entry.name === "@inventory/app"
-        ? pkg({ ...entry, dependencies: [...entry.dependencies, "@inventory/ui"] })
+        ? pkg(Struct.assign(entry, { dependencies: [...entry.dependencies, "@inventory/ui"] }))
         : entry
     )
     const extrasForChange = (event: PlanEvent) => (file: string) => {
