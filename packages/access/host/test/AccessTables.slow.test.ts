@@ -37,6 +37,7 @@ import { accessProjectionMarker } from "@inventory/access-host/AccessProjectionM
 import { account } from "@inventory/access-host/Account.table"
 import { activity } from "@inventory/access-host/Activity.table"
 import { StoredActivity } from "@inventory/access-host/AuditTrailStoreD1"
+import { demoInvitation } from "@inventory/access-host/DemoInvitation.table"
 import { deviceCode } from "@inventory/access-host/DeviceCode.table"
 import { invitation } from "@inventory/access-host/Invitation.table"
 import { jwks } from "@inventory/access-host/Jwks.table"
@@ -50,6 +51,7 @@ import { oauthRefreshToken } from "@inventory/access-host/OauthRefreshToken.tabl
 import { oauthResource } from "@inventory/access-host/OauthResource.table"
 import { operatorActivity } from "@inventory/access-host/OperatorActivity.table"
 import { organization } from "@inventory/access-host/Organization.table"
+import { passkey } from "@inventory/access-host/Passkey.table"
 import { rateLimit } from "@inventory/access-host/RateLimit.table"
 import { session } from "@inventory/access-host/Session.table"
 import { subscription } from "@inventory/access-host/Subscription.table"
@@ -76,6 +78,8 @@ const Database = D1Test.layer(D1TestOptions.make({ migrations: new URL("migratio
 const accessTables: ReadonlyArray<SQLiteTable> = [
   organization,
   user,
+  demoInvitation,
+  passkey,
   member,
   accessProjectionMarker,
   session,

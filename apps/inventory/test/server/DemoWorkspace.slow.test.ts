@@ -1,0 +1,145 @@
+/**
+ * A real invitation ledger, model projection, Better Auth handler and session lookup on one workerd database.
+ * Only the mailbox and the domain runtime are in memory. No address or live link leaves the test.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, it } from "@effect/vitest"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
+import * as Cookies from "effect/http/Cookies"
+import * as Headers from "effect/http/Headers"
+
+import * as InMemory from "@alchemy.run/domain/InMemory"
+
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { D1Binding } from "@beep/d1/D1"
+
+import { DemoEntry } from "@inventory/access-contract/Session/values/DemoEntry.value"
+import { DemoSession } from "@inventory/access-contract/Session/values/DemoSession.value"
+import { type DemoTicket, demoPaths } from "@inventory/access-contract/Session/values/DemoTicket.value"
+import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import { OrganizationMirror } from "@inventory/access-domain/People/OrganizationMirror.port"
+import type { DemoDeliveryShape } from "@inventory/access-domain/Session/DemoInvitations.port"
+import { demoClaims, demoInvitations } from "@inventory/access-host/DemoInvitations.adapter"
+import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
+import { signIn } from "@inventory/access-host/SignIn"
+import { UserId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { AccessStoresD1 } from "@inventory/model-app/AccessHost"
+import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
+import { authDatabaseOver, sessionsOver } from "@inventory/model-app/SignIn"
+
+import { UsernameDirectoryMemory } from "../../src/server/UsernameDirectory.layer.ts"
+import { CatalogTwins, TestDatabase, settingsLayer, testSettings } from "./support/app.ts"
+
+const site = new URL("https://inventory-review.example.test")
+const encode = S.encodeEffect(S.fromJsonString(DemoEntry))
+
+const reviewSite = Effect.gen(function* () {
+  const database = yield* D1Binding
+  const sessions = sessionsOver({
+    auth: authDatabaseOver(Effect.succeed(database)),
+    directory: MemberDirectoryD1,
+    secureCookies: true
+  })
+  const hosted = yield* Layer.build(
+    modelsOn({
+      platform: InMemory.make().layer,
+      sessions,
+      catalogStores: CatalogTwins,
+      accessStores: AccessStoresD1.pipe(Layer.provide(OrganizationMirror.none), Layer.provide(sessions)),
+      receipts: processReceiptKey,
+      demoClaims: demoClaims(database)
+    }).pipe(Layer.provideMerge(sessions))
+  )
+  const { demoFounding } = Context.get(hosted, HostedModels)
+  const { verdictOf } = Context.get(hosted, SessionLookup)
+  const outbox = yield* Ref.make(O.none<DemoTicket>())
+  const deliver: DemoDeliveryShape["deliver"] = ({ ticket }) => Ref.set(outbox, O.some(ticket))
+  const invitations = demoInvitations({ database, origin: site.origin, delivery: { deliver } })
+  const website = yield* Layer.build(
+    signIn({
+      database,
+      production: false,
+      rateLimit: false,
+      backgroundTasks: O.none(),
+      signInCodes: O.none(),
+      configureReference: identity,
+      demo: O.some({ site, invitations, founding: demoFounding, allows: () => true })
+    }).pipe(Layer.provide(UsernameDirectoryMemory))
+  )
+  const auth = Context.get(website, BetterAuth)
+
+  const open = Effect.fnUntraced(function* (firstUse: boolean) {
+    const next = yield* Ref.getAndSet(outbox, O.none())
+    const ticket = yield* Effect.fromOption(next)
+    const body = yield* encode(DemoEntry.make({ ticket }))
+    const response = yield* auth.handle(
+      new Request(new URL("/api/auth" + demoPaths.redeem, site), {
+        method: "POST",
+        headers: { origin: site.origin, "content-type": "application/json" },
+        body
+      })
+    )
+    expect(response.status).toBe(200)
+    const value: unknown = yield* Effect.promise(() => response.json())
+    const receipt = yield* Effect.fromOption(DemoSession.decodeUnknownOption(value))
+    expect(receipt.firstUse).toBe(firstUse)
+    const cookie = Cookies.toCookieHeader(Cookies.fromSetCookie(response.headers.getSetCookie()))
+    const verdict = yield* verdictOf(Headers.fromInput({ cookie }))
+    expect(verdict.member.role).toBe("admin")
+    expect(verdict.operator).toBe(false)
+    expect(Member.key(verdict.member)).toBe(receipt.member)
+    if (firstUse) {
+      const registration = yield* auth.handle(
+        new Request(new URL("/api/auth/passkey/generate-register-options", site), {
+          headers: { cookie, origin: site.origin }
+        })
+      )
+      expect(registration.status).toBe(200)
+      const options: unknown = yield* Effect.promise(() => registration.json())
+      expect(options).toMatchObject({ rp: { id: site.hostname } })
+    }
+    return verdict.member
+  })
+  return { invitations, open }
+})
+
+it.live(
+  "founds distinct reviewer workspaces and reopens the first one through its real session",
+  () =>
+    Effect.gen(function* () {
+      const services = yield* Layer.build(
+        Layer.merge(
+          TestDatabase,
+          settingsLayer({
+            ...testSettings,
+            BETTER_AUTH_URL: site.origin,
+            PWNED_PASSWORD_CHECK: "false"
+          })
+        )
+      )
+      const { invitations, open } = yield* reviewSite.pipe(Effect.provideContext(services))
+      const first = yield* AccountEmail.decodeEffect("delivered+amber@resend.dev")
+      const second = yield* AccountEmail.decodeEffect("delivered+blue@resend.dev")
+      const issuerId = UserId.make("user_demo_operator")
+      yield* invitations.issue({ email: first, issuerId })
+      const amber = yield* open(true)
+      yield* invitations.issue({ email: second, issuerId })
+      const blue = yield* open(true)
+      expect(blue.organizationId).not.toBe(amber.organizationId)
+      expect(blue.id).not.toBe(amber.id)
+      yield* invitations.request(first)
+      const returning = yield* open(false)
+      expect(Member.key(returning)).toBe(Member.key(amber))
+    }),
+  120_000
+)
