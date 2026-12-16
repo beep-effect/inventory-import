@@ -37,9 +37,12 @@ const RestrictedImports = S.Tuple([
   })
 ])
 
-/** The atoms rule's profile: its one rule, the rest of the file ignored. */
+/** The shared rules and local plugin that package lint must load. */
 class AtomsProfile extends S.Opaque<AtomsProfile, { readonly brand: unique symbol }>()(
-  S.Struct({ rules: S.Struct({ "no-restricted-imports": RestrictedImports }) })
+  S.Struct({
+    jsPlugins: S.Array(S.String),
+    rules: S.Struct({ "no-restricted-imports": RestrictedImports, "beep/no-manual-atom-wait": S.String })
+  })
 ) {}
 
 /** A package's profile: its overrides, each restating the rule for some of its files. */
@@ -58,10 +61,10 @@ const textOf = Effect.fnUntraced(function* (file: string): Effect.fn.Return<stri
 })
 
 /** The atoms rule's own options. */
-const atomsOptions = textOf(atomsProfileSource).pipe(
-  Effect.flatMap((text) => decodeJsonc(AtomsProfile)(atomsProfileSource, text)),
-  Effect.map((profile) => profile.rules["no-restricted-imports"])
+const profileOfAtoms = textOf(atomsProfileSource).pipe(
+  Effect.flatMap((text) => decodeJsonc(AtomsProfile)(atomsProfileSource, text))
 )
+const atomsOptions = profileOfAtoms.pipe(Effect.map((profile) => profile.rules["no-restricted-imports"]))
 
 /** The files and options of a package's override. */
 const overrideOf = (file: string) =>
@@ -75,7 +78,16 @@ const overrideOf = (file: string) =>
     )
   )
 
-layer(here)("the atoms rule's two exceptions", (it) => {
+layer(here)("the shared atom lint profile", (it) => {
+  it.effect(
+    "loads the registry wait plugin and blocks handwritten waits in quiet package lint",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const profile = yield* profileOfAtoms
+      expect(profile.jsPlugins).toContain("./packages/tooling/tool/cli/src/commands/Laws/internal/atomWaits.ts")
+      expect(profile.rules["beep/no-manual-atom-wait"]).toBe("error")
+    })
+  )
+
   it.effect(
     "the form's override is the atoms list for Form.component.tsx alone, without its @tanstack/react-form entry",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {

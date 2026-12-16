@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8dbcdb2317fd2302b125d5b3e7bfabe04dd64f2ad2b1c9bb05bebd13c2c5a5fd",
+  "review_key": "similar-code:review:v1:8d29d214d667eac28551c4e811ce09cf2d16080a8315f6b1262d80e05e446138",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Lockfiles registers generated samples with a separate generation schema. DocText returns an effect checking a supplied value with unknown-input decoding."
+}

@@ -144,7 +144,7 @@ export type RewriteTarget = Data.TaggedEnum<{
 /**
  * What a test's import is rewritten to: a fixed specifier, or a file of the package the test reaches by relative path.
  *
- * @category constants
+ * @category constructors
  */
 export const RewriteTarget = Data.taggedEnum<RewriteTarget>()
 

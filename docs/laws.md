@@ -726,6 +726,16 @@ copied tests included, with no override.
   re-export or namespace use of it outside the hashed kit. The old `assertions.json` stays as a migration receipt; an
   own file removed from the old override must hold zero assertions. The vendored kit and registry lists retain their
   existing accounting.
+- **Use Effect to wait for one atom value.** Packages extending `.oxlintrc.atoms.jsonc` run
+  [`beep/no-manual-atom-wait`](../packages/tooling/tool/cli/src/commands/Laws/internal/atomWaits.ts) in package lint and in editors
+  running Oxlint. It rejects an `Effect.callback` whose inline registry listener calls its own unsubscribe function
+  and resumes with `Effect.void`, with the same unsubscribe returned through `Effect.sync` for interruption.
+  The rule recognizes a registry by a direct type annotation, an inline destructured property type,
+  `AtomRegistry.make()` or `yield* AtomRegistry.AtomRegistry`. It checks the imported namespaces and local bindings.
+  Use `AtomRegistry.getResult` for an answer, with `suspendOnWaiting` when a previous answer may still be refreshing.
+  For a predicate or a non-waiting `Initial`, use `AtomRegistry.toStream`, `Stream.filter` and `Stream.runHead`.
+  The rule offers no automatic fix because those waits end at different times. Long-lived observers, unrecognized
+  receiver types and more complex cancellation protocols remain a [review judgment](standards/traits.md#tr-3-the-traits-there-are).
 - **UTF-8 text measurement uses the shared text module.** Call `Utf8.byteLength(text)` for numeric offsets and wire
   APIs or `Utf8.size(text)` for a `ByteSize` budget. Import `Utf8` from `@beep/text/Utf8` and pass the actual serialized
   text, including any delimiters. `bun run beep laws utf8-byte-size` runs in `bun run check` and CI as

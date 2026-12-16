@@ -1160,7 +1160,7 @@ export const release = Effect.fn("Release.release")(function* (
  *
  * **Details**
  *
- * What `release verify` finds about a tag a deploy was started from: that it may deploy production, or why not.
+ * What `release verify` finds about a release tag or the release branch commit CI passed on: that the tag may deploy production, that nothing deploys, or why it may not.
  *
  * @category models
  */

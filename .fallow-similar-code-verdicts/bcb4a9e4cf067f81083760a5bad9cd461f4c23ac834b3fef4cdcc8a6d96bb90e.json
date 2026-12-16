@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bcb4a9e4cf067f81083760a5bad9cd461f4c23ac834b3fef4cdcc8a6d96bb90e",
+  "review_key": "similar-code:review:v1:75a067a8dc41b4aea4a6b0ee7c09a983b519822e9f880a4eecb41702c7693cd7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both functions traverse the same import observations. For a passing run seenLines still prints every step and the inventory counts, while differences must return an empty list because its length decides the verdict. Combining the lists would turn successful evidence into reported failures."
+}

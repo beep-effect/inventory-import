@@ -58,7 +58,7 @@ const documentedFields = {
  *
  * **Details**
  *
- * An export with a resolved decoded and encoded type.
+ * The `decoded` and `encoded` types are text as TypeScript prints them, and `kind` is always `"Codec"`.
  *
  * @category models
  */
@@ -98,7 +98,7 @@ export declare namespace SchemaIndexCodec {
  *
  * **Details**
  *
- * An export that builds a check for a resolved input type.
+ * `kind` is always `"Check"`, which sets a check apart in a `SchemaIndexEntry`.
  *
  * @category models
  */
@@ -174,7 +174,7 @@ const SchemaIndexEntryKind = LiteralKit(["Codec", "Check", "Combinator"])
  *
  * **Details**
  *
- * A value exported by Effect Schema.
+ * The union is tagged by `kind`, and `kindRank` orders codecs before checks before combinators.
  *
  * @category models
  */
@@ -240,7 +240,7 @@ export declare namespace SchemaGetterModule {
  *
  * **Details**
  *
- * A named getter or transformation.
+ * `module` says which of the two modules exports the value.
  *
  * @category models
  */

@@ -18,6 +18,11 @@ test files it names in `stories`: the stories (`test/Allowance.story.test.ts`), 
 | `AllowanceLeft` (4) | `src/Allowance/AllowanceLeft.rules.ts` | `leftOn`'s comparison of days, its floor at zero and its full day |
 | `AllowanceState` (1) | `src/Allowance/Allowance.state.ts` | `dayOf` rounds the clock up instead of down |
 
+On a later day, `TakeCall` records `DayClosed` before `CallTaken`. The latter event therefore receives a
+`Closed` state. The same-day comparison, the new count and the new date in the rollover mutants target that
+branch. The allowance test also replays a later call directly on a `Counting` state to cover a history without
+an intervening closing event.
+
 How the expectations were recorded, on 2026-11-27, six at a time. The first run of the first 37 exited 1: one did not
 apply (`takecall-next-calltaken-day`, its old text found twice) and three came out `error` with no result
 (`takecall-viewer`, `takecall-otherorg`, `view-validate`). The three were a test failing with a value that has no

@@ -37,7 +37,7 @@ export const driverWords = "beep: plans merged row by row, generated pages kept 
 /**
  * The line that holds the place of a table's rows while git merges the rest of a plan, numbered from 0.
  *
- * @category constants
+ * @category formatting
  */
 export const tableMarker = (index: number): string => `<!-- beep conflicts merge: the rows of table ${index} -->`
 

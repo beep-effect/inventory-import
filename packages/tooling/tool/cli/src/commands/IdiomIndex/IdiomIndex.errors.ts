@@ -14,7 +14,7 @@ import { RepoError } from "../../Cli.errors.ts"
 /**
  * Keep the action and the underlying filesystem or schema error in the CLI's sentence.
  *
- * @category converting
+ * @category combinators
  */
 export const mapFileError = (action: string) =>
   Effect.mapError((cause: unknown) =>

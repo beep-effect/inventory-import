@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:86ab42d2f8a8f606115d8f229b1818c3654446aec742c6292ad383cf29a0525b",
+  "review_key": "similar-code:review:v1:3c6301fad2ba255d29134b5c8d2bee96b6e8fbc02884475d9a3a7693f81cac7b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The claim rule checks a stable holder. The acting rule equates the change in admin count to the change in member admin status."
+}

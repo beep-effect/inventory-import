@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3ff8dbd891ffa34f570343e6206a9b4246587d7cda0b802a3307d6b2d99579ef",
+  "review_key": "similar-code:review:v1:498b50992de8a1f5e558b79b44d74ec1dda78e7ee584af42de8fb0bdb7d136b9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both preserve lexical form, datatype and language. N3 uses its module DataFactory while SHACL takes an injected RDF/JS factory, so sharing would couple driver boundaries."
+}

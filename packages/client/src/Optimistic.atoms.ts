@@ -23,16 +23,15 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
-import { dual } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import type * as Reactivity from "effect/reactivity/Reactivity"
-
-import { pageRuntime } from "@beep/browser/PageRuntime"
 
 import { sameMemberKey } from "@inventory/kernel/Member"
 
@@ -114,45 +113,7 @@ export interface OptimisticWrite<Input, A, E, R> {
 const pressCount = Atom.make(0).pipe(Atom.keepAlive)
 
 /** Owns presses until the registry closes, even when the row that started them leaves. */
-const writes = Atom.readable((get) => {
-  const scope = Scope.makeUnsafe("parallel")
-  get.addFinalizer(() => {
-    O.map(O.fromUndefinedOr(Scope.closeUnsafe(scope, Exit.void)), (close) => pageRuntime().runFork(close))
-  })
-  return scope
-}).pipe(Atom.keepAlive)
-
-/** Reads one changed read again and waits until it has answered; a failure to read is the read's own to show. */
-const readAgain: {
-  (
-    read: Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>
-  ): (registry: AtomRegistry.AtomRegistry) => Effect.Effect<void>
-  (registry: AtomRegistry.AtomRegistry, read: Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>): Effect.Effect<void>
-} = dual(
-  2,
-  (
-    registry: AtomRegistry.AtomRegistry,
-    read: Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>
-  ): Effect.Effect<void> =>
-    Effect.callback<void>((resume) => {
-      registry.refresh(read)
-      let answered = false
-      let stop: (() => void) | undefined
-      stop = registry.subscribe(
-        read,
-        (result) => {
-          if (result.waiting || answered) return
-          answered = true
-          stop?.()
-          resume(Effect.void)
-        },
-        { immediate: true }
-      )
-      // Answered before the subscription was returned (a read already held): let it go now.
-      if (answered) stop()
-      return Effect.sync(() => stop?.())
-    })
-)
+const writes = Atom.make(Effect.flatMap(Effect.scope, (scope) => Scope.fork(scope, "parallel"))).pipe(Atom.keepAlive)
 
 /**
  * One optimistic write as an atom: set it to the input. Its value is the latest press's result; each press belongs to the
@@ -167,7 +128,7 @@ export const optimisticWrite = <Input, A, E, R>(
   // pressed), in the registry: a new registry starts empty.
   const inFlight = Atom.make(0).pipe(Atom.keepAlive)
   const saved = Atom.make<ReadonlyArray<SavedPress>>([]).pipe(Atom.keepAlive)
-  const refusals = Atom.make(0).pipe(Atom.keepAlive)
+  const hadRefusal = Atom.make(false).pipe(Atom.keepAlive)
   type Request = { readonly registry: AtomRegistry.AtomRegistry; readonly input: Input }
 
   const takeOff = (batch: {
@@ -178,7 +139,7 @@ export const optimisticWrite = <Input, A, E, R>(
   }
 
   const refuse = ({ registry, input, cause }: Request & { readonly cause: Cause.Cause<E> }) => {
-    registry.update(refusals, (n) => n + 1)
+    registry.set(hadRefusal, true)
     const error = Cause.findErrorOption(cause)
     if (O.isSome(error) && spec.onRefused?.(error.value, input, registry) === true) return
     const retry = spec.retry?.(input, registry, cause)
@@ -210,13 +171,19 @@ export const optimisticWrite = <Input, A, E, R>(
     spec.onAnswer?.(exit.value, input, registry)
   }
 
-  const refreshChanges = Effect.fnUntraced(function* (registry: AtomRegistry.AtomRegistry): Effect.fn.Return<void> {
-    yield* Effect.forEach(spec.changes, (change) => readAgain(registry, change.source), {
-      concurrency: "unbounded",
-      discard: true
-    }).pipe(Effect.interruptible)
-    if (!registry.getNodes().has(writes)) return yield* Effect.interrupt
-  })
+  const refreshChanges = (registry: AtomRegistry.AtomRegistry) =>
+    Effect.forEach(
+      spec.changes,
+      ({ source }) => {
+        registry.refresh(source)
+        // A failed read belongs to the query. A non-waiting Initial also ends the refresh.
+        return AtomRegistry.toStream(registry, source).pipe(
+          Stream.filter((result) => !result.waiting),
+          Stream.runHead
+        )
+      },
+      { concurrency: "unbounded", discard: true }
+    )
 
   const reconcile = Effect.fnUntraced(function* ({
     registry,
@@ -230,36 +197,42 @@ export const optimisticWrite = <Input, A, E, R>(
     // Clear the completed batch before refreshing. Presses that arrive during the read belong to the next batch.
     const done = registry.get(saved)
     const savedHere = A.some(done, (one) => sameMemberKey(one.member, signedIn))
-    const refused = registry.get(refusals)
+    const refused = registry.get(hadRefusal)
     registry.set(saved, [])
-    registry.set(refusals, 0)
-    const refreshRefusal = spec.readAgainAfterRefusal === true && refused > 0 && !left
+    registry.set(hadRefusal, false)
+    const refreshRefusal = spec.readAgainAfterRefusal === true && refused && !left
     if (savedHere || refreshRefusal) yield* refreshChanges(registry)
     takeOff({ registry, presses: A.map(done, (one) => one.press) })
     if (savedHere || !left) O.map(spec.settled, invalidate)
   })
 
-  const run = Effect.fnUntraced(function* ({ registry, input }: Request): Effect.fn.Return<A, E, R> {
+  const run = Effect.fnUntraced(function* ({
+    registry,
+    input,
+    scope
+  }: Request & { readonly scope: Scope.Scope }): Effect.fn.Return<A, E, R> {
     registry.update(pressCount, (n) => n + 1)
     const pressed = { press: registry.get(pressCount), member: registry.get(memberKey) }
     registry.update(inFlight, (n) => n + 1)
     for (const change of spec.changes) change.put(registry, pressed, input)
 
-    const exit = yield* spec.send(input).pipe(Effect.interruptible, Effect.exit)
-    if (!registry.getNodes().has(writes)) return yield* Effect.interrupt
+    const exit = yield* Effect.exit(spec.send(input))
     registry.update(inFlight, (n) => n - 1)
     // A response from a previous session removes its pending edit without refreshing the new member's reads.
     const signedIn = registry.get(memberKey)
     const left = !sameMemberKey(signedIn, pressed.member)
     recordAnswer({ registry, input, pressed, exit, left })
-    if (!registry.getNodes().has(writes)) return yield* Effect.interrupt
+    // An answer callback can dispose the registry before the next effect boundary.
+    const closed = Match.valueTags(scope.state, { Closed: () => true, Open: () => false, Empty: () => false })
+    if (closed) return yield* Effect.interrupt
     if (registry.get(inFlight) === 0) yield* reconcile({ registry, signedIn, left })
     return yield* exit
-  }, Effect.uninterruptible)
+  })
   return apiRuntime.fn<Input>()(
     Effect.fnUntraced(function* (input: Input): Effect.fn.Return<A, E, AtomRegistry.AtomRegistry | R> {
       const registry = yield* AtomRegistry.AtomRegistry
-      const press = yield* Effect.forkIn(run({ registry, input }), registry.get(writes), { startImmediately: true })
+      const scope = yield* AtomRegistry.getResult(registry, writes)
+      const press = yield* Effect.forkIn(run({ registry, input, scope }), scope, { startImmediately: true })
       return yield* Fiber.join(press)
     }),
     { concurrent: true }

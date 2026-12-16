@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1231e8b637431c1f4d54251821c2f03fb204e75c8dd218cce5116fddabb66ba3",
+  "review_key": "similar-code:review:v1:9f4d8274d9ce8ba12fe2433b52ca5461fc9b7ed21f76cf927ca307e245e3231f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "plain disables forcing, cache and run history. laws forces work with a single Vitest worker and records timing inputs."
+}

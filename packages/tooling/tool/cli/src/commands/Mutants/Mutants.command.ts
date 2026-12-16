@@ -36,6 +36,10 @@ const except = Flag.String("except").pipe(
   Flag.withDescription("Keys to leave out, comma-separated: a slow one, run apart"),
   Flag.withDefault("")
 )
+const shard = Flag.String("shard").pipe(
+  Flag.withDescription("Run one slice of the chosen mutants, as <index>/<total> (e.g. 1/4)"),
+  Flag.optional
+)
 const jobs = Flag.Int("jobs").pipe(Flag.withDescription("Mutants run at once"), Flag.withDefault(2))
 const keep = Flag.Boolean("keep").pipe(
   Flag.withDescription("Keep each copy, with its result.json and vitest.log, after it is classified"),
@@ -74,7 +78,7 @@ const said = (finding: MutantsFinding) => {
  */
 export const mutantsCommand = Command.make(
   "mutants",
-  { folder, all, sample, list, only, except, jobs, keep, baseline, nice, timeout, proofLimit },
+  { folder, all, sample, list, only, except, shard, jobs, keep, baseline, nice, timeout, proofLimit },
   (flags) => Effect.flatMap(mutants(flags, said), emit(MutantsFindingSchema.mutantsSentence))
 ).pipe(
   Command.withShortDescription(

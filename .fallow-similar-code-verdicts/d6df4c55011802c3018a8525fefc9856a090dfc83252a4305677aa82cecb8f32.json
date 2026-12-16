@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d6df4c55011802c3018a8525fefc9856a090dfc83252a4305677aa82cecb8f32",
+  "review_key": "similar-code:review:v1:be20982fdc3dd9140f768e9132113289b8e893ebe7de8789e8517cf65bd9fb14",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "N3 subject decoding fails in Effect for variables. Oxigraph returns a Result and must reject embedded quads as well as variables."
+}

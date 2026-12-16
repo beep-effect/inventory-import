@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { WellFormedText } from "@beep/schema/WellFormedText"
+
 import { $I } from "../internal/identity.ts"
 
 /**
@@ -18,13 +20,13 @@ export const Reason = S.TaggedUnion({
   WaitsOnPullRequest: {
     number: S.Natural.check(S.isGreaterThan(0)).annotateKey({ description: "Pull request number." })
   },
-  WaitsOnGoal: { goal: S.NonEmptyString.annotateKey({ description: "Goal slug." }) },
+  WaitsOnGoal: { goal: WellFormedText.annotateKey({ description: "Goal slug." }) },
   WaitsOnStep: {
-    goal: S.NonEmptyString.annotateKey({ description: "Goal slug." }),
+    goal: WellFormedText.annotateKey({ description: "Goal slug." }),
     step: S.Natural.check(S.isGreaterThan(0)).annotateKey({ description: "Numbered plan row." })
   },
-  WaitsOnDecision: { decision: S.NonEmptyString.annotateKey({ description: "Decision path without its extension." }) },
-  CheckFailing: { check: S.NonEmptyString.annotateKey({ description: "Required check name." }) },
+  WaitsOnDecision: { decision: WellFormedText.annotateKey({ description: "Decision path without its extension." }) },
+  CheckFailing: { check: WellFormedText.annotateKey({ description: "Required check name." }) },
   WaitsOnBenjamin: {}
 }).pipe($I.annotate("Reason", { description: "The dependency named by a claim, including its target." }))
 export type Reason = typeof Reason.Type

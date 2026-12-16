@@ -1467,7 +1467,7 @@ const findDuplicateInventoryFindings = (
 /**
  * Reconciles every inventory row against exported operation symbols and contract test IDs, reporting missing or duplicate operations.
  *
- * @category predicates
+ * @category getters
  */
 export const reconcileCoverage = (input: {
   readonly inventory: OperationInventory
@@ -1504,7 +1504,7 @@ export const reconcileCoverage = (input: {
 /**
  * Compares two inventories and returns visible diff findings for added, removed or modified operations.
  *
- * @category predicates
+ * @category getters
  */
 export const diffInventories = (input: {
   readonly expected: OperationInventory

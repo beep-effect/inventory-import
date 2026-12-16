@@ -150,7 +150,7 @@ const namesIn = Effect.fn("AtomNames.namesIn")(function* (
 })
 
 /**
- * Reads the exported names of every `.atoms.ts` file git would commit in a UI package, not a test and not in the kit's
+ * Reads the exported names of every `.atoms.ts` file git would commit in a UI package or the scratch sources, not a test and not in the kit's
  * vendored folders, from the repository's root, and holds what it finds to the ledger.
  *
  * @category programs

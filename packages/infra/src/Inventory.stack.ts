@@ -294,6 +294,14 @@ const previewFeedback = (plan: StagePlan) =>
 /** A Worker upload replaces the dashboard CPU limit. Keep the verified staging budget on every Website upload. */
 const websiteLimits = (plan: StagePlan) => (StagePlan.guards.Staging(plan) ? { limits: { cpuMs: 30_000 } } : {})
 
+/** Only the access-controlled preview of the exercise gets the independently managed service. */
+const purchasingPreview = Effect.gen(function* () {
+  const plan = yield* InfraStage
+  if (!StagePlan.guards.Preview(plan)) return false
+  const branch = yield* textOf("GITHUB_HEAD_REF")
+  return O.contains(branch, "feat/purchasing-demo")
+})
+
 /** How the two Workers run and which local settings and collector they share. */
 const workerSettings = Effect.gen(function* () {
   const plan = yield* InfraStage
@@ -616,7 +624,7 @@ export const inventory = Effect.gen(function* () {
   yield* refuseSwitches({ integration: StagePlan.guards.AuthIntegration(plan), bindings: websiteProps.env })
   const assets = {
     notFoundHandling: "single-page-application" as const,
-    runWorkerFirst: ["/api/*", "/.well-known/*", "/mcp"]
+    runWorkerFirst: ["/api/*", "/.well-known/*", "/mcp", "/purchasing", "/purchasing/*"]
   }
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {
@@ -634,6 +642,12 @@ export const inventory = Effect.gen(function* () {
         main: "src/server/worker.main.ts",
         assets
       })
+
+  yield* website
+    .bind("purchasing-preview", {
+      bindings: [{ type: "service", name: "PURCHASING", service: "inventory-purchasing-preview" }]
+    })
+    .pipe(Effect.when(purchasingPreview))
 
   yield* httpsRedirect
 
