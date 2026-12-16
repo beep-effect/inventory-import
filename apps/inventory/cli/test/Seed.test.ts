@@ -180,13 +180,13 @@ const login = (input: { readonly actor: string; readonly email: string; readonly
   })
 
 /** Expect a GET the seed sends, with no session, to see whether a new site answers. */
-const probe = (path: string, status: number): Call => ({
+const probe = ({ path, status }: { readonly path: string; readonly status: number }): Call => ({
   path,
   response: Effect.sync(() => new Response(null, { status })),
   cookie: O.none(),
   body: O.none()
 })
-const siteUp: ReadonlyArray<Call> = [probe("/api/auth/ok", 200), probe(found, 405)]
+const siteUp: ReadonlyArray<Call> = [probe({ path: "/api/auth/ok", status: 200 }), probe({ path: found, status: 405 })]
 
 /** Expect the operator to found both organizations before opening either one, once the site answers. */
 const foundings = (prairie: Reply): ReadonlyArray<Call> => [
@@ -426,10 +426,10 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, CommandFailed> {
     const lines = yield* scenario([
       // Sign-in's route answers on the third ask, the founding route on its second.
-      probe("/api/auth/ok", 404),
-      probe("/api/auth/ok", 404),
-      probe("/api/auth/ok", 200),
-      probe(found, 404),
+      probe({ path: "/api/auth/ok", status: 404 }),
+      probe({ path: "/api/auth/ok", status: 404 }),
+      probe({ path: "/api/auth/ok", status: 200 }),
+      probe({ path: found, status: 404 }),
       ...conflict.pipe(foundings, A.drop(1)),
       ...openPrairie(prairieRoster),
       { ...addMarcus, response: alreadyMember },
@@ -445,7 +445,10 @@ it.effect(
 it.effect(
   "says which route a new site never answered",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const refused = yield* scenario(A.replicate(probe("/api/auth/ok", 404), 30)).pipe(withRosterRetries, Effect.result)
+    const refused = yield* scenario(A.replicate(probe({ path: "/api/auth/ok", status: 404 }), 30)).pipe(
+      withRosterRetries,
+      Effect.result
+    )
     assertFailure(refused, CommandFailed.make({ message: "The site did not answer /api/auth/ok (HTTP 404)." }))
   })
 )
