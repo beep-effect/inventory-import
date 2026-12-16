@@ -8,7 +8,6 @@ import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
@@ -52,7 +51,7 @@ export class ProposalRowsProjection extends Domain.Projection(
 const outcome = (
   event: ProposalAccepted.Event | ProposalRejected.Event
 ): Pick<ReviewRow, "status" | "returnReason"> & { readonly openedAt: O.Option<DateTime.Utc> } => {
-  if (S.is(ProposalAccepted.Event)(event))
+  if (ProposalAccepted.Event.is(event))
     return { status: "Accepted", returnReason: O.none(), openedAt: O.some(event.openedAt) }
   return RejectionOrigin.match(event.origin, {
     Reviewed: (review) => ({
@@ -72,7 +71,7 @@ type Input = Projection.InputOf<typeof ProposalRowsProjection>
 const change =
   ({ event, envelope }: Input) =>
   (previous: O.Option<ReviewStream>): ReviewStream => {
-    if (S.is(ProposalSubmitted.Event)(event)) {
+    if (ProposalSubmitted.Event.is(event)) {
       const proposal = Proposal.make(Struct.assign(event.proposal, { submittedAt: envelope.at }))
       const row: ReviewRow = {
         proposal,
@@ -94,9 +93,9 @@ const change =
     const stream = O.getOrThrowWith(previous, () =>
       Invariant.make({ message: "A review event preceded the first submission" })
     )
-    if (S.is(PublicationWithdrawn.Event)(event))
+    if (PublicationWithdrawn.Event.is(event))
       return { ...stream, withdrawnAt: O.some(envelope.at), head: event.withdrawal.revision }
-    if (S.is(PublicationVersionPublished.Event)(event)) return { ...stream, head: event.version.revision }
+    if (PublicationVersionPublished.Event.is(event)) return { ...stream, head: event.version.revision }
     const { status, returnReason, openedAt } = outcome(event)
     return {
       ...stream,

@@ -7,8 +7,10 @@
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import {
   blockerStory,
@@ -22,8 +24,6 @@ import {
   spanStory,
   versionStory
 } from "./readStory.ts"
-
-const encodeReply = S.encodeEffect(S.fromJsonString(S.Unknown))
 
 it.effect(
   "44. the queue counts distinct sessions and sources and drops withdrawn steps",
@@ -59,11 +59,11 @@ it.effect(
   "45. only the private queue carries the proposal note",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
     const { queue, item, mine, versions, blockers, pulse, measures } = yield* privacyStory("review-only-5e73")
-    const privateReply = yield* encodeReply(queue)
+    const privateReply = yield* UnknownValue.FromJson.encodeEffect(queue)
     expect(privateReply).toContain("review-only-5e73")
     for (const reply of [item, mine, versions, blockers, pulse, measures]) {
       expect(reply).toBeDefined()
-      const encoded = yield* encodeReply(reply)
+      const encoded = yield* UnknownValue.FromJson.encodeEffect(reply)
       expect(encoded).not.toContain("review-only-5e73")
     }
   })
