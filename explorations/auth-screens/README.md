@@ -31,7 +31,7 @@ about what a person sees. His words are in [CAPTURE.md](CAPTURE.md).
 
 ## Decisions
 
-Each decision is one file in [decisions/](decisions/); `bun run beep decisions list explorations/auth-screens` lists
+Each decision is one file in `decisions/`; `bun run beep decisions list explorations/auth-screens` lists
 them.
 
 ## Trail
