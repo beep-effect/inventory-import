@@ -227,8 +227,20 @@ itself is not stored; `signedWith` and the digest are.
 | `ProposalSubmitted` | `organizationId`, `item`, `proposal` (with `digest`) |
 | `ProposalAccepted` | `organizationId`, `item`, `proposalId`, `ruledBy`, `signedWith`, `openedAt`, `probes` |
 | `PublicationVersionPublished` | `organizationId`, `item`, `revision`, `proposalId`, `state`, `reason`, `validFrom`, `recordedAt`, `correction`, `support`, `probes`, `proposer`, `ruledBy`, `signedWith` |
-| `ProposalRejected` | `organizationId`, `item`, `proposalId`, `ruledBy`, `signedWith`, `openedAt`, `returnReason` |
+| `ProposalRejected` | `proposalId`, `origin` (`Reviewed` or `AlreadyPublished`) |
 | `PublicationWithdrawn` | `organizationId`, `item`, `revision`, `ruledBy`, `signedWith`, `openedAt` |
+
+A signed rejection stores `ruler`, `openedAt` and `returnReason` in the `Reviewed` case of `origin`. An automatic
+closure stores `acceptedProposalId` in the `AlreadyPublished` case, linking the duplicate to the acceptance
+in the same commit. A reviewer can also choose the return reason `AlreadyPublished`. Only the origin
+distinguishes that review from an automatic closure when counting review time.
+
+**Replay across pilot revisions.** Step 4 wrote `ruler`, `openedAt` and `returnReason` directly on
+`ProposalRejected`. Step 5 changed the payload under the same event name. The two formats cannot be
+decoded interchangeably. The pilot starts each in-memory host with an empty history. If a future host
+imports Step 4 events, it must preserve the envelope and proposal ID and wrap those three fields in
+`Reviewed`, even when the return reason was `AlreadyPublished`. The original signature covered the
+earlier ruling payload and cannot attest to the newly added proposal ID.
 
 The library's envelope holds the event's id, stream, `seq`, `at`, `commandId` and `correlationId`, and no
 organization-wide position ([opus-3]; `Aggregate.ts:57-73`). `at` becomes `submittedAt`, `withdrawal.at` and the
