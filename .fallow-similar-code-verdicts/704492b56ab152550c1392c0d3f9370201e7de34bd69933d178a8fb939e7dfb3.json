@@ -1,6 +1,6 @@
 {
-  "candidate_id": "similar-code:candidate:v1:7e88d84e64bd50b0e0e829299e308a345d581ea30b172131c8a42a719db6ceda",
-  "review_key": "similar-code:review:v1:bbbe0574fbfe71b43b9351110069e07a28dfba422e7d502723bf039518501fce",
+  "candidate_id": "similar-code:candidate:v1:704492b56ab152550c1392c0d3f9370201e7de34bd69933d178a8fb939e7dfb3",
+  "review_key": "similar-code:review:v1:1956a0a9fb172abee688565cd163c6411a81ad9c55ba52a2da2dd902dd090d0a",
   "candidate_worthy": true,
   "behaviorally_equivalent": false,
   "refactor_safe": false,
