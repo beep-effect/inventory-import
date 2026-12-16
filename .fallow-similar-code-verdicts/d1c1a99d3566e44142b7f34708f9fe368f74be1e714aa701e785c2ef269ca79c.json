@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:d1c1a99d3566e44142b7f34708f9fe368f74be1e714aa701e785c2ef269ca79c",
-  "review_key": "similar-code:review:v1:0903d1ba5fbf42e44b977ead193a3543fbf27da73054e4bd2ec2e0a3a381f3cc",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "laws configures a law runner with caller concurrency, one test worker, readsRuns enabled, and stop-on-failure; slowTests configures a 25-minute runner with two test workers, readsRuns disabled, and continue-on-failure."
-}

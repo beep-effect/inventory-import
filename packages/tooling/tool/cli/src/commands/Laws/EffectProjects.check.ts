@@ -255,7 +255,7 @@ const checkProject = Effect.fn("EffectProjects.project")(function* (
   const answer = yield* repo.run(
     repo.join(repo.root, "node_modules", ".bin", "effect-tsgo"),
     ["diagnostics", "--project", file, "--format", "json", "--list-files"],
-    { env: { GOMAXPROCS: "2", GOGC: "50" } }
+    { env: { GOMAXPROCS: "2" } }
   )
   const report = yield* EffectDiagnosticReport.FromJson.decodeEffect(answer.stdout).pipe(
     Effect.mapError((error) =>
@@ -321,7 +321,7 @@ const typeCheck = Effect.fn("EffectProjects.typeCheck")(function* (
   const answer = yield* repo.run(
     repo.join(repo.root, "node_modules", ".bin", "tsrs"),
     ["-p", file, "--noEmit", "--pretty", "false"],
-    { env: { GOMAXPROCS: "2", GOGC: "50" } }
+    { env: { GOMAXPROCS: "2" } }
   )
   if (answer.code !== 0) {
     return yield* RepoError.make({
@@ -374,7 +374,7 @@ export const checkEffectProjects = Effect.fn("EffectProjects.check")(function* (
     { concurrency: 1 }
   )
   // Every project runs to its end, so one failing project never hides another's findings.
-  const results = yield* Effect.forEach(projects, ([file]) => Effect.result(checkProject(file)), { concurrency: 1 })
+  const results = yield* Effect.forEach(projects, ([file]) => Effect.result(checkProject(file)), { concurrency: 2 })
   const [checked, failed] = A.separate(results)
   if (A.isReadonlyArrayNonEmpty(failed)) {
     const [first] = failed
@@ -401,7 +401,7 @@ export const checkEffectProjects = Effect.fn("EffectProjects.check")(function* (
     projects,
     ([file]) => Str.startsWith(".agents/")(file) || Str.startsWith("scratchpad/")(file)
   )
-  yield* Effect.forEach(ordinaryChecks, ([file]) => typeCheck(file), { concurrency: 1, discard: true })
+  yield* Effect.forEach(ordinaryChecks, ([file]) => typeCheck(file), { concurrency: 2, discard: true })
   yield* Console.log(
     `Effect diagnostics checked ${sources.length} repository TypeScript files across ${projects.length} projects`
   )

@@ -73,7 +73,7 @@ const writtenImportOf = (node: Node): O.Option<WrittenImport> => {
  * re-export. An import that
  * marks each name `type` (`import { type A } from "x"`) is not: the module is still loaded.
  *
- * **Example** (Distinguishing a type import from a re-export)
+ * **Example** (Reading a type-only import)
  *
  * ```ts
  * import { readWrittenImports } from "./importsCode.ts"

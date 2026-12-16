@@ -17,7 +17,7 @@ description: Owners, sequencing and evidence for the five measures in the invent
 | 4a. Messy sample browser fixture | Repository acceptance implementer | The local Alchemy stack serves the model-backed review. | At base `3ae21d4f`, Chromium loaded all 200 messy sample rows with one first-received date made ambiguous in the temporary upload. Dana accepted the category on Rubber Storage Bin and Oak Stool. Marcus chose 2024-06-04 on Rubber Storage Bin. Dana undid the group and saw “Row 135 was changed by Marcus Oyelaran and stays”. Both reloaded screens kept his date, category fix and attribution there and removed the fix from Oak Stool. | done |
 | 5. Hosted import and take-back | Repository acceptance implementer with authorized staging test access | Staging has deployed the candidate and the dedicated organization is available | Record the revision, baseline, row accounting, independent inventory read and post-take-back comparison specified in the goal. If staging advances during the journey, verify the revision or repeat. | done [notes](history/2026-12-03-step-5-hosted.md) |
 | 6. Re-rate | Reviewing agent | Steps 1–5 have evidence | Run the full gate, inspect exact-revision hosted CI, score each metric with evidence and append the closing note. Keep any unmet row open with its owner and reason. | done [rating](history/2026-12-04-step-6-rerate.md) |
-| 7. Rerun on one closing revision | Repository acceptance implementer with authorized staging test access; the reviewing agent for the rating | Now | On one main revision with fully green hosted CI and a completed staging deploy, repeat the fresh-clone quick start (step 1) and the hosted import and take-back (step 5), then re-rate. Their inputs changed after their evidence was recorded. The pin rehearsal is not repeated: [the real re-pins count](decisions/2026-12-04-count-the-real-re-pins.md). [Step 6's rating](history/2026-12-04-step-6-rerate.md) | doing [independent re-rating](history/2026-12-05-step-7-independent-rerating.md) |
+| 7. Rerun on one closing revision | Repository acceptance implementer with authorized staging test access; the reviewing agent for the rating | Now | On one main revision with fully green hosted CI and a completed staging deploy, repeat the fresh-clone quick start (step 1) and the hosted import and take-back (step 5), then re-rate. Their inputs changed after their evidence was recorded. The pin rehearsal is not repeated: [the real re-pins count](decisions/2026-12-04-count-the-real-re-pins.md). [Step 6's rating](history/2026-12-04-step-6-rerate.md) | done [independent rating](history/2026-12-15-step-7-independent-rating.md) |
 
 ## The shipped undo and the remaining checks
 
@@ -181,3 +181,14 @@ The run itself waits for Move 3's candidate. This rehearsal checks the journey a
 ## Choices and evidence
 
 The four [scope decisions and brief approval](../../explorations/repository-acceptance/DECISIONS.md) were recorded on 2026-11-29. Implementation evidence goes under the corresponding step with its revision and run or observation. The earlier 9.2 review is the baseline.
+
+## Closing review, December 15
+
+The [independent review](history/2026-12-15-step-7-independent-rating.md) awarded 10/10 on each
+measure at `ed47fc9d468499cd6f2b4ee72561e64d37d1437d`. The [fresh checkout and staging run](history/2026-12-15-step-7-isolated-staging.md)
+used that revision throughout. Hosted CI supplied the full gate under the workstation compute directive.
+All 200 rows reconciled. The first take-back restored the empty inventory, verified twice.
+
+One display defect remains outside the signed acceptance criteria. After take-back the heading and
+history reported 155 removed, while the Result tabs still showed 155 imported until reload. A follow-up
+should verify the counts change with the Result left open.

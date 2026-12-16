@@ -285,7 +285,7 @@ const standardsTable = (rows: ReadonlyArray<StandardRow>): string =>
  * Str.startsWith("---\ntype: Reference\n")(renderMap({ kinds: [], laws: [], standards: [] })) // => true
  * ```
  *
- * @category converting
+ * @category formatting
  */
 export const renderMap = (input: {
   readonly kinds: ReadonlyArray<KindRow>

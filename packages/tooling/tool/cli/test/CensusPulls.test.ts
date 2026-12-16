@@ -29,6 +29,7 @@ import type { AttemptRef, CensusCacheShape } from "../src/commands/Ci/CensusCach
 import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
 import {
   billedMinutes,
+  bothGates,
   classOf,
   endsBefore,
   pullRequestOf,
@@ -315,6 +316,28 @@ describe("the census of cost for each merged pull request", () => {
   it("leaves reruns out of the gate times and counts them apart", () => {
     expect(found.gateRerunsLeftOut).toBe(1)
     expect([found.allGates.runs, found.allGates.answered, found.allGates.green]).toEqual([4, 3, 2])
+  })
+
+  it("matches Fleet-prefixed required gate names in bothGates", () => {
+    const run = runOf({ id: 99, made: "2026-12-01T10:00:00Z" })
+    const result = bothGates(
+      RunRead.make({
+        run,
+        jobs: [
+          jobOf({
+            name: "Fleet / Check, test and build",
+            started: "2026-12-01T10:00:00Z",
+            completed: "2026-12-01T10:05:00Z"
+          }),
+          jobOf({
+            name: "Fleet / Proofs and search of the model",
+            started: "2026-12-01T10:00:00Z",
+            completed: "2026-12-01T10:12:00Z"
+          })
+        ]
+      })
+    )
+    expect(O.map(result, (gates) => [Duration.toSeconds(gates.time), gates.green])).toEqual(O.some([720, true]))
   })
 
   it("says the ratios are over the window", () => {

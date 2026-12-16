@@ -566,7 +566,7 @@ describe("the jobs of the workflow", () => {
   it("keeps a lone partition's name, timeout and artifact, and names, adds and joins a packed row's", () => {
     const root = A.findFirst(rowsOf({ plan: all, job: "laws" }), (row) => A.contains(row.partitions, "laws-root"))
     expect(root).toEqual(
-      O.some(expect.objectContaining({ name: "The root laws", timeoutMinutes: 30, times: "turbo-runs-laws" }))
+      O.some(expect.objectContaining({ name: "The root laws", timeoutMinutes: 15, times: "turbo-runs-laws" }))
     )
     // A ceiling with room for the screens and the two reviewers, 322 s and 273 s, packs them.
     const roomy = matrixFor({ plan: all, table: partitions, job: "parts", ceiling: 595 })

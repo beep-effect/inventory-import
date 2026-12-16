@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:6e9380ddec269a2df5bc1eadde8876d194f96c99e889b394ac1eba2a0d0fa7d6",
-  "review_key": "similar-code:review:v1:7cc88dedf4fed43252878d6ad2225d8ccb60a93d02f6f8437e462c6d57f65cac",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "plain configures an ordinary uncached job without turbo width, vitest workers, or timings; laws configures a forced cached law runner with caller width, timings artifact, and ledger run reads."
-}

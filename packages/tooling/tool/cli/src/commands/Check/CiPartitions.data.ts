@@ -70,11 +70,12 @@ const modelPart = ({
 
 /**
  * The root laws' runner: the laws' own width, one test worker, and the workflow runs the ledgers' base is read from.
- * Thirty minutes covers uncached full runs on two-core private runners as well as merge groups.
+ * Fifteen minutes: a merge group forces, so every law runs uncached in a group, and the longest part of the root laws
+ * takes about seven minutes of work there once each part has a runner of its own; fifteen is twice that.
  */
 const laws = ({ concurrency, times }: { readonly concurrency: number; readonly times: string }) =>
   RunnerSettings.make({
-    timeoutMinutes: 30,
+    timeoutMinutes: 15,
     concurrency: O.some(concurrency),
     vitestWorkers: O.some(1),
     forced: true,
@@ -273,7 +274,7 @@ export const partitions: ReadonlyArray<Partition> = [
     name: "The root laws, the three longest",
     required: "Check",
     work: namedRootLaws([law("promises"), law("ledger-laws"), law("dual")]),
-    runner: laws({ concurrency: 2, times: "turbo-runs-laws-ledgers" }),
+    runner: laws({ concurrency: 10, times: "turbo-runs-laws-ledgers" }),
     reach: profiled("rest"),
     weight: 405,
     alone: O.none()
@@ -283,7 +284,7 @@ export const partitions: ReadonlyArray<Partition> = [
     name: "The root laws, the scratchpad's tests",
     required: "Check",
     work: namedRootLaws([law("scratch-tests"), law("scratch"), law("scratch-lint")]),
-    runner: laws({ concurrency: 2, times: "turbo-runs-laws-scratch" }),
+    runner: laws({ concurrency: 10, times: "turbo-runs-laws-scratch" }),
     reach: profiled("rest"),
     weight: 380,
     alone: O.none()
@@ -304,17 +305,7 @@ export const partitions: ReadonlyArray<Partition> = [
       law("deprecated"),
       law("literal-case")
     ]),
-    runner: RunnerSettings.make({
-      timeoutMinutes: 45,
-      concurrency: O.some(2),
-      vitestWorkers: O.some(1),
-      forced: true,
-      sharedCache: true,
-      continueOnFailure: false,
-      propertyRuns: "Full",
-      readsRuns: true,
-      times: O.some("turbo-runs-laws-heavy")
-    }),
+    runner: laws({ concurrency: 10, times: "turbo-runs-laws-heavy" }),
     reach: profiled("rest"),
     weight: 320,
     alone: O.none()
@@ -324,7 +315,7 @@ export const partitions: ReadonlyArray<Partition> = [
     name: "The root laws",
     required: "Check",
     work: PartitionWork.cases.Laws.make({ shard: "Root", laws: LawSelection.cases.Rest.make({}) }),
-    runner: laws({ concurrency: 2, times: "turbo-runs-laws" }),
+    runner: laws({ concurrency: 10, times: "turbo-runs-laws" }),
     reach: PartitionReach.cases.Every.make({}),
     weight: 350,
     alone: O.none()
@@ -334,17 +325,7 @@ export const partitions: ReadonlyArray<Partition> = [
     name: "The documentation laws",
     required: "Check",
     work: PartitionWork.cases.Laws.make({ shard: "Documentation", laws: LawSelection.cases.Rest.make({}) }),
-    runner: RunnerSettings.make({
-      timeoutMinutes: 60,
-      concurrency: O.some(1),
-      vitestWorkers: O.some(1),
-      forced: true,
-      sharedCache: true,
-      continueOnFailure: false,
-      propertyRuns: "Full",
-      readsRuns: true,
-      times: O.some("turbo-runs-documentation")
-    }),
+    runner: laws({ concurrency: 2, times: "turbo-runs-documentation" }),
     reach: profiled("rest"),
     weight: 459,
     alone: O.some("its compilers would compete with the root laws for the runner's cores")

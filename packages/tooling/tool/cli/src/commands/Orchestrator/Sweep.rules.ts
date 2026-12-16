@@ -23,6 +23,7 @@ import * as Str from "effect/String"
 
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
+import { bareJobName } from "../Check/CiPartition.schema.ts"
 import type { WorkflowJob } from "../Ci/Census.schema.ts"
 import { Conclusion } from "../Ci/Census.schema.ts"
 import { isCompleted } from "../Pr/PrMerge.rules.ts"
@@ -107,7 +108,7 @@ export const mainRedJobs = (run: MainRun): HashSet.HashSet<string> =>
       HashSet.fromIterable(
         A.map(
           A.filter(main.jobs, (job) => JobState.is.Red(job.state)),
-          (job) => job.name
+          (job) => bareJobName(job.name)
         )
       )
   })
@@ -211,9 +212,10 @@ export const sweepRowOf = (ask: {
       })
     )
   )
-  const inherited = A.filter(readJobs, (name) => HashSet.has(ask.mainRed, name))
+  const normalizedMainRed = HashSet.map(ask.mainRed, bareJobName)
+  const inherited = A.filter(readJobs, (name) => HashSet.has(normalizedMainRed, bareJobName(name)))
   const introduced = A.appendAll(
-    A.filter(readJobs, (name) => !HashSet.has(ask.mainRed, name)),
+    A.filter(readJobs, (name) => !HashSet.has(normalizedMainRed, bareJobName(name))),
     A.map(unexplained, (run) => `${run.name} (run ${run.id})`)
   )
   const cancelled = workflowNames(A.filter(latest, inState("Cancelled")))

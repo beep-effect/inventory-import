@@ -177,7 +177,7 @@ const packetText = (packet: Packet): string => `${packet.root}/${packet.slug}`
 /**
  * The footer's visible part, from `## Provenance` to the last session, without the twin.
  *
- * @category getters
+ * @category formatting
  */
 export const visibleLines = (footer: Footer): ReadonlyArray<string> => {
   const shown = A.take(footer.sessions, VISIBLE_SESSIONS)
@@ -299,7 +299,7 @@ const assembled: {
  * `rendered` in place of the body's footer, or after the body when it has none. The text after an existing end marker
  * is kept as it was.
  *
- * @category formatting
+ * @category combinators
  */
 export const spliceFooter: {
   /**
@@ -384,7 +384,7 @@ const untitled = (session: Session): Session =>
  * refreshed (titles, name, model and entrypoint where this stamp found them; `opened` is never turned back into
  * `pushed`). A line that did not change keeps its place and its time, so a stamp with nothing new changes nothing.
  *
- * @category getters
+ * @category constructors
  */
 export const merged: {
   /**
@@ -519,7 +519,7 @@ export type { TwinState }
 /**
  * The literal domain shared by provenance stamping and PR reporting.
  *
- * @category getters
+ * @category constants
  */
 export const twinState = { schema: TwinState }
 

@@ -68,7 +68,7 @@ export type DeclarationKind = typeof DeclarationKind.Type
 /**
  * The names the identity law uses in its diagnostics.
  *
- * @category getters
+ * @category constants
  */
 export const declarationLabel: Readonly<Record<DeclarationKind, string>> = {
   Class: "class",
@@ -242,7 +242,7 @@ export interface PackageOf {
 /**
  * The steps that may follow the composer's annotation in a pipe and keep its identifier: measured, not assumed.
  *
- * @category predicates
+ * @category constants
  */
 export const keepsIdentifier: ReadonlyArray<string> = [
   "withConstructorDefault",

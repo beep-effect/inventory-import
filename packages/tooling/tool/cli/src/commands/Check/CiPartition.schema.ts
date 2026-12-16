@@ -8,6 +8,7 @@
 
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -1340,6 +1341,22 @@ export class MatrixRow extends S.Opaque<MatrixRow, { readonly brand: unique symb
 ) {
   static readonly Collection = jsonCollection(MatrixRow)
 }
+
+/**
+ * Check-run name prefix added by GitHub Actions reusable workflow caller jobs (`jobs.fleet.name`).
+ *
+ * @category constants
+ */
+export const FLEET_JOB_PREFIX = "Fleet / "
+
+/**
+ * Strips the reusable-caller `"Fleet / "` prefix from a check or job name when present so pre-cutover and post-cutover
+ * runs share the same logical name.
+ *
+ * @category converting
+ */
+export const bareJobName = (name: string): string =>
+  Str.startsWith(FLEET_JOB_PREFIX)(name) ? Str.slice(FLEET_JOB_PREFIX.length)(name) : name
 
 export declare namespace MatrixRow {
   /**

@@ -79,9 +79,8 @@ export const stagingAccountIdName = "STAGING_CLOUDFLARE_ACCOUNT_ID"
 export const stagingPasswordName = "STAGING_TEST_ACCOUNT_PASSWORD"
 
 /**
- * What a token must be allowed in the previews' account for a deploy there: the same list the repository's stack
- * gives the token it makes (`account` in the GitHub stack of `@beep/infra`, itself unverified until a first
- * apply). Kept in step by hand: nothing in the tooling may import the stack.
+ * Base grants for a dedicated test stage. Publishing the preview token to GitHub also needs Access
+ * application and policy management for pull request previews.
  *
  * @category constants
  */
