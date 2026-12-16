@@ -261,6 +261,7 @@ const describeError = (error: unknown): string => {
  * Runtime.getErrorReported(error) // => false
  * ```
  *
+ * @see {@link ActionFailedError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class ActionFailedError extends S.TaggedError<ActionFailedError, { readonly brand: unique symbol }>(

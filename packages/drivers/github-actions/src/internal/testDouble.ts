@@ -22,6 +22,7 @@ import { $I } from "./identity.ts"
  * // => "ActionState.makeTest: get() was called but not stubbed"
  * ```
  *
+ * @see {@link UnstubbedMemberError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class UnstubbedMemberError extends S.TaggedError<UnstubbedMemberError, { readonly brand: unique symbol }>(

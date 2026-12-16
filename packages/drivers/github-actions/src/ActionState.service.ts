@@ -38,6 +38,7 @@ import { unstubbed } from "./internal/testDouble.ts"
  * // => "A state key cannot contain a line break"
  * ```
  *
+ * @see {@link InvalidActionStateNameError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class InvalidActionStateNameError extends S.TaggedError<
@@ -115,6 +116,7 @@ export declare namespace ActionStateReason {
  * // => "No action state was saved under \"server-pid\""
  * ```
  *
+ * @see {@link ActionStateError.Encoded} for the encoded shape a caller supplies.
  * @category errors
  */
 export class ActionStateError extends S.TaggedError<ActionStateError, { readonly brand: unique symbol }>(
