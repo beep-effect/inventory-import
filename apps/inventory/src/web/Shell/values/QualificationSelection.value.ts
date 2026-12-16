@@ -16,6 +16,7 @@ import { $I } from "../../../internal/identity.ts"
  *
  * Opening a page without a recognized request starts with the almond flour order.
  *
+ * @see {@link QualificationSelection.Encoded} for the request number supplied by a page link.
  * @category models
  */
 export class QualificationSelection extends S.Opaque<QualificationSelection, { readonly brand: unique symbol }>()(
@@ -28,6 +29,7 @@ export declare namespace QualificationSelection {
   /**
    * The selected fictional request number.
    *
+   * @see {@link QualificationSelection} for the schema that accepts RQ-1042 through RQ-1045.
    * @category models
    */
   export interface Encoded {
