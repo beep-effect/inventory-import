@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:90cd0afa00ec983f1c4db59f0ff9faf014e2123519982357160a0fbed753dc83",
+  "review_key": "similar-code:review:v1:89c1ea6546f5fdcf915d42b08eb0841764d609674178b9924d001d022b6f62bf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "JSONL Line.split tracks UTF-8 byte offsets and termination for LF and CRLF records. It preserves a lone CR as data. CommandNeutralizer.lines treats a lone CR as a runner line break and neutralizes workflow commands on each resulting line. Sharing the split would change journal offsets or leave commands after a lone CR exposed."
+}

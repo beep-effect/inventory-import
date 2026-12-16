@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5e3eed90db2ab6eb75f2c25227a53a9a1c51a12708b97e180575bfcb2b2c8d80",
+  "review_key": "similar-code:review:v1:deebb525f11a4fecf08be9ff615a156be8e58e026ad898a8530ed16bb6d66e54",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The sign-in test builds a SiteAuthError that retains the original cause for the site operation. The CLI formats the cause and checker operation into a RepoError for the TypeScript path. Effect.tryPromise already supplies the shared behavior."
+}

@@ -9,11 +9,16 @@ import * as Effect from "effect/Effect"
 
 import { CurrentOperator } from "../Actor/Operator.context.ts"
 import * as MemberState from "../Member/Member.state.ts"
+import * as MemberAccountState from "../MemberAccount/MemberAccount.state.ts"
 import * as OrganizationState from "../Organization/Organization.state.ts"
 import type * as FoundOrganization from "./commands/FoundOrganization.command.ts"
 
-/** What `Founding` reads, before a step or after it: the organization, and its first admin. */
-type States = { readonly organization: OrganizationState.State; readonly founder: MemberState.State }
+/** What `Founding` reads, before a step or after it: the organization, its first admin, and their account's claim. */
+type States = {
+  readonly organization: OrganizationState.State
+  readonly founder: MemberState.State
+  readonly claim: MemberAccountState.State
+}
 /** One step `Founding` takes: the states it read, the command, and the states after. */
 type Transition = {
   readonly before: States
@@ -64,3 +69,11 @@ export const TheFounderIsTheAccountNamed: Rule = ({ after, command }) =>
   && after.founder.organizationId === command.organizationId
   && after.founder.memberId === command.memberId
   && after.founder.userId === command.userId
+
+/**
+ * The founder holds their account's claim in the organization, under the member id the command names.
+ *
+ * @category properties
+ */
+export const TheFounderHoldsTheirAccountsClaim: Rule = ({ after, command }) =>
+  MemberAccountState.guards.Held(after.claim) && after.claim.memberId === command.memberId

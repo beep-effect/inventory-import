@@ -39,6 +39,7 @@ import * as Str from "effect/String"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { FileType } from "@beep/schema/FileType"
+import * as Utf8 from "@beep/text/Utf8"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -83,6 +84,7 @@ const leaseFile = ".beep-lease"
 
 /** The most a `.beep-lease` holds: a lease's name is about fifty bytes, so a larger file is read as none. */
 const leaseFileMost = ByteSize.bytes(64)
+const macSocketPathCapacity = ByteSize.bytes(104)
 
 /** The SCIM PostgreSQL trial binds this far below TMPDIR, including mkdtemp's six characters. */
 const postgresSocketSuffix = "/inventory-scim-XXXXXX/.s.PGSQL.5432"
@@ -511,7 +513,8 @@ const make = Effect.fnUntraced(function* (input: {
         message: `${located.tmpRoot} is on a ${O.getOrElse(located.tmpFileSystem, () => "tmpfs")}, where the steps' temporary files are held in memory. Set XDG_CACHE_HOME to a folder on disk.`
       })
     const socket = tmpFolderOf({ root: located.tmpRootOnDisk, nonce: "XXXXXX" }) + postgresSocketSuffix
-    const tooLongOnMac = Process.platform === "darwin" && new TextEncoder().encode(socket).length >= 104
+    const tooLongOnMac =
+      Process.platform === "darwin" && ByteSize.isGreaterThanOrEqualTo(Utf8.size(socket), macSocketPathCapacity)
     if (!fitsUnixSocket(socket) || tooLongOnMac)
       return yield* RepoError.make({
         path: "XDG_CACHE_HOME",

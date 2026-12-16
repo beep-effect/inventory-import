@@ -1,7 +1,7 @@
 /**
  * One organization as its own instance, keyed by its id: whether it was founded, and how many of its members are
- * admins. It decides nothing alone: `Founding`, `ChangingRole` and `RemovingMember` record its events beside the
- * member's. The one thing not to break: a founded organization always keeps an admin.
+ * admins. It decides nothing alone: `Founding`, `AddingMember`, `ChangingRole` and `RemovingMember` record its events
+ * beside the member's. The one thing not to break: a founded organization always keeps an admin.
  *
  * **Details**
  *
@@ -19,6 +19,7 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { $I } from "../internal/identity.ts"
 import * as OrganizationState from "./Organization.state.ts"
 import { AFoundedOrganizationStaysFounded } from "./Organization.transition.ts"
+import * as JoinCounted from "./events/JoinCounted.event.ts"
 import * as LeaveCounted from "./events/LeaveCounted.event.ts"
 import * as OrganizationFounded from "./events/OrganizationFounded.event.ts"
 import * as RoleChangeCounted from "./events/RoleChangeCounted.event.ts"
@@ -40,9 +41,10 @@ export class Organization extends Domain.Aggregate(
     initial: OrganizationState.Unfounded.make({}),
     invariants: { AnOrganizationKeepsAnAdmin: OrganizationState.AnOrganizationKeepsAnAdmin },
     transitions: { AFoundedOrganizationStaysFounded },
-    events: [OrganizationFounded.Event, RoleChangeCounted.Event, LeaveCounted.Event],
+    events: [OrganizationFounded.Event, JoinCounted.Event, RoleChangeCounted.Event, LeaveCounted.Event],
     evolve: {
       OrganizationFounded: OrganizationFounded.evolve,
+      JoinCounted: JoinCounted.evolve,
       RoleChangeCounted: RoleChangeCounted.evolve,
       LeaveCounted: LeaveCounted.evolve
     }

@@ -451,7 +451,8 @@ layer(here)("turbo's results, shared between machines", (it) => {
     { law: "promises:check" },
     { law: "deprecated:check" },
     { law: "misused-spread:check" },
-    { law: "typed-lint:check" }
+    { law: "typed-lint:check" },
+    { law: "utf8-byte-size:check" }
   ])(
     "$law is cached on what is installed: the lockfile and every installed manifest are inputs, and none is taken out",
     Effect.fnUntraced(function* ({ law }): Effect.fn.Return<void, RepoError, Repo> {

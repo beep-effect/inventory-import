@@ -32,27 +32,10 @@ import { ByteCount, LineSlice } from "@beep/jsonl/LineSlice"
 import { CursoredSlice, Slice, matchesFrame } from "@beep/jsonl/Slice"
 
 import { TailWindow, handleBomBytes, probeBomBytes, readRangeWindow, readTail } from "../src/internal/tail.ts"
-import { utf8Length } from "../src/internal/utf8.ts"
 import { labelledLine, memory, open, path } from "./fixtures.ts"
-import { fcRuns } from "./support/fcRuns.ts"
 import * as MemoryFileSystem from "./support/memoryFileSystem.ts"
 
-const Utf16Text = S.String
 describe("JSONL helper boundaries", () => {
-  it.prop(
-    "matches TextEncoder for arbitrary UTF-16 strings",
-    [Utf16Text],
-    ([text]) => {
-      assert.strictEqual(utf8Length(text), new TextEncoder().encode(text).length)
-    },
-    { arbitrary: fcRuns(100) }
-  )
-  it.each(["\ud800", "\udc00", "\ud800a", "\ud800\ud800", "\ud800\udfff", "é", "€"])(
-    "counts isolated and paired code units %s",
-    (text) => {
-      assert.strictEqual(utf8Length(text), new TextEncoder().encode(text).length)
-    }
-  )
   it("rejects a scope filter when the frame has no scope", () => {
     assert.isFalse(
       matchesFrame(EnvelopeFrame.make({ at: DateTime.makeUnsafe(0), event: "mail", data: null }), { scopes: ["box"] })

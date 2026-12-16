@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -17,6 +18,7 @@ import type { DurableObjectStorage, SqlStorage, SqlStorageValue } from "@cloudfl
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
+import * as Utf8 from "@beep/text/Utf8"
 
 import { $I } from "./identity.ts"
 import { encodeRehearsalSnapshot, rehearsalSnapshotByteLimit } from "./rehearsalEnvelope.ts"
@@ -211,8 +213,9 @@ const encoded = (value: unknown): string =>
 const bounded = () => {
   let remaining = rehearsalSnapshotByteLimit
   return (value: unknown) => {
-    remaining -= utf8.encode(encoded(value)).byteLength
-    if (remaining < 0) refused("Object exceeds the rehearsal size limit.")
+    const next = ByteSize.subtract(remaining, Utf8.size(encoded(value)))
+    if (O.isNone(next)) refused("Object exceeds the rehearsal size limit.")
+    remaining = next.value
   }
 }
 
