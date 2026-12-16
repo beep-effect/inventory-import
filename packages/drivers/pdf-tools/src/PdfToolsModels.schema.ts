@@ -16,7 +16,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "./internal/identity.ts"
 
 /**
- * PDF versions `rsvg-convert` can be asked to emit.
+ * PDF version selectable on rsvg-convert output.
  *
  * **Details**
  *
@@ -83,7 +83,11 @@ export declare namespace PageNumber {
 }
 
 /**
- * Raster resolution in dots per inch, at least 36.
+ * Raster resolution in dots per inch.
+ *
+ * **Details**
+ *
+ * At least 36: a lower resolution is not useful for measurement.
  *
  * **Example** (Make a resolution)
  *
@@ -124,8 +128,11 @@ const AbsoluteDirectory = S.NonEmptyString.check(
 )
 
 /**
- * A font family the converter must bind: the family an SVG requests and the family name of the font file it resolves
- * to.
+ * A requested font family and the pinned family it is bound to.
+ *
+ * **Details**
+ *
+ * The converter must bind it: the family an SVG requests and the family name of the font file it resolves to.
  *
  * **Example** (Bind Arial)
  *
@@ -163,9 +170,11 @@ export declare namespace FontFamilyAlias {
 }
 
 /**
- * Fonts `rsvg-convert` may use: one directory, nothing else, and the family bindings inside it.
+ * Font directory and family bindings an SVG to PDF conversion is pinned to.
  *
  * **Details**
+ *
+ * These are the fonts `rsvg-convert` may use: one directory, nothing else, and the family bindings inside it.
  *
  * The driver writes a fontconfig file whose only font directory is `directory`, with a strong binding per alias, and
  * runs `rsvg-convert` with `FONTCONFIG_FILE` pointing at it. System fonts are never visible, so the embedded fonts
@@ -263,9 +272,11 @@ export declare namespace PinnedFontconfigRequest {
 const defaultPdfVersion: PdfVersion = "1.6"
 
 /**
- * Convert one or more SVG files into one PDF, one page per SVG, in order.
+ * SVG pages to convert into one PDF with a fixed version, creation date, and optional pinned fonts.
  *
  * **Details**
+ *
+ * One or more SVG files become one PDF, one page per SVG, in order.
  *
  * `sourceDateEpoch` is exported as `SOURCE_DATE_EPOCH` so cairo writes a fixed `CreationDate`; the driver always sets
  * it (default 0) so output bytes do not depend on the wall clock. `fonts` pins the fonts `<text>` elements are set in
@@ -412,6 +423,10 @@ export declare namespace PageSize {
 const SUBSET_TAG = /^[A-Z]{6}\+/
 
 /**
+ * Font name and embedding status.
+ *
+ * **Details**
+ *
  * A font referenced by a page and whether its program is embedded.
  *
  * **Example** (Make a font entry)
@@ -464,7 +479,7 @@ export declare namespace PdfFont {
 }
 
 /**
- * A FlateDecode stream whose bytes a strict zlib inflate rejects.
+ * Object number, generation, and zlib error of a FlateDecode stream that fails a strict inflate.
  *
  * **Details**
  *
@@ -510,10 +525,12 @@ export declare namespace UndecodableStream {
 }
 
 /**
- * How far a whole-file check got: it covered everything, was skipped because the file is encrypted, or stopped at
- * its limit.
+ * Whether a whole-file check covered every FlateDecode stream, skipped them, or stopped early.
  *
  * **Details**
+ *
+ * It says how far the check got: it covered everything, was skipped because the file is encrypted, or stopped at its
+ * limit.
  *
  * As `streamCheck`: `Complete` means every FlateDecode stream was inflated, so the undecodable streams listed are all
  * there are; `Encrypted` means the check did not run, because the streams are ciphertext; `LimitReached` means it
@@ -553,7 +570,8 @@ export declare namespace StreamCheck {
 const completeCheck: StreamCheck = "Complete"
 
 /**
- * Structural facts about a PDF file.
+ * Header version, page sizes, fonts, annotations, layers, encryption, undecodable streams, and separate discovery and
+ * inflate completeness, of a PDF.
  *
  * **Example** (Make a structure)
  *
@@ -638,9 +656,11 @@ export declare namespace PdfStructure {
 const defaultBlackThreshold = 128
 
 /**
- * Request to rasterise one page and measure it.
+ * One page, resolution, anti-aliasing switch, and ink threshold.
  *
  * **Details**
+ *
+ * A request to rasterise one page and measure it.
  *
  * With `antiAlias` false, poppler renders vector edges without smoothing, so pure-black strokes land as pure black
  * pixels and any gray is real gray.
@@ -689,7 +709,11 @@ export declare namespace RasterRequest {
 }
 
 /**
- * Pixel bounds of the ink on a page, inclusive, in pixels from the top-left.
+ * Inclusive pixel bounds of the ink on a page.
+ *
+ * **Details**
+ *
+ * Each bound is in pixels from the top-left.
  *
  * **Example** (Make a box)
  *
@@ -727,7 +751,7 @@ export declare namespace PixelBox {
 }
 
 /**
- * Measurements of one rasterised page.
+ * Size, ink bounds, purity counts, and largest solid-ink square of a rendered page.
  *
  * **Details**
  *
@@ -867,10 +891,11 @@ export declare namespace PageTextRequest {
 }
 
 /**
- * Rectangle on a PDF page in points, measured from the page's top-left corner (the `pdftotext -bbox-layout`
- * convention).
+ * Rectangle in points from the page's top-left corner, as pdftotext reports it.
  *
  * **Details**
+ *
+ * This is the `pdftotext -bbox-layout` convention.
  *
  * PDF annotation rectangles are stored bottom-left up; the driver converts them to this convention so text boxes and
  * annotations share one frame.
@@ -915,7 +940,7 @@ export declare namespace PdfRect {
 }
 
 /**
- * One block of text on a page with its bounding rectangle.
+ * A text block from `pdftotext -bbox-layout` and its rectangle.
  *
  * **Details**
  *
@@ -991,9 +1016,11 @@ export declare namespace PdfPageRef {
 }
 
 /**
- * Request to measure how much of a base page's ink a marked-up page covers.
+ * Two pages, a resolution, and a tolerance for a raster ink-coverage comparison.
  *
  * **Details**
+ *
+ * It asks how much of a base page's ink a marked-up page covers.
  *
  * Both pages are rasterised at `dpi` without anti-aliasing and compared with zero offset from the top-left corner.
  * The marked page's ink is grown by `dilatePx` pixels in every direction first, so a re-export that moves a stroke by
@@ -1045,9 +1072,11 @@ export declare namespace InkCoverageRequest {
 }
 
 /**
- * How much of a base page's ink a marked page covers.
+ * Base ink, covered ink, marked ink, and the covered fraction of a raster comparison.
  *
  * **Details**
+ *
+ * It says how much of a base page's ink a marked page covers.
  *
  * `coverage` is `coveredPixels / baseInkPixels`, and 0 for a blank base page. `markedInkPixels` counts the marked
  * page's own ink before dilation, so a caller can tell a page that merely contains a sparse sheet from the page that
@@ -1093,7 +1122,11 @@ export declare namespace InkCoverage {
 }
 
 /**
- * One PDF annotation object (an Acrobat-style comment, highlight, or note).
+ * Page, subtype, rectangle, contents, and author of one PDF annotation.
+ *
+ * **Details**
+ *
+ * An annotation object is an Acrobat-style comment, highlight, or note.
  *
  * **Example** (A sticky note)
  *
@@ -1152,8 +1185,11 @@ const twoMinutesMillis = 120_000
 const defaultMaxInflatedBytes = 512 * 1024 * 1024
 
 /**
- * Technical knobs of the PDF tools driver: executable names, the per-run timeout, the process kill grace period, and
- * how much `inspect` may inflate while checking a file's streams.
+ * Executable paths, per-run timeout, kill grace period, and stream-check inflate limit for the PDF tools driver.
+ *
+ * **Details**
+ *
+ * The inflate limit caps how much `inspect` may inflate while checking a file's streams.
  *
  * **Example** (Defaults)
  *

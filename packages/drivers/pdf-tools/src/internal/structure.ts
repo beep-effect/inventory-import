@@ -380,7 +380,11 @@ const inflateFailure =
     )
   }
 
-/** A loaded document, its bytes, and how much its stream check may inflate. */
+/**
+ * A loaded document, its bytes, and how much its stream check may inflate.
+ *
+ * @category models
+ */
 export interface StructureInput {
   readonly bytes: Uint8Array
   readonly doc: PDFDocument
@@ -477,6 +481,8 @@ const fontsOf = (doc: PDFDocument): Result.Result<ReadonlyArray<PdfFont>, PdfToo
  * reaching it ends that check early (`streamCheck: "LimitReached"`) and never fails the inspection.
  * `containerDiscovery` independently reports whether raw container discovery completed; both must be `Complete` for
  * an exhaustive stream check.
+ *
+ * @category getters
  */
 export const structureOf = (input: StructureInput): Result.Result<PdfStructure, PdfToolsError> =>
   Result.gen(function* () {
@@ -558,7 +564,11 @@ const annotationOf =
       })
     })
 
-/** Every annotation object on every page, in page order; entries without a readable `/Rect` are skipped. */
+/**
+ * Every annotation object on every page, in page order; entries without a readable `/Rect` are skipped.
+ *
+ * @category getters
+ */
 export const annotationsOf = (doc: PDFDocument): ReadonlyArray<PdfAnnotation> =>
   A.flatMap(doc.getPages(), (page, index) =>
     pipe(

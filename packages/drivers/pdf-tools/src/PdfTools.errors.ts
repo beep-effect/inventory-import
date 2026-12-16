@@ -59,7 +59,11 @@ interface PdfToolsErrorFromUnknownInput {
 }
 
 /**
- * Technical failure raised inside the PDF tools driver boundary.
+ * Typed technical failure from the PDF tools driver.
+ *
+ * **Details**
+ *
+ * It is raised inside the driver's boundary, never by the caller.
  *
  * **Example** (Make a tool failure)
  *
