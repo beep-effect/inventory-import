@@ -40,11 +40,11 @@ export const peopleTableRows = Atom.readable((get): ReadonlyArray<PeopleRow> =>
 // The list is being asked again: the search box shows it is working.
 const working = Atom.map(people, (list) => list.waiting)
 
-// Remove, which asks first: only an admin's table has it, held at the end.
+// Remove, which asks first: only an admin's table has it, held at the end, with room for why it is held beside it.
 const removeColumn: DisplayColumn<PeopleRow> = {
   id: "actions",
   label: "Remove",
-  width: 120,
+  width: 160,
   pin: "End",
   cell: (row) => React.createElement(PeopleTableRemove, { memberId: row.memberId }),
   blank: () => false

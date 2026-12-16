@@ -1,9 +1,10 @@
 /**
  * The cells of the People table that draw more than a word: the name with "(you)", the email or "Not set", the role as
- * a choice for an admin, and Remove with its question. Each `…Cell` draws from what it is given, with no hook; the
- * cell the table draws (`PeopleTableName`, `PeopleTableRole`, `PeopleTableJoined`, `PeopleTableRemove`) reads what its
- * row's member needs from `PeopleCells.atoms.ts` and draws it. The role select and Remove are controls in their cells,
- * never the table's cell editor: Tab reaches them, and the table stays a plain table.
+ * a choice for an admin, and Remove with its question, held with its reason for the organization's only admin. Each
+ * `…Cell` draws from what it is given, with no hook; the cell the table draws (`PeopleTableName`, `PeopleTableRole`,
+ * `PeopleTableJoined`, `PeopleTableRemove`) reads what its row's member needs from `PeopleCells.atoms.ts` and draws it.
+ * The role select and Remove are controls in their cells, never the table's cell editor: Tab reaches them, and the
+ * table stays a plain table.
  *
  * @packageDocumentation
  */
@@ -35,9 +36,10 @@ import {
 } from "@inventory/ui/components/alert-dialog"
 import { Button } from "@inventory/ui/components/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@inventory/ui/components/select"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
-import { roleWords } from "../Access.data.ts"
-import { roleChoice } from "./People.rules.ts"
+import { removeWords, roleWords } from "../Access.data.ts"
+import { onlyAdminSentence, roleChoice } from "./People.rules.ts"
 import { removeCellOf, roleCellOf, youOf } from "./PeopleCells.atoms.ts"
 import type { PersonRow } from "./values/PersonRow.value.ts"
 
@@ -180,22 +182,36 @@ export function PeopleTableRole({ value, fields }: PeopleTableRoleProps) {
 }
 
 /**
- * What the Remove cell takes: the person, the member signed in, and what to do once the removal is confirmed.
+ * What the Remove cell takes: the person, the member signed in, whether they are the only admin, and what to do once
+ * the removal is confirmed.
  *
  * @category models
  */
 export type PeopleTableRemoveCellProps = {
   readonly person: Person
   readonly actor: O.Option<Member>
+  readonly onlyAdmin: boolean
   readonly onRemove: (person: Person) => void
 }
 
-/** Remove, which asks first and names the organization the person leaves.
+/**
+ * Remove, which asks first and names the organization the person leaves. For the only admin it is held, and says why
+ * beside it: the whole reason is its description and its tooltip.
  *
  * @category constructors
  */
-export function PeopleTableRemoveCell({ person, actor, onRemove }: PeopleTableRemoveCellProps) {
-  return (
+export function PeopleTableRemoveCell({ person, actor, onlyAdmin, onRemove }: PeopleTableRemoveCellProps) {
+  return onlyAdmin ? (
+    <span className="flex items-center gap-2">
+      <Tooltip type="description">
+        <TooltipTrigger render={<Button variant="ghost" size="xs" disabled focusableWhenDisabled />}>
+          Remove<span className="sr-only"> {person.name}</span>
+        </TooltipTrigger>
+        <TooltipContent>{onlyAdminSentence(person.name)}</TooltipContent>
+      </Tooltip>
+      <span className="text-xs text-muted-foreground">{removeWords.onlyAdmin}</span>
+    </span>
+  ) : (
     <AlertDialog>
       <AlertDialogTrigger render={<Button variant="ghost" size="xs" />}>
         Remove<span className="sr-only"> {person.name}</span>
