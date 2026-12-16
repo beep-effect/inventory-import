@@ -16,6 +16,7 @@
 
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
+import * as Bytes from "effect/Bytes"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
@@ -145,16 +146,6 @@ const subtreeOf = (located: Placement): ReadonlyArray<string> =>
 /** A node put at its real path. */
 const place = (placement: Placement): void => {
   MutableHashMap.set(placement.store.nodes, placement.path, placement.node)
-}
-
-/** The bytes of several chunks, one after another. */
-const joined = (chunks: ReadonlyArray<Uint8Array>): Uint8Array => {
-  const bytes = new Uint8Array(A.reduce(chunks, 0, (total, chunk) => total + chunk.length))
-  A.reduce(chunks, 0, (offset, chunk) => {
-    bytes.set(chunk, offset)
-    return offset + chunk.length
-  })
-  return bytes
 }
 
 /** Whether an options record asks for one flag. */
@@ -389,7 +380,7 @@ export const primitives = (store: Store): Primitives => {
             place({
               store,
               path: resolved.path,
-              node: Node.File({ ino: nextIno(store), bytes: joined([bytes, data]) })
+              node: Node.File({ ino: nextIno(store), bytes: Bytes.concat([bytes, data]) })
             })
           )
       })
