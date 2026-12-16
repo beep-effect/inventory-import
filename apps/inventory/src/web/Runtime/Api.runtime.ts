@@ -20,6 +20,7 @@ import * as O from "effect/Option"
 
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import { loadChunk } from "@inventory/client/Chunk.browser"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import { devToolsLayer } from "@/Telemetry/DevTools.layer"
 import { browserTelemetry } from "@/Telemetry/Telemetry.layer"
@@ -27,11 +28,13 @@ import { browserTelemetry } from "@/Telemetry/Telemetry.layer"
 // The clients' code, fetched when the runtime is built: one `import()`, so asking twice fetches once.
 const clientsCode = loadChunk(() => import("./Clients.layer.ts"))
 
-// A chunk that does not load is the page being older than the server: the runtime dies with `ChunkNotLoaded`, and so
-// does every run on it. `ready` says so in its own words first, to whoever waits for the runtime before drawing.
+// The person meets a chunk that did not load through `ready`, in its own words ("A newer version is out"). The
+// runtime's layer cannot fail, so here the same failure is a defect, named: every run on the runtime dies with it.
 const clients = clientsCode.pipe(
   Effect.map((module) => module.clients),
-  Effect.orDie,
+  Effect.catchTag("ChunkNotLoaded", () =>
+    Effect.die(Invariant.make({ message: "the runtime's clients did not load" }))
+  ),
   Layer.unwrap
 )
 
