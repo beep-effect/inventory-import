@@ -6,22 +6,25 @@
  *
  * Every method resolves its path through the volume's links as a POSIX kernel does and fails with the reason Node's
  * adapter gives on a real disk: `NotFound` for a path that is not there, `AlreadyExists` for one that is,
- * `BadResource` for a file where a folder is needed or the other way round. A method the tests of the packages that
- * use this volume never call (`open`, `watch`, `link`, `chown`, `truncate`, the temporary files) fails `NotFound`, as
- * Effect's no-op file system does.
+ * `BadResource` for a file where a folder is needed or the other way round. `open` gives a handle over one file, so
+ * `stream` and `sink` work; each of its reads sees the file as it is then. A method the tests of the packages that use
+ * this volume never call (`watch`, `link`, `chown`, `truncate`, the temporary files) fails `NotFound`, as Effect's
+ * no-op file system does.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
+import * as Bytes from "effect/Bytes"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import type * as PlatformError from "effect/PlatformError"
+import * as PlatformError from "effect/PlatformError"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
@@ -145,16 +148,6 @@ const place = (placement: Placement): void => {
   MutableHashMap.set(placement.store.nodes, placement.path, placement.node)
 }
 
-/** The bytes of several chunks, one after another. */
-const joined = (chunks: ReadonlyArray<Uint8Array>): Uint8Array => {
-  const bytes = new Uint8Array(A.reduce(chunks, 0, (total, chunk) => total + chunk.length))
-  A.reduce(chunks, 0, (offset, chunk) => {
-    bytes.set(chunk, offset)
-    return offset + chunk.length
-  })
-  return bytes
-}
-
 /** Whether an options record asks for one flag. */
 const asks =
   <K extends string>(key: K): ((options: Partial<Record<K, boolean | undefined>> | undefined) => boolean) =>
@@ -172,6 +165,164 @@ const listing = ({ folder, recursive, store }: Listing): Array<string> =>
     A.map(Str.slice(folder === "/" ? 1 : folder.length + 1)),
     A.sort(Order.String)
   )
+
+/** What an open flag asks of the file: whether a missing one is made, emptied, written at its end or refused when there. */
+interface Opening {
+  readonly create: boolean
+  readonly truncate: boolean
+  readonly append: boolean
+  readonly exclusive: boolean
+}
+
+/** What one open flag asks: `r` reads a file that must be there, `w` empties or makes it, `a` writes at its end. */
+const openingOf = (flag: FileSystem.OpenFlag): Opening => ({
+  create: !Str.startsWith("r")(flag),
+  truncate: Str.startsWith("w")(flag),
+  append: Str.startsWith("a")(flag),
+  exclusive: Str.includes("x")(flag)
+})
+
+/** A file's bytes, a chunk, and where the chunk is written. */
+interface Write {
+  readonly bytes: Uint8Array
+  readonly chunk: Uint8Array
+  readonly position: number
+}
+
+/** The bytes of a file with a chunk written at its position, the file growing with zeros where the write starts past it. */
+const writtenAt = (write: Write): Uint8Array => {
+  const next = new Uint8Array(Math.max(write.bytes.byteLength, write.position + write.chunk.byteLength))
+  next.set(write.bytes, 0)
+  next.set(write.chunk, write.position)
+  return next
+}
+
+/** A file's bytes and the length it is cut or grown to. */
+interface Truncation {
+  readonly bytes: Uint8Array
+  readonly length: number
+}
+
+/** The bytes of a file cut or grown with zeros to a length. */
+const truncatedTo = (truncation: Truncation): Uint8Array => {
+  const next = new Uint8Array(truncation.length)
+  next.set(truncation.bytes.subarray(0, truncation.length), 0)
+  return next
+}
+
+/** A file node of the volume. */
+type FileNode = Extract<Node, { readonly _tag: "File" }>
+
+/** A file handle and the volume it reads and writes: the real path it was opened at, and what its flag asked. */
+interface Handle {
+  readonly store: Store
+  readonly path: string
+  readonly opening: Opening
+}
+
+/** Where a read starts, and whether it moves the handle's cursor: a read at a given position leaves the cursor. */
+interface ReadStart {
+  readonly start: bigint
+  readonly advance: boolean
+}
+
+/** How many bytes a read takes, and the options it was given. */
+interface ReadRequest {
+  readonly size: number
+  readonly options: FileSystem.File.ReadOptions | undefined
+}
+
+/** A file node and the bytes it is to hold. */
+interface Replacement {
+  readonly file: FileNode
+  readonly bytes: Uint8Array
+}
+
+/**
+ * An open file over one node of the volume. Each call reads the node as it is when the call runs, so a write through
+ * the handle or through the file system is seen by the next read; the cursor is the handle's own.
+ */
+const fileOf = (handle: Handle): FileSystem.File => {
+  const cursor = MutableRef.make(BigInt(0))
+  const call = (method: string): Call => ({ store: handle.store, method, path: handle.path, follow: false })
+  const current = (method: string): Effect.Effect<FileNode, PlatformError.PlatformError> =>
+    Effect.flatMap(found(call(method)), (target) =>
+      Node.$match(target.node, {
+        File: (file): Effect.Effect<FileNode, PlatformError.PlatformError> => Effect.succeed(file),
+        Directory: () => Effect.fail(fail("BadResource", call(method))),
+        Link: () => Effect.fail(fail("BadResource", call(method)))
+      })
+    )
+  const replace = (replacement: Replacement): void =>
+    place({
+      store: handle.store,
+      path: handle.path,
+      node: Node.File({ ino: replacement.file.ino, bytes: replacement.bytes })
+    })
+  const startOf = (options: FileSystem.File.ReadOptions | undefined): ReadStart =>
+    O.fromUndefinedOr(options).pipe(
+      O.flatMap((given) => O.fromUndefinedOr(given.position)),
+      O.match({
+        onNone: () => ({ start: MutableRef.get(cursor), advance: true }),
+        onSome: (position) => ({ start: position, advance: false })
+      })
+    )
+  const readAt = (request: ReadRequest): Effect.Effect<Uint8Array, PlatformError.PlatformError> =>
+    Effect.map(current("read"), (file) => {
+      const { advance, start } = startOf(request.options)
+      const from = Number(start)
+      const chunk = Uint8Array.from(file.bytes.subarray(from, from + request.size))
+      if (advance) MutableRef.set(cursor, BigInt(from + chunk.byteLength))
+      return chunk
+    })
+  const write = (chunk: Uint8Array): Effect.Effect<number, PlatformError.PlatformError> =>
+    Effect.map(current("write"), (file) => {
+      const position = handle.opening.append ? file.bytes.byteLength : Number(MutableRef.get(cursor))
+      replace({ file, bytes: writtenAt({ bytes: file.bytes, chunk, position }) })
+      MutableRef.set(cursor, BigInt(position + chunk.byteLength))
+      return chunk.byteLength
+    })
+  return {
+    [FileSystem.FileTypeId]: FileSystem.FileTypeId,
+    stat: Effect.map(current("stat"), infoOf),
+    seek: (offset, from) =>
+      Effect.suspend(() => {
+        const target = from === "start" ? offset : MutableRef.get(cursor) + offset
+        return target < BigInt(0)
+          ? Effect.fail(
+              PlatformError.badArgument({
+                module: "FileSystem",
+                method: "seek",
+                description: "cannot seek before the start of the file"
+              })
+            )
+          : Effect.sync(() => {
+              MutableRef.set(cursor, target)
+              return target
+            })
+      }),
+    sync: Effect.void,
+    read: (buffer, options) =>
+      Effect.map(readAt({ size: buffer.byteLength, options }), (chunk) => {
+        buffer.set(chunk, 0)
+        return chunk.byteLength
+      }),
+    readAlloc: (size, options) =>
+      Effect.map(readAt({ size, options }), (chunk) => (chunk.byteLength > 0 ? O.some(chunk) : O.none())),
+    truncate: (length) =>
+      Effect.map(current("truncate"), (file) =>
+        replace({
+          file,
+          bytes: O.match(O.fromUndefinedOr(length), {
+            onNone: () => new Uint8Array(0),
+            onSome: (kept) => truncatedTo({ bytes: file.bytes, length: kept })
+          })
+        })
+      ),
+    write,
+    writeAll: (chunk) => Effect.asVoid(write(chunk))
+  }
+}
 
 /**
  * The primitive methods over one volume.
@@ -229,7 +380,7 @@ export const primitives = (store: Store): Primitives => {
             place({
               store,
               path: resolved.path,
-              node: Node.File({ ino: nextIno(store), bytes: joined([bytes, data]) })
+              node: Node.File({ ino: nextIno(store), bytes: Bytes.concat([bytes, data]) })
             })
           )
       })
@@ -289,6 +440,28 @@ export const primitives = (store: Store): Primitives => {
       return makeDirectory(folder, { recursive: true }).pipe(Effect.andThen(makeDirectory(path)), Effect.as(path))
     })
 
+  const open: Primitives["open"] = (path, options) => {
+    const opening = O.fromUndefinedOr(options).pipe(
+      O.flatMap((given) => O.fromUndefinedOr(given.flag)),
+      O.match({ onNone: () => openingOf("r"), onSome: openingOf })
+    )
+    const call = followed("open")(path)
+    const emptied = writeFile(path, new Uint8Array(0))
+    const opened = (resolved: Resolved): Effect.Effect<FileSystem.File> =>
+      Effect.sync(() => fileOf({ store, path: resolved.path, opening }))
+    return Effect.flatMap(located(call), (resolved) =>
+      O.match(resolved.node, {
+        onNone: (): Effect.Effect<FileSystem.File, PlatformError.PlatformError> =>
+          opening.create ? Effect.andThen(emptied, opened(resolved)) : Effect.fail(fail("NotFound", call)),
+        onSome: (node): Effect.Effect<FileSystem.File, PlatformError.PlatformError> => {
+          if (!Node.$is("File")(node)) return Effect.fail(fail("BadResource", call))
+          if (opening.exclusive) return Effect.fail(fail("AlreadyExists", call))
+          return opening.truncate ? Effect.andThen(emptied, opened(resolved)) : opened(resolved)
+        }
+      })
+    )
+  }
+
   return {
     ...absent,
     access: (path) => Effect.asVoid(found(followed("access")(path))),
@@ -304,6 +477,7 @@ export const primitives = (store: Store): Primitives => {
     lstat: (path) => Effect.map(found(literal("lstat")(path)), (target) => infoOf(target.node)),
     makeDirectory,
     makeTempDirectory,
+    open,
     makeTempDirectoryScoped: (options) =>
       Effect.acquireRelease(makeTempDirectory(options), (path) =>
         remove(path, { recursive: true, force: true }).pipe(

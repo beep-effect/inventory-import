@@ -44,6 +44,9 @@ import {
   Refusal
 } from "./Pressure.schema.ts"
 
+/** Laws that ran as by-file ledger laws at the baseline before their ledgers were worked down and removed. */
+const baselineGraduatedLaws: ReadonlyArray<string> = ["comment-paths"]
+
 /**
  * The names a refusal is late under: the committed late checks, the partition names GitHub shows for matrix jobs, and
  * the workflow jobs whose names are written beside a refusing step. At the December 10 baseline the ledger laws
@@ -56,7 +59,15 @@ export const lateNamesOf = (input: {
   readonly listed: ReadonlyArray<string>
   readonly partitions: ReadonlyArray<string>
 }): HashSet.HashSet<string> =>
-  HashSet.fromIterable(A.flatten([input.listed, input.partitions, ByFileLaw.literals, staticLateJobs(input.workflow)]))
+  HashSet.fromIterable(
+    A.flatten([
+      input.listed,
+      input.partitions,
+      ByFileLaw.literals,
+      baselineGraduatedLaws,
+      staticLateJobs(input.workflow)
+    ])
+  )
 
 /**
  * The value at a percentile of a sorted list, by nearest rank: `ceil(p / 100 * n) - 1`.

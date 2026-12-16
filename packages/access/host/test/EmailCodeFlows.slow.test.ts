@@ -527,7 +527,7 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("email code flows", 
   )
 
   it.effect(
-    "sends an organization invitation through the same delivery",
+    "sends no organization invitation: Better Auth's invitation route is closed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, SignInCodeDelivery | SyntheticMailbox> {
       const { call } = yield* synthetic
       const signedIn = yield* call({
@@ -546,12 +546,10 @@ layer(SignInCodeDelivery.synthetic, { buildPerTest: true })("email code flows", 
         body: { email: "guest@example.test", role: "viewer" },
         cookie
       })
-      expect(invited.status).toBe(200)
+      expect(invited.status).toBe(404)
       const mailbox = yield* SyntheticMailbox
       const invitations = yield* mailbox.invitations
-      expect(invitations).toHaveLength(1)
-      const invitation = yield* Effect.fromOption(A.head(invitations)).pipe(Effect.mapError(rejectedAuthCall))
-      expect(invitation.organization).toBe("Sample Supply")
+      expect(invitations).toEqual([])
     })
   )
 })

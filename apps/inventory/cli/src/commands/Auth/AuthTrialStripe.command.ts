@@ -34,7 +34,7 @@ import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { step } from "../Journey/Journey.service.ts"
 import { stripeCheckoutFrames } from "./TrialBrowser.task.ts"
-import { TrialCheckout } from "./TrialCheckout.schema.ts"
+import { TrialCheckout, isCardFreeTrialCheckout } from "./TrialCheckout.schema.ts"
 import {
   decoded,
   failed,
@@ -47,6 +47,11 @@ import {
   signIn,
   trialOrigin
 } from "./TrialSite.task.ts"
+
+// literal-case: Stripe defines the Checkout session modes on the wire.
+const CheckoutMode = LiteralKit(["payment", "setup", "subscription"]).pipe(
+  $I.annotate("CheckoutMode", { description: "The mode of a Stripe Checkout session" })
+)
 
 // literal-case: Stripe Checkout session statuses on the wire
 const CheckoutStatus = LiteralKit(["open", "complete", "expired"]).pipe(
@@ -263,7 +268,7 @@ const signedCheckout = Effect.gen(function* () {
   yield* holds({
     ok: Bool.every([
       !opened.livemode,
-      opened.mode === "subscription",
+      CheckoutMode.is.subscription(opened.mode),
       opened.customer === ids.customer,
       CheckoutStatus.is.open(opened.status),
       opened.amount_total === 0,
@@ -291,11 +296,7 @@ const signedCheckout = Effect.gen(function* () {
   const subscriptionId = completed.subscription
   if (typeof subscriptionId !== "string") return yield* failed("Checkout returned no subscription ID.")
   yield* holds({
-    ok: Bool.every([
-      !completed.livemode,
-      completed.amount_total === 0,
-      completed.payment_status === "no_payment_required"
-    ]),
+    ok: isCardFreeTrialCheckout(completed) && completed.customer === ids.customer,
     message: "Checkout did not complete as a zero-dollar test subscription."
   })
 

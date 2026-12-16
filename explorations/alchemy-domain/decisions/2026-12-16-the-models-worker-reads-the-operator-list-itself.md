@@ -6,6 +6,11 @@ state: answered
 chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#6
+governs:
+  - apps/model/src/Bindings.rules.ts
+  - packages/access/host/src/SessionLookup.adapter.ts
+  - packages/infra/src/internal/authIntegration.ts
+  - packages/infra/src/Inventory.stack.ts
 options:
   - "Bind the operator list to it"
   - "The model trusts the site"

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ea6ddf79db68ff7540cf96bb17e9f390184171d4df18e2d261589b2e53734e10",
+  "review_key": "similar-code:review:v1:a059183858f60ddc9c32aa57ba80ef045a39cf2e0724ddb4d540e622c57dd2f0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lookupSeeing records each request's cookie and page-member header and judges only Ana's cookie; sessionsOverSite asks the deployed site's session endpoint over HTTP and remembers members seen. Different session sources."
+}

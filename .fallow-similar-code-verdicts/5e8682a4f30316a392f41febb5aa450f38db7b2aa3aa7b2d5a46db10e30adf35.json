@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5e8682a4f30316a392f41febb5aa450f38db7b2aa3aa7b2d5a46db10e30adf35",
+  "review_key": "similar-code:review:v1:dd1f792328ff936ba342a7b33420cfdd086647ab5c70c25af7b66677c2a281d3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Artifact.test live provides the native platform for real zip and file work; protocol provides the memory filesystem, Path and a caller-supplied spawner so the RPC protocol is tested without the host. The platform layers differ by design."
+}

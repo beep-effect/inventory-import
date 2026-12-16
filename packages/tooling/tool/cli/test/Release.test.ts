@@ -251,7 +251,7 @@ describe("release", () => {
 
   it.effect("refuses an empty reviewed summary before creating a release branch or tag", () =>
     inTree(
-      { ...files, "releases/v0.7.0.txt": "" },
+      R.set(files, "releases/v0.7.0.txt", ""),
       Effect.gen(function* () {
         yield* started
         const result = yield* releasing("minor", green)

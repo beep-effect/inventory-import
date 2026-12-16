@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5feda5a424f7133ef5be20493a3375dec696d0186b3d98e19beeed143db0feae",
+  "review_key": "similar-code:review:v1:03ae73d97079ae448ab1d037a4a1bc59c9514837c1026c73277e80bf859e1c7e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CacheKey.test nodesIn lists every nested object of a value, the value included; the laws internalsCode targetsOf lists every string nested in an exports value. Both recurse through arrays and records but collect different things for different checks."
+}

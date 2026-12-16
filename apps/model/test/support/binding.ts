@@ -43,7 +43,7 @@ import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, SessionVerdict, noOperator } from "@inventory/kernel/SessionLookup"
 import { processReceiptKey, workerOn } from "@inventory/model-app/Models"
 import { Actor } from "@inventory/usage-domain/Actor/Actor.context"
 
@@ -113,7 +113,8 @@ export const PeopleStillIn = Layer.sync(SessionLookup, () => {
       )
     }
   )
-  return SessionLookup.of({ verdictOf, memberNow })
+  const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+  return SessionLookup.of({ verdictOf, memberNow, operatorOf })
 })
 
 /**

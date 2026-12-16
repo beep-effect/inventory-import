@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cb754a6fb21bb4f82e475fe947f2690c505cad92f677c54d756e434c895a839a",
+  "review_key": "similar-code:review:v1:e01780e11503161e9581cde086c551c77fa0a37242224d368fd4a1070d90e995",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PackageManagerInstaller scriptedSpawner supplies a spawner whose string member is scripted and every other member fails as unscripted; exiftool's spawnerOf builds a spawner from one spawn function through ChildProcessSpawner.make. They script different members for different packages."
+}

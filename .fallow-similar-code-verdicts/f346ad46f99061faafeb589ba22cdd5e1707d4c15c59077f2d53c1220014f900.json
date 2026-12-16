@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f346ad46f99061faafeb589ba22cdd5e1707d4c15c59077f2d53c1220014f900",
+  "review_key": "similar-code:review:v1:5a23f6cc8d45a3d06027dc213b8faf046494b541f5728e04890979bc04b3842b",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "memberNowOf reads the member directory's stillIn; judging is a test SessionLookup that always judges one member. Only the Effect.fn shape is alike."
+}

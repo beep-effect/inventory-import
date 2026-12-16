@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c90dc6268f29e179516babb70afe905dbeea2e9a8e186fd602d1af2d9f17f84b",
+  "review_key": "similar-code:review:v1:4d0f0eff9d73d3dfadae47f011d85d63e7c725910d078dab5cb021b01947e359",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ToolInstaller.test live provides the native platform as is; liveWithFileSystem lays a caller's mutated FileSystem over it, merged last so the override wins. The override is the point of the second."
+}

@@ -24,7 +24,8 @@
     "./*.rejection": "./src/*.rejection.ts",
     "./*.context": "./src/*.context.ts",
     "./*.middleware": "./src/*.middleware.ts",
-    "./*.state": "./src/*.state.ts"
+    "./*.state": "./src/*.state.ts",
+    "./*.view": "./src/*.view.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0aa31e8d66eb730a5b948203d5d5b6c75f1182108f5ddd9ea4f753b015b6aadb",
+  "review_key": "similar-code:review:v1:4fb15d96a3a3ca11d26a459329b43f3fede8046f0afc8aa664873dad44797f89",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PackageManagerInstaller scriptedFetch routes on the whole URL, records only URLs and answers 404 when unscripted; results twirpFetch routes on the Twirp method, decodes and records the JSON body and authorization, passes a per-method call index, and answers 501 when unrouted. A registry fake versus a Twirp RPC fake."
+}

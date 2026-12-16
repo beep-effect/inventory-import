@@ -24,6 +24,7 @@
     "./GroupStoreD1": "./src/GroupStore.adapter.ts",
     "./AuditTrailStoreD1": "./src/AuditTrailStore.adapter.ts",
     "./MemberRowStoreD1": "./src/MemberRowStore.adapter.ts",
+    "./OrganizationMirrorBetterAuth": "./src/OrganizationMirror.adapter.ts",
     "./AccessTest": "./src/AccessTest.test-layer.ts",
     "./AuthDatabase": "./src/AuthDatabase.config.ts",
     "./AuthOptions": "./src/AuthOptions.config.ts",

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:06bea295e46c8ce27be6b75485734836384ccb5252bfac82ca37800da4b0414d",
+  "review_key": "similar-code:review:v1:36940e65302600678e32bf144b7ad3fdd96e0d2e28cdc80dda397f08d1f58850",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "live runs PackageManagerInstaller over a real ToolInstaller and a scripted fetch; stubbed runs it over ToolInstaller.layerTest with caller stubs and an optional spawner, with no network. One tests the whole chain, the other the installer's own logic."
+}

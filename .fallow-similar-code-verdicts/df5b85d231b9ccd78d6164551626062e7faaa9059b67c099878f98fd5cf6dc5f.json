@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:df5b85d231b9ccd78d6164551626062e7faaa9059b67c099878f98fd5cf6dc5f",
+  "review_key": "similar-code:review:v1:d93e6de12f37c1d386bd05099815dcb929c9ed9eaba57bd41d58bf800039ba0a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The github-actions sourceGraph builtinsOf reads one capture group of its BUILTIN_LOAD pattern, the node builtins a module loads; github-reporting's runtimeImportsOf falls back across three capture groups of its RUNTIME_IMPORT pattern to list every runtime import. The patterns, the groups read and what each suite checks differ."
+}

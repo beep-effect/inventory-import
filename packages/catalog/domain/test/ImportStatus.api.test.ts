@@ -66,7 +66,7 @@ import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/Sugges
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { DraftRows } from "../src/Draft/DraftRows.projection.ts"
@@ -150,7 +150,8 @@ const hosted = Effect.gen(function* () {
             })
           )
     })
-    return SessionLookup.of({ verdictOf, memberNow })
+    const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+    return SessionLookup.of({ verdictOf, memberNow, operatorOf })
   })
   const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(

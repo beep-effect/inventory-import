@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:36556b5f4ac701ce5dccdb0973f9def86ed609dda70ef3156c9619f0ab48965d",
+  "review_key": "similar-code:review:v1:0b64fd8239bec21153091606553dc7a73044415fa41d382a9f30162affb0b472",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sessionsOverSite asks the running site's session endpoint over HTTP and remembers the members it saw; Session.test judging always judges the one given member signed in. Different stand-ins for SessionLookup."
+}

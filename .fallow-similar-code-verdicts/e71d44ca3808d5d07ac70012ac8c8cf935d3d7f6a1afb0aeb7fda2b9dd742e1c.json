@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e71d44ca3808d5d07ac70012ac8c8cf935d3d7f6a1afb0aeb7fda2b9dd742e1c",
+  "review_key": "similar-code:review:v1:cab3d1f3a0bb6c61941366a155559832011631ca0632ebe4e16ed4bb178b33c9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makePnpm12Wrapper builds the pnpm 12 wrapper package with four bin aliases, a placeholder entry and optionalDependencies for each native target; makePnpmExeTarball builds one @pnpm/exe.<target> package holding the native binary script. Both call makeManagerTarball with different packages."
+}

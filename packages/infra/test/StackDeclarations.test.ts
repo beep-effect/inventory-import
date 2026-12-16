@@ -863,8 +863,9 @@ layer(
         expect(resourceProps(stack, worker)).not.toHaveProperty("env.AUTH_EMAIL")
         expect(resourceProps(stack, worker)).not.toHaveProperty("env.AUTH_EMAIL_FROM")
       }
+      // Both Workers read the one operator list: the model's Worker serves the access model's admin path.
       expect(Redacted.isRedacted(websiteEnv(stack).AUTH_OPERATOR_EMAILS)).toBe(true)
-      expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.AUTH_OPERATOR_EMAILS")
+      expect(Redacted.isRedacted(modelEnv(stack).AUTH_OPERATOR_EMAILS)).toBe(true)
       expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env.AUTH_SCIM_TOKEN")
     })
   )
@@ -1009,6 +1010,55 @@ layer(
       )
       expect(resourceProps(stack, "Website")).not.toHaveProperty("vite.mode", "qa-preview")
       for (const name of switchNames) expect(websiteEnv(stack)).not.toHaveProperty(name)
+    })
+  )
+})
+
+for (const stage of ["pr-42", "staging"] as const) {
+  layer(
+    declarationLayer({
+      stage,
+      env: {
+        PREVIEW_ACCESS: previewEmailList,
+        PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
+        STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.STAGING_TEST_ACCOUNT_PASSWORD,
+        AUTH_INTEGRATION_OPERATOR_EMAILS: "operator@example.test"
+      }
+    })
+  )(`${stage} with the auth trial's operator list`, (it) => {
+    it.effect(
+      "binds the one operator list to both Workers",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Effect.Error<typeof inventoryForStage>,
+        Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+      > {
+        yield* inventoryForStage
+        const stack = yield* Alchemy.Stack
+        expect(Redacted.isRedacted(websiteEnv(stack).AUTH_OPERATOR_EMAILS)).toBe(true)
+        expect(Redacted.isRedacted(modelEnv(stack).AUTH_OPERATOR_EMAILS)).toBe(true)
+      })
+    )
+  })
+}
+
+layer(
+  declarationLayer({
+    stage: "pr-42",
+    env: { PREVIEW_ACCESS: previewEmailList, PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword }
+  })
+)("a preview with no operator list", (it) => {
+  it.effect(
+    "binds no operator list to either Worker",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<typeof inventoryForStage>,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+    > {
+      yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      expect(websiteEnv(stack)).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
+      expect(modelEnv(stack)).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
     })
   )
 })
@@ -1494,11 +1544,21 @@ for (const { stage, env, defect } of [
 
 type RenderError = Config.ConfigError | Output.InvalidReferenceError | Output.MissingSourceError
 
-const websiteEnv = (stack: Alchemy.Stack["Service"]) => {
-  const website = stack.resources.Website
-  assertDefined(website)
-  return website.Props.env
+const envOf = ({
+  stack,
+  worker
+}: {
+  readonly stack: Alchemy.Stack["Service"]
+  readonly worker: "Website" | "ModelWorker"
+}) => {
+  const declared = stack.resources[worker]
+  assertDefined(declared)
+  return declared.Props.env
 }
+
+const websiteEnv = (stack: Alchemy.Stack["Service"]) => envOf({ stack, worker: "Website" })
+
+const modelEnv = (stack: Alchemy.Stack["Service"]) => envOf({ stack, worker: "ModelWorker" })
 
 const expectWebsitePassword = (expected: string) =>
   Effect.fnUntraced(function* (stack: Alchemy.Stack["Service"]): Effect.fn.Return<void, RenderError, State> {

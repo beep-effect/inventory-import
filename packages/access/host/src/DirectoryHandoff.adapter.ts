@@ -372,7 +372,8 @@ const closeMembership = Effect.fn("Access.closeMembership")(function* (input: {
 > {
   if (input.removed) return
   const member = MemberId.make(input.row.memberId)
-  yield* accessHandlers.removePerson(member).pipe(Effect.provideService(CurrentActor, input.actor))
+  // Today's records always: the directory never sends to the access model, and never works on a founded organization.
+  yield* accessHandlers.removeStoredPerson(member).pipe(Effect.provideService(CurrentActor, input.actor))
 })
 
 class DirectoryTargetName extends S.Opaque<DirectoryTargetName, { readonly brand: unique symbol }>()(

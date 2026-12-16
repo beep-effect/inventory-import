@@ -1,5 +1,6 @@
 /**
- * What an operator may send to the access model: the founding of an organization. Declared, not served yet.
+ * What an operator may send to the access model: the founding of an organization. The model's Worker serves it at
+ * `/access/admin`, behind `AdminSession`, and the site forwards only a named operator's own session to it.
  *
  * @packageDocumentation
  */

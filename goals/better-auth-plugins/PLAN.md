@@ -16,7 +16,7 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 | 4 | The hosted proof stage: bring the dedicated integration stage back through Alchemy with PostgreSQL, Resend and a Turnstile widget, a harness that records a receipt, and a teardown readback. | 3 | done [stage & teardown receipt](history/2026-12-11-integration-trial-baseline-receipts.md) |
 | 5 | CAPTCHA with Turnstile on sign-in, sign-up and code requests; Have I Been Pwned on every password-setting route added by this goal. | 4 | done [challenge & HIBP checks](history/2026-12-11-integration-trial-baseline-receipts.md) |
 | 6 | Username, Two Factor, Multi Session and One-Time Token, with their screens. | 3, 12 for the operator's reset | done [API & 4-screen receipts](history/2026-12-11-integration-trial-accounts.md) |
-| 7 | Email OTP's remaining flows: address verification, password reset and invitation delivery. | 4 | done [email-code & invitation receipts](history/2026-12-11-integration-trial-email-code.md) |
+| 7 | Email OTP's remaining flows: address verification, password reset and invitation delivery. | 4 | done [email-code receipts; invitation-delivery credit withdrawn](decisions/2026-12-16-the-invitation-delivery-credit-is-withdrawn.md) |
 | 8 | Passkey, bound to each stage's exact host. | 4 | done [passkey browser & origin receipts](history/2026-12-11-integration-trial-passkey.md) |
 | 9 | Google and Microsoft sign-in, then Google One Tap. | 4 | doing [live results, Microsoft address change remains](history/2026-12-15-integration-trial-social-hand-sign-in.md) |
 | 10 | Phone Number. | Nothing | dropped [decision](../../decisions/2026-12-05-phone-number-is-out-of-the-better-auth-goal.md) |
@@ -27,7 +27,7 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 | 15 | OAuth Provider, JWT and the read-only MCP client, with consent revoked and the member removed. | 4 | done [MCP & device checks](history/2026-12-11-integration-trial-mcp-device.md) |
 | 16 | Device Authorization (CIMD moved out by decision). | 15 | done [device check](history/2026-12-11-integration-trial-mcp-device.md) |
 | 17 | API Key and Agent Auth. | 15 | done [API key & Agent Auth receipts](history/2026-12-11-integration-trial-keys-agent.md) |
-| 18 | Stripe in test mode. | 4 | doing [Checkout opened, embedded form located](history/2026-12-16-stripe-checkout-frame.md) |
+| 18 | Stripe in test mode. | 4 | doing [Checkout completed, webhook checks pending](history/2026-12-16-stripe-zero-invoice.md) |
 | 19 | Dub. | 4 | done [slow-test credit](history/2026-12-14-dub-slow-test-credit.md) |
 | 20 | Move staging's authentication store to PostgreSQL through Alchemy as the cutover rehearsal, with stable identifiers read before and after. | 5–19 | done [staging receipt](history/2026-12-15-staging-postgres.md) |
 | 21 | Reconcile every line of the capture against `main`, tear down or name what is kept, and close the goal in its own pull request. | 2–20 | todo |

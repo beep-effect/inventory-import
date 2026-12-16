@@ -75,6 +75,7 @@ import {
   integrationSiteWorker,
   integrationSwitchRefusal,
   integrationSwitches,
+  stageOperators,
   trialEmail,
   trialResend
 } from "./internal/authIntegration.ts"
@@ -195,7 +196,11 @@ const trialResources = Effect.gen(function* () {
   // The integration stage on workers.dev turns on its own two switches: the Turnstile test keys and the plugin routes.
   const switches = O.isSome(resend)
   const stripe = switches ? yield* trialStripe : O.none()
-  return { resend, switches, email, accessOnly, trial, stripe }
+  // The named operators bound to both Workers (`stageOperators`).
+  // decision: 2026-12-16-preview-and-staging-get-one-operator-kept-in-1password
+  // decision: 2026-12-16-the-models-worker-reads-the-operator-list-itself
+  const operators = yield* stageOperators({ plan, declared: O.flatMap(trial, (declared) => declared.operators) })
+  return { resend, switches, email, accessOnly, trial, stripe, operators }
 })
 
 /**
@@ -356,7 +361,7 @@ export const inventory = Effect.gen(function* () {
   const path = yield* Path.Path
   const app = path.resolve(import.meta.dirname, "../../../apps/inventory")
 
-  const { resend, switches, email, accessOnly, trial, stripe } = yield* trialResources
+  const { resend, switches, email, accessOnly, trial, stripe, operators } = yield* trialResources
   const integration = integrationSite(switches)
   const standing = yield* standingAuthStore
 
@@ -491,7 +496,8 @@ export const inventory = Effect.gen(function* () {
             O.map(({ connection }) => connection),
             O.orElse(() => O.map(standing.bound, ({ connection }) => connection))
           ),
-          localTelemetry: localCollector
+          localTelemetry: localCollector,
+          operators
         })
       })
     ),
@@ -563,12 +569,13 @@ export const inventory = Effect.gen(function* () {
       }),
       ...O.match(trial, {
         onNone: () => ({}),
-        onSome: ({ connection, credential, operators }) => ({
-          ...O.getSomesStruct({ AUTH_OPERATOR_EMAILS: operators }),
+        onSome: ({ connection, credential }) => ({
           AUTH_SCIM_TOKEN: credential,
           AUTH_DATABASE: connection
         })
       }),
+      // decision: 2026-12-16-preview-and-staging-get-one-operator-kept-in-1password
+      ...O.getSomesStruct({ AUTH_OPERATOR_EMAILS: operators }),
       ...(accessOnly ? { AUTH_TRIAL_ACCESS_ONLY: "true" } : {}),
       // Staging on PostgreSQL runs the site's PostgreSQL composition with no sender: sign-in codes stay off, as on D1.
       ...O.match(standing.bound, {

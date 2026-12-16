@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:60088150826145d7a17e3bf112bdf08b197b24cb8de4beba1b77eeb84921ebe9",
+  "review_key": "similar-code:review:v1:7e42c489de1ed981179486c193dbfb67f0fdbc153a38cdded54592ceeb8bd895",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "BlobStore.coverage s3 builds the S3 store on a fixed AWS config with an ActionOutputs that ignores masking; BlobStore.test s3With takes the config (its suite uses an R2 endpoint) and a recording ActionOutputs whose masked secrets the suite asserts. The second is parameterised for checks the first never makes."
+}

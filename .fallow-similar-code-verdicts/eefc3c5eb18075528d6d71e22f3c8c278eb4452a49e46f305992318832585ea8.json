@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eefc3c5eb18075528d6d71e22f3c8c278eb4452a49e46f305992318832585ea8",
+  "review_key": "similar-code:review:v1:9c0db867d8070fbfdd7311d327e31068fa2426e20dc885a1686c79982f3e0870",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "twirp.coverage answering wraps a pure function from request to HttpClientResponse in a bare HttpClient; the inventory app's standInHttp takes an effectful answer that may fail with an HttpClientError and returns an HttpClient layer for the app. Different handler contracts and results, and a driver's tests do not import the app's server harness."
+}

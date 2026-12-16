@@ -25,6 +25,7 @@ import { readerTags } from "@beep/locale/LocaleTag"
 
 import { ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { LastAdmin } from "@inventory/access-contract/People/People.rejection"
+import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import type { PeopleRow } from "@inventory/access-contract/People/values/PeopleRow.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
@@ -50,14 +51,15 @@ import { Select } from "@inventory/ui/components/select"
 import { accessRegistry, mount } from "../Fixtures.ts"
 
 // A refusal is toasted by the client's `Toast.browser.ts`, which reaches ui-sdk's toast itself; the Add dialog's own
-// toast comes through the kit. Both get the same stub, whose `error` this test reads.
+// toast comes through the kit. Both get the same stub, whose `error` and `info` this test reads.
 const toast = vi.hoisted(() => vi.fn(() => "1"))
+const info = vi.hoisted(() => vi.fn(() => "1"))
 const toastStub = vi.hoisted(() =>
   Object.assign(
     vi.fn(() => "1"),
     {
       success: vi.fn(() => "1"),
-      info: vi.fn(() => "1"),
+      info,
       warning: vi.fn(() => "1"),
       error: toast,
       loading: vi.fn(() => "1"),
@@ -129,6 +131,10 @@ const refusedWrite = Effect.map(LastAdmin.JsonValue.encodeEffect(lastAdmin), (pr
   Response.json(problem, { status: 409 })
 )
 
+/** A change the server recorded before its list showed it: 202, the member as recorded, and the decided sentence. */
+const listBehindAnswer = (behind: ListBehind) =>
+  ListBehind.JsonValue.encodeEffect(behind).pipe(Effect.map((json) => Response.json(json, { status: 202 })))
+
 /**
  * Each change's press, what it sends and shows while it waits, the people stored after it and the server's success,
  * how it settles, and what a refusal says.
@@ -148,7 +154,11 @@ const byOperation = {
     succeeded: Effect.map(Person.JsonValue.encodeEffect(danaAsEditor), (json) => Response.json(json)),
     settled: (registry: AtomRegistry.AtomRegistry) =>
       AtomRegistry.getResult(registry, setRole, { suspendOnWaiting: true }).pipe(Effect.asVoid, Effect.result),
-    refused: "Dana Whitfield's role was not changed. This organization must have an admin."
+    refused: "Dana Whitfield's role was not changed. This organization must have an admin.",
+    behind: ListBehind.make({
+      person: danaAsEditor,
+      reason: Sentence.make("Dana Whitfield was made an editor. The list will show the change in a moment.")
+    })
   },
   removal: {
     press: (registry: AtomRegistry.AtomRegistry) => registry.set(remove, dana),
@@ -161,15 +171,21 @@ const byOperation = {
     succeeded: Effect.sync(() => new Response(null, { status: 204 })),
     settled: (registry: AtomRegistry.AtomRegistry) =>
       AtomRegistry.getResult(registry, remove, { suspendOnWaiting: true }).pipe(Effect.asVoid, Effect.result),
-    refused: "Dana Whitfield was not removed. This organization must have an admin."
+    refused: "Dana Whitfield was not removed. This organization must have an admin.",
+    behind: ListBehind.make({
+      person: dana,
+      reason: Sentence.make("Dana Whitfield was removed. The list will show the change in a moment.")
+    })
   }
 }
 
 const cases = [
   { operation: "role", outcome: "refusal" },
   { operation: "role", outcome: "success" },
+  { operation: "role", outcome: "listBehind" },
   { operation: "removal", outcome: "refusal" },
-  { operation: "removal", outcome: "success" }
+  { operation: "removal", outcome: "success" },
+  { operation: "removal", outcome: "listBehind" }
 ] as const
 
 it.effect.each(cases)(
@@ -179,6 +195,7 @@ it.effect.each(cases)(
     outcome
   }: (typeof cases)[number]): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
     toast.mockClear()
+    info.mockClear()
     const write = yield* Deferred.make<Response>()
     const arrived = yield* Deferred.make<Sent>()
     const refreshedActivity = yield* Deferred.make<void>()
@@ -229,7 +246,12 @@ it.effect.each(cases)(
     expect(sent.keptAlive).toBe(true)
     handling.expectPending({ sent, shown: registry.get(peopleRows) })
     if (outcome === "success") stored.list = handling.reconciled
-    const response = yield* outcome === "refusal" ? refusedWrite : handling.succeeded
+    const answers = {
+      refusal: refusedWrite,
+      success: handling.succeeded,
+      listBehind: listBehindAnswer(handling.behind)
+    }
+    const response = yield* answers[outcome]
     yield* Deferred.succeed(write, response)
     const result = yield* handling.settled(registry)
     if (outcome === "refusal") {
@@ -251,7 +273,10 @@ it.effect.each(cases)(
       expect(reads.people).toBe(2)
       yield* AtomRegistry.getResult(registry, people, { suspendOnWaiting: true }).pipe(Effect.orDie)
       expect(registry.get(peopleRows)).toEqual(A.map(stored.list, (person) => ({ person, saving: false })))
+      // A change recorded before the list showed it is news, never a failure: no failure title, the decided sentence.
       expect(toast).not.toHaveBeenCalled()
+      if (outcome === "listBehind") expect(info).toHaveBeenCalledExactlyOnceWith(handling.behind.reason)
+      else expect(info).not.toHaveBeenCalled()
     }
   })
 )

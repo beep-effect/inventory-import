@@ -1,16 +1,5 @@
 [
   {
-    "law": "comment-paths",
-    "from": "#1352 3b0f939b8",
-    "to": "#1406 889fb8b31",
-    "changes": 50,
-    "byFile": 24,
-    "redBefore": 2,
-    "byFileOnGreen": 24,
-    "differed": [],
-    "differedOnRed": []
-  },
-  {
     "law": "literal-aliases",
     "from": "#1352 3b0f939b8",
     "to": "#1406 889fb8b31",

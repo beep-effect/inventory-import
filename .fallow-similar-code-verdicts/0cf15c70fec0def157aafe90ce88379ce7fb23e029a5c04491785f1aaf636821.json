@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0cf15c70fec0def157aafe90ce88379ce7fb23e029a5c04491785f1aaf636821",
+  "review_key": "similar-code:review:v1:48cb8534d58feafc18d15247ac9437da904b42de122d80fcb9bbbbbbbfef1073",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "CacheKey.test nodesIn lists every object nested in a value to scan a cache key's structure; the laws failuresCode objectProperties returns the properties of one ObjectExpression AST node. One walks recursively, the other reads one level of a parser node."
+}

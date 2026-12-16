@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:13ae41cba1307e6e900d8c3d01dc2fa35150c4227d5fb93c01e4aa0d4a43b4b9",
+  "review_key": "similar-code:review:v1:296b5c95842671733bc66e5af429a8d1bac93e5a6fff2dacc8c81f7b6deefe0b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ActionCache.test live builds ActionCache over a file transfer, the results-backend environment and the native platform; OidcTokenIssuer.test live builds the token issuer over a bare environment record and a fetch. Different services; only the fetch wiring is shared."
+}

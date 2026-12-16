@@ -78,7 +78,6 @@ const browserPaths = HashSet.fromIterable([
   "/api/auth/email-otp/reset-password",
   "/api/auth/email-otp/request-email-change",
   "/api/auth/email-otp/change-email",
-  "/api/auth/organization/invite-member",
   "/api/auth/sign-in/email-otp",
   "/api/auth/passkey/generate-register-options",
   "/api/auth/passkey/verify-registration",

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ecd0393276281bcaa1a9482fcfbd6b166ecd23137b9c6992789f81e80f5a8de3",
+  "review_key": "similar-code:review:v1:4fbc38ee0e1c5e18fc0687fa0904fc6bbb72a215888970b71d0f2f98a40aeaa9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "doc-text's roundTrip checks one value's encode, decode and re-encode and also schema equivalence of the decoded value; github-actions' roundTripsInWireForm registers a property test over arbitrary values that checks only the re-encode. Different shapes and assertions in different packages."
+}
