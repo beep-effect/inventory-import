@@ -20,7 +20,9 @@ import {
   countsOf,
   differences,
   firstNumber,
-  nothingToImport
+  nothingToImport,
+  readyForSample,
+  seenLines
 } from "../src/commands/Journey/ImportSample.rules.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
 import { Journey } from "../src/commands/Journey/Journey.service.ts"
@@ -44,6 +46,32 @@ describe("what import-sample reads", () => {
     expect(countOf("All 1,200")).toEqual(O.some({ label: "All", n: 1200 }))
     expect(countOf("Download")).toEqual(O.none())
     expect(firstNumber("200 rows read · 20 values fixed")).toEqual(O.some(200))
+  })
+})
+
+describe("repeatable sample uploads", () => {
+  const inventory = { fileName: "import-sample-run.csv", baseline: 27, expected: 155, after: "182 items" }
+
+  it("rejects an overlap before confirming", () => {
+    expect(readyForSample({ review: seen.review, expected: 155 })).toBe(true)
+    expect(readyForSample({ review: countsOf(["Ready 154", "Already there 1"]), expected: 155 })).toBe(false)
+    expect(readyForSample({ review: countsOf(["Ready 155", "Already there 1"]), expected: 155 })).toBe(false)
+  })
+
+  it("checks each run against its own starting count and records the file", () => {
+    expect(differences({ ...seen, inventory })).toEqual([])
+    expect(seenLines({ ...seen, inventory })).toContain("File: import-sample-run.csv")
+    expect(differences({ ...seen, inventory: { ...inventory, baseline: 182, after: "337 items" } })).toEqual([])
+  })
+
+  it("fails when a successful Result leaves the stored count short or replaces an item", () => {
+    expect(differences({ ...seen, inventory: { ...inventory, after: "181 items" } })).toEqual([
+      'Items: expected 182 after importing import-sample-run.csv, read "181 items"'
+    ])
+    const result = countsOf(["Imported 154", "Updated 1", "Not imported 45", "All 200"])
+    expect(differences({ ...seen, result, inventory })).toEqual([
+      "Result: expected 155 new items from import-sample-run.csv"
+    ])
   })
 })
 
@@ -84,20 +112,24 @@ describe("import-sample, run through its command line", () => {
   it.effect(
     "with CHROME_PATH naming no file says where it looked and that nothing was run",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const ran = yield* ranIn({
-        tree: {},
-        run: journey(["journey", "import-sample", "--origin", "http://localhost:1337"]).pipe(built(Journey.layer)),
-        tools: noTools,
-        env: { CHROME_PATH: "/nope" }
-      })
-      expect(ran.result).toEqual(
-        Result.fail(
-          CommandFailed.make({
-            message: `import-sample FAIL  no browser at ${diagnosticPath({ text: "/nope", file: "/nope" })}: set CHROME_PATH. Nothing was run.`
-          })
+      for (const flags of [[], ["--repeatable"]]) {
+        const ran = yield* ranIn({
+          tree: {},
+          run: journey(["journey", "import-sample", "--origin", "http://localhost:1337", ...flags]).pipe(
+            built(Journey.layer)
+          ),
+          tools: noTools,
+          env: { CHROME_PATH: "/nope" }
+        })
+        expect(ran.result).toEqual(
+          Result.fail(
+            CommandFailed.make({
+              message: `import-sample FAIL  no browser at ${diagnosticPath({ text: "/nope", file: "/nope" })}: set CHROME_PATH. Nothing was run.`
+            })
+          )
         )
-      )
-      expect([ran.out, ran.err]).toEqual([[], []])
+        expect([ran.out, ran.err]).toEqual([[], []])
+      }
     })
   )
 })
