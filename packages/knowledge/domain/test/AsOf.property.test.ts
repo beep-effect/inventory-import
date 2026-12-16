@@ -86,7 +86,7 @@ it("15. T-17 was blocked at noon as known that evening", () => {
 })
 
 it("16. the next morning reveals the clearance at the same noon", () => {
-  expectVersion(answerAt(history, dec(2), later), second)
+  expectVersion(answerAt(dec(2), later)(history), second)
 })
 
 it("17. a change applies from its exact start and recording instant", () => {
@@ -130,6 +130,13 @@ it("20. a correction preserves later changes and never revives a refuted claim",
     version(3, "Blocked", dec(3), dec(4), refuted(2))
   )
   expect(WorkItemAnswer.guards.NotKnown(answerAt(chain, dec(2), dec(5)))).toBe(true)
+})
+
+it("breaks equal valid starts by highest surviving revision", () => {
+  const replacement = version(3, "Blocked", second.validFrom, dec(4), refuted(1))
+  const state = published(first, second, replacement)
+  expectVersion(answerAt(state, dec(2), later), second)
+  expectVersion(answerAt(state, dec(2), dec(4)), replacement)
 })
 
 it("21. two changes retain all three intervals", () => {
