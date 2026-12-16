@@ -73,6 +73,15 @@ const badPayload = () => Invariant.make({ message: "A held directory change fail
 const decodeChange = (payload: string) =>
   S.decodeEffect(storedChange)(payload).pipe(Effect.catch(() => Effect.die(badPayload())))
 
+/** A directory link held under its row lock, with the connection that holds it.
+ *
+ * @category models
+ */
+export interface LockedLink {
+  readonly client: PoolClient
+  readonly link: Link
+}
+
 /** Serialize directory capture and admin decisions on the same organization link.
  *
  * @category programs
@@ -81,7 +90,7 @@ export const lockedDirectoryLink = <A, E, R>(input: {
   readonly pool: Pool
   readonly organizationId: OrganizationId
   readonly bindingId: string
-  readonly use: (locked: { readonly client: PoolClient; readonly link: Link }) => Effect.Effect<A, E, R>
+  readonly use: (locked: LockedLink) => Effect.Effect<A, E, R>
 }): Effect.Effect<O.Option<A>, E | StorageUnavailable, R> =>
   Effect.scoped(
     Effect.acquireRelease(Effect.tryPromise({ try: () => input.pool.connect(), catch: readFailed }), (client) =>
@@ -100,8 +109,7 @@ export const lockedDirectoryLink = <A, E, R>(input: {
                   ]),
                 catch: readFailed
               })
-              const result = yield* found.rows.pipe(
-                A.head,
+              const result = yield* A.head(found.rows).pipe(
                 O.map((link) => input.use({ client, link })),
                 Effect.transposeOption
               )
@@ -282,38 +290,56 @@ const pending = Effect.fn("HeldDirectoryChanges.pending")(function* ({
   return O.some(row.value.payload)
 })
 
+/** A held change an admin acts on: who acts, the change as stored, and the locked link and key it is under. */
+interface HeldReview {
+  readonly actor: Member
+  readonly payload: string
+  readonly scope: {
+    readonly client: PoolClient
+    readonly link: Link
+    readonly organizationId: OrganizationId
+    readonly key: HeldDirectoryKey
+  }
+}
+
 /** The held change a key names, under its link's lock, for the acting admin to act on; none once it is not held. */
-const reviewHeld = <A, E, R>(input: {
+const reviewHeld = Effect.fn("HeldDirectoryChanges.review")(function* <A, E, R>(input: {
   readonly connection: Effect.Effect<Pool, never, Scope.Scope>
   readonly key: HeldDirectoryKey
-  readonly act: (held: {
-    readonly actor: Member
-    readonly payload: string
-    readonly scope: {
-      readonly client: PoolClient
-      readonly link: Link
-      readonly organizationId: OrganizationId
-      readonly key: HeldDirectoryKey
-    }
-  }) => Effect.Effect<A, E, R>
-}) =>
-  Effect.gen(function* () {
-    const actor = yield* requireRole("admin")
-    const pool = yield* input.connection
-    return yield* lockedDirectoryLink({
-      pool,
-      organizationId: actor.organizationId,
-      bindingId: input.key.linkId,
-      use: ({ client, link }) =>
-        Effect.gen(function* () {
-          const scope = { client, link, organizationId: actor.organizationId, key: input.key }
-          const payload = yield* pending(scope)
-          if (O.isNone(payload)) return O.none()
-          const done = yield* input.act({ actor, payload: payload.value, scope })
-          return O.some(done)
-        })
-    })
+  readonly act: (held: HeldReview) => Effect.Effect<A, E, R>
+}): Effect.fn.Return<
+  O.Option<O.Option<A>>,
+  E | Forbidden | DirectoryChangeRefused | StorageUnavailable,
+  R | CurrentActor | Scope.Scope
+> {
+  const actor = yield* requireRole("admin")
+  const pool = yield* input.connection
+  const underLock = Effect.fnUntraced(function* ({ client, link }: LockedLink) {
+    const scope = { client, link, organizationId: actor.organizationId, key: input.key }
+    const payload = yield* pending(scope)
+    if (O.isNone(payload)) return O.none<A>()
+    const done = yield* input.act({ actor, payload: payload.value, scope })
+    return O.some(done)
   })
+  return yield* lockedDirectoryLink({
+    pool,
+    organizationId: actor.organizationId,
+    bindingId: input.key.linkId,
+    use: underLock
+  })
+})
+
+/** Confirm one held change as the acting admin and mark it confirmed; the model's commits, when it holds the organization. */
+const confirmHeld = Effect.fnUntraced(function* ({ actor, payload, scope }: HeldReview) {
+  const change = yield* decodeChange(payload)
+  const commits = yield* apply({ change, actor })
+  yield* moveHeld({ ...scope, state: HeldDirectoryState.Enum.Confirmed, older: false })
+  return commits
+})
+
+/** Dismiss one held change without changing membership. */
+const dismissHeld = ({ scope }: HeldReview) =>
+  moveHeld({ ...scope, state: HeldDirectoryState.Enum.Dismissed, older: false })
 
 /** Hold and review directory assertions in the trial PostgreSQL database.
  *
@@ -358,13 +384,7 @@ export const heldDirectoryChanges = (connection: Effect.Effect<Pool, never, Scop
             const receipt = yield* reviewHeld({
               connection,
               key,
-              act: ({ actor, payload, scope }) =>
-                Effect.gen(function* () {
-                  const change = yield* decodeChange(payload)
-                  const commits = yield* apply({ change, actor })
-                  yield* moveHeld({ ...scope, state: HeldDirectoryState.Enum.Confirmed, older: false })
-                  return commits
-                })
+              act: confirmHeld
             })
             // Wait outside the link lock so other reviews can proceed. A committed command still settles if the
             // roster read is behind or the admin removed their own membership.
@@ -380,7 +400,7 @@ export const heldDirectoryChanges = (connection: Effect.Effect<Pool, never, Scop
           reviewHeld({
             connection,
             key,
-            act: ({ scope }) => moveHeld({ ...scope, state: HeldDirectoryState.Enum.Dismissed, older: false })
+            act: dismissHeld
           })
         ).pipe(Effect.asVoid)
     } satisfies HeldDirectoryChangesShape)

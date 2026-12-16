@@ -40,6 +40,7 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
+import type { LockedLink } from "./HeldDirectoryChanges.adapter.ts"
 import { holdDirectoryChange, lockedDirectoryLink, supersedeDirectoryChanges } from "./HeldDirectoryChanges.adapter.ts"
 import type { StoredMember } from "./internal/authRead.ts"
 import { AuthModels, findAuthRow } from "./internal/authRead.ts"
@@ -229,12 +230,13 @@ const directoryChangeOf = Effect.fnUntraced(function* ({
 }: {
   readonly row: Link
   readonly current: O.Option<StoredMember>
-  readonly common: Parameters<typeof HeldDirectoryChange.cases.Deactivation.make>[0]
+  readonly common: Omit<Parameters<typeof HeldDirectoryChange.cases.Deactivation.make>[0], "kind">
 }): Effect.fn.Return<O.Option<HeldDirectoryChange>, never, SecureRandom.SecureRandom> {
   if (O.isSome(current)) return heldForMember({ row, member: current.value, common })
   if (!row.active) return O.none()
   const random = yield* SecureRandom.SecureRandom
-  const newMemberId = MemberId.make(yield* random.uuidV4())
+  const reserved = yield* random.uuidV4()
+  const newMemberId = MemberId.make(reserved)
   const role = O.fromNullishOr(row.desiredRole).pipe(O.filter((wanted): wanted is "viewer" => wanted === "viewer"))
   return O.some(HeldDirectoryChange.cases.Reactivation.make({ ...common, newMemberId, role }))
 })
@@ -247,7 +249,7 @@ const heldForMember = ({
 }: {
   readonly row: Link
   readonly member: StoredMember
-  readonly common: Parameters<typeof HeldDirectoryChange.cases.Deactivation.make>[0]
+  readonly common: Omit<Parameters<typeof HeldDirectoryChange.cases.Deactivation.make>[0], "kind">
 }): O.Option<HeldDirectoryChange> => {
   if (!row.active) return O.some(HeldDirectoryChange.cases.Deactivation.make(common))
   const asksViewer = row.desiredRole === "viewer" && member.role !== "viewer"
@@ -268,55 +270,54 @@ export const captureDirectoryIntent = Effect.fn("Access.captureDirectoryIntent")
   const { adapter } = yield* BetterAuth
   yield* lockedDirectoryLink({
     ...input,
-    use: ({ client, link: row }) =>
-      Effect.gen(function* () {
-        if (row.applied === row.revision) return
-        const current = yield* findAuthRow({
-          adapter,
-          spec: AuthModels.member,
-          where: [
-            { field: "organizationId", value: row.organizationId },
-            { field: "userId", value: row.userId },
-            { field: "removedAt", value: null }
-          ]
-        }).pipe(readRefused("Directory.currentMember"))
-        const account = yield* findAuthRow({
-          adapter,
-          spec: AuthModels.user,
-          where: [{ field: "id", value: row.userId }]
-        }).pipe(readRefused("Directory.boundAccount"))
-        if (O.isNone(account)) return yield* StorageUnavailable.make({ during: "Read" })
-        const common = {
-          key: HeldDirectoryKey.make({ linkId: row.id, revision: row.revision }),
-          organizationId: input.organizationId,
-          memberId: MemberId.make(
-            current.pipe(
-              O.map((member) => member.id),
-              O.getOrElse(() => row.memberId)
-            )
-          ),
-          userId: UserId.make(row.userId),
-          name: DisplayName.make(
-            current.pipe(
-              O.flatMap((member) => member.name),
-              O.getOrElse(() => account.value.name)
-            )
-          ),
-          arrivedAt: yield* DateTime.now
-        }
-        const change = yield* directoryChangeOf({ row, current, common })
-        yield* O.match(change, {
-          onSome: (held) => holdDirectoryChange({ client, change: held }),
-          onNone: () => supersedeDirectoryChanges({ client, organizationId: input.organizationId, key: common.key })
-        })
-        yield* Effect.tryPromise({
-          try: () =>
-            client.query('UPDATE "directoryLink" SET applied=revision WHERE "organizationId"=$1 AND id=$2', [
-              input.organizationId,
-              row.id
-            ]),
-          catch: () => StorageUnavailable.make({ during: "Write" })
-        })
+    use: Effect.fnUntraced(function* ({ client, link: row }: LockedLink) {
+      if (row.applied === row.revision) return
+      const current = yield* findAuthRow({
+        adapter,
+        spec: AuthModels.member,
+        where: [
+          { field: "organizationId", value: row.organizationId },
+          { field: "userId", value: row.userId },
+          { field: "removedAt", value: null }
+        ]
+      }).pipe(readRefused("Directory.currentMember"))
+      const account = yield* findAuthRow({
+        adapter,
+        spec: AuthModels.user,
+        where: [{ field: "id", value: row.userId }]
+      }).pipe(readRefused("Directory.boundAccount"))
+      if (O.isNone(account)) return yield* StorageUnavailable.make({ during: "Read" })
+      const common = {
+        key: HeldDirectoryKey.make({ linkId: row.id, revision: row.revision }),
+        organizationId: input.organizationId,
+        memberId: MemberId.make(
+          current.pipe(
+            O.map((member) => member.id),
+            O.getOrElse(() => row.memberId)
+          )
+        ),
+        userId: UserId.make(row.userId),
+        name: DisplayName.make(
+          current.pipe(
+            O.flatMap((member) => member.name),
+            O.getOrElse(() => account.value.name)
+          )
+        ),
+        arrivedAt: yield* DateTime.now
+      }
+      const change = yield* directoryChangeOf({ row, current, common })
+      yield* O.match(change, {
+        onSome: (held) => holdDirectoryChange({ client, change: held }),
+        onNone: () => supersedeDirectoryChanges({ client, organizationId: input.organizationId, key: common.key })
       })
+      yield* Effect.tryPromise({
+        try: () =>
+          client.query('UPDATE "directoryLink" SET applied=revision WHERE "organizationId"=$1 AND id=$2', [
+            input.organizationId,
+            row.id
+          ]),
+        catch: () => StorageUnavailable.make({ during: "Write" })
+      })
+    })
   })
 })

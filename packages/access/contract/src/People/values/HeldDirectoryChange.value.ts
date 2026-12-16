@@ -48,7 +48,8 @@ export declare namespace HeldDirectoryKey {
   }
 }
 
-const key = HeldDirectoryKey.annotateKey({ description: "The directory change an admin can act on" })
+// The key keeps its own opaque type here: an annotation on it would read back as the plain struct.
+const key = HeldDirectoryKey
 const viewer = S.Literal("viewer")
 
 class Deactivation extends S.Opaque<Deactivation, { readonly brand: unique symbol }>()(
