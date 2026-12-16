@@ -6,7 +6,6 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -20,9 +19,10 @@ import {
   isSpreadElement
 } from "typescript/unstable/ast/is"
 import type { Checker, Symbol, Type } from "typescript/unstable/async"
-import { API, SignatureKind, SymbolFlags, TypeFlags } from "typescript/unstable/async"
+import { SignatureKind, SymbolFlags, TypeFlags } from "typescript/unstable/async"
 
 import { RepoError } from "../../../Cli.errors.ts"
+import { ask, openChecker } from "./checkerApi.ts"
 import { preorder } from "./tryCode.ts"
 
 /** The range of the sync call to repair, with one-based coordinates and an exclusive end. */
@@ -47,15 +47,6 @@ interface Candidate {
 }
 
 const unavailable = (message: string): RepoError => RepoError.make({ path: "typescript", message })
-
-const ask = <Value>(input: {
-  readonly what: string
-  readonly call: Parameters<typeof Effect.promise<Value>>[0]
-}): Effect.Effect<Value, RepoError> =>
-  Effect.tryPromise({
-    try: input.call,
-    catch: (cause) => unavailable(`TypeScript's checker could not ${input.what}: ${Formatter.format(cause)}`)
-  })
 
 const unwrap = (node: Expression): Expression => (isOuterExpression(node) ? unwrap(node.expression) : node)
 
@@ -83,14 +74,14 @@ const childrenOf = (node: Node): ReadonlyArray<Node> => {
   return children
 }
 
+const receiverOf = (callee: Expression): Expression | undefined =>
+  isPropertyAccessExpression(callee) || isElementAccessExpression(callee) ? callee.expression : undefined
+
 function* candidates(source: SourceFile): IterableIterator<Candidate> {
   for (const node of preorder<Node>([source], childrenOf)) {
     if (!isCallExpression(node)) continue
     const callee = unwrap(node.expression)
-    const receiver =
-      isPropertyAccessExpression(callee) || isElementAccessExpression(callee)
-        ? candidateSync(callee.expression)
-        : undefined
+    const receiver = candidateSync(receiverOf(callee))
     const argument = candidateSync(node.arguments[0])
     for (const sync of [receiver, argument]) {
       const thunk = sync?.arguments[0]
@@ -158,6 +149,17 @@ const replacesInPipe = Effect.fnUntraced(function* (input: {
   return yield* isExport({ symbol, module: "Effect", name: "asVoid" })
 })
 
+const isPipeMethod = (symbol: Symbol | undefined): boolean =>
+  symbol?.name === "pipe" && declaredIn({ symbol, module: "Pipeable" })
+
+/** Data-first as and asVoid have different arities. Neither accepts a spread as proof of its argument count. */
+const directDiscard = (input: { readonly discard: CallExpression; readonly symbol: Symbol | undefined }) => {
+  const { discard, symbol } = input
+  if (discard.arguments.length === 1) return isExport({ symbol, module: "Effect", name: "asVoid" })
+  if (discard.arguments.length !== 2 || A.some(discard.arguments, isSpreadElement)) return Effect.succeed(false)
+  return isExport({ symbol, module: "Effect", name: "as" })
+}
+
 const immediatelyDiscards = Effect.fnUntraced(function* (input: {
   readonly checker: Checker
   readonly candidate: Candidate
@@ -168,16 +170,15 @@ const immediatelyDiscards = Effect.fnUntraced(function* (input: {
   } = input
   const callee = unwrap(discard.expression)
   const symbol = yield* symbolOf({ checker, expression: callee })
-  if ((isPropertyAccessExpression(callee) || isElementAccessExpression(callee)) && unwrap(callee.expression) === sync) {
-    if (symbol?.name !== "pipe" || !declaredIn({ symbol, module: "Pipeable" })) return false
+  const receiver = receiverOf(callee)
+  if (receiver !== undefined && unwrap(receiver) === sync) {
+    if (!isPipeMethod(symbol)) return false
     return yield* replacesInPipe({ checker, stage: discard.arguments[0] })
   }
   if (yield* isExport({ symbol, module: "Function", name: "pipe" })) {
     return yield* replacesInPipe({ checker, stage: discard.arguments[1] })
   }
-  if (discard.arguments.length === 1) return yield* isExport({ symbol, module: "Effect", name: "asVoid" })
-  if (discard.arguments.length !== 2 || A.some(discard.arguments, isSpreadElement)) return false
-  return yield* isExport({ symbol, module: "Effect", name: "as" })
+  return yield* directDiscard({ discard, symbol })
 })
 
 /** Effect 4's required type marker survives type aliases and inherited Effect interfaces. */
@@ -257,13 +258,7 @@ const readBatch = Effect.fnUntraced(function* (
   input: CheckerInput
 ): Effect.fn.Return<ReadonlyArray<DiscardedNestedEffect>, RepoError, Scope.Scope> {
   const path = (file: string) => `${input.root}/${file}`
-  const api = yield* Effect.acquireRelease(
-    Effect.try({
-      try: () => new API({ cwd: input.root }),
-      catch: (cause) => unavailable(`TypeScript's checker could not start: ${Formatter.format(cause)}`)
-    }),
-    (api) => Effect.ignore(ask({ what: "stop", call: () => api.close() }), { log: "Debug" })
-  )
+  const api = yield* openChecker(input.root)
   const snapshot = yield* ask({
     what: "open files",
     call: () => api.updateSnapshot({ openFiles: A.map(input.files, path), openProjects: A.map(input.projects, path) })

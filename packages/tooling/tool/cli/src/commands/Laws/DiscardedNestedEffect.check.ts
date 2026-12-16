@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
 import * as PathFilter from "effect/PathFilter"
 import * as Result from "effect/Result"
@@ -17,6 +18,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { discardedNestedEffects } from "./internal/discardedNestedEffect.ts"
 import { codeFiles } from "./internal/listed.ts"
+import type { Node } from "./internal/tryCode.ts"
 import {
   child,
   children,
@@ -54,23 +56,28 @@ const replaces = (value: unknown): boolean => {
   return name === "as" || name === "asVoid"
 }
 
+/** A method receives the sync call on its left. A free function receives it first. */
+const possibleDiscard = (node: Node): boolean => {
+  const callee = O.map(child(node, "callee"), unwrapped)
+  if (O.isNone(callee)) return false
+  const [first, second] = nodes(node["arguments"])
+  if (operation(first) === "sync") return replaces(callee.value) || replaces(second)
+  return operation(callee.value["object"]) === "sync" && replaces(first)
+}
+
+const importsOperation = (node: Node): boolean =>
+  node.type === "ImportSpecifier" && A.contains(["sync", "asVoid", "as"], specifierName(child(node, "imported")))
+
 /** Include direct and renamed imports. Leave proof of the calls and their types to the owning project. */
 const mayDiscard = (input: { readonly file: string; readonly source: string }): boolean => {
   if (!/\bsync\b/.test(input.source) || !/\basVoid\b|\bas\s*(?:as\b|[^\w$\s])/.test(input.source)) return false
   const parsed = readProgram(input)
   if (Result.isFailure(parsed)) return true
-  for (const node of preorder([parsed.success.program], children)) {
-    // A renamed import can hide either operation. Let TypeScript resolve it.
-    if (node.type === "ImportSpecifier" && A.contains(["sync", "asVoid", "as"], specifierName(child(node, "imported"))))
-      return true
-    if (node.type !== "CallExpression") continue
-    const callee = O.map(child(node, "callee"), unwrapped)
-    if (O.isNone(callee)) continue
-    const [first, second] = nodes(node["arguments"])
-    if (operation(first) === "sync" && (replaces(callee.value) || replaces(second))) return true
-    if (operation(callee.value["object"]) === "sync" && replaces(first)) return true
-  }
-  return false
+  // A renamed import can hide either operation. Let TypeScript resolve it.
+  return Iterable.some(
+    preorder([parsed.success.program], children),
+    (node) => importsOperation(node) || (node.type === "CallExpression" && possibleDiscard(node))
+  )
 }
 
 /**
