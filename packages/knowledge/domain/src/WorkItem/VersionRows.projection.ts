@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
@@ -33,12 +34,15 @@ export class VersionRowsProjection extends Domain.Projection(
   },
   $I.named("VersionRowsProjection", { description: "Record one publication history per organization and step." })
 ) {}
+
+const VersionRowsEvent = S.Union(VersionRowsProjection.definition.on).pipe(S.toTaggedUnion("_tag"))
+
 type Input = Projection.InputOf<typeof VersionRowsProjection>
 const change =
   ({ event, envelope }: Input) =>
   (previous: O.Option<WorkItemState>): WorkItemState => {
     const state = O.isSome(previous) ? previous.value : Unpublished.make({})
-    return PublicationVersionPublished.Event.is(event)
+    return VersionRowsEvent.guards.PublicationVersionPublished(event)
       ? PublicationVersionPublished.evolve({ state, event, envelope })
       : PublicationWithdrawn.evolve({ state, event, envelope })
   }
