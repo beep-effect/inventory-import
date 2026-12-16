@@ -214,7 +214,7 @@ Two marks are worked out, never stored: self-accepted when the proposer is a `Pe
 of an `Agent` proposer feed the private page ([D19]) and grant nothing.
 
 **What exactly is signed.** The WebAuthn challenge is the ruling digest: the SHA-256 of the JCS form of
-`{ organizationId, proposalDigest, head, ruling, commandId }` for an accept or reject, and `{ organizationId, item,
+`{ organizationId, proposalId, proposalDigest, head, ruling, commandId }` for an accept or reject, and `{ organizationId, item,
 head, ruling, commandId }` for a withdrawal, where `ruling` is `Accept`, `Reject` or `Withdraw`. The host verifies
 the assertion against Benjamin's registered passkeys and passes `Signed`; `decide` checks `CurrentActor` matches
 `organizationId` and `ruler`, then recomputes the ruling digest over `ctx.commandId` and compares. The assertion

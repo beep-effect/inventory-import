@@ -86,7 +86,7 @@ interface Request {
   readonly returnReason: ReturnReason
   readonly ruler: Identity
   readonly wrongDigest?: boolean
-  readonly signature?: "missing" | "head" | "digest" | "organization" | "ruling" | "command" | "item"
+  readonly signature?: "missing" | "head" | "digest" | "organization" | "ruling" | "command" | "item" | "proposal"
 }
 
 interface Observation {
@@ -278,7 +278,12 @@ const signatureFor = (request: Request) => (digest: Digest) => {
     rulingDigest(
       request.action === "WithdrawPublication" && fault !== "ruling"
         ? { ...context, ruling: "Withdraw", item: fault === "item" ? otherItem : request.item }
-        : { ...context, ruling: signedAction(request), proposalDigest: fault === "digest" ? unknownDigest : digest }
+        : {
+            ...context,
+            ruling: signedAction(request),
+            proposalId: ProposalId.make(fault === "proposal" ? "p1" : request.proposalId),
+            proposalDigest: fault === "digest" ? unknownDigest : digest
+          }
     )
   )
   return O.some(Signed.make({ keyId: KeyId.make("review-key"), digest: signedDigest }))

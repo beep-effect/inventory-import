@@ -18,3 +18,11 @@ must be refused before it reaches the queue.
 The [hosted test job](https://github.com/beep-effect/inventory-import/actions/runs/49788210393/job/153390804004)
 on `cb2c5dc92a` reported each of 44 through 51 failing at the placeholder. The command tests also
 showed an acceptance without the matching rejection and a future start recorded as committed.
+
+## A signature covers one submission
+
+On 2026-12-16 Benjamin approved adding `proposalId` to the
+[accept and reject challenges](../../../explorations/federated-knowledge/design/01-architecture.md#what-is-signed).
+Two proposers can submit the same claim at the same head. The reviewer chooses whose submission to
+publish or return, and accepting one can close the other. The claim digest stays the same across
+those submissions. The ruling digest now differs. Withdrawals still identify the step by `item`.
