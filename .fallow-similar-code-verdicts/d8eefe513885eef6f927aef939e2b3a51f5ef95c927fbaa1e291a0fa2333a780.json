@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d8eefe513885eef6f927aef939e2b3a51f5ef95c927fbaa1e291a0fa2333a780",
+  "review_key": "similar-code:review:v1:608736996b12fc890eed48b90d3db5f55852a3cf5a25ec5f27b85244c2a76ff0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "storageUnreachable (kernel) logs a storage failure with its error type and the caller's step, for records that could not be reached; recordsDisagree logs the access model refusing an act the site's records allowed and always fails as a Write. Different faults, messages and annotations; folding the second into the first would log a disagreement as an outage."
+}
