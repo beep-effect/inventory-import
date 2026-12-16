@@ -125,7 +125,8 @@ Each of the three deploys (a preview, in `.github/workflows/ci.yml`; staging and
 2. **Check that the plan retains data** with `bun run beep infra plan-check <file>`. It refuses a plan in which
    `[Database]` is `replace`, `delete` or `orphaned`, one in which `[ModelWorker]` is (the model's Worker: its
    Durable Objects hold every hosted model's records and go with it; a model's backfill run, `<Model>.DomainBackfillRun`,
-   is not guarded), and a text it cannot read as a plan (no `Plan:` line, or changes with no resource named), so a
+   is not guarded), and a text it cannot read as a plan (no `Plan:` line, changes with no resource named, or a summary that counts
+   more resources replaced, deleted or orphaned than the lines below it name), so a
    change in what the tool prints stops a deploy instead of passing it.
 
 On staging the workflow passes `--require-existing-data` when checking the saved dry-run plan. The database and

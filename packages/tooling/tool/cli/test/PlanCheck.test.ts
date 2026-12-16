@@ -406,7 +406,11 @@ describe("a printed plan", () => {
       PlanAction.pick(["create", "update", "adopted", "noop"]).literals
     )
     expect(
-      A.map(kept, ([resource, action]) => planFinding(printed(`Plan: 1 to ${action}`, `[${resource}] ${action}`)))
+      A.map(kept, ([resource, action]) =>
+        planFinding(
+          printed(PlanAction.is.noop(action) ? "Plan: no changes" : `Plan: 1 to ${action}`, `[${resource}] ${action}`)
+        )
+      )
     ).toEqual(A.map(kept, () => PlanFinding.cases.Keeps.make({ resources: 1 })))
     // A key that leaves GitHub is not the environment it was in.
     expect(planFinding(printed("Plan: 1 to delete", "[Production] noop", "[ProductionModelKey] delete"))).toEqual(
@@ -420,6 +424,26 @@ describe("a printed plan", () => {
       PlanFinding.cases.Unreadable.make({ why: 'no line says "Plan:"' }),
       PlanFinding.cases.Unreadable.make({ why: "the plan names no resource" })
     ])
+  })
+
+  it("is refused when its summary counts a loss no row names, as a capture cut short or garbled does", () => {
+    const unread = PlanFinding.cases.Unreadable.make({
+      why: "the summary counts a loss whose row was not read, or a row one it does not count"
+    })
+    expect(
+      A.map(
+        [
+          printed("Plan: 1 to update, 1 to replace", "[Main] update"),
+          printed("Plan: 2 to delete", "[Main] noop", "[OldKey] delete"),
+          printed("Plan: 1 to orphaned", "[Main] noop", "[Repository] orph"),
+          printed("Plan: no changes", "[Main] noop", "[OldKey] delete")
+        ],
+        planFinding
+      )
+    ).toEqual([unread, unread, unread, unread])
+    expect(planFinding(printed("Plan: something changed", "[Main] noop"))).toEqual(
+      PlanFinding.cases.Unreadable.make({ why: "invalid plan summary" })
+    )
   })
 
   it("fails the command on a loss and on an unreadable plan, and passes one that keeps the rows", () => {

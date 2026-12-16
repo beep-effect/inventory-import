@@ -489,6 +489,24 @@ const strictRows = (lines: ReadonlyArray<string>) => {
   )
 }
 
+type NamedRow = O.Option.Value<ReturnType<typeof named>>
+
+/**
+ * The rows read, when none that loses something went unread: for each such action the summary's count is the number of
+ * its rows. A binding never prints one of these, so the counts are exact.
+ */
+const everyLoss = (input: { readonly summary: string; readonly rows: ReadonlyArray<NamedRow> }) =>
+  O.match(readSummary(bareLine(input.summary)), {
+    onNone: () => Result.fail(unreadable("invalid plan summary")),
+    onSome: (counts) => {
+      const isRead = (action: PlanAction) =>
+        A.countBy(input.rows, (row) => row.action === action) === O.getOrElse(R.get(counts, `to ${action}`), () => 0)
+      return A.every(A.filter(PlanAction.literals, losesResource), isRead)
+        ? Result.succeed(input.rows)
+        : Result.fail(unreadable("the summary counts a loss whose row was not read, or a row one it does not count"))
+    }
+  })
+
 const planResources = (input: { readonly printed: string; readonly requireExistingData: boolean }) => {
   const lines = Str.split("\n")(Str.replace(colourCodes, "")(input.printed))
   const summary = A.findFirst(lines, Str.includes("Plan: "))
@@ -498,11 +516,10 @@ const planResources = (input: { readonly printed: string; readonly requireExisti
   const parsed = input.requireExistingData
     ? strictRows(lines)
     : Result.succeed(A.filterMap(lines, Filter.fromPredicateOption(named)))
+  const read = Result.flatMap(parsed, (rows) => everyLoss({ summary: summary.value, rows }))
   const empty = Str.includes("Plan: no resources")(summary.value)
   return Result.flatMap(parsed, (resources) =>
-    A.isReadonlyArrayEmpty(resources) && !empty
-      ? Result.fail(unreadable("the plan names no resource"))
-      : Result.succeed(resources)
+    A.isReadonlyArrayEmpty(resources) && !empty ? Result.fail(unreadable("the plan names no resource")) : read
   )
 }
 
@@ -544,7 +561,8 @@ const inspectPlan = (input: { readonly printed: string; readonly requireExisting
 
 /**
  * Reads a printed plan. No `Plan:` line is not a plan (the command failed, or its output changed); a plan that says
- * it changes something and names no resource is not one this can judge.
+ * it changes something and names no resource is not one this can judge, and nor is one whose summary counts more
+ * resources replaced, deleted or orphaned than it names: the row that is missing may be the one guarded.
  *
  * **Example** (Refusing a plan that replaces the database)
  *
