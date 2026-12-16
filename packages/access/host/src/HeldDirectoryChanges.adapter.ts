@@ -350,6 +350,9 @@ const reviewHeld = Effect.fn("HeldDirectoryChanges.review")(function* <A, E, R>(
   })
 })
 
+/** A confirmation applied, with the model's commits when it holds the organization, or the refusal it met. */
+type Confirmation = Result.Result<O.Option<AtLeast>, DirectoryChangeRefused>
+
 /** Set or clear who began confirming one held change, under its link's lock. */
 const confirming = ({ scope, by }: { readonly scope: HeldReview["scope"]; readonly by: O.Option<MemberId> }) =>
   Effect.tryPromise({
@@ -370,36 +373,51 @@ const beginConfirming = ({ actor, confirmingBy, scope }: HeldReview) =>
  * holds the organization. A refusal applied nothing, so it clears who was confirming and the change can be dismissed;
  * any other failure keeps it, since the change may have applied.
  */
-const confirmHeld = Effect.fnUntraced(function* ({ actor, payload, confirmingBy, scope }: HeldReview) {
+const confirmHeld = Effect.fnUntraced(function* ({
+  actor,
+  payload,
+  confirmingBy,
+  scope
+}: HeldReview): Effect.fn.Return<
+  Confirmation,
+  Forbidden | StorageUnavailable,
+  CurrentActor | MemberCommands | PeopleStore | SecureRandom.SecureRandom
+> {
   const change = yield* decodeChange(payload)
   const by = O.getOrElse(confirmingBy, () => actor.id)
-  const applied = yield* Effect.result(apply({ change, actor, by }))
+  const applied = yield* apply({ change, actor, by }).pipe(
+    Effect.map((commits): Confirmation => Result.succeed(commits)),
+    Effect.catchTag("DirectoryChangeRefused", (refusal) =>
+      confirming({ scope, by: O.none() }).pipe(Effect.as<Confirmation>(Result.fail(refusal)))
+    )
+  )
   if (Result.isSuccess(applied)) {
     yield* moveHeld({ ...scope, state: HeldDirectoryState.Enum.Confirmed, older: false })
-    return applied
   }
-  if (!DirectoryChangeRefused.is(applied.failure)) return yield* Effect.fail(applied.failure)
-  yield* confirming({ scope, by: O.none() })
-  return Result.fail(applied.failure)
+  return applied
 })
 
 const begunAlready = () =>
   refused("A confirmation of this change began and may have changed access. Confirm it again to finish.")
 
 /** Dismiss one held change without changing membership; refused once a confirmation of it began. */
-const dismissHeld = ({ confirmingBy, scope }: HeldReview) =>
+const dismissHeld = ({
+  confirmingBy,
+  scope
+}: HeldReview): Effect.Effect<void, DirectoryChangeRefused | StorageUnavailable> =>
   O.isSome(confirmingBy)
     ? Effect.fail(begunAlready())
     : moveHeld({ ...scope, state: HeldDirectoryState.Enum.Dismissed, older: false })
 
 /** What a confirmation settled: the model's commits to wait for, if any, or the refusal it met. */
-const settled = (
-  receipt: O.Option<O.Option<Result.Result<O.Option<AtLeast>, DirectoryChangeRefused>>>
-): Effect.Effect<O.Option<AtLeast>, DirectoryChangeRefused> =>
-  O.match(O.flatten(receipt), {
-    onNone: () => Effect.succeed(O.none()),
-    onSome: (result) => (Result.isFailure(result) ? Effect.fail(result.failure) : Effect.succeed(result.success))
-  })
+const settled = (receipt: O.Option<O.Option<Confirmation>>): Effect.Effect<O.Option<AtLeast>, DirectoryChangeRefused> =>
+  receipt.pipe(
+    O.flatten,
+    O.match({
+      onNone: () => Effect.succeedNone,
+      onSome: Effect.fromResult
+    })
+  )
 
 /** Hold and review directory assertions in the trial PostgreSQL database.
  *
