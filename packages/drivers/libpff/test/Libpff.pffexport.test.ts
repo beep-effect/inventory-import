@@ -40,10 +40,10 @@ import {
 } from "@beep/file-processing/Artifact/Artifact"
 import type { ArchiveExportResult } from "@beep/file-processing/Extraction/Extraction"
 import { ExportArchiveOperation, ExtractFileOperation } from "@beep/file-processing/Operation/OperationSchema"
-import { PosInt } from "@beep/file-processing/PosInt/PosInt"
 import { StrategyPreference } from "@beep/file-processing/Strategy/Strategy"
 import { PFFEXPORT_MESSAGES_SUFFIX, PffexportMessageRecord } from "@beep/libpff/LibpffMessages"
 import { PffexportEngineConfig, makePffexportFileProcessingEngine } from "@beep/libpff/LibpffPffexport"
+import { PosInt } from "@beep/schema/PosInt"
 import { PosixPath } from "@beep/schema/PosixPath"
 
 import { fcRuns } from "./support/fcRuns.ts"
