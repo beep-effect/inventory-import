@@ -4,6 +4,11 @@
   "private": true,
   "description": "One explicit compiler claim for a documented library typing gap",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/typing/unsafe-assert"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

@@ -4,6 +4,11 @@
   "private": true,
   "description": "Driver-level wink-nlp capability wrapper for product-neutral NLP processing.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/wink"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

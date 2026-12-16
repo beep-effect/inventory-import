@@ -22,6 +22,7 @@ import * as UsernameClaimed from "../events/UsernameClaimed.event.ts"
 /**
  * Give an account its first sign-in name
  *
+ * @see {@link decide} for the ownership checks before reserving the first name
  * @category models
  */
 export class Command extends Domain.Command(
@@ -35,8 +36,10 @@ export class Command extends Domain.Command(
 ) {}
 
 /**
- * Reserve the free name and assign it to this account in the same decision.
+ * Reserve the name requested by {@link Command} and assign it to the account in the same decision.
  *
+ * @see {@link UsernameTaken} for the refusal when another account holds the requested name
+ * @see {@link UsernameChanged} for what happens when the account no longer matches the request
  * @category getters
  */
 export const decide = ({

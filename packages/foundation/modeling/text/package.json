@@ -4,6 +4,11 @@
   "private": true,
   "description": "Text identity, anchors, selectors and occurrence identity",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/text"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

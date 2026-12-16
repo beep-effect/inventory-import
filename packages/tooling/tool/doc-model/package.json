@@ -4,6 +4,11 @@
   "private": true,
   "description": "The documentation model shared by the repository CLI and the public API reference.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/tooling/tool/doc-model"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

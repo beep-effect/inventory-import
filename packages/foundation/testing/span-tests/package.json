@@ -4,6 +4,11 @@
   "private": true,
   "description": "A tracer that records every attribute written to its spans, for the tests that check what a span carries and what it keeps off",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/testing/span-tests"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

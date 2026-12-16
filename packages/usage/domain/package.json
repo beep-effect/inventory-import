@@ -4,6 +4,11 @@
   "private": true,
   "description": "The day's model calls as a model of its own: one allowance per organization, forty calls a day, back at midnight UTC",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/usage/domain"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

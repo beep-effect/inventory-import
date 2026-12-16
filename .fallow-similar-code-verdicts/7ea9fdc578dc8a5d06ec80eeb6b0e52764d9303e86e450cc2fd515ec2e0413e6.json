@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7ea9fdc578dc8a5d06ec80eeb6b0e52764d9303e86e450cc2fd515ec2e0413e6",
+  "review_key": "similar-code:review:v1:8872804fb2505c5680a3089963341a54f3adb20a742a2bd45362875adc42f6d9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The messy table fixture bundles rows, rechecking and initial decisions for model tests. It already calls firstDecisions for the initialization step."
+}

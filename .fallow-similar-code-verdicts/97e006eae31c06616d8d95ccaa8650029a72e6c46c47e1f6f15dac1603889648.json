@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:97e006eae31c06616d8d95ccaa8650029a72e6c46c47e1f6f15dac1603889648",
+  "review_key": "similar-code:review:v1:b96c6e0e676f99a28320876ba1ff6fd6488f17e3c8032a11bafc0d115d12092d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "spawnScripted records command details including cwd and environment for a script. The installer fake counts launches and captures argv with one fixed output and exit code."
+}

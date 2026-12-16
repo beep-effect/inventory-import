@@ -168,6 +168,7 @@ export declare namespace MemberRowWrite {
  * O.getOrThrow(lineIdOf(removed)) === O.getOrThrow(lineIdOf(removed)) // => true
  * ```
  *
+ * @see {@link nameUuidOf} for how the same event place yields a stable activity ID
  * @category constructors
  */
 export const lineIdOf = (write: MemberRowWrite): O.Option<ActivityId> =>

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4cee6a9260d6787c657e26a350eed74f8b6b7bc8168e5f3ecfe8cf69d2606050",
+  "review_key": "similar-code:review:v1:b5a5658e6dd6e2ebfaade391fe731dcbdf5a9849fbe7920c2e5bb53d82292bdf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "methodCall rejects optional chains and retains the receiver expression. namespaceMember requires an identifier receiver and returns its name."
+}

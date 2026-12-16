@@ -1,6 +1,6 @@
 /**
- * Every handler of the access context, registered through `handlersOf`: this is where a handler that reaches past
- * the ports stops compiling. The host calls them from here.
+ * Every handler of the access context, registered through {@link handlersOf}: this is where a handler that reaches
+ * past the ports stops compiling. The host calls them from here.
  *
  * @packageDocumentation
  */
@@ -24,7 +24,7 @@ import { addPerson, changeRole, listPeople, removePerson, removeStoredPerson } f
 import { actorOf, membersOfActor, sessionState } from "./Session/Session.handler.ts"
 
 /**
- * The access context's handlers, by name.
+ * The access context's handlers, registered by name through {@link handlersOf}.
  *
  * @category constants
  */

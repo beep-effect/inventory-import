@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b9aa5c293010057fd03f808578a9d19777fc2926334e332a56140b748f10785e",
+  "review_key": "similar-code:review:v1:80fe2a820c4c00c8f7e3e724b62447f38bf64877ad856486a2e4c1d4b9cdbdb7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "numberTag and textTag share tagAt but apply finiteNumberOf and textOf respectively. Their output types and validation differ."
+}

@@ -2,7 +2,7 @@
 type: Goal
 title: Keep owned package manifests consistent
 description: Audit all workspaces, migrate owned manifests in reviewed batches and block regressions in CI.
-status: active
+status: done
 from: explorations/package-manifests
 ---
 
@@ -29,15 +29,15 @@ with affected consumers. Preserve comments in surrounding docs, unrelated edits 
 
 ## Acceptance
 
-- [ ] `bun run beep --help` leads to documented check, preview and scoped repair commands. Record their exact invocations and the full workspace inventory in history. Every finding includes path, field, expected and actual values and a remedy. Read-only checks leave the tree untouched.
+- [x] `bun run beep --help` leads to documented check, preview and scoped repair commands. Record their exact invocations and the full workspace inventory in history. Every finding includes path, field, expected and actual values and a remedy. Read-only checks leave the tree untouched.
 
-- [ ] `bun run --cwd packages/tooling/tool/cli test` and `bun run --cwd packages/tooling/tool/cli test:second` exercise wrong names and family metadata, wrong Git URL or relative directory, missing MIT, invalid homepage and blank or placeholder descriptions at first public module or runnable entry. Review authored descriptions and real homepage destinations in each batch.
+- [x] `bun run --cwd packages/tooling/tool/cli test` and `bun run --cwd packages/tooling/tool/cli test:second` exercise wrong names and family metadata, wrong Git URL or relative directory, missing MIT, invalid homepage and blank or placeholder descriptions at first public module or runnable entry. Review authored descriptions and real homepage destinations in each batch.
 
-- [ ] CLI fixtures prove repair preserves bins, scripts owned by other commands, dependencies, optional peers, CSS side effects, custom fields and version ownership. Detect changed public reachability when only source files changed. Show vendor findings separately without writing vendor files.
+- [x] CLI fixtures prove repair preserves bins, scripts owned by other commands, dependencies, optional peers, CSS side effects, custom fields and version ownership. Detect changed public reachability when only source files changed. Show vendor findings separately without writing vendor files.
 
-- [ ] Record each reviewed batch and its before/after totals. The workspace check reports zero owned findings and repeating repair leaves `git diff` unchanged. `bun run beep config-sync --check` agrees with the repaired manifests.
+- [x] Record each reviewed batch and its before/after totals. The workspace check reports zero owned findings and repeating repair leaves `git diff` unchanged. `bun run beep config-sync --check` agrees with the repaired manifests.
 
-- [ ] Only after the clean baseline, demonstrate a deliberately broken owned fixture fails the CI check and a repaired one passes. `bun run check:changed` and hosted CI pass on the final change. Document how to reproduce the failure and repair.
+- [x] Only after the clean baseline, demonstrate a deliberately broken owned fixture fails the CI check and a repaired one passes. `bun run check:changed` and hosted CI pass on the final change. Document how to reproduce the failure and repair.
 
 ## Decisions
 

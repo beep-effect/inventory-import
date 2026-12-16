@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:26280699d3f58a5ea83ee69c81f6bb9b32b149841f24283b1a212022d27a0cb7",
+  "review_key": "similar-code:review:v1:6402c2ddec8e4a611f8cc294e97aca52566a3fc8a67fd334d2fb4e8e7b95a2cf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "recheckRow closes over indexed context to check a single edited row for a problem. review builds the full review with decisions and previously created rows."
+}

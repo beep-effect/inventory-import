@@ -4,6 +4,11 @@
   "private": true,
   "description": "A table's definition as schemas, with no React: the port of an object type's properties, values, formats, filters, orderings and aggregations, and a table's definition, view, query, totals and edits, with the annotations a row schema carries for its default table",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/table-schema"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

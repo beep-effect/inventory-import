@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a974bdfdda62748906284e058d50181f4f5c95b614cd045d62ab767979d9daca",
+  "review_key": "similar-code:review:v1:2cdea4543063c66fbf798ad4b21ae6a369e388bfabde94e664f82473c2e44917",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The block checker filters type-only imports and maps runtime bindings to block kinds. The Effect import reader retains type flags and bound names."
+}

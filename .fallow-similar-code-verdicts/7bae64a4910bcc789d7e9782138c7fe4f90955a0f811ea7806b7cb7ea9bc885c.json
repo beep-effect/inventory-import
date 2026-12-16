@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7bae64a4910bcc789d7e9782138c7fe4f90955a0f811ea7806b7cb7ea9bc885c",
+  "review_key": "similar-code:review:v1:535cc3772cd453c3f935f1c597b09462755ff4bb61d32da68b18719e5b65939d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The PDF helper builds a single handle from a stdout stream. The guard supplies a spawner layer with command tracking and deferred supervision."
+}

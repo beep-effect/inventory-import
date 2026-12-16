@@ -291,6 +291,13 @@ const withRosterRetries = <Value, Failure>(effect: Effect.Effect<Value, Failure>
 const withoutMarcus = [dana, priya]
 const priyaEditor = { ...priya, role: "editor" } as const
 const withPriyaEditor = [dana, marcus, priyaEditor]
+// A kept person is still added, at the role she holds, so the organization's record takes her up.
+const addPriyaEditor = add({
+  actor: prairieAdmin.actor,
+  email: "priya@example-works.test",
+  role: priyaEditor.role,
+  response: success(priyaEditor)
+})
 
 it.effect(
   "leaves Marcus out on a rerun when his stored membership was removed",
@@ -319,6 +326,7 @@ it.effect(
       ...foundings(conflict),
       ...openPrairie(withPriyaEditor),
       addMarcus,
+      addPriyaEditor,
       get({ actor: prairieAdmin.actor, roster: withPriyaEditor }),
       ...seedNorthline()
     ])
@@ -330,6 +338,7 @@ it.effect(
       "  Priya Raman: kept as editor because that was their role when seeding began.",
       "Northline (org_northline)"
     ])
+    expect(A.last(lines)).toEqual(O.some("Seeded in part: 1 left as they were, each named above."))
   })
 )
 
@@ -372,6 +381,7 @@ it.effect(
       ...foundings(conflict),
       ...openPrairie(withPriyaEditor),
       addMarcus,
+      addPriyaEditor,
       get({ actor: prairieAdmin.actor, roster: [dana, priyaEditor] }),
       get({ actor: prairieAdmin.actor, roster: prairieRoster }),
       ...seedNorthline()

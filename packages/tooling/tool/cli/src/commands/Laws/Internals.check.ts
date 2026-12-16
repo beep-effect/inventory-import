@@ -90,9 +90,15 @@ const classOf = (input: { readonly within: string; readonly vendored: boolean })
           ? FileClass.Enum.Internal
           : FileClass.Enum.Public
 
-const readPackage = Effect.fn("Internals.readPackage")(function* (
-  workspace: Workspace
-): Effect.fn.Return<PackageRead, RepoError, Repo> {
+/**
+ * Reads the source files and export targets for one workspace selected by a repository check.
+ *
+ * @category programs
+ */
+export const readPackage = Effect.fn("Internals.readPackage")(function* (workspace: {
+  readonly dir: string
+  readonly manifest: Pick<Workspace["manifest"], "name" | "beep">
+}): Effect.fn.Return<PackageRead, RepoError, Repo> {
   const repo = yield* Repo
   const dir = repo.relative(workspace.dir, repo.root)
   const manifestFile = repo.join(workspace.dir, "package.json")

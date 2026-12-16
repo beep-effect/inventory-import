@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2fcd19f103e8d7ce2bf666f70298a8a070c5c3241435733a40c98717cb6e0519",
+  "review_key": "similar-code:review:v1:08a55e430eddae734598fc644261789fabf79385a99edfcd85c43cea84bfc92a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The two ontology writers use separate class and property emitters for Turtle triples and OWL functional syntax."
+}

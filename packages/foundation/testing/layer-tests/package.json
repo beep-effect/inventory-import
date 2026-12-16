@@ -4,6 +4,11 @@
   "private": true,
   "description": "Runs a test program against one fresh build of a layer, released when the program ends, for the tests of every package that provides a layer of its own making",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/testing/layer-tests"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

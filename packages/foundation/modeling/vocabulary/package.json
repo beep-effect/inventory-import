@@ -4,6 +4,11 @@
   "private": true,
   "description": "The metamodel of a hand-written RDF vocabulary as Effect Schemas: class, property and scheme terms, and the registry of the W3C terms a projection may write",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/vocabulary"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

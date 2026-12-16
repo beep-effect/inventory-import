@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:732f07ec46315e52895336456081d2b2177c8603c7c6baf3b831727ca947e762",
+  "review_key": "similar-code:review:v1:fa62d4797061f6572098549d47e856a5aa314924b5c46828caaaafd2997b2432",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The jobs check validates a known SKU and numeric quantity. The fabrication fixture starts with a normalized name and checks its own unit list."
+}

@@ -14,6 +14,7 @@ import * as ClaimUsername from "./commands/ClaimUsername.command.ts"
 /**
  * Reserve a username and assign it to the account together
  *
+ * @see {@link ClaimUsername.decide} for how the account and name changes are chosen together
  * @category models
  */
 export class ClaimingUsername extends Domain.Decision(

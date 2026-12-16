@@ -4,6 +4,11 @@
   "private": true,
   "description": "JSON Lines codecs, streams and journals for Effect",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/jsonl"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

@@ -4,6 +4,11 @@
   "private": true,
   "description": "RFC 3987 IRIs, absolute IRIs, IRI references and relative IRI references as Effect schemas",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/iri"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

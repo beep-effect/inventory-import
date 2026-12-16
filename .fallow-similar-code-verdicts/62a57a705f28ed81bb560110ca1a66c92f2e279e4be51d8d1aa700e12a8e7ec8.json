@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:62a57a705f28ed81bb560110ca1a66c92f2e279e4be51d8d1aa700e12a8e7ec8",
+  "review_key": "similar-code:review:v1:9859b76fbc5ab3d7a97c9ee05acd857f739066805ffefefc54d5b28be7b4b828",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "runnerFiles seeds a writable /rf directory. hostileFs injects write failures to exercise error handling. Both use MemoryFileSystem."
+}

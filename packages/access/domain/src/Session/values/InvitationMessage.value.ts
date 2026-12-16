@@ -13,6 +13,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * One invitation on its way to a mailbox
  *
+ * @see {@link InvitationMessage.Encoded} for the invitation fields passed to the mail provider
  * @category models
  */
 export class InvitationMessage extends S.Opaque<InvitationMessage, { readonly brand: unique symbol }>()(
@@ -31,6 +32,7 @@ export declare namespace InvitationMessage {
   /**
    * The invitation as carried on the wire.
    *
+   * @see {@link InvitationMessage} for the schema that checks an outgoing invitation
    * @category models
    */
   export interface Encoded {

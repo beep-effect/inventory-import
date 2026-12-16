@@ -94,6 +94,7 @@ const teamNamed: {
 /**
  * The organization's teams.
  *
+ * @see {@link Team} for the membership information returned for each team
  * @category programs
  */
 export const listTeams = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -109,6 +110,7 @@ export const listTeams = Effect.fnUntraced(function* (): Effect.fn.Return<
 /**
  * Creates a team. Needs the admin role.
  *
+ * @see {@link CreateTeam} for the fields needed to create a team
  * @category programs
  */
 export const createTeam = Effect.fnUntraced(function* (
@@ -134,6 +136,7 @@ export const createTeam = Effect.fnUntraced(function* (
 /**
  * Renames a team in this organization. Needs the admin role.
  *
+ * @see {@link RenameTeam} for the replacement name
  * @category programs
  */
 export const renameTeam = Effect.fnUntraced(function* (input: {
@@ -162,6 +165,7 @@ export const renameTeam = Effect.fnUntraced(function* (input: {
 /**
  * Deletes a team. Needs the admin role.
  *
+ * @see {@link GroupNotFound} for the response when the team no longer exists
  * @category programs
  */
 export const deleteTeam = Effect.fnUntraced(function* (
@@ -183,6 +187,8 @@ export const deleteTeam = Effect.fnUntraced(function* (
 /**
  * Adds a member of this organization to a team. A member of another organization is refused.
  *
+ * @see {@link GroupNotFound} for a team or person missing from this organization
+ * @see {@link TeamMemberRefused} for the refusal when the person has no sign-in account
  * @category programs
  */
 export const addTeamMember = Effect.fnUntraced(function* (input: {
@@ -211,6 +217,7 @@ export const addTeamMember = Effect.fnUntraced(function* (input: {
 /**
  * Removes a member from a team. Needs the admin role.
  *
+ * @see {@link GroupNotFound} for the response when the team no longer exists
  * @category programs
  */
 export const removeTeamMember = Effect.fnUntraced(function* (input: {
@@ -239,6 +246,7 @@ export const removeTeamMember = Effect.fnUntraced(function* (input: {
 /**
  * The organization's defined roles.
  *
+ * @see {@link DefinedRole} for the permissions described by each role
  * @category programs
  */
 export const listRoles = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -254,6 +262,7 @@ export const listRoles = Effect.fnUntraced(function* (): Effect.fn.Return<
 /**
  * Defines a role under admin, editor or viewer. Permissions beyond that base are refused.
  *
+ * @see {@link DefinedRoleRefused} for the reasons a role definition can be rejected
  * @category programs
  */
 export const defineRole = Effect.fnUntraced(function* (
@@ -278,6 +287,7 @@ export const defineRole = Effect.fnUntraced(function* (
 /**
  * Who holds a defined role in this organization.
  *
+ * @see {@link DefinedRoleGrant} for the association between a member and a defined role
  * @category programs
  */
 export const listGrants = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -294,6 +304,7 @@ export const listGrants = Effect.fnUntraced(function* (): Effect.fn.Return<
  * Grants a defined role. The member's stored role must already be the base, and is not changed. Another
  * organization is not changed.
  *
+ * @see {@link DefinedRoleRefused} for the reasons a grant can be refused
  * @category programs
  */
 export const grantRole = Effect.fnUntraced(function* (
@@ -323,6 +334,7 @@ export const grantRole = Effect.fnUntraced(function* (
 /**
  * Revokes a defined role. The stored admin, editor or viewer role stays.
  *
+ * @see {@link DefinedRoleGrant} for the member and role identified by a grant
  * @category programs
  */
 export const revokeRole = Effect.fnUntraced(function* (

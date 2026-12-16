@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e8451bc71d6e5c306544f4c6c3155f19bbac6dea7191705c424a9bdf0bb8b767",
+  "review_key": "similar-code:review:v1:30dd2e3630660807d87c42514505aee194a67de99dc8ab2276bfa8ebd7487876",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The confirmation fixture runs review with explicit replace and exclusion flags. firstDecisions derives initial reverts from proposals and rule mode."
+}

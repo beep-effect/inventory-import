@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:adbb496f3e1bd0ebe9c1fec7fdb2e2f59123a15357a1cb8ea89f48b687934f83",
+  "review_key": "similar-code:review:v1:acf9ea460f39a722bf91107a3d01926f4a80d8c431452412d364b31db44c9357",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The PDF fake accepts a potentially failing byte stream. The Cloudflare fixture encodes a supplied string into successful stdout."
+}

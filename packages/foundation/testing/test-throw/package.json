@@ -4,6 +4,11 @@
   "private": true,
   "description": "The one throw the repository writes: a test double that fails as the platform it stands for does",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/testing/test-throw"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

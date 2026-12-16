@@ -6,7 +6,7 @@ import * as R from "effect/Record"
 
 import { parseBlocks } from "../../src/internal/blockParser.ts"
 import type { SpecExample } from "../support/corpus.ts"
-import { loadGfmExtensionsExamples, loadGfmSpecExtensionExamples } from "../support/corpus.ts"
+import { bySection, loadGfmExtensionsExamples, loadGfmSpecExtensionExamples } from "../support/corpus.ts"
 import { renderHtml } from "../support/htmlWriter.ts"
 import { normalizeHtml } from "../support/normalizeHtml.ts"
 
@@ -39,11 +39,6 @@ const EXTENSIONS_SECTIONS_GREEN: ReadonlyArray<string> = [
 ]
 
 const TERMINATION_ONLY: HashSet.HashSet<number> = HashSet.make(20)
-
-const bySection = (
-  examples: ReadonlyArray<SpecExample>
-): R.ReadonlyRecord.GroupByResult<string, A.NonEmptyReadonlyArray<SpecExample>> =>
-  A.groupBy(examples, (example) => example.section)
 
 const runCorpus = (args: {
   readonly title: string

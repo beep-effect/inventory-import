@@ -4,6 +4,11 @@
   "private": true,
   "description": "The ontology of the inventory app's vocabulary: the gates that hold the kernel's terms coherent, and later the projection of the terms and records into generated RDF. Run, never imported",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/ontology"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3b9a31424416552857af9967769d69693535bfb36e1f9a21bc5ff447116c0a47",
+  "review_key": "similar-code:review:v1:acff937c27e59093e600f4f1ca93f803681d7bbd4b5edbe1f6e00cb2f28f7fa5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "workspaceRows skips the root workspace. bunImporters preserves it as an importer and projects dependency information."
+}

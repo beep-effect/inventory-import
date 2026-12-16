@@ -4,6 +4,11 @@
   "private": true,
   "description": "CycloneDX 1.6 SBOMs, NTIA minimum elements, in-toto statements, SLSA provenance and the Sigstore bundle schema as Effect schemas",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/sbom"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

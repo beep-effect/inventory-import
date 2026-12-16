@@ -4,6 +4,11 @@
   "private": true,
   "description": "The browser's APIs as calls that answer an Option or an Effect, the page's one runtime, and perKey",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/browser/browser"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

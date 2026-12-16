@@ -4,6 +4,11 @@
   "private": true,
   "description": "Validate claims about goal steps and name the outcomes of review.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/knowledge/contract"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

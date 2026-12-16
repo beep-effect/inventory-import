@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a96859e2e24f5df6992d0da9ded80c1ed928afc1f74d5e7ea36192b339233aea",
+  "review_key": "similar-code:review:v1:9772034ff809b9ec8f9e2378a90aebc76facf28491538bc777ca0cebac1f698f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "heldCsv serializes filtered review views through heldLines. notImportedCsv joins rejected row numbers back to the staged file and appends localized reasons."
+}

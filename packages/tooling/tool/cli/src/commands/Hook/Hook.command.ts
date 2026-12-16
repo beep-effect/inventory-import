@@ -81,8 +81,18 @@ const lawHook = (hook: LawHook) =>
 /** `hook edit`'s program: the formatter and the laws are loaded when it runs. */
 const editHook = Effect.fn("Hook.edit")(function* (): Effect.fn.Return<void, HookRefused, HookServices> {
   const payload = yield* hookPayload
+  const { latestEdit } = yield* Effect.promise(() => import("./LatestEdit.task.ts"))
+  const shared = yield* latestEdit().pipe(
+    within(hereRepo),
+    Effect.catchCause((cause) =>
+      Effect.logDebug("The shared edit program is unavailable. Using this checkout", cause).pipe(
+        Effect.andThen(Effect.succeedNone)
+      )
+    )
+  )
+  if (O.isSome(shared)) return yield* shared.value({ payload, shared: true })
   const edit = yield* Effect.promise(() => import("./EditOnce.task.ts"))
-  yield* edit.editHookMain(payload)
+  yield* edit.editHookMain({ payload, shared: false })
 })
 
 /** `hook schema-idiom`'s program: the scanner is loaded when it runs. */

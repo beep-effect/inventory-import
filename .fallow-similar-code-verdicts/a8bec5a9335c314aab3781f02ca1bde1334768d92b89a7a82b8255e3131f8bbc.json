@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a8bec5a9335c314aab3781f02ca1bde1334768d92b89a7a82b8255e3131f8bbc",
+  "review_key": "similar-code:review:v1:ac6acce5b3278358db167ca44a8eadc7af958452082a5b449984328ad64edc8c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "corpusFindings already calls graphFindings and translates selected graph diagnostics into corpus findings while dropping count records."
+}

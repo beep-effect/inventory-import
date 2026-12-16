@@ -4,6 +4,11 @@
   "private": true,
   "description": "Run SPARQL queries over RDF datasets with the Oxigraph WebAssembly store",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/oxigraph"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

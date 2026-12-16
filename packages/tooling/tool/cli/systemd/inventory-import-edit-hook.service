@@ -1,0 +1,14 @@
+[Unit]
+Description=Fast-forward the detached inventory-import edit hook checkout
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/inventory-import-edit-hook.env
+Environment=GIT_TERMINAL_PROMPT=0 "GIT_SSH_COMMAND=ssh -o BatchMode=yes"
+ExecCondition=/usr/bin/grep -Eq ^[0-9a-f]{40}$ ${EDIT_HEAD}
+ExecCondition=/usr/bin/git -C ${EDIT_ROOT} diff --quiet HEAD --
+ExecStart=/usr/bin/git -C ${EDIT_ROOT} -c core.hooksPath=/dev/null fetch --quiet --no-tags --no-write-fetch-head --no-auto-maintenance --no-recurse-submodules origin refs/heads/main:refs/remotes/origin/main
+ExecStart=/usr/bin/git -C ${EDIT_ROOT} -c core.hooksPath=/dev/null merge --quiet --ff-only refs/remotes/origin/main
+TimeoutStartSec=90
+Nice=15

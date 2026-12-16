@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7c3df06ee2ce6cba42b0ad0812d22a7614831dc3c429773cd8f92f3882edde03",
+  "review_key": "similar-code:review:v1:66c87fec98748488f501e9aabe2e9dcb6717391e39b6ae8a29d4d3c7800f50fc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Curated extras carry explicit prerequisites and special executeQuery streaming. Report operations derive prerequisites and have no stream export."
+}

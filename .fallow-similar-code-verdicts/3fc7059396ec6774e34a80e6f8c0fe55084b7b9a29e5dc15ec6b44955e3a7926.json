@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3fc7059396ec6774e34a80e6f8c0fe55084b7b9a29e5dc15ec6b44955e3a7926",
+  "review_key": "similar-code:review:v1:97ac98c29fda2250627c5184d705a2ce48d51192b700421fe5ff4c87268025e1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "blockKinds defaults an array of strings. named defaults a record of named Patterns. The shared annotation syntax describes different wire shapes."
+}

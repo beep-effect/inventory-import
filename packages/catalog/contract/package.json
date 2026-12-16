@@ -4,6 +4,11 @@
   "private": true,
   "description": "What the browser may ask about items and the imports that write them: the staged file, the review's decisions, the confirm and its result, suggestions and the table assistant",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/catalog/contract"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

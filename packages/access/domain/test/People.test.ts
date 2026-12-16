@@ -1,6 +1,6 @@
 /**
- * Who may add, promote and remove people, over the in-memory twins: the rules the People page relies on. The same
- * scenario runs on D1 through HTTP in the app's People.slow.test.ts.
+ * Who can submit {@link AddPerson} and {@link ChangeRole} or remove people, over the in-memory twins: the rules the
+ * People page relies on. The same scenario runs on D1 through HTTP in the app's People.slow.test.ts.
  *
  * @packageDocumentation
  */

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:123d8b63793c57acf3a9dfe40166409ee89740d71bda0485536ee27e7957dce0",
+  "review_key": "similar-code:review:v1:fd5ceeba562416673dbdbed03d31e068af67239f2bb42d462e9d28b3bd79ecfd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": true,
+  "outcome": "same-responsibility",
+  "rationale": "The CommonMark and GFM tests grouped identical SpecExample arrays by section. Both now import bySection from their shared corpus test support."
+}

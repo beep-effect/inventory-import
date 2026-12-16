@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The normalized email key used to decide account admission.
  *
+ * @see {@link SignUpEmail.Encoded} for the address before trimming and case folding
  * @category models
  */
 export const SignUpEmail = Email.pipe(
@@ -36,6 +37,7 @@ export declare namespace SignUpEmail {
   /**
    * The email as typed before it is normalized for the admission check.
    *
+   * @see {@link SignUpEmail} for the normalization used to compare sign-up addresses
    * @category models
    */
   export type Encoded = string

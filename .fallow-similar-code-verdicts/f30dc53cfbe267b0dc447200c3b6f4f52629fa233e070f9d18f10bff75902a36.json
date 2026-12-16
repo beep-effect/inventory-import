@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f30dc53cfbe267b0dc447200c3b6f4f52629fa233e070f9d18f10bff75902a36",
+  "review_key": "similar-code:review:v1:391f13c1e651a1de6fc55afb391743c35cdd3a8d10f32b80ec15c9c9b84a5ef9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reordered permutes entries while preserving the generator's tagged tree. valueOf interprets those tags and discards the tree representation."
+}

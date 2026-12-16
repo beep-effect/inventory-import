@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:34ae0a63ac3c435010872c725667b2a5c56a1f8319d35ab9f6f17280b62a3920",
+  "review_key": "similar-code:review:v1:005e688279026ed29d43e6311e6604cdba7dd57b9d6567850e0b68766f49e653",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fieldsFromJson already calls fromJson and aliases each SQL expression for selection. Bare expressions must remain available to unaliased callers."
+}

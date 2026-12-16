@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3342a51a1e1c1cdf49b87fd924a7fa87a07c0bd34085a80e97bfc0e3d9e678f4",
+  "review_key": "similar-code:review:v1:06cfcdd2daac03eae9cc4cb655a2a13233ae4793ecd80757619a952b9143f00a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readNextPair consumes and validates the separator before calling readPair, which parses the attribute itself and updates the record."
+}

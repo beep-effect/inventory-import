@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fdd45c6b39d3babdc9909773594c4ee55e33d35d395239909f923fb9c7b7b455",
+  "review_key": "similar-code:review:v1:1775296e5481f3ebe53b6e41d24773a74444e0c0cf8070738c80779f88846cf2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The model computes expected row patches independently for comparison. act implements state transitions including undo and redo, so reusing it would compromise the test oracle."
+}

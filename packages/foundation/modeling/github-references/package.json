@@ -4,6 +4,11 @@
   "private": true,
   "description": "GitHub issue-reference and closing-keyword grammar as pure functions",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/github-references"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

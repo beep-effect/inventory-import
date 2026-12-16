@@ -4,6 +4,11 @@
   "private": true,
   "description": "An in-memory Effect FileSystem with seeded trees, symlinks and injected faults, for tests",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/testing/memory-file-system"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

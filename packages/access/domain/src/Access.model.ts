@@ -1,7 +1,7 @@
 /**
  * The access model: organizations, their members and the claim of each member's account, as aggregates, with the
- * founding, the add of a person, the change of a role and the removal decided across them. Held in memory only for
- * now; nothing a person sees uses it yet. The one thing not to break: what it records holds ids and roles only, never
+ * founding, the add of a person, the change of a role and the removal decided across them.
+ * The one thing not to break: what it records holds ids and roles only, never
  * a name or an email of a person, and an account is in an organization under one member id at a time.
  *
  * **Details**
@@ -9,8 +9,8 @@
  * The model is a listing: its relation, invariants and `sometimes` rules are named here and written in
  * `Access.rules.ts`, where the lock reads their text. The relation is proved; the invariants over every instance at
  * once are only searched over short sequences, and each `sometimes` rule says only that one sequence gets there. Its
- * two queries read what `MemberRows` writes, its view `OrganizationRecord` tells the site's server whether an
- * organization was founded, and `AccessHandlers` holds the handlers a host gives the model's Layer.
+ * two queries read what {@link MemberRows} writes. The {@link OrganizationRecord} view tells the site's server
+ * whether an organization was founded. {@link AccessHandlers} holds the handlers a host gives the model's Layer.
  *
  * @packageDocumentation
  */
@@ -51,11 +51,13 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * Three aggregates (`Organization`, `Member`, `MemberAccount`) and the four decisions that record on them, the
- * projection that writes each organization's people and their lines, the two queries that read them back (`People`,
- * `AuditTrail`), and the view that says whether an organization was founded (`OrganizationRecord`). Its relation is proved; its two invariants are searched over short sequences and never proved; each
- * `sometimes` rule says only that one sequence records that act's event.
+ * {@link Founding}, {@link AddingMember}, {@link ChangingRole} and {@link RemovingMember} record events on
+ * {@link Organization}, {@link Member} and {@link MemberAccount}. The {@link MemberRows} projection writes the
+ * rows that {@link People} and {@link AuditTrail} read. {@link OrganizationRecord} shows whether an organization
+ * was founded. The relation is proved. The two invariants are checked only over short sequences. Each
+ * `sometimes` rule shows that at least one sequence records that act's event.
  *
+ * @see {@link AccessHandlers} for the projection and query handlers a host must provide
  * @category models
  */
 export class Access extends Domain.Model(
@@ -90,10 +92,10 @@ export class Access extends Domain.Model(
 ) {}
 
 /**
- * The ports the model's own blocks may require when their Layers are built: where `MemberRows` writes the people
- * (`MemberRowStore`), where `People` reads them (`PeopleList`), and where `AuditTrail` reads the lines
- * (`AuditTrailStore`). A host gives these; the model gives the rest (its aggregates and decisions) itself. The HTTP
- * handlers that stay have their own ports, `AccessPorts` in `Access.ports.ts`, checked by `handlersOf`.
+ * The host supplies three ports. {@link MemberRows} writes through {@link MemberRowStore}, {@link People} reads
+ * through {@link PeopleList}, and {@link AuditTrail} reads through {@link AuditTrailStore}. The model supplies
+ * its own aggregates and decisions. The remaining HTTP handlers use `AccessPorts` in `Access.ports.ts`,
+ * checked by `handlersOf`.
  *
  * @category services
  */
@@ -101,7 +103,7 @@ export type AccessModelPorts = MemberRowStore | PeopleList | AuditTrailStore
 
 /**
  * What `Access.layer` asks of its handlers: the `toLayer` of its projection and of each query, read from the model
- * itself, so a block added to `Access` and not to `AccessHandlers` is a type error there.
+ * itself. Adding a block to {@link Access} without updating {@link AccessHandlers} causes a type error.
  *
  * @category services
  */
@@ -112,17 +114,22 @@ export type AccessHandled =
  * What `Access.layer` gives the handlers while they are built: a client of each aggregate and decision, and a host of
  * the projection and each query.
  *
+ * @see {@link AccessHandlers} for the layer that consumes these clients and hosts
  * @category services
  */
 export type AccessHosted =
   typeof Access extends Model.ModelClass<string, infer Provided, infer _Handled, infer _Parts> ? Provided : never
 
 /**
- * What the model's blocks need to be hosted, merged: the writer of `MemberRows` and the handlers of `People` and
- * `AuditTrail`. Its type is the check: `Access.layer` leaves what its handlers require free, so a handler that yields
+ * Combines the {@link MemberRows} projection writer with the handlers for {@link People} and {@link AuditTrail}.
+ *
+ * **Details**
+ *
+ * Its type is the check: `Access.layer` leaves what its handlers require free, so a handler that yields
  * a service outside `AccessModelPorts` and the model's own blocks (a driver, SQL, another context's service) does not
  * type-check here.
  *
+ * @see {@link AccessModelPorts} for the stores needed to run the handlers
  * @category layers
  */
 export const AccessHandlers: Layer.Layer<AccessHandled, never, AccessModelPorts | AccessHosted> = Layer.mergeAll(

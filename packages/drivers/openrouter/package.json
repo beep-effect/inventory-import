@@ -4,6 +4,11 @@
   "private": true,
   "description": "Structured answers from OpenRouter through effect/ai: one retry policy, a bad answer never retried, and a failure a product can word",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/openrouter"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

@@ -4,6 +4,11 @@
   "private": true,
   "description": "Poppler driver: PDF page counting and page rasterization for OCR",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/poppler"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {
