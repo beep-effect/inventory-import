@@ -886,6 +886,9 @@ jobs:
       PREVIEW_ACCESS: ${{ secrets.PREVIEW_ACCESS }}
       # The id of the Access service token agents open a preview with, beside the emails (goals/preview-agent-access).
       PREVIEW_AGENT_TOKEN_ID: ${{ secrets.PREVIEW_AGENT_TOKEN_ID }}
+      # The one operator every preview has: the deploy puts this email on both Workers' operator list, and the seed
+      # step below signs in as it. A secret, masked in the log by the step that masks the deploy's emails.
+      SEED_OPERATOR_EMAIL: ${{ secrets.SEED_OPERATOR_EMAIL }}
       STAGE: pr-${{ github.event.pull_request.number }}
     steps:
       # The whole history: the plan derived again compares the pull request with its base.
@@ -920,6 +923,18 @@ jobs:
         run: bun run beep infra plan-check "$RUNNER_TEMP/plan.txt"
       - name: Deploy the preview
         run: bunx alchemy deploy --stage "$STAGE" --yes
+      # The preview's people become facts of the model: the operator founds both organizations and each first admin
+      # adds the people already stored, under their stored ids. A second run adds nothing, and a person a tester
+      # removed or gave another role stays as the tester left them. The deployment's public outputs say which Worker
+      # and database to check before anything is written.
+      - name: Seed the preview's people
+        env:
+          SEED_OPERATOR_PASSWORD: ${{ secrets.SEED_OPERATOR_PASSWORD }}
+          PREVIEW_AGENT_CLIENT_ID: ${{ secrets.PREVIEW_AGENT_CLIENT_ID }}
+          PREVIEW_AGENT_CLIENT_SECRET: ${{ secrets.PREVIEW_AGENT_CLIENT_SECRET }}
+        run: |
+          ALCHEMY_LOG_LEVEL=error bunx --no-install alchemy state read "inventory/$STAGE/output" > "$RUNNER_TEMP/seed-output.json"
+          bun run beep app seed --stage "$STAGE" --deployment-file "$RUNNER_TEMP/seed-output.json"
 
   # fallow's audit of the pull request, moved from fallow.yml (goals/fallow; the decisions are
   # explorations/fallow/DECISIONS.md): it fails the run when the pull request adds dead code, an unused or unlisted
