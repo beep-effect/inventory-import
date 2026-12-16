@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5d6a96080d4f7c0026760fd371fb7aacf748135f628156e2164cb4631057f6cf",
+  "review_key": "similar-code:review:v1:bfdd731e731cb27c3786ddf16cc967c585f3248ba8559f7d290503c937591e6f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The github-actions test helper quotes any value through UnknownValue.FromJson.encodeResult to compare with what the runner-file writers and logger write; the github Repo.service quoted takes a string, uses encodeUnknownResult, and quotes a repository name inside an error message of another package. It is private to that package, and a test helper is not a reason to export it."
+}

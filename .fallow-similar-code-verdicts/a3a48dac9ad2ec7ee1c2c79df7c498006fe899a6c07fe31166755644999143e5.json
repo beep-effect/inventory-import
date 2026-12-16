@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a3a48dac9ad2ec7ee1c2c79df7c498006fe899a6c07fe31166755644999143e5",
+  "review_key": "similar-code:review:v1:bf3c5d959c769486b01463d7b7ab024cf132a3fcd97b1f19f9cd5375e886f0d4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ActionCache.coverage failed asserts the error reason and that the error names the key \"key\"; Artifact.coverage failed asserts the reason and, when given, that the message includes a detail. Each checks the field its service's error carries."
+}

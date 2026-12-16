@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1b5c5588c8b8e2940ab33aa210c38332deaf5cce59766f50e83bbd151bc3932e",
+  "review_key": "similar-code:review:v1:e508bbe20d18f40d1598987dfc72e376472a4dac837d6f93f4068bfd068dbcd2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ToolInstaller.coverage runtimeWith runs the installer on the memory filesystem with a mutated FileSystem, a fixed /cache root, a stub HttpClient and a stub spawner and also outputs the filesystem; ToolInstaller.test liveWithFileSystem runs on the native platform with a real fetch layer. Different platforms and outputs."
+}

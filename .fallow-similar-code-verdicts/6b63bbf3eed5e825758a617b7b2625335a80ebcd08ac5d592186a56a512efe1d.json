@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6b63bbf3eed5e825758a617b7b2625335a80ebcd08ac5d592186a56a512efe1d",
+  "review_key": "similar-code:review:v1:3b4c3449e77e90adb6502f6ca9aacecdfb444550cc5ab6b45dcd4d6ed8c69d3b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "commands' ToolDiscovery notStubbed dies with ToolDiscoveryUnstubbedError and a message about no honest default for ToolDiscovery; github-actions' unstubbed dies with its own UnstubbedMemberError for any named double. Each package's test doubles fail with that package's error type, and the packages do not depend on each other."
+}

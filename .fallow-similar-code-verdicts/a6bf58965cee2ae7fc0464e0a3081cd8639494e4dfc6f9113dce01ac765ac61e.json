@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a6bf58965cee2ae7fc0464e0a3081cd8639494e4dfc6f9113dce01ac765ac61e",
+  "review_key": "similar-code:review:v1:2916dce200e0b0c9061d60f02c311783361aeb99ea2c4af6819c70e4cfecac49",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "manifestFile builds the package.json entry of a fixture tarball, or none when the manifest is omitted; packageFiles builds every file of the tarball and includes manifestFile's result. The second calls the first."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1b305f20e53c7d4960a329993d2b808c1a1d2bb60b1a4b3a4d2ecd57e8b412af",
+  "review_key": "similar-code:review:v1:0551a4f6ac44439d45d171cdfc2d67905b873bf396e479e75527ff58a4317a4e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Artifact.test live builds the Artifact service through artifactLayer and keeps its dependencies in the output (provideMerge) for the tests to use; ActionCache.test live builds ActionCache.layerWith and hides them (provide). Different services and outputs."
+}

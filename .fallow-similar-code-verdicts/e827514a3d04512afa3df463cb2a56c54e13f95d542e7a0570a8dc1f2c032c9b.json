@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e827514a3d04512afa3df463cb2a56c54e13f95d542e7a0570a8dc1f2c032c9b",
+  "review_key": "similar-code:review:v1:8e05b0fe9b47ba2a56e010e2732d3c29dcba91b36b2d8c992633726bce531e56",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "BlobStore.githubCache store builds the GitHub cache backend over a DataBlobTransfer and an environment layer; BlobStore.test s3With builds the S3 backend from an S3 config and a recording ActionOutputs that captures masked secrets. Different backends, inputs and dependencies; only the fetch wiring is shared."
+}

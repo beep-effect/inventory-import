@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d919685f2bcf48d556883d0e1789a8cbf6827d57e51214673679213e9375ac81",
+  "review_key": "similar-code:review:v1:34defc9267bab8a9a37d0cdf2ac214a28e010d8263abf840e7b964a3059d6024",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "testLayer is the harness that makes a temporary tool-cache root, exposes it as TestRoot and builds a caller's installer factory; liveWithSpawner is one installer on the memory filesystem with a caller spawner and a failing fetch."
+}
