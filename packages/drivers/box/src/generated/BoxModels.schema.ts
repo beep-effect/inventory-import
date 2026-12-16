@@ -355,7 +355,11 @@ export declare namespace CollaborationsOffsetPaginatedFields2 {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const CollectionCollectionTypeField = S.Union([S.Literal("favorites"), S.String]).pipe(
+export const CollectionCollectionTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  S.Literal("favorites"),
+  S.String
+]).pipe(
   $I.annotate("CollectionCollectionTypeField", {
     description: "The Box API's CollectionCollectionTypeField values, as box-node-sdk declares them."
   })
@@ -380,7 +384,11 @@ export declare namespace CollectionCollectionTypeField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const CollectionNameField = S.Union([S.Literal("Favorites"), S.String]).pipe(
+export const CollectionNameField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  S.Literal("Favorites"),
+  S.String
+]).pipe(
   $I.annotate("CollectionNameField", {
     description: "The Box API's CollectionNameField values, as box-node-sdk declares them."
   })
@@ -1211,6 +1219,7 @@ export declare namespace FileFields5 {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const FileFullAllowedInviteeRolesField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["editor", "viewer", "previewer", "uploader", "previewer uploader", "viewer uploader", "co-owner"]),
   S.String
 ]).pipe(
@@ -1247,6 +1256,7 @@ export declare namespace FileFullAllowedInviteeRolesField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const FileFullAllowedSharedLinkAccessLevelsField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["open", "company", "collaborators"]),
   S.String
 ]).pipe(
@@ -1274,7 +1284,11 @@ export declare namespace FileFullAllowedSharedLinkAccessLevelsField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const FileFullExpiringEmbedLinkTokenTypeField = S.Union([S.Literal("bearer"), S.String]).pipe(
+export const FileFullExpiringEmbedLinkTokenTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  S.Literal("bearer"),
+  S.String
+]).pipe(
   $I.annotate("FileFullExpiringEmbedLinkTokenTypeField", {
     description: "The Box API's FileFullExpiringEmbedLinkTokenTypeField values, as box-node-sdk declares them."
   })
@@ -1328,6 +1342,7 @@ export declare namespace FileFullFields2 {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const FileFullLockAppTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["gsuite", "office_wopi", "office_wopiplus", "other"]),
   S.String
 ]).pipe(
@@ -1623,6 +1638,7 @@ export declare namespace FileFullRepresentationsEntriesPropertiesField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const FileFullRepresentationsEntriesStatusStateField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["success", "viewable", "pending", "none"]),
   S.String
 ]).pipe(
@@ -1651,6 +1667,7 @@ export declare namespace FileFullRepresentationsEntriesStatusStateField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const FileFullSharedLinkPermissionOptionsField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["can_preview", "can_download", "can_edit"]),
   S.String
 ]).pipe(
@@ -1724,7 +1741,11 @@ export declare namespace FileFullWatermarkInfoField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const FileItemStatusField = S.Union([LiteralKit(["active", "trashed", "deleted"]), S.String]).pipe(
+export const FileItemStatusField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["active", "trashed", "deleted"]),
+  S.String
+]).pipe(
   $I.annotate("FileItemStatusField", {
     description: "The Box API's FileItemStatusField values, as box-node-sdk declares them."
   })
@@ -1749,7 +1770,11 @@ export declare namespace FileItemStatusField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const FileSharedLinkAccessField = S.Union([LiteralKit(["open", "company", "collaborators"]), S.String]).pipe(
+export const FileSharedLinkAccessField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["open", "company", "collaborators"]),
+  S.String
+]).pipe(
   $I.annotate("FileSharedLinkAccessField", {
     description: "The Box API's FileSharedLinkAccessField values, as box-node-sdk declares them."
   })
@@ -1775,6 +1800,7 @@ export declare namespace FileSharedLinkAccessField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const FileSharedLinkEffectiveAccessField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["open", "company", "collaborators"]),
   S.String
 ]).pipe(
@@ -1803,6 +1829,7 @@ export declare namespace FileSharedLinkEffectiveAccessField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const FileSharedLinkEffectivePermissionField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["can_edit", "can_download", "can_preview", "no_access"]),
   S.String
 ]).pipe(
@@ -2002,7 +2029,11 @@ export declare namespace FolderBaseTypeField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const FolderFolderUploadEmailAccessField = S.Union([LiteralKit(["open", "collaborators"]), S.String]).pipe(
+export const FolderFolderUploadEmailAccessField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["open", "collaborators"]),
+  S.String
+]).pipe(
   $I.annotate("FolderFolderUploadEmailAccessField", {
     description: "The Box API's FolderFolderUploadEmailAccessField values, as box-node-sdk declares them."
   })
@@ -2027,7 +2058,11 @@ export declare namespace FolderFolderUploadEmailAccessField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const FolderItemStatusField = S.Union([LiteralKit(["active", "trashed", "deleted"]), S.String]).pipe(
+export const FolderItemStatusField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["active", "trashed", "deleted"]),
+  S.String
+]).pipe(
   $I.annotate("FolderItemStatusField", {
     description: "The Box API's FolderItemStatusField values, as box-node-sdk declares them."
   })
@@ -2052,7 +2087,11 @@ export declare namespace FolderItemStatusField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const FolderSharedLinkAccessField = S.Union([LiteralKit(["open", "company", "collaborators"]), S.String]).pipe(
+export const FolderSharedLinkAccessField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["open", "company", "collaborators"]),
+  S.String
+]).pipe(
   $I.annotate("FolderSharedLinkAccessField", {
     description: "The Box API's FolderSharedLinkAccessField values, as box-node-sdk declares them."
   })
@@ -2078,6 +2117,7 @@ export declare namespace FolderSharedLinkAccessField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const FolderSharedLinkEffectiveAccessField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["open", "company", "collaborators"]),
   S.String
 ]).pipe(
@@ -2106,6 +2146,7 @@ export declare namespace FolderSharedLinkEffectiveAccessField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const FolderSharedLinkEffectivePermissionField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["can_edit", "can_download", "can_preview", "no_access"]),
   S.String
 ]).pipe(
@@ -2156,6 +2197,7 @@ export declare namespace GenericSource {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const GetEventStreamQueryParamsStreamTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["all", "changes", "sync", "admin_logs", "admin_logs_streaming"]),
   S.String
 ]).pipe(
@@ -2347,7 +2389,11 @@ export declare namespace GetEventsQueryParamsEventTypeFieldValues {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const GetFileThumbnailByIdExtension = S.Union([LiteralKit(["png", "jpg"]), S.String]).pipe(
+export const GetFileThumbnailByIdExtension = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["png", "jpg"]),
+  S.String
+]).pipe(
   $I.annotate("GetFileThumbnailByIdExtension", {
     description: "The Box API's GetFileThumbnailByIdExtension values, as box-node-sdk declares them."
   })
@@ -2434,7 +2480,11 @@ export declare namespace GroupBaseTypeField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const GroupMiniGroupTypeField = S.Union([LiteralKit(["managed_group", "all_users_group"]), S.String]).pipe(
+export const GroupMiniGroupTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["managed_group", "all_users_group"]),
+  S.String
+]).pipe(
   $I.annotate("GroupMiniGroupTypeField", {
     description: "The Box API's GroupMiniGroupTypeField values, as box-node-sdk declares them."
   })
@@ -2459,7 +2509,11 @@ export declare namespace GroupMiniGroupTypeField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const ItemsOrderDirectionField = S.Union([LiteralKit(["ASC", "DESC"]), S.String]).pipe(
+export const ItemsOrderDirectionField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["ASC", "DESC"]),
+  S.String
+]).pipe(
   $I.annotate("ItemsOrderDirectionField", {
     description: "The Box API's ItemsOrderDirectionField values, as box-node-sdk declares them."
   })
@@ -2794,6 +2848,7 @@ export declare namespace UserBaseTypeField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const UserStatusField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["active", "inactive", "cannot_delete_edit", "cannot_delete_edit_upload"]),
   S.String
 ]).pipe(
@@ -2822,6 +2877,7 @@ export declare namespace UserStatusField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const WebLinkAllowedSharedLinkAccessLevelsField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["open", "company", "collaborators"]),
   S.String
 ]).pipe(
@@ -2874,7 +2930,11 @@ export declare namespace WebLinkBaseTypeField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const WebLinkItemStatusField = S.Union([LiteralKit(["active", "trashed", "deleted"]), S.String]).pipe(
+export const WebLinkItemStatusField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["active", "trashed", "deleted"]),
+  S.String
+]).pipe(
   $I.annotate("WebLinkItemStatusField", {
     description: "The Box API's WebLinkItemStatusField values, as box-node-sdk declares them."
   })
@@ -2899,7 +2959,11 @@ export declare namespace WebLinkItemStatusField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const WebLinkSharedLinkAccessField = S.Union([LiteralKit(["open", "company", "collaborators"]), S.String]).pipe(
+export const WebLinkSharedLinkAccessField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["open", "company", "collaborators"]),
+  S.String
+]).pipe(
   $I.annotate("WebLinkSharedLinkAccessField", {
     description: "The Box API's WebLinkSharedLinkAccessField values, as box-node-sdk declares them."
   })
@@ -2925,6 +2989,7 @@ export declare namespace WebLinkSharedLinkAccessField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const WebLinkSharedLinkEffectiveAccessField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["open", "company", "collaborators"]),
   S.String
 ]).pipe(
@@ -2953,6 +3018,7 @@ export declare namespace WebLinkSharedLinkEffectiveAccessField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const WebLinkSharedLinkEffectivePermissionField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["can_edit", "can_download", "can_preview", "no_access"]),
   S.String
 ]).pipe(
@@ -7668,7 +7734,11 @@ export declare namespace CollaborationRoleFieldValues {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const CollaborationStatusField = S.Union([LiteralKit(["accepted", "pending", "rejected"]), S.String]).pipe(
+export const CollaborationStatusField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["accepted", "pending", "rejected"]),
+  S.String
+]).pipe(
   $I.annotate("CollaborationStatusField", {
     description: "The Box API's CollaborationStatusField values, as box-node-sdk declares them."
   })
@@ -7841,6 +7911,7 @@ export declare namespace CreateCollaborationRequestBodyItemTypeField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const CreateCollaborationRequestBodyRoleField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["editor", "viewer", "previewer", "uploader", "previewer uploader", "viewer uploader", "co-owner"]),
   S.String
 ]).pipe(
@@ -7979,6 +8050,7 @@ export declare namespace CreateFileUploadSessionRequestBodyFields {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const CreateFolderRequestBodyFolderUploadEmailAccessField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["open", "collaborators"]),
   S.String
 ]).pipe(
@@ -8009,6 +8081,7 @@ export declare namespace CreateFolderRequestBodyFolderUploadEmailAccessField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const CreateFolderRequestBodySyncStateField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["synced", "not_synced", "partially_synced"]),
   S.String
 ]).pipe(
@@ -8067,7 +8140,11 @@ export declare namespace CreateUserRequestBodyFields4 {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const CreateUserRequestBodyRoleField = S.Union([LiteralKit(["coadmin", "user"]), S.String]).pipe(
+export const CreateUserRequestBodyRoleField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["coadmin", "user"]),
+  S.String
+]).pipe(
   $I.annotate("CreateUserRequestBodyRoleField", {
     description: "The Box API's CreateUserRequestBodyRoleField values, as box-node-sdk declares them."
   })
@@ -8093,6 +8170,7 @@ export declare namespace CreateUserRequestBodyRoleField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const CreateUserRequestBodyStatusField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["active", "inactive", "cannot_delete_edit", "cannot_delete_edit_upload"]),
   S.String
 ]).pipe(
@@ -8306,6 +8384,7 @@ export declare namespace FilesGetFileThumbnailUrlSuccess {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const FolderFullAllowedInviteeRolesField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["editor", "viewer", "previewer", "uploader", "previewer uploader", "viewer uploader", "co-owner"]),
   S.String
 ]).pipe(
@@ -8342,6 +8421,7 @@ export declare namespace FolderFullAllowedInviteeRolesField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const FolderFullAllowedSharedLinkAccessLevelsField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["open", "company", "collaborators"]),
   S.String
 ]).pipe(
@@ -8370,6 +8450,7 @@ export declare namespace FolderFullAllowedSharedLinkAccessLevelsField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const FolderFullSyncStateField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["synced", "not_synced", "partially_synced"]),
   S.String
 ]).pipe(
@@ -8421,7 +8502,11 @@ export declare namespace FoldersDeleteFolderByIdSuccess {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const GetCollaborationsQueryParamsStatusField = S.Union([S.Literal("pending"), S.String]).pipe(
+export const GetCollaborationsQueryParamsStatusField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  S.Literal("pending"),
+  S.String
+]).pipe(
   $I.annotate("GetCollaborationsQueryParamsStatusField", {
     description: "The Box API's GetCollaborationsQueryParamsStatusField values, as box-node-sdk declares them."
   })
@@ -8479,6 +8564,7 @@ export declare namespace GetEnterpriseMetadataTemplatesQueryParamsFields {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const GetEventsQueryParamsStreamTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["all", "changes", "sync", "admin_logs", "admin_logs_streaming"]),
   S.String
 ]).pipe(
@@ -8506,7 +8592,11 @@ export declare namespace GetEventsQueryParamsStreamTypeField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const GetFileThumbnailUrlExtension = S.Union([LiteralKit(["png", "jpg"]), S.String]).pipe(
+export const GetFileThumbnailUrlExtension = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["png", "jpg"]),
+  S.String
+]).pipe(
   $I.annotate("GetFileThumbnailUrlExtension", {
     description: "The Box API's GetFileThumbnailUrlExtension values, as box-node-sdk declares them."
   })
@@ -8531,7 +8621,11 @@ export declare namespace GetFileThumbnailUrlExtension {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const GetFolderByIdQueryParamsDirectionField = S.Union([LiteralKit(["ASC", "DESC"]), S.String]).pipe(
+export const GetFolderByIdQueryParamsDirectionField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["ASC", "DESC"]),
+  S.String
+]).pipe(
   $I.annotate("GetFolderByIdQueryParamsDirectionField", {
     description: "The Box API's GetFolderByIdQueryParamsDirectionField values, as box-node-sdk declares them."
   })
@@ -8556,7 +8650,11 @@ export declare namespace GetFolderByIdQueryParamsDirectionField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const GetFolderByIdQueryParamsSortField = S.Union([LiteralKit(["id", "name", "date", "size"]), S.String]).pipe(
+export const GetFolderByIdQueryParamsSortField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["id", "name", "date", "size"]),
+  S.String
+]).pipe(
   $I.annotate("GetFolderByIdQueryParamsSortField", {
     description: "The Box API's GetFolderByIdQueryParamsSortField values, as box-node-sdk declares them."
   })
@@ -8581,7 +8679,11 @@ export declare namespace GetFolderByIdQueryParamsSortField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const GetFolderItemsQueryParamsDirectionField = S.Union([LiteralKit(["ASC", "DESC"]), S.String]).pipe(
+export const GetFolderItemsQueryParamsDirectionField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["ASC", "DESC"]),
+  S.String
+]).pipe(
   $I.annotate("GetFolderItemsQueryParamsDirectionField", {
     description: "The Box API's GetFolderItemsQueryParamsDirectionField values, as box-node-sdk declares them."
   })
@@ -8606,7 +8708,11 @@ export declare namespace GetFolderItemsQueryParamsDirectionField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const GetFolderItemsQueryParamsSortField = S.Union([LiteralKit(["id", "name", "date", "size"]), S.String]).pipe(
+export const GetFolderItemsQueryParamsSortField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["id", "name", "date", "size"]),
+  S.String
+]).pipe(
   $I.annotate("GetFolderItemsQueryParamsSortField", {
     description: "The Box API's GetFolderItemsQueryParamsSortField values, as box-node-sdk declares them."
   })
@@ -8631,7 +8737,11 @@ export declare namespace GetFolderItemsQueryParamsSortField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const GetFolderMetadataByIdScope = S.Union([LiteralKit(["global", "enterprise"]), S.String]).pipe(
+export const GetFolderMetadataByIdScope = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["global", "enterprise"]),
+  S.String
+]).pipe(
   $I.annotate("GetFolderMetadataByIdScope", {
     description: "The Box API's GetFolderMetadataByIdScope values, as box-node-sdk declares them."
   })
@@ -8693,7 +8803,11 @@ export declare namespace GetFolderMetadataQueryParams {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const GetMetadataTemplateScope = S.Union([LiteralKit(["global", "enterprise"]), S.String]).pipe(
+export const GetMetadataTemplateScope = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["global", "enterprise"]),
+  S.String
+]).pipe(
   $I.annotate("GetMetadataTemplateScope", {
     description: "The Box API's GetMetadataTemplateScope values, as box-node-sdk declares them."
   })
@@ -8719,6 +8833,7 @@ export declare namespace GetMetadataTemplateScope {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const GetRetentionPoliciesQueryParamsPolicyTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["finite", "indefinite"]),
   S.String
 ]).pipe(
@@ -8777,7 +8892,11 @@ export declare namespace GetRetentionPolicyAssignmentsQueryParamsTypeField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const GetUsersQueryParamsUserTypeField = S.Union([LiteralKit(["all", "managed", "external"]), S.String]).pipe(
+export const GetUsersQueryParamsUserTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["all", "managed", "external"]),
+  S.String
+]).pipe(
   $I.annotate("GetUsersQueryParamsUserTypeField", {
     description: "The Box API's GetUsersQueryParamsUserTypeField values, as box-node-sdk declares them."
   })
@@ -9290,7 +9409,11 @@ export declare namespace RetentionPolicyBaseTypeField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const RetentionPolicyMaxExtensionLengthResponseEnum = S.Union([S.Literal("none"), S.String]).pipe(
+export const RetentionPolicyMaxExtensionLengthResponseEnum = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  S.Literal("none"),
+  S.String
+]).pipe(
   $I.annotate("RetentionPolicyMaxExtensionLengthResponseEnum", {
     description: "The Box API's RetentionPolicyMaxExtensionLengthResponseEnum values, as box-node-sdk declares them."
   })
@@ -9316,6 +9439,7 @@ export declare namespace RetentionPolicyMaxExtensionLengthResponseEnum {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const RetentionPolicyMiniDispositionActionField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["permanently_delete", "remove_retention"]),
   S.String
 ]).pipe(
@@ -9343,7 +9467,11 @@ export declare namespace RetentionPolicyMiniDispositionActionField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const RetentionPolicyPolicyTypeField = S.Union([LiteralKit(["finite", "indefinite"]), S.String]).pipe(
+export const RetentionPolicyPolicyTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["finite", "indefinite"]),
+  S.String
+]).pipe(
   $I.annotate("RetentionPolicyPolicyTypeField", {
     description: "The Box API's RetentionPolicyPolicyTypeField values, as box-node-sdk declares them."
   })
@@ -9368,7 +9496,11 @@ export declare namespace RetentionPolicyPolicyTypeField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const RetentionPolicyRetentionTypeField = S.Union([LiteralKit(["modifiable", "non_modifiable"]), S.String]).pipe(
+export const RetentionPolicyRetentionTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["modifiable", "non_modifiable"]),
+  S.String
+]).pipe(
   $I.annotate("RetentionPolicyRetentionTypeField", {
     description: "The Box API's RetentionPolicyRetentionTypeField values, as box-node-sdk declares them."
   })
@@ -9393,7 +9525,11 @@ export declare namespace RetentionPolicyRetentionTypeField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const RetentionPolicyStatusField = S.Union([LiteralKit(["active", "retired"]), S.String]).pipe(
+export const RetentionPolicyStatusField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["active", "retired"]),
+  S.String
+]).pipe(
   $I.annotate("RetentionPolicyStatusField", {
     description: "The Box API's RetentionPolicyStatusField values, as box-node-sdk declares them."
   })
@@ -9443,7 +9579,11 @@ export declare namespace SharedLinkOtpAllowlistEntryWritableTypeField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const SharedLinkOtpWritableAllowlistModeField = S.Union([S.Literal("allowlist"), S.String]).pipe(
+export const SharedLinkOtpWritableAllowlistModeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  S.Literal("allowlist"),
+  S.String
+]).pipe(
   $I.annotate("SharedLinkOtpWritableAllowlistModeField", {
     description: "The Box API's SharedLinkOtpWritableAllowlistModeField values, as box-node-sdk declares them."
   })
@@ -9468,7 +9608,11 @@ export declare namespace SharedLinkOtpWritableAllowlistModeField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const SharedLinkOtpWritableNoneModeField = S.Union([S.Literal("none"), S.String]).pipe(
+export const SharedLinkOtpWritableNoneModeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  S.Literal("none"),
+  S.String
+]).pipe(
   $I.annotate("SharedLinkOtpWritableNoneModeField", {
     description: "The Box API's SharedLinkOtpWritableNoneModeField values, as box-node-sdk declares them."
   })
@@ -9493,7 +9637,11 @@ export declare namespace SharedLinkOtpWritableNoneModeField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const SharedLinkOtpWritableOpenModeField = S.Union([S.Literal("open"), S.String]).pipe(
+export const SharedLinkOtpWritableOpenModeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  S.Literal("open"),
+  S.String
+]).pipe(
   $I.annotate("SharedLinkOtpWritableOpenModeField", {
     description: "The Box API's SharedLinkOtpWritableOpenModeField values, as box-node-sdk declares them."
   })
@@ -9550,6 +9698,7 @@ export declare namespace SignRequestCancelRequest {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const SignRequestCreateRequestSignatureColorField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["blue", "black", "red"]),
   S.String
 ]).pipe(
@@ -9764,133 +9913,4 @@ export declare namespace SignRequestCreateSignerFields6 {
   export interface Encoded {
     readonly signerGroupId?: string | null | undefined
   }
-}
-
-/**
- * The Box API's SignRequestCreateSignerRoleField values, as box-node-sdk declares them.
- *
- * @see {@link SignRequestCreateSignerRoleField.Encoded} for the encoded shape a caller supplies.
- * @category models
- */
-// literal-case: Box API values, sent and read as box-node-sdk writes them
-export const SignRequestCreateSignerRoleField = S.Union([
-  LiteralKit(["signer", "approver", "final_copy_reader"]),
-  S.String
-]).pipe(
-  $I.annotate("SignRequestCreateSignerRoleField", {
-    description: "The Box API's SignRequestCreateSignerRoleField values, as box-node-sdk declares them."
-  })
-)
-
-export type SignRequestCreateSignerRoleField = typeof SignRequestCreateSignerRoleField.Type
-
-export declare namespace SignRequestCreateSignerRoleField {
-  /**
-   * Encoded representation of {@link SignRequestCreateSignerRoleField}.
-   *
-   * @see {@link SignRequestCreateSignerRoleField} for the schema that decodes and checks this encoded input.
-   * @category models
-   */
-  export type Encoded = "signer" | "approver" | "final_copy_reader" | string
-}
-
-/**
- * The fields SignRequestSignerAttachment writes as other Box models do, declared once and spread into each.
- *
- * @see {@link SignRequestSignerAttachmentFields.Encoded} for the encoded shape a caller supplies.
- * @category models
- */
-export class SignRequestSignerAttachmentFields extends S.Opaque<
-  SignRequestSignerAttachmentFields,
-  { readonly brand: unique symbol }
->()(
-  S.Struct({
-    name: S.String.pipe(S.NullOr, S.optional)
-  }).pipe(
-    $I.annotate("SignRequestSignerAttachmentFields", {
-      description:
-        "The fields SignRequestSignerAttachment writes as other Box models do, declared once and spread into each."
-    })
-  )
-) {}
-
-export declare namespace SignRequestSignerAttachmentFields {
-  /**
-   * Encoded representation of {@link SignRequestSignerAttachmentFields}.
-   *
-   * @see {@link SignRequestSignerAttachmentFields} for the schema that decodes and checks this encoded input.
-   * @category models
-   */
-  export interface Encoded {
-    readonly name?: string | null | undefined
-  }
-}
-
-/**
- * The values a literal list of box-node-sdk's SignRequestSignerInputContentTypeField takes, declared once.
- *
- * @see {@link SignRequestSignerInputContentTypeFieldValues.Encoded} for the encoded shape a caller supplies.
- * @category models
- */
-// literal-case: Box API values, sent and read as box-node-sdk writes them
-export const SignRequestSignerInputContentTypeFieldValues = LiteralKit([
-  "signature",
-  "initial",
-  "stamp",
-  "date",
-  "checkbox",
-  "text",
-  "full_name",
-  "first_name",
-  "last_name",
-  "company",
-  "title",
-  "email",
-  "attachment",
-  "radio",
-  "dropdown"
-]).pipe(
-  $I.annotate("SignRequestSignerInputContentTypeFieldValues", {
-    description:
-      "The values a literal list of box-node-sdk's SignRequestSignerInputContentTypeField takes, declared once."
-  })
-)
-
-export type SignRequestSignerInputContentTypeFieldValues = typeof SignRequestSignerInputContentTypeFieldValues.Type
-
-export declare namespace SignRequestSignerInputContentTypeFieldValues {
-  /**
-   * Encoded representation of {@link SignRequestSignerInputContentTypeFieldValues}.
-   *
-   * @see {@link SignRequestSignerInputContentTypeFieldValues} for the schema that decodes and checks this encoded input.
-   * @category models
-   */
-  export type Encoded = (typeof SignRequestSignerInputContentTypeFieldValues.literals)[number]
-}
-
-/**
- * The Box API's SignRequestSignerInputCustomValidationValidationTypeField values, as box-node-sdk declares them.
- *
- * @see {@link SignRequestSignerInputCustomValidationValidationTypeField.Encoded} for the encoded shape a caller supplies.
- * @category models
- */
-// literal-case: Box API values, sent and read as box-node-sdk writes them
-export const SignRequestSignerInputCustomValidationValidationTypeField = S.Union([S.Literal("custom"), S.String]).pipe(
-  $I.annotate("SignRequestSignerInputCustomValidationValidationTypeField", {
-    description:
-      "The Box API's SignRequestSignerInputCustomValidationValidationTypeField values, as box-node-sdk declares them."
-  })
-)
-
-export type SignRequestSignerInputCustomValidationValidationTypeField =
-  typeof SignRequestSignerInputCustomValidationValidationTypeField.Type
-
-export declare namespace SignRequestSignerInputCustomValidationValidationTypeField {
-  /**
-   * Encoded representation of {@link SignRequestSignerInputCustomValidationValidationTypeField}.
-   *
-   * @see {@link SignRequestSignerInputCustomValidationValidationTypeField} for the schema that decodes and checks this encoded input.
-   * @category models
-   */
-  export type Encoded = "custom" | string
 }

@@ -69,7 +69,6 @@ import {
   GetFolderByIdQueryParamsSortField,
   GetFolderMetadataQueryParams,
   GetRetentionPoliciesQueryParamsPolicyTypeField,
-  GetRetentionPolicyAssignmentsQueryParamsTypeField,
   ItemsOrderFieldFields,
   MetadataBaseFields,
   MetadataCascadePolicyOwnerEnterpriseTypeField,
@@ -87,13 +86,144 @@ import {
   SharedLinkOtpWritableOpenModeField,
   SignRequestCancelRequest,
   SignRequestCreateSignerFields5,
-  SignRequestSignerAttachmentFields,
-  SignRequestSignerInputContentTypeFieldValues,
-  SignRequestSignerInputCustomValidationValidationTypeField,
   UpdateWebhookByIdRequestBodyFields,
   UploadPart,
   UploadPartPlanFields
 } from "./BoxModels.schema.ts"
+
+/**
+ * The Box API's SignRequestCreateSignerRoleField values, as box-node-sdk declares them.
+ *
+ * @see {@link SignRequestCreateSignerRoleField.Encoded} for the encoded shape a caller supplies.
+ * @category models
+ */
+// literal-case: Box API values, sent and read as box-node-sdk writes them
+export const SignRequestCreateSignerRoleField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["signer", "approver", "final_copy_reader"]),
+  S.String
+]).pipe(
+  $I.annotate("SignRequestCreateSignerRoleField", {
+    description: "The Box API's SignRequestCreateSignerRoleField values, as box-node-sdk declares them."
+  })
+)
+
+export type SignRequestCreateSignerRoleField = typeof SignRequestCreateSignerRoleField.Type
+
+export declare namespace SignRequestCreateSignerRoleField {
+  /**
+   * Encoded representation of {@link SignRequestCreateSignerRoleField}.
+   *
+   * @see {@link SignRequestCreateSignerRoleField} for the schema that decodes and checks this encoded input.
+   * @category models
+   */
+  export type Encoded = "signer" | "approver" | "final_copy_reader" | string
+}
+
+/**
+ * The fields SignRequestSignerAttachment writes as other Box models do, declared once and spread into each.
+ *
+ * @see {@link SignRequestSignerAttachmentFields.Encoded} for the encoded shape a caller supplies.
+ * @category models
+ */
+export class SignRequestSignerAttachmentFields extends S.Opaque<
+  SignRequestSignerAttachmentFields,
+  { readonly brand: unique symbol }
+>()(
+  S.Struct({
+    name: S.String.pipe(S.NullOr, S.optional)
+  }).pipe(
+    $I.annotate("SignRequestSignerAttachmentFields", {
+      description:
+        "The fields SignRequestSignerAttachment writes as other Box models do, declared once and spread into each."
+    })
+  )
+) {}
+
+export declare namespace SignRequestSignerAttachmentFields {
+  /**
+   * Encoded representation of {@link SignRequestSignerAttachmentFields}.
+   *
+   * @see {@link SignRequestSignerAttachmentFields} for the schema that decodes and checks this encoded input.
+   * @category models
+   */
+  export interface Encoded {
+    readonly name?: string | null | undefined
+  }
+}
+
+/**
+ * The values a literal list of box-node-sdk's SignRequestSignerInputContentTypeField takes, declared once.
+ *
+ * @see {@link SignRequestSignerInputContentTypeFieldValues.Encoded} for the encoded shape a caller supplies.
+ * @category models
+ */
+// literal-case: Box API values, sent and read as box-node-sdk writes them
+export const SignRequestSignerInputContentTypeFieldValues = LiteralKit([
+  "signature",
+  "initial",
+  "stamp",
+  "date",
+  "checkbox",
+  "text",
+  "full_name",
+  "first_name",
+  "last_name",
+  "company",
+  "title",
+  "email",
+  "attachment",
+  "radio",
+  "dropdown"
+]).pipe(
+  $I.annotate("SignRequestSignerInputContentTypeFieldValues", {
+    description:
+      "The values a literal list of box-node-sdk's SignRequestSignerInputContentTypeField takes, declared once."
+  })
+)
+
+export type SignRequestSignerInputContentTypeFieldValues = typeof SignRequestSignerInputContentTypeFieldValues.Type
+
+export declare namespace SignRequestSignerInputContentTypeFieldValues {
+  /**
+   * Encoded representation of {@link SignRequestSignerInputContentTypeFieldValues}.
+   *
+   * @see {@link SignRequestSignerInputContentTypeFieldValues} for the schema that decodes and checks this encoded input.
+   * @category models
+   */
+  export type Encoded = (typeof SignRequestSignerInputContentTypeFieldValues.literals)[number]
+}
+
+/**
+ * The Box API's SignRequestSignerInputCustomValidationValidationTypeField values, as box-node-sdk declares them.
+ *
+ * @see {@link SignRequestSignerInputCustomValidationValidationTypeField.Encoded} for the encoded shape a caller supplies.
+ * @category models
+ */
+// literal-case: Box API values, sent and read as box-node-sdk writes them
+export const SignRequestSignerInputCustomValidationValidationTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  S.Literal("custom"),
+  S.String
+]).pipe(
+  $I.annotate("SignRequestSignerInputCustomValidationValidationTypeField", {
+    description:
+      "The Box API's SignRequestSignerInputCustomValidationValidationTypeField values, as box-node-sdk declares them."
+  })
+)
+
+export type SignRequestSignerInputCustomValidationValidationTypeField =
+  typeof SignRequestSignerInputCustomValidationValidationTypeField.Type
+
+export declare namespace SignRequestSignerInputCustomValidationValidationTypeField {
+  /**
+   * Encoded representation of {@link SignRequestSignerInputCustomValidationValidationTypeField}.
+   *
+   * @see {@link SignRequestSignerInputCustomValidationValidationTypeField} for the schema that decodes and checks this encoded input.
+   * @category models
+   */
+  export type Encoded = "custom" | string
+}
 
 /**
  * The Box API's SignRequestSignerInputDateAsiaValidationValidationTypeField values, as box-node-sdk declares them.
@@ -103,6 +233,7 @@ import {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const SignRequestSignerInputDateAsiaValidationValidationTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   S.Literal("date_asia"),
   S.String
 ]).pipe(
@@ -132,7 +263,11 @@ export declare namespace SignRequestSignerInputDateAsiaValidationValidationTypeF
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const SignRequestSignerInputDateEuValidationValidationTypeField = S.Union([S.Literal("date_eu"), S.String]).pipe(
+export const SignRequestSignerInputDateEuValidationValidationTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  S.Literal("date_eu"),
+  S.String
+]).pipe(
   $I.annotate("SignRequestSignerInputDateEuValidationValidationTypeField", {
     description:
       "The Box API's SignRequestSignerInputDateEuValidationValidationTypeField values, as box-node-sdk declares them."
@@ -160,6 +295,7 @@ export declare namespace SignRequestSignerInputDateEuValidationValidationTypeFie
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const SignRequestSignerInputDateIsoValidationValidationTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   S.Literal("date_iso"),
   S.String
 ]).pipe(
@@ -189,7 +325,11 @@ export declare namespace SignRequestSignerInputDateIsoValidationValidationTypeFi
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const SignRequestSignerInputDateUsValidationValidationTypeField = S.Union([S.Literal("date_us"), S.String]).pipe(
+export const SignRequestSignerInputDateUsValidationValidationTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  S.Literal("date_us"),
+  S.String
+]).pipe(
   $I.annotate("SignRequestSignerInputDateUsValidationValidationTypeField", {
     description:
       "The Box API's SignRequestSignerInputDateUsValidationValidationTypeField values, as box-node-sdk declares them."
@@ -216,7 +356,11 @@ export declare namespace SignRequestSignerInputDateUsValidationValidationTypeFie
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const SignRequestSignerInputEmailValidationValidationTypeField = S.Union([S.Literal("email"), S.String]).pipe(
+export const SignRequestSignerInputEmailValidationValidationTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  S.Literal("email"),
+  S.String
+]).pipe(
   $I.annotate("SignRequestSignerInputEmailValidationValidationTypeField", {
     description:
       "The Box API's SignRequestSignerInputEmailValidationValidationTypeField values, as box-node-sdk declares them."
@@ -276,6 +420,7 @@ export declare namespace SignRequestSignerInputFields2 {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const SignRequestSignerInputNumberWithCommaValidationValidationTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   S.Literal("number_with_comma"),
   S.String
 ]).pipe(
@@ -306,6 +451,7 @@ export declare namespace SignRequestSignerInputNumberWithCommaValidationValidati
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const SignRequestSignerInputNumberWithPeriodValidationValidationTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   S.Literal("number_with_period"),
   S.String
 ]).pipe(
@@ -335,7 +481,11 @@ export declare namespace SignRequestSignerInputNumberWithPeriodValidationValidat
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const SignRequestSignerInputSsnValidationValidationTypeField = S.Union([S.Literal("ssn"), S.String]).pipe(
+export const SignRequestSignerInputSsnValidationValidationTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  S.Literal("ssn"),
+  S.String
+]).pipe(
   $I.annotate("SignRequestSignerInputSsnValidationValidationTypeField", {
     description:
       "The Box API's SignRequestSignerInputSsnValidationValidationTypeField values, as box-node-sdk declares them."
@@ -394,7 +544,11 @@ export declare namespace SignRequestSignerInputTypeField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const SignRequestSignerInputZip4ValidationValidationTypeField = S.Union([S.Literal("zip_4"), S.String]).pipe(
+export const SignRequestSignerInputZip4ValidationValidationTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  S.Literal("zip_4"),
+  S.String
+]).pipe(
   $I.annotate("SignRequestSignerInputZip4ValidationValidationTypeField", {
     description:
       "The Box API's SignRequestSignerInputZip4ValidationValidationTypeField values, as box-node-sdk declares them."
@@ -421,7 +575,11 @@ export declare namespace SignRequestSignerInputZip4ValidationValidationTypeField
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const SignRequestSignerInputZipValidationValidationTypeField = S.Union([S.Literal("zip"), S.String]).pipe(
+export const SignRequestSignerInputZipValidationValidationTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  S.Literal("zip"),
+  S.String
+]).pipe(
   $I.annotate("SignRequestSignerInputZipValidationValidationTypeField", {
     description:
       "The Box API's SignRequestSignerInputZipValidationValidationTypeField values, as box-node-sdk declares them."
@@ -448,7 +606,11 @@ export declare namespace SignRequestSignerInputZipValidationValidationTypeField 
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const SignRequestSignerInputZipjpValidationValidationTypeField = S.Union([S.Literal("zip_jp"), S.String]).pipe(
+export const SignRequestSignerInputZipjpValidationValidationTypeField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  S.Literal("zip_jp"),
+  S.String
+]).pipe(
   $I.annotate("SignRequestSignerInputZipjpValidationValidationTypeField", {
     description:
       "The Box API's SignRequestSignerInputZipjpValidationValidationTypeField values, as box-node-sdk declares them."
@@ -670,6 +832,7 @@ export declare namespace SignRequestsResendSignRequestSuccess {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const SignTemplateAdditionalInfoNonEditableField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["email_subject", "email_message", "name", "days_valid", "signers", "source_files"]),
   S.String
 ]).pipe(
@@ -697,7 +860,11 @@ export declare namespace SignTemplateAdditionalInfoNonEditableField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const SignTemplateAdditionalInfoRequiredSignersField = S.Union([S.Literal("email"), S.String]).pipe(
+export const SignTemplateAdditionalInfoRequiredSignersField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  S.Literal("email"),
+  S.String
+]).pipe(
   $I.annotate("SignTemplateAdditionalInfoRequiredSignersField", {
     description: "The Box API's SignTemplateAdditionalInfoRequiredSignersField values, as box-node-sdk declares them."
   })
@@ -1021,6 +1188,7 @@ export declare namespace TemplateSignerInputTypeField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const TemplateSignerRoleField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["signer", "approver", "final_copy_reader"]),
   S.String
 ]).pipe(
@@ -1177,6 +1345,7 @@ export declare namespace TrackingCodeTypeField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const UpdateCollaborationByIdRequestBodyStatusField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["pending", "accepted", "rejected"]),
   S.String
 ]).pipe(
@@ -1204,7 +1373,11 @@ export declare namespace UpdateCollaborationByIdRequestBodyStatusField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const UpdateFileByIdRequestBodyLockAccessField = S.Union([S.Literal("lock"), S.String]).pipe(
+export const UpdateFileByIdRequestBodyLockAccessField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  S.Literal("lock"),
+  S.String
+]).pipe(
   $I.annotate("UpdateFileByIdRequestBodyLockAccessField", {
     description: "The Box API's UpdateFileByIdRequestBodyLockAccessField values, as box-node-sdk declares them."
   })
@@ -1230,6 +1403,7 @@ export declare namespace UpdateFileByIdRequestBodyLockAccessField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const UpdateFileByIdRequestBodyPermissionsCanDownloadField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["open", "company"]),
   S.String
 ]).pipe(
@@ -1260,6 +1434,7 @@ export declare namespace UpdateFileByIdRequestBodyPermissionsCanDownloadField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const UpdateFileByIdRequestBodySharedLinkAccessField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["open", "company", "collaborators"]),
   S.String
 ]).pipe(
@@ -1326,6 +1501,7 @@ export declare namespace UpdateFileByIdRequestBodySharedLinkPermissionsField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const UpdateFolderByIdRequestBodyFolderUploadEmailAccessField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["open", "collaborators"]),
   S.String
 ]).pipe(
@@ -1356,6 +1532,7 @@ export declare namespace UpdateFolderByIdRequestBodyFolderUploadEmailAccessField
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const UpdateFolderByIdRequestBodySharedLinkAccessField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["open", "company", "collaborators"]),
   S.String
 ]).pipe(
@@ -1385,6 +1562,7 @@ export declare namespace UpdateFolderByIdRequestBodySharedLinkAccessField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const UpdateFolderByIdRequestBodySyncStateField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["synced", "not_synced", "partially_synced"]),
   S.String
 ]).pipe(
@@ -1412,7 +1590,11 @@ export declare namespace UpdateFolderByIdRequestBodySyncStateField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const UpdateUserByIdRequestBodyRoleField = S.Union([LiteralKit(["coadmin", "user"]), S.String]).pipe(
+export const UpdateUserByIdRequestBodyRoleField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["coadmin", "user"]),
+  S.String
+]).pipe(
   $I.annotate("UpdateUserByIdRequestBodyRoleField", {
     description: "The Box API's UpdateUserByIdRequestBodyRoleField values, as box-node-sdk declares them."
   })
@@ -1438,6 +1620,7 @@ export declare namespace UpdateUserByIdRequestBodyRoleField {
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
 export const UpdateUserByIdRequestBodyStatusField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
   LiteralKit(["active", "inactive", "cannot_delete_edit", "cannot_delete_edit_upload"]),
   S.String
 ]).pipe(
@@ -1490,7 +1673,11 @@ export declare namespace UpdateWebhookByIdRequestBodyTargetTypeField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const UploadPartsOrderDirectionField = S.Union([LiteralKit(["ASC", "DESC"]), S.String]).pipe(
+export const UploadPartsOrderDirectionField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["ASC", "DESC"]),
+  S.String
+]).pipe(
   $I.annotate("UploadPartsOrderDirectionField", {
     description: "The Box API's UploadPartsOrderDirectionField values, as box-node-sdk declares them."
   })
@@ -1702,7 +1889,11 @@ export declare namespace UserFullFields {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const UserFullRoleField = S.Union([LiteralKit(["admin", "coadmin", "user"]), S.String]).pipe(
+export const UserFullRoleField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["admin", "coadmin", "user"]),
+  S.String
+]).pipe(
   $I.annotate("UserFullRoleField", {
     description: "The Box API's UserFullRoleField values, as box-node-sdk declares them."
   })
@@ -1751,7 +1942,11 @@ export declare namespace UsersDeleteUserByIdSuccess {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const UsersOrderDirectionField = S.Union([LiteralKit(["ASC", "DESC"]), S.String]).pipe(
+export const UsersOrderDirectionField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["ASC", "DESC"]),
+  S.String
+]).pipe(
   $I.annotate("UsersOrderDirectionField", {
     description: "The Box API's UsersOrderDirectionField values, as box-node-sdk declares them."
   })
@@ -2001,7 +2196,11 @@ export declare namespace ZipDownloadNameConflictsTypeField {
  * @category models
  */
 // literal-case: Box API values, sent and read as box-node-sdk writes them
-export const ZipDownloadStatusStateField = S.Union([LiteralKit(["in_progress", "failed", "succeeded"]), S.String]).pipe(
+export const ZipDownloadStatusStateField = S.Union([
+  // literal-case: Box API values, sent and read as box-node-sdk writes them
+  LiteralKit(["in_progress", "failed", "succeeded"]),
+  S.String
+]).pipe(
   $I.annotate("ZipDownloadStatusStateField", {
     description: "The Box API's ZipDownloadStatusStateField values, as box-node-sdk declares them."
   })
@@ -9684,210 +9883,6 @@ export declare namespace GetRetentionPolicyAssignmentByIdOptionalsInput {
   export interface Encoded {
     readonly queryParams?: GetRetentionPolicyAssignmentByIdQueryParams.Encoded | undefined
     readonly headers?: GetRetentionPolicyAssignmentByIdHeaders.Encoded | undefined
-    readonly cancellationToken?: AbortSignal | undefined
-  }
-}
-
-/**
- * The Box API's GetRetentionPolicyAssignmentsQueryParams record, as box-node-sdk declares it.
- *
- * @see {@link GetRetentionPolicyAssignmentsQueryParams.Encoded} for the encoded shape a caller supplies.
- * @category models
- */
-export class GetRetentionPolicyAssignmentsQueryParams extends S.Opaque<
-  GetRetentionPolicyAssignmentsQueryParams,
-  { readonly brand: unique symbol }
->()(
-  S.Struct({
-    type: S.suspend(
-      (): S.ConstraintCodec<
-        GetRetentionPolicyAssignmentsQueryParamsTypeField,
-        GetRetentionPolicyAssignmentsQueryParamsTypeField.Encoded
-      > => GetRetentionPolicyAssignmentsQueryParamsTypeField
-    ).pipe(S.annotateKey({ description: "The type of the retention policy assignment to retrieve." }), S.optional),
-    ...CopyFileQueryParams.fields,
-    ...GetRetentionPoliciesQueryParamsFields.fields,
-    ...GetCollaborationsQueryParamsFields.fields
-  }).pipe(
-    $I.annotate("GetRetentionPolicyAssignmentsQueryParams", {
-      description: "The Box API's GetRetentionPolicyAssignmentsQueryParams record, as box-node-sdk declares it."
-    })
-  )
-) {}
-
-export declare namespace GetRetentionPolicyAssignmentsQueryParams {
-  /**
-   * Encoded representation of {@link GetRetentionPolicyAssignmentsQueryParams}.
-   *
-   * @see {@link GetRetentionPolicyAssignmentsQueryParams} for the schema that decodes and checks this encoded input.
-   * @category models
-   */
-  export interface Encoded
-    extends
-      CopyFileQueryParams.Encoded,
-      GetRetentionPoliciesQueryParamsFields.Encoded,
-      GetCollaborationsQueryParamsFields.Encoded {
-    readonly type?: GetRetentionPolicyAssignmentsQueryParamsTypeField.Encoded | undefined
-  }
-}
-
-/**
- * The Box API's GetRetentionPolicyByIdOptionalsInput record, as box-node-sdk declares it.
- *
- * @see {@link GetRetentionPolicyByIdOptionalsInput.Encoded} for the encoded shape a caller supplies.
- * @category models
- */
-export class GetRetentionPolicyByIdOptionalsInput extends S.Opaque<
-  GetRetentionPolicyByIdOptionalsInput,
-  { readonly brand: unique symbol }
->()(
-  S.Struct({
-    queryParams: S.suspend(
-      (): S.ConstraintCodec<GetRetentionPolicyByIdQueryParams, GetRetentionPolicyByIdQueryParams.Encoded> =>
-        GetRetentionPolicyByIdQueryParams
-    ).pipe(S.optional),
-    headers: S.suspend(
-      (): S.ConstraintCodec<GetRetentionPolicyByIdHeaders, GetRetentionPolicyByIdHeaders.Encoded> =>
-        GetRetentionPolicyByIdHeaders
-    ).pipe(S.optional),
-    cancellationToken: S.instanceOf(AbortSignal).pipe(S.optional)
-  }).pipe(
-    $I.annotate("GetRetentionPolicyByIdOptionalsInput", {
-      description: "The Box API's GetRetentionPolicyByIdOptionalsInput record, as box-node-sdk declares it."
-    })
-  )
-) {}
-
-export declare namespace GetRetentionPolicyByIdOptionalsInput {
-  /**
-   * Encoded representation of {@link GetRetentionPolicyByIdOptionalsInput}.
-   *
-   * @see {@link GetRetentionPolicyByIdOptionalsInput} for the schema that decodes and checks this encoded input.
-   * @category models
-   */
-  export interface Encoded {
-    readonly queryParams?: GetRetentionPolicyByIdQueryParams.Encoded | undefined
-    readonly headers?: GetRetentionPolicyByIdHeaders.Encoded | undefined
-    readonly cancellationToken?: AbortSignal | undefined
-  }
-}
-
-/**
- * The Box API's GetSignRequestByIdOptionalsInput record, as box-node-sdk declares it.
- *
- * @see {@link GetSignRequestByIdOptionalsInput.Encoded} for the encoded shape a caller supplies.
- * @category models
- */
-export class GetSignRequestByIdOptionalsInput extends S.Opaque<
-  GetSignRequestByIdOptionalsInput,
-  { readonly brand: unique symbol }
->()(
-  S.Struct({
-    headers: S.suspend(
-      (): S.ConstraintCodec<GetSignRequestByIdHeaders, GetSignRequestByIdHeaders.Encoded> => GetSignRequestByIdHeaders
-    ).pipe(S.optional),
-    cancellationToken: S.instanceOf(AbortSignal).pipe(S.optional)
-  }).pipe(
-    $I.annotate("GetSignRequestByIdOptionalsInput", {
-      description: "The Box API's GetSignRequestByIdOptionalsInput record, as box-node-sdk declares it."
-    })
-  )
-) {}
-
-export declare namespace GetSignRequestByIdOptionalsInput {
-  /**
-   * Encoded representation of {@link GetSignRequestByIdOptionalsInput}.
-   *
-   * @see {@link GetSignRequestByIdOptionalsInput} for the schema that decodes and checks this encoded input.
-   * @category models
-   */
-  export interface Encoded {
-    readonly headers?: GetSignRequestByIdHeaders.Encoded | undefined
-    readonly cancellationToken?: AbortSignal | undefined
-  }
-}
-
-/**
- * The Box API's GetSignRequestsQueryParams record, as box-node-sdk declares it.
- *
- * @see {@link GetSignRequestsQueryParams.Encoded} for the encoded shape a caller supplies.
- * @category models
- */
-export class GetSignRequestsQueryParams extends S.Opaque<
-  GetSignRequestsQueryParams,
-  { readonly brand: unique symbol }
->()(
-  S.Struct({
-    ...GetEnterpriseMetadataTemplatesQueryParamsFields2.fields,
-    ...GetCollaborationsQueryParamsFields.fields,
-    senders: S.String.pipe(
-      S.Array,
-      S.annotateKey({
-        description:
-          "A list of sender emails to filter the signature requests by sender. If provided, `shared_requests` must be set to `true`."
-      }),
-      S.optional
-    ),
-    sharedRequests: S.Boolean.pipe(
-      S.annotateKey({
-        description:
-          "If set to `true`, only includes requests that user is not an owner, but user is a collaborator. Collaborator access is determined by the user access level of the sign files of the request. Default is `false`. Must be set to `true` if `senders` are provided."
-      }),
-      S.optional
-    )
-  }).pipe(
-    $I.annotate("GetSignRequestsQueryParams", {
-      description: "The Box API's GetSignRequestsQueryParams record, as box-node-sdk declares it."
-    })
-  )
-) {}
-
-export declare namespace GetSignRequestsQueryParams {
-  /**
-   * Encoded representation of {@link GetSignRequestsQueryParams}.
-   *
-   * @see {@link GetSignRequestsQueryParams} for the schema that decodes and checks this encoded input.
-   * @category models
-   */
-  export interface Encoded
-    extends GetEnterpriseMetadataTemplatesQueryParamsFields2.Encoded, GetCollaborationsQueryParamsFields.Encoded {
-    readonly senders?: ReadonlyArray<string> | undefined
-    readonly sharedRequests?: boolean | undefined
-  }
-}
-
-/**
- * The Box API's GetSignTemplateByIdOptionalsInput record, as box-node-sdk declares it.
- *
- * @see {@link GetSignTemplateByIdOptionalsInput.Encoded} for the encoded shape a caller supplies.
- * @category models
- */
-export class GetSignTemplateByIdOptionalsInput extends S.Opaque<
-  GetSignTemplateByIdOptionalsInput,
-  { readonly brand: unique symbol }
->()(
-  S.Struct({
-    headers: S.suspend(
-      (): S.ConstraintCodec<GetSignTemplateByIdHeaders, GetSignTemplateByIdHeaders.Encoded> =>
-        GetSignTemplateByIdHeaders
-    ).pipe(S.optional),
-    cancellationToken: S.instanceOf(AbortSignal).pipe(S.optional)
-  }).pipe(
-    $I.annotate("GetSignTemplateByIdOptionalsInput", {
-      description: "The Box API's GetSignTemplateByIdOptionalsInput record, as box-node-sdk declares it."
-    })
-  )
-) {}
-
-export declare namespace GetSignTemplateByIdOptionalsInput {
-  /**
-   * Encoded representation of {@link GetSignTemplateByIdOptionalsInput}.
-   *
-   * @see {@link GetSignTemplateByIdOptionalsInput} for the schema that decodes and checks this encoded input.
-   * @category models
-   */
-  export interface Encoded {
-    readonly headers?: GetSignTemplateByIdHeaders.Encoded | undefined
     readonly cancellationToken?: AbortSignal | undefined
   }
 }

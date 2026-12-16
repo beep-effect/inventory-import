@@ -468,11 +468,20 @@ const unionPart = (reading: Reading<ts.TypeNode> & { readonly parts: UnionParts 
   )
 }
 
+/**
+ * A union member's text. A literal written in place carries its own mark: the literal-case law reads the mark on the
+ * line above an array element, not the one above the declaration that holds the union.
+ */
+const memberText = (member: Rendered): string =>
+  member.literal && (Str.startsWith("LiteralKit(")(member.base) || Str.startsWith("S.Literal(")(member.base))
+    ? `\n${literalMark}${schemaText(member)}`
+    : schemaText(member)
+
 const unionOf = (members: A.NonEmptyReadonlyArray<Rendered>): Rendered =>
   isSingle(members)
     ? A.headNonEmpty(members)
     : {
-        base: `S.Union([${A.join(A.map(members, schemaText), ", ")}])`,
+        base: `S.Union([${A.join(A.map(members, memberText), ", ")}])`,
         pipes: [],
         encoded: A.join(
           A.map(members, (member) => member.encoded),

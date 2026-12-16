@@ -63,6 +63,7 @@ import {
   GetFolderItemsQueryParamsSortField,
   GetFolderMetadataByIdScope,
   GetMetadataTemplateScope,
+  GetRetentionPolicyAssignmentsQueryParamsTypeField,
   GetUsersQueryParamsUserTypeField,
   GroupMini,
   Items,
@@ -93,8 +94,6 @@ import {
   SignRequestCreateSignerFields4,
   SignRequestCreateSignerFields5,
   SignRequestCreateSignerFields6,
-  SignRequestCreateSignerRoleField,
-  SignRequestSignerAttachmentFields,
   UpdateUserByIdRequestBodyNotificationEmailField,
   UploadPart,
   User,
@@ -158,6 +157,7 @@ import {
   GetDownloadFileUrlQueryParams,
   GetEnterpriseMetadataTemplatesHeadersInput,
   GetEnterpriseMetadataTemplatesQueryParams,
+  GetEnterpriseMetadataTemplatesQueryParamsFields2,
   GetEventsHeadersInput,
   GetEventsQueryParams,
   GetFileByIdOptionalsInput,
@@ -190,14 +190,14 @@ import {
   GetMetadataTemplatesByInstanceIdQueryParams,
   GetRetentionPoliciesHeadersInput,
   GetRetentionPoliciesQueryParams,
+  GetRetentionPoliciesQueryParamsFields,
   GetRetentionPolicyAssignmentByIdOptionalsInput,
   GetRetentionPolicyAssignmentsHeaders,
-  GetRetentionPolicyAssignmentsQueryParams,
-  GetRetentionPolicyByIdOptionalsInput,
-  GetSignRequestByIdOptionalsInput,
+  GetRetentionPolicyByIdHeaders,
+  GetRetentionPolicyByIdQueryParams,
+  GetSignRequestByIdHeaders,
   GetSignRequestsHeadersInput,
-  GetSignRequestsQueryParams,
-  GetSignTemplateByIdOptionalsInput,
+  GetSignTemplateByIdHeaders,
   GetSignTemplatesHeadersInput,
   GetUserByIdHeaders,
   GetUserByIdQueryParams,
@@ -220,8 +220,10 @@ import {
   SharedLinkOtpAllowlistEntryWritable,
   SharedLinkOtpWritableNone,
   SharedLinkOtpWritableOpen,
+  SignRequestCreateSignerRoleField,
   SignRequestPrefillTag,
   SignRequestSignerAttachment,
+  SignRequestSignerAttachmentFields,
   SignRequestSignerInputContentTypeField,
   SignRequestSignerInputCustomValidation,
   SignRequestSignerInputDateAsiaValidation,
@@ -298,6 +300,210 @@ import {
   ZipDownloadNameConflictsField,
   ZipDownloadStatus
 } from "./BoxModels2.schema.ts"
+
+/**
+ * The Box API's GetRetentionPolicyAssignmentsQueryParams record, as box-node-sdk declares it.
+ *
+ * @see {@link GetRetentionPolicyAssignmentsQueryParams.Encoded} for the encoded shape a caller supplies.
+ * @category models
+ */
+export class GetRetentionPolicyAssignmentsQueryParams extends S.Opaque<
+  GetRetentionPolicyAssignmentsQueryParams,
+  { readonly brand: unique symbol }
+>()(
+  S.Struct({
+    type: S.suspend(
+      (): S.ConstraintCodec<
+        GetRetentionPolicyAssignmentsQueryParamsTypeField,
+        GetRetentionPolicyAssignmentsQueryParamsTypeField.Encoded
+      > => GetRetentionPolicyAssignmentsQueryParamsTypeField
+    ).pipe(S.annotateKey({ description: "The type of the retention policy assignment to retrieve." }), S.optional),
+    ...CopyFileQueryParams.fields,
+    ...GetRetentionPoliciesQueryParamsFields.fields,
+    ...GetCollaborationsQueryParamsFields.fields
+  }).pipe(
+    $I.annotate("GetRetentionPolicyAssignmentsQueryParams", {
+      description: "The Box API's GetRetentionPolicyAssignmentsQueryParams record, as box-node-sdk declares it."
+    })
+  )
+) {}
+
+export declare namespace GetRetentionPolicyAssignmentsQueryParams {
+  /**
+   * Encoded representation of {@link GetRetentionPolicyAssignmentsQueryParams}.
+   *
+   * @see {@link GetRetentionPolicyAssignmentsQueryParams} for the schema that decodes and checks this encoded input.
+   * @category models
+   */
+  export interface Encoded
+    extends
+      CopyFileQueryParams.Encoded,
+      GetRetentionPoliciesQueryParamsFields.Encoded,
+      GetCollaborationsQueryParamsFields.Encoded {
+    readonly type?: GetRetentionPolicyAssignmentsQueryParamsTypeField.Encoded | undefined
+  }
+}
+
+/**
+ * The Box API's GetRetentionPolicyByIdOptionalsInput record, as box-node-sdk declares it.
+ *
+ * @see {@link GetRetentionPolicyByIdOptionalsInput.Encoded} for the encoded shape a caller supplies.
+ * @category models
+ */
+export class GetRetentionPolicyByIdOptionalsInput extends S.Opaque<
+  GetRetentionPolicyByIdOptionalsInput,
+  { readonly brand: unique symbol }
+>()(
+  S.Struct({
+    queryParams: S.suspend(
+      (): S.ConstraintCodec<GetRetentionPolicyByIdQueryParams, GetRetentionPolicyByIdQueryParams.Encoded> =>
+        GetRetentionPolicyByIdQueryParams
+    ).pipe(S.optional),
+    headers: S.suspend(
+      (): S.ConstraintCodec<GetRetentionPolicyByIdHeaders, GetRetentionPolicyByIdHeaders.Encoded> =>
+        GetRetentionPolicyByIdHeaders
+    ).pipe(S.optional),
+    cancellationToken: S.instanceOf(AbortSignal).pipe(S.optional)
+  }).pipe(
+    $I.annotate("GetRetentionPolicyByIdOptionalsInput", {
+      description: "The Box API's GetRetentionPolicyByIdOptionalsInput record, as box-node-sdk declares it."
+    })
+  )
+) {}
+
+export declare namespace GetRetentionPolicyByIdOptionalsInput {
+  /**
+   * Encoded representation of {@link GetRetentionPolicyByIdOptionalsInput}.
+   *
+   * @see {@link GetRetentionPolicyByIdOptionalsInput} for the schema that decodes and checks this encoded input.
+   * @category models
+   */
+  export interface Encoded {
+    readonly queryParams?: GetRetentionPolicyByIdQueryParams.Encoded | undefined
+    readonly headers?: GetRetentionPolicyByIdHeaders.Encoded | undefined
+    readonly cancellationToken?: AbortSignal | undefined
+  }
+}
+
+/**
+ * The Box API's GetSignRequestByIdOptionalsInput record, as box-node-sdk declares it.
+ *
+ * @see {@link GetSignRequestByIdOptionalsInput.Encoded} for the encoded shape a caller supplies.
+ * @category models
+ */
+export class GetSignRequestByIdOptionalsInput extends S.Opaque<
+  GetSignRequestByIdOptionalsInput,
+  { readonly brand: unique symbol }
+>()(
+  S.Struct({
+    headers: S.suspend(
+      (): S.ConstraintCodec<GetSignRequestByIdHeaders, GetSignRequestByIdHeaders.Encoded> => GetSignRequestByIdHeaders
+    ).pipe(S.optional),
+    cancellationToken: S.instanceOf(AbortSignal).pipe(S.optional)
+  }).pipe(
+    $I.annotate("GetSignRequestByIdOptionalsInput", {
+      description: "The Box API's GetSignRequestByIdOptionalsInput record, as box-node-sdk declares it."
+    })
+  )
+) {}
+
+export declare namespace GetSignRequestByIdOptionalsInput {
+  /**
+   * Encoded representation of {@link GetSignRequestByIdOptionalsInput}.
+   *
+   * @see {@link GetSignRequestByIdOptionalsInput} for the schema that decodes and checks this encoded input.
+   * @category models
+   */
+  export interface Encoded {
+    readonly headers?: GetSignRequestByIdHeaders.Encoded | undefined
+    readonly cancellationToken?: AbortSignal | undefined
+  }
+}
+
+/**
+ * The Box API's GetSignRequestsQueryParams record, as box-node-sdk declares it.
+ *
+ * @see {@link GetSignRequestsQueryParams.Encoded} for the encoded shape a caller supplies.
+ * @category models
+ */
+export class GetSignRequestsQueryParams extends S.Opaque<
+  GetSignRequestsQueryParams,
+  { readonly brand: unique symbol }
+>()(
+  S.Struct({
+    ...GetEnterpriseMetadataTemplatesQueryParamsFields2.fields,
+    ...GetCollaborationsQueryParamsFields.fields,
+    senders: S.String.pipe(
+      S.Array,
+      S.annotateKey({
+        description:
+          "A list of sender emails to filter the signature requests by sender. If provided, `shared_requests` must be set to `true`."
+      }),
+      S.optional
+    ),
+    sharedRequests: S.Boolean.pipe(
+      S.annotateKey({
+        description:
+          "If set to `true`, only includes requests that user is not an owner, but user is a collaborator. Collaborator access is determined by the user access level of the sign files of the request. Default is `false`. Must be set to `true` if `senders` are provided."
+      }),
+      S.optional
+    )
+  }).pipe(
+    $I.annotate("GetSignRequestsQueryParams", {
+      description: "The Box API's GetSignRequestsQueryParams record, as box-node-sdk declares it."
+    })
+  )
+) {}
+
+export declare namespace GetSignRequestsQueryParams {
+  /**
+   * Encoded representation of {@link GetSignRequestsQueryParams}.
+   *
+   * @see {@link GetSignRequestsQueryParams} for the schema that decodes and checks this encoded input.
+   * @category models
+   */
+  export interface Encoded
+    extends GetEnterpriseMetadataTemplatesQueryParamsFields2.Encoded, GetCollaborationsQueryParamsFields.Encoded {
+    readonly senders?: ReadonlyArray<string> | undefined
+    readonly sharedRequests?: boolean | undefined
+  }
+}
+
+/**
+ * The Box API's GetSignTemplateByIdOptionalsInput record, as box-node-sdk declares it.
+ *
+ * @see {@link GetSignTemplateByIdOptionalsInput.Encoded} for the encoded shape a caller supplies.
+ * @category models
+ */
+export class GetSignTemplateByIdOptionalsInput extends S.Opaque<
+  GetSignTemplateByIdOptionalsInput,
+  { readonly brand: unique symbol }
+>()(
+  S.Struct({
+    headers: S.suspend(
+      (): S.ConstraintCodec<GetSignTemplateByIdHeaders, GetSignTemplateByIdHeaders.Encoded> =>
+        GetSignTemplateByIdHeaders
+    ).pipe(S.optional),
+    cancellationToken: S.instanceOf(AbortSignal).pipe(S.optional)
+  }).pipe(
+    $I.annotate("GetSignTemplateByIdOptionalsInput", {
+      description: "The Box API's GetSignTemplateByIdOptionalsInput record, as box-node-sdk declares it."
+    })
+  )
+) {}
+
+export declare namespace GetSignTemplateByIdOptionalsInput {
+  /**
+   * Encoded representation of {@link GetSignTemplateByIdOptionalsInput}.
+   *
+   * @see {@link GetSignTemplateByIdOptionalsInput} for the schema that decodes and checks this encoded input.
+   * @category models
+   */
+  export interface Encoded {
+    readonly headers?: GetSignTemplateByIdHeaders.Encoded | undefined
+    readonly cancellationToken?: AbortSignal | undefined
+  }
+}
 
 /**
  * The Box API's GetUserByIdOptionalsInput record, as box-node-sdk declares it.
