@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9eb18f8d1946dcb0612aad23c9c8d21f2780a5de5ffd843e8485122bb61510dd",
+  "review_key": "similar-code:review:v1:eaeb12a57724aa63fa32767fe2b540e9ebd37a4b7547a53001fa6cb0a2ba3c57",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AJoinedMemberIsInTheOrganizationAndIdAsked (AddingMember) says a joined member is in the organization and under the id asked; AClaimOfAnotherMemberStaysHeld (RemovingMember) says a removal leaves another member's claim held. Different decisions, commands and parts of the state. Each is a rule the prover and Verify read as written, from the file and line the lock names; the lock holds each rule's own text, so a shared helper would change what is locked and what a failure names."
+}

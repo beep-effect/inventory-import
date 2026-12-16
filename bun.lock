@@ -668,13 +668,13 @@
       "dependencies": {
         "@beep/identity": "workspace:*",
         "@beep/schema": "workspace:*",
+        "@beep/text": "workspace:*",
         "@beep/utils": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
         "@beep/layer-tests": "workspace:*",
         "@beep/schema-tests": "workspace:*",
-        "@beep/span-tests": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",

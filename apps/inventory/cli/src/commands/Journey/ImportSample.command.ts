@@ -193,8 +193,8 @@ export const previewGate: Effect.Effect<PreviewGate, CommandFailed> = Config.all
  */
 export const isPreviewOrigin = (url: URL): boolean =>
   url.protocol === "https:" &&
-  url.username === "" &&
-  url.password === "" &&
+  Str.isEmpty(url.username) &&
+  Str.isEmpty(url.password) &&
   /^https:\/\/inventory-website-pr-[1-9][0-9]*-[a-z0-9]{16}\.elpresidank\.workers\.dev$/.test(url.origin)
 
 /**
