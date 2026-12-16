@@ -313,7 +313,7 @@ export const idiomHints = Effect.fn("EditHook.idiomHints")(function* (
         schemaFile.test(file) ? filterIdiomHints({ file, source }) : []
       )
   })
-  const ownership = schemaOperationHints({ root: edited.root, file })
+  const ownership = schemaOperationHints({ root: edited.root, file, source })
   const inCheckout: Effect.Effect<ReadonlyArray<string>, RepoError, Repo | Platform> = repo.root === edited.root
     ? ownership
     : ownership.pipe(within(Repo.layer({ cwd: edited.root })))
@@ -372,6 +372,7 @@ const refusalOn = Effect.fn("EditHook.refusalOn")(function* (input: {
 const lawHookAnswerOn = Effect.fn("EditHook.lawHookAnswerOn")(
   function* (input: {
     readonly hook: LawHook
+    readonly deferHints: boolean
     readonly edited: Edited
     readonly payload: string
     readonly here: string
@@ -379,7 +380,7 @@ const lawHookAnswerOn = Effect.fn("EditHook.lawHookAnswerOn")(
     if (O.isNone(Str.match(lawHooks[input.hook].endings)(input.edited.file))) return O.none()
     const { refusal, refused } = yield* refusalOn(input)
     if (O.isSome(refusal)) return O.some({ refusal, hint: "", refused })
-    if (input.hook !== "idioms") return O.none()
+    if (input.hook !== "idioms" || input.deferHints) return O.none()
     const hint = yield* idiomHints(input.edited).pipe(Effect.orElseSucceed(() => ""))
     return O.some({ refusal, hint, refused })
   },
@@ -418,11 +419,16 @@ export const lawHooksAnswerOn = Effect.fn("EditHook.lawHooksAnswerOn")(function*
   readonly edited: Edited
   readonly payload: string
   readonly here: string
+  readonly relay: boolean
 }): Effect.fn.Return<O.Option<LawHookAnswer>, never, Repo | Platform> {
-  const answers = yield* Effect.forEach(lawHookOrder, (hook) => lawHookAnswerOn({ ...input, hook }), {
-    concurrency: 1
-  })
-  return saidAsOne(A.getSomes(answers))
+  const answers: Array<LawHookAnswer> = []
+  for (const hook of lawHookOrder) {
+    // The parent renders a pass itself. A refusal travels on stderr with this checkout's hint.
+    const deferHints = input.relay && !A.some(answers, (answer) => O.isSome(answer.refusal))
+    const answer = yield* lawHookAnswerOn({ ...input, hook, deferHints })
+    if (O.isSome(answer)) answers.push(answer.value)
+  }
+  return saidAsOne(answers)
 })
 
 const lawHookAnswer = Effect.fn("EditHook.lawHookAnswer")(
@@ -433,7 +439,7 @@ const lawHookAnswer = Effect.fn("EditHook.lawHookAnswer")(
   }): Effect.fn.Return<O.Option<LawHookAnswer>, RepoError, Repo | Platform> {
     const edited = yield* editedIn({ payload: input.payload, endings: lawHooks[input.hook].endings })
     if (O.isNone(edited)) return O.none()
-    return yield* lawHookAnswerOn({ ...input, edited: edited.value })
+    return yield* lawHookAnswerOn({ ...input, edited: edited.value, deferHints: false })
   },
   Effect.catchCause((cause) => Effect.logDebug("An edit hook failed", cause).pipe(Effect.as(O.none<LawHookAnswer>())))
 )

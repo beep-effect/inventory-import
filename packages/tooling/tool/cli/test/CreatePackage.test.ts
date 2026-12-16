@@ -782,6 +782,18 @@ describe("create-package refuses, writing nothing,", () => {
 })
 
 describe("create-package writes", () => {
+  it.effect("keeps module available as a package name", () =>
+    inTree(
+      root,
+      Effect.gen(function* () {
+        const before = yield* snapshot
+        const findings = yield* made({ name: "module", family: "drivers", dryRun: true })
+        expect(printed(render(createPackageSentence)(findings))[0]).toContain("@beep/module")
+        const after = yield* snapshot
+        expect(after).toStrictEqual(before)
+      })
+    )
+  )
   it.effect("nothing on a dry run, and says the files, the root edits and the steps after", () =>
     inTree(
       root,

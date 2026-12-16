@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:112a0b2d592d79d821384a0d83a2b03db1fdcf8e23926d0da24fa03be6d434eb",
+  "review_key": "similar-code:review:v1:689e2bc75541efdf7777695f213451c3ea20e1497a0223f6d3ee4ce8b9fbe0e6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "folderBreaks derives missing denials from the package files and reports a missing entry at line one. keyBreaks inspects authored export keys and locates their actual manifest lines, including malformed keys."
+}

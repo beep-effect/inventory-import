@@ -26,7 +26,8 @@ jobs:
     name: Check the source and prepare the release bundle
     if: github.repository == 'beep-effect/inventory-import' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    # Leave room for the full check on a cold runner with one Turbo task at a time.
+    timeout-minutes: 330
     env:
       TAG: ${{ inputs.tag }}
     steps:
@@ -49,6 +50,10 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
+      - name: Install ripgrep for the CLI's published search test
+        uses: ./.github/actions/setup-fleet-tools
+        with:
+          ripgrep: "true"
       - run: bun install --frozen-lockfile
       - name: Read the reasoner's Java version
         id: pin
@@ -65,7 +70,8 @@ jobs:
           git config --add remote.origin.fetch '+refs/heads/release/*:refs/remotes/origin/release/*'
       - name: Run check:full and cut the minor release locally
         env:
-          TURBO_CONCURRENCY: "2"
+          # Keep another build or test task off the runner during the timed CLI checks.
+          TURBO_CONCURRENCY: "1"
           VITEST_MAX_WORKERS: "1"
         run: bun run beep release cut minor
       - name: Verify the source, release line and annotated tag
