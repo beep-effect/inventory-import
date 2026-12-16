@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -14,6 +15,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
+import * as Utf8 from "@beep/text/Utf8"
 
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -194,13 +196,14 @@ export const moduleDataPathOf = (module: string): string => `src/${module}/${mod
 
 /** The most bytes one file name holds on Linux's file systems (`NAME_MAX`, ext4's limit). */
 const nameBytes = 255
+const nameLimit = ByteSize.bytes(nameBytes)
 
 /**
  * A first module's name `create-package` takes: one `laws module-folders` reads (`ModuleName`) whose data file
  * (`<Module>.data.ts`, which the shell writes) also fits one file name.
  */
 const NewModuleName = ModuleName.check(
-  S.makeFilter((module: string) => new TextEncoder().encode(`${module}.data.ts`).length <= nameBytes, {
+  S.makeFilter((module: string) => ByteSize.isLessThanOrEqualTo(Utf8.size(`${module}.data.ts`), nameLimit), {
     expected: `a name whose data file fits ${nameBytes} bytes`
   })
 ).pipe(

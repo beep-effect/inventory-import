@@ -1888,6 +1888,31 @@
       ],
       "outputs": []
     },
+    // Imports can change the type of an unchanged caller. Hash the source graph and the installed types.
+    "utf8-byte-size:check": {
+      "dependsOn": ["@inventory/patches#patches:installed"],
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/**/tsconfig*.json",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/apps/**/package.json",
+        "$TURBO_ROOT$/packages/**/package.json",
+        "$TURBO_ROOT$/scratchpad/package.json",
+        "!$TURBO_ROOT$/node_modules/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!$TURBO_ROOT$/node_modules/**/tsconfig*.json",
+        "!$TURBO_ROOT$/apps/**/{node_modules,dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{node_modules,dist,.turbo}/**",
+        "!$TURBO_ROOT$/scratchpad/**/{node_modules,dist,.turbo}/**",
+        "!$TURBO_ROOT$/{.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/node_modules/*/package.json",
+        "$TURBO_ROOT$/node_modules/@*/*/package.json",
+        "$TURBO_ROOT$/turbo.json",
+        "!$TURBO_ROOT$/.claude/worktrees/**"
+      ],
+      "outputs": []
+    },
     // Vendored kit packages still match the beep-effect files they were copied from (`beep vendor check`).
     "vendor:check": {
       "inputs": [

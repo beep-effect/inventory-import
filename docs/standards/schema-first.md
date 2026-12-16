@@ -87,6 +87,12 @@ private key and email fields, including tagged-error fields. It follows local sc
 pipelines. A review checks the decoded type of an imported codec. The public local test-account password
 is the recorded exception.
 
+Measure the UTF-8 text that crosses the boundary, including JSON escaping and separators. Import
+`* as Utf8` from `@beep/text/Utf8`. Compare `Utf8.size(text)` with an `effect/ByteSize` budget.
+Use `Utf8.byteLength(text)` where an offset or wire API requires a number. If the operation needs the
+encoded bytes themselves, encode once and read the buffer's byte length. Tests can count independently.
+See the [measurement decision](../../explorations/ideal-architecture/decisions/2026-12-15-utf8-owner.md).
+
 No field holding a time, duration, byte size or amount is `S.String`, `S.Int` or `S.Finite`
 (`rg -n '(At|[dD]ate|Bytes|Ms)\??:\s*S\.(String|Int|Finite)' <package>/src` finds none).
 

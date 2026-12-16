@@ -25,6 +25,8 @@ import type * as PlatformError from "effect/PlatformError"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
+import * as Utf8 from "@beep/text/Utf8"
+
 import { fail } from "./failure.ts"
 import type { Lookup, Resolved, Store } from "./store.ts"
 import { Node, childOf, nextIno, normalPath, parentOf, pathsOf, resolve } from "./store.ts"
@@ -88,11 +90,11 @@ const typeOf = (node: Node): FileSystem.File.Type =>
   })
 
 /** The size of a node: a file's bytes, a link's target in UTF-8, nothing for a folder. */
-const sizeOf = (node: Node): number =>
+const sizeOf = (node: Node): ByteSize.ByteSize =>
   Node.$match(node, {
-    File: ({ bytes }) => bytes.length,
-    Directory: () => 0,
-    Link: ({ target }) => new TextEncoder().encode(target).length
+    File: ({ bytes }) => ByteSize.bytes(bytes.length),
+    Directory: () => ByteSize.zero,
+    Link: ({ target }) => Utf8.size(target)
   })
 
 /** What `stat` reports of a node. */
@@ -101,7 +103,7 @@ const infoOf = (node: Node): FileSystem.File.Info => ({
   type: typeOf(node),
   ino: O.some(node.ino),
   mode: Node.$is("Directory")(node) ? 0o755 : 0o644,
-  size: ByteSize.bytes(sizeOf(node))
+  size: sizeOf(node)
 })
 
 /**
