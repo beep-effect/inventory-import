@@ -74,3 +74,4 @@ requests to Benjamin. Each correction still needs two fresh readings.
 | MemberRowStoreMemory | Both readers requested the service and state links. The layer provides MemberRowStore over MemberRowsMemory and writeOnce explains replay. |
 | MemberRowStoreShape.write | Both readers requested adoptable. Link that shared check where the write contract describes how removal or a different account prevents row adoption. |
 | renameTeam | The readers split. Benjamin chose “for the replacement name” because RenameTeam carries only the name. The handler receives the team ID separately. |
+| MemberRowsLive | Both readers requested a link to MemberRowStore. The layer connects the MemberRows projection to that service. Keep writeOf for the conversion from input to write. |

@@ -91,7 +91,7 @@ export const writeOf = (input: MemberRowsInput): MemberRowWrite => {
 }
 
 /**
- * `MemberRows` on the store `MemberRowStore` gives: each input is one write, in its organization's order.
+ * {@link MemberRows} writes each input through {@link MemberRowStore} in order within each organization.
  *
  * **Details**
  *
