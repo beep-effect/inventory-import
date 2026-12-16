@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:39d770234a1f9b17191f50c6519cbe040b05647e62796e7c6774d47f3bb102e9",
+  "review_key": "similar-code:review:v1:96bbe508de89fa6c35b459872cf5dbb59ac0e6a4f1da26be73e0295674a5ce70",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The preview guard checks a specific deployment origin before releasing credentials. The request guard uses capture context and rejects staging and support host labels before a separate host check. A reachable host need not be an inventory preview."
+}

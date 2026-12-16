@@ -24,10 +24,9 @@ import { opened, play, shot } from "./ImportSample.command.ts"
 import { differences, sampleFile, seenLines } from "./ImportSample.rules.ts"
 import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
-import { threwLine } from "./Journey.rules.ts"
 import { Journey } from "./Journey.service.ts"
 import { itemsLine, step, stepLimit } from "./Sample.task.ts"
-import { activityRow } from "./TakeBack.command.ts"
+import { activityRow, openItemsTab } from "./TakeBack.command.ts"
 import { itemsListed, takeBackWords } from "./TakeBack.rules.ts"
 import { lateWords, noBrowser, stoppedWords } from "./TwoReviewers.rules.ts"
 
@@ -118,9 +117,7 @@ const run = Effect.gen(function* () {
   const imported = yield* play({ page, folder, origin, problems })
   const wrong = differences(imported)
   if (A.isReadonlyArrayNonEmpty(wrong)) return yield* JourneyFailed.make({ message: A.join(wrong, ", ") })
-  const other = yield* step(() => pages.newPage())
-  other.on("pageerror", (error) => MutableRef.update(problems, A.append(threwLine(error))))
-  yield* step(() => other.goto(origin))
+  const other = yield* openItemsTab({ pages, problems, origin })
   const before = yield* itemsLine({ page: other, expected: 155 })
   if (!O.contains(itemsListed(before), 155))
     return yield* JourneyFailed.make({ message: `Expected 155 items, saw ${before}` })
