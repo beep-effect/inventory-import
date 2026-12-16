@@ -395,14 +395,15 @@ export interface ManifestEdit {
  *
  * ```ts
  * import * as Result from "effect/Result"
+ * import * as Str from "effect/String"
  * import { manifestEdit } from "./AlchemyPin.rules.ts"
  *
  * const hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
  * const raw = `{"dependencies":{"alchemy":"https://pkg.alchemy.run/alchemy/-/${hash}.tgz"}}\n`
  * const change = Result.getOrThrow(manifestEdit({ name: "demo", raw, commit: "abc1234", versionOf: () => "2.0.0" }))
  * change.rewritten // => 1
- * change.raw.includes('"alchemy":"2.0.0-abc1234"') // => true
- * change.raw.includes('"//"') // => true
+ * Str.includes('"alchemy":"2.0.0-abc1234"')(change.raw) // => true
+ * Str.includes('"//"')(change.raw) // => true
  * ```
  *
  * **Example** (Keeping the original manifest bytes when no dependency needs rewriting)
