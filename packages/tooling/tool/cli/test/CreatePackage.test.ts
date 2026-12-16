@@ -789,7 +789,8 @@ describe("create-package writes", () => {
         const before = yield* snapshot
         const findings = yield* made({ name: "module", family: "drivers", dryRun: true })
         expect(printed(render(createPackageSentence)(findings))[0]).toContain("@beep/module")
-        expect(yield* snapshot).toStrictEqual(before)
+        const after = yield* snapshot
+        expect(after).toStrictEqual(before)
       })
     )
   )
