@@ -511,9 +511,12 @@ export interface ToolInstallerShape {
      * **Example** (Locate an entry with the tool given last)
      *
      * ```ts
+     * import * as Str from "effect/String"
+     *
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
-     * ToolInstaller.makeTest().cachePath("22.11.0")("node").endsWith("/node/22.11.0/" + process.arch) // => true
+     * const entry = ToolInstaller.makeTest().cachePath("22.11.0")("node")
+     * Str.endsWith(`/node/22.11.0/${process.arch}`)(entry) // => true
      * ```
      */
     (version: string): (self: string) => string
@@ -523,9 +526,12 @@ export interface ToolInstallerShape {
      * **Example** (Locate an entry)
      *
      * ```ts
+     * import * as Str from "effect/String"
+     *
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
-     * ToolInstaller.makeTest().cachePath("node", "22.11.0").endsWith("/node/22.11.0/" + process.arch) // => true
+     * const entry = ToolInstaller.makeTest().cachePath("node", "22.11.0")
+     * Str.endsWith(`/node/22.11.0/${process.arch}`)(entry) // => true
      * ```
      */
     (self: string, version: string): string
@@ -899,7 +905,7 @@ const make = Effect.gen(function* () {
 
       return yield* attempt.pipe(
         Effect.timeout(timeout),
-        Effect.catchTag("TimeoutError", (cause) => Effect.fail(downloadFailed(cause))),
+        Effect.catchTag("TimeoutError", (cause) => cause.pipe(downloadFailed, Effect.fail)),
         Effect.retry({
           schedule: Schedule.exponential("1 second"),
           times: DOWNLOAD_RETRIES,
@@ -1076,11 +1082,10 @@ const ambientRoot = Config.String("RUNNER_TOOL_CACHE").pipe(Config.withDefault(O
 
 // The test double's cache root: `RUNNER_TOOL_CACHE` from the ambient environment, or the off-runner root. Reading the
 // environment cannot fail once the default is in place, so the failure side only names that root again.
-const testRoot = (): string =>
-  Exit.match(Effect.runSyncExit(ambientRoot.parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true }))), {
-    onFailure: () => OFF_RUNNER_ROOT,
-    onSuccess: identity
-  })
+const testRoot = (): string => {
+  const read = ambientRoot.parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true })).pipe(Effect.runSyncExit)
+  return Exit.match(read, { onFailure: () => OFF_RUNNER_ROOT, onSuccess: identity })
+}
 
 const unstubbedMembers: ToolInstallerShape = {
   cacheDir: dual(3, (_self: string, _tool: string, _version: string): Effect.Effect<string, ToolInstallerError> =>
@@ -1221,9 +1226,9 @@ export class ToolInstaller extends Context.Service<ToolInstaller, ToolInstallerS
    * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
    *
    * const installer = ToolInstaller.makeTest({
-   *   find: dual(2, (_self: string, _version: string) => Effect.succeed(O.some("/tools/node")))
+   *   find: dual(2, (_self: string, _version: string) => Effect.succeedSome("/tools/node"))
    * })
-   * O.getOrNull(Effect.runSync(installer.find("node", "22.11.0"))) // => "/tools/node"
+   * installer.find("node", "22.11.0").pipe(Effect.runSync, O.getOrNull) // => "/tools/node"
    * ```
    *
    * @category constructors
@@ -1249,17 +1254,21 @@ export class ToolInstaller extends Context.Service<ToolInstaller, ToolInstallerS
    * ```ts
    * import * as Effect from "effect/Effect"
    * import { dual } from "effect/Function"
+   * import * as Layer from "effect/Layer"
    * import * as O from "effect/Option"
    *
    * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
    *
-   * const program = Effect.gen(function* () {
+   * const lookup = Effect.gen(function* () {
    *   const installer = yield* ToolInstaller
    *   return yield* installer.find("node", "22.11.0")
-   * }).pipe(
-   *   Effect.provide(ToolInstaller.layerTest({ find: dual(2, (_self: string, _version: string) => Effect.succeedNone) }))
-   * )
-   * O.isNone(Effect.runSync(program)) // => true
+   * })
+   * const stub = ToolInstaller.layerTest({ find: dual(2, (_self: string, _version: string) => Effect.succeedNone) })
+   * const program = Effect.gen(function* () {
+   *   const services = yield* Layer.build(stub)
+   *   return yield* lookup.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
+   * program.pipe(Effect.runSync, O.isNone) // => true
    * ```
    *
    * @category layers

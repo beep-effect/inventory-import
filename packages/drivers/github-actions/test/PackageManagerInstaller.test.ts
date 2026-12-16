@@ -99,7 +99,8 @@ const live = (options: LiveOptions) => {
 }
 
 interface TestProgramShape {
-  readonly run: Effect.Effect<unknown, unknown>
+  /** The test, run over the layer it was built for; any failure it meets is a defect that fails the test. */
+  readonly run: Effect.Effect<void>
 }
 
 class TestProgram extends Context.Service<TestProgram, TestProgramShape>()(
@@ -128,7 +129,7 @@ const prepareTest: {
   ): Effect.Effect<TestProgramShape, LE, Scope.Scope> =>
     Layer.build(self).pipe(
       Effect.map((context): TestProgramShape => {
-        const run: TestProgramShape["run"] = Effect.provideContext(test, context)
+        const run: TestProgramShape["run"] = test.pipe(Effect.provideContext(context), Effect.asVoid, Effect.orDie)
         return { run }
       })
     )
@@ -140,19 +141,18 @@ interface TestSetup<A, E, R, LE> {
 }
 
 const testLayer = <A, E, R, LE>(setup: Effect.Effect<TestSetup<A, E, R, LE>, never, Scope.Scope>) =>
-  Layer.effect(
-    TestProgram,
-    Effect.flatMap(setup, ({ layer, test }) => prepareTest(layer, test))
-  )
+  Layer.effect(TestProgram, setup.pipe(Effect.flatMap(({ layer, test }) => prepareTest(layer, test))))
 
 type FixtureServices = PackageManagerInstaller | ToolInstaller | ChildProcessSpawner.ChildProcessSpawner
 
 const rootFixture = <A, E>(use: (root: string) => Effect.Effect<A, E, FixtureServices>) =>
   testLayer(
-    Effect.map(scratchResource, (root) => ({
-      layer: Layer.mergeAll(live({ root, fetch: alwaysFails, env: {} }), nativePlatform),
-      test: use(root)
-    }))
+    scratchResource.pipe(
+      Effect.map((root) => ({
+        layer: Layer.mergeAll(live({ root, fetch: alwaysFails, env: {} }), nativePlatform),
+        test: use(root)
+      }))
+    )
   )
 
 interface ManagerTarballOptions {
@@ -447,7 +447,10 @@ const assertContained = (expected: Containment) => {
     return
   }
   assertSuccess(
-    Result.map(Result.flip(expected.result), (error) => error.reason),
+    expected.result.pipe(
+      Result.flip,
+      Result.map((error) => error.reason)
+    ),
     "LayoutUnexpected"
   )
   assert.strictEqual(expected.publications, 0)
@@ -1474,7 +1477,7 @@ describe("PackageManagerInstaller", () => {
       Layer.effect(
         TestProgram,
         Effect.gen(function* () {
-          const programs: Array<Effect.Effect<unknown, unknown>> = []
+          const programs: Array<Effect.Effect<void>> = []
 
           const attempt = Effect.fn("attempt")(function* ({
             version,
@@ -1770,48 +1773,42 @@ describe("PackageManagerInstaller", () => {
       Layer.effect(
         TestProgram,
         Effect.gen(function* () {
-          const programs: Array<Effect.Effect<unknown, unknown>> = []
+          const programs: Array<Effect.Effect<void>> = []
 
-          programs.push(
-            (yield* Effect.gen(function* () {
-              const darwinRoot = yield* scratchResource
-              const darwin = scriptedFetch({})
-              return yield* prepareTest(
-                live({ root: darwinRoot, fetch: darwin.fetch, env: { RUNNER_OS: "macOS", RUNNER_ARCH: "X64" } }),
-                Effect.gen(function* () {
-                  yield* Effect.flip(
-                    install("bun@1.0.0", {}).pipe(
-                      Effect.ensuring(Effect.sync(() => rmSync(darwinRoot, { recursive: true, force: true })))
-                    )
-                  )
-                  assert.deepStrictEqual(
-                    darwin.calls,
-                    ["https://github.com/oven-sh/bun/releases/download/bun-v1.0.0/bun-darwin-x64.zip"],
-                    "the 404 carries the assertion: the url the RUNNER_ARCH mapping produced, on any host"
-                  )
-                })
+          const darwinRoot = yield* scratchResource
+          const darwin = scriptedFetch({})
+          const darwinProgram = yield* prepareTest(
+            live({ root: darwinRoot, fetch: darwin.fetch, env: { RUNNER_OS: "macOS", RUNNER_ARCH: "X64" } }),
+            Effect.gen(function* () {
+              yield* Effect.flip(
+                install("bun@1.0.0", {}).pipe(
+                  Effect.ensuring(Effect.sync(() => rmSync(darwinRoot, { recursive: true, force: true })))
+                )
               )
-            })).run
-          )
-          programs.push(
-            (yield* Effect.gen(function* () {
-              const armRoot = yield* scratchResource
-              const arm = scriptedFetch({})
-              return yield* prepareTest(
-                live({ root: armRoot, fetch: arm.fetch, env: { RUNNER_OS: "Linux", RUNNER_ARCH: "ARM64" } }),
-                Effect.gen(function* () {
-                  yield* Effect.flip(
-                    install("bun@1.0.0", {}).pipe(
-                      Effect.ensuring(Effect.sync(() => rmSync(armRoot, { recursive: true, force: true })))
-                    )
-                  )
-                  assert.deepStrictEqual(arm.calls, [
-                    "https://github.com/oven-sh/bun/releases/download/bun-v1.0.0/bun-linux-aarch64.zip"
-                  ])
-                })
+              assert.deepStrictEqual(
+                darwin.calls,
+                ["https://github.com/oven-sh/bun/releases/download/bun-v1.0.0/bun-darwin-x64.zip"],
+                "the 404 carries the assertion: the url the RUNNER_ARCH mapping produced, on any host"
               )
-            })).run
+            })
           )
+          programs.push(darwinProgram.run)
+          const armRoot = yield* scratchResource
+          const arm = scriptedFetch({})
+          const armProgram = yield* prepareTest(
+            live({ root: armRoot, fetch: arm.fetch, env: { RUNNER_OS: "Linux", RUNNER_ARCH: "ARM64" } }),
+            Effect.gen(function* () {
+              yield* Effect.flip(
+                install("bun@1.0.0", {}).pipe(
+                  Effect.ensuring(Effect.sync(() => rmSync(armRoot, { recursive: true, force: true })))
+                )
+              )
+              assert.deepStrictEqual(arm.calls, [
+                "https://github.com/oven-sh/bun/releases/download/bun-v1.0.0/bun-linux-aarch64.zip"
+              ])
+            })
+          )
+          programs.push(armProgram.run)
           const run: TestProgramShape["run"] = Effect.forEach(programs, identity, { concurrency: 1, discard: true })
           return TestProgram.of({ run })
         })
@@ -2007,67 +2004,59 @@ describe("PackageManagerInstaller", () => {
       Layer.effect(
         TestProgram,
         Effect.gen(function* () {
-          const programs: Array<Effect.Effect<unknown, unknown>> = []
+          const programs: Array<Effect.Effect<void>> = []
           const version = "12.0.1"
-          programs.push(
-            (yield* Effect.gen(function* () {
-              const solarisRoot = yield* scratchResource
-              const solarisWrapper = makePnpm12Wrapper({ directory: solarisRoot, version: version })
-              const solaris = scriptedFetch({
-                [pnpm12Urls({ version: version, target: "x", registry: NPM_REGISTRY }).wrapper]:
-                  tgzResponse(solarisWrapper)
-              })
-              return yield* prepareTest(
-                live({ root: solarisRoot, fetch: solaris.fetch, env: { RUNNER_OS: "Solaris", RUNNER_ARCH: "X64" } }),
-                Effect.gen(function* () {
-                  const solarisError = yield* Effect.flip(
-                    install(`pnpm@${version}`, {}).pipe(
-                      Effect.ensuring(Effect.sync(() => rmSync(solarisRoot, { recursive: true, force: true })))
-                    )
-                  )
-                  assert.instanceOf(solarisError, PackageManagerInstallerError)
-                  assert.strictEqual(solarisError.reason, "UnsupportedPlatform", "pnpm publishes no exe for Solaris")
-                  assert.strictEqual(solarisError.subject, "Solaris/x64")
-                  assert.deepStrictEqual(solaris.calls, [
-                    pnpm12Urls({ version: version, target: "x", registry: NPM_REGISTRY }).wrapper
-                  ])
-                })
+          const solarisRoot = yield* scratchResource
+          const solarisWrapper = makePnpm12Wrapper({ directory: solarisRoot, version: version })
+          const solaris = scriptedFetch({
+            [pnpm12Urls({ version: version, target: "x", registry: NPM_REGISTRY }).wrapper]: tgzResponse(solarisWrapper)
+          })
+          const solarisProgram = yield* prepareTest(
+            live({ root: solarisRoot, fetch: solaris.fetch, env: { RUNNER_OS: "Solaris", RUNNER_ARCH: "X64" } }),
+            Effect.gen(function* () {
+              const solarisError = yield* Effect.flip(
+                install(`pnpm@${version}`, {}).pipe(
+                  Effect.ensuring(Effect.sync(() => rmSync(solarisRoot, { recursive: true, force: true })))
+                )
               )
-            })).run
+              assert.instanceOf(solarisError, PackageManagerInstallerError)
+              assert.strictEqual(solarisError.reason, "UnsupportedPlatform", "pnpm publishes no exe for Solaris")
+              assert.strictEqual(solarisError.subject, "Solaris/x64")
+              assert.deepStrictEqual(solaris.calls, [
+                pnpm12Urls({ version: version, target: "x", registry: NPM_REGISTRY }).wrapper
+              ])
+            })
           )
-          programs.push(
-            (yield* Effect.gen(function* () {
-              const omittedRoot = yield* scratchResource
-              const omittedWrapper = makePnpm12Wrapper({
-                directory: omittedRoot,
-                version: version,
-                targets: ["linux-x64", "darwin-x64"]
-              })
-              const omitted = scriptedFetch({
-                [pnpm12Urls({ version: version, target: "x", registry: NPM_REGISTRY }).wrapper]:
-                  tgzResponse(omittedWrapper)
-              })
-              return yield* prepareTest(
-                live({ root: omittedRoot, fetch: omitted.fetch, env: darwinArm }),
-                Effect.gen(function* () {
-                  const omittedError = yield* Effect.flip(
-                    install(`pnpm@${version}`, {}).pipe(
-                      Effect.ensuring(Effect.sync(() => rmSync(omittedRoot, { recursive: true, force: true })))
-                    )
-                  )
-                  assert.strictEqual(
-                    omittedError.reason,
-                    "UnsupportedPlatform",
-                    "the wrapper's optionalDependencies omit the host"
-                  )
-                  assert.strictEqual(omittedError.subject, "macOS/arm64")
-                  assert.deepStrictEqual(omitted.calls, [
-                    pnpm12Urls({ version: version, target: "x", registry: NPM_REGISTRY }).wrapper
-                  ])
-                })
+          programs.push(solarisProgram.run)
+          const omittedRoot = yield* scratchResource
+          const omittedWrapper = makePnpm12Wrapper({
+            directory: omittedRoot,
+            version: version,
+            targets: ["linux-x64", "darwin-x64"]
+          })
+          const omitted = scriptedFetch({
+            [pnpm12Urls({ version: version, target: "x", registry: NPM_REGISTRY }).wrapper]: tgzResponse(omittedWrapper)
+          })
+          const omittedProgram = yield* prepareTest(
+            live({ root: omittedRoot, fetch: omitted.fetch, env: darwinArm }),
+            Effect.gen(function* () {
+              const omittedError = yield* Effect.flip(
+                install(`pnpm@${version}`, {}).pipe(
+                  Effect.ensuring(Effect.sync(() => rmSync(omittedRoot, { recursive: true, force: true })))
+                )
               )
-            })).run
+              assert.strictEqual(
+                omittedError.reason,
+                "UnsupportedPlatform",
+                "the wrapper's optionalDependencies omit the host"
+              )
+              assert.strictEqual(omittedError.subject, "macOS/arm64")
+              assert.deepStrictEqual(omitted.calls, [
+                pnpm12Urls({ version: version, target: "x", registry: NPM_REGISTRY }).wrapper
+              ])
+            })
           )
+          programs.push(omittedProgram.run)
           const run: TestProgramShape["run"] = Effect.forEach(programs, identity, { concurrency: 1, discard: true })
           return TestProgram.of({ run })
         })
@@ -2166,7 +2155,7 @@ describe("PackageManagerInstaller", () => {
       Layer.effect(
         TestProgram,
         Effect.gen(function* () {
-          const programs: Array<Effect.Effect<unknown, unknown>> = []
+          const programs: Array<Effect.Effect<void>> = []
 
           const version = "12.0.3"
           const urls = pnpm12Urls({ version: version, target: "darwin-arm64", registry: NPM_REGISTRY })
@@ -2312,7 +2301,7 @@ describe("PackageManagerInstaller", () => {
         Layer.effect(
           TestProgram,
           Effect.gen(function* () {
-            const programs: Array<Effect.Effect<unknown, unknown>> = []
+            const programs: Array<Effect.Effect<void>> = []
 
             const version = "12.1.2"
             const urls = pnpm12Urls({ version: version, target: "darwin-arm64", registry: NPM_REGISTRY })
@@ -2562,61 +2551,58 @@ describe("PackageManagerInstaller", () => {
       Layer.effect(
         TestProgram,
         Effect.gen(function* () {
-          const programs: Array<Effect.Effect<unknown, unknown>> = []
+          const programs: Array<Effect.Effect<void>> = []
 
           const heads: ReadonlyArray<readonly [string, Buffer | string]> = [
             ["12.0.7", Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0x02, 0x01])],
             ["12.0.9", "#!/bin/sh\necho pnpm\n"]
           ]
           for (const [version, head] of heads) {
-            programs.push(
-              (yield* Effect.gen(function* () {
-                const root = yield* scratchResource
-                const cached = ToolInstaller.cachePath({
-                  root,
-                  tool: "pnpm",
-                  version,
-                  arch: currentHostArchitecture
-                })
-                mkdirSync(cached, { recursive: true })
-                writeFileSync(
-                  join(cached, "package.json"),
-                  jsonText({
-                    bin: { pnpm: "pnpm", pn: "pn" },
-                    optionalDependencies: { "@pnpm/exe.darwin-arm64": version }
-                  })
-                )
-                writeFileSync(join(cached, "pnpm"), head)
-                writeFileSync(join(cached, "pn"), pnpmAlias("pn"))
-                return yield* prepareTest(
-                  live({ root: root, fetch: alwaysFails, env: darwinArm }),
-                  Effect.gen(function* () {
-                    const install20 = yield* install(`pnpm@${version}`, {})
-                    const installed = cachedOf(install20)
-                    assert.strictEqual(
-                      installed.directory,
-                      cached,
-                      "only a #-led non-shebang file is the placeholder, else every run reinstalls"
-                    )
-                    assert.strictEqual(
-                      installed.bins.pnpm,
-                      join(cached, "pnpm"),
-                      "the fetch always fails, so this answer proves nothing was downloaded"
-                    )
-                    assert.strictEqual(
-                      readFileSync(join(cached, ".bin", "pnpm"), "utf8"),
-                      `#!/bin/sh\nexec '${join(cached, "pnpm")}' "$@"\n`,
-                      "a foreign writer's entry had no .bin, so shims are regenerated with the direct-exec body"
-                    )
-                    assert.strictEqual(
-                      readFileSync(join(cached, ".bin", "pn"), "utf8"),
-                      `#!/bin/sh\nexec '${join(cached, "pn")}' "$@"\n`
-                    )
-                    rmSync(root, { recursive: true, force: true })
-                  })
-                )
-              })).run
+            const root = yield* scratchResource
+            const cached = ToolInstaller.cachePath({
+              root,
+              tool: "pnpm",
+              version,
+              arch: currentHostArchitecture
+            })
+            mkdirSync(cached, { recursive: true })
+            writeFileSync(
+              join(cached, "package.json"),
+              jsonText({
+                bin: { pnpm: "pnpm", pn: "pn" },
+                optionalDependencies: { "@pnpm/exe.darwin-arm64": version }
+              })
             )
+            writeFileSync(join(cached, "pnpm"), head)
+            writeFileSync(join(cached, "pn"), pnpmAlias("pn"))
+            const cacheHitProgram = yield* prepareTest(
+              live({ root: root, fetch: alwaysFails, env: darwinArm }),
+              Effect.gen(function* () {
+                const install20 = yield* install(`pnpm@${version}`, {})
+                const installed = cachedOf(install20)
+                assert.strictEqual(
+                  installed.directory,
+                  cached,
+                  "only a #-led non-shebang file is the placeholder, else every run reinstalls"
+                )
+                assert.strictEqual(
+                  installed.bins.pnpm,
+                  join(cached, "pnpm"),
+                  "the fetch always fails, so this answer proves nothing was downloaded"
+                )
+                assert.strictEqual(
+                  readFileSync(join(cached, ".bin", "pnpm"), "utf8"),
+                  `#!/bin/sh\nexec '${join(cached, "pnpm")}' "$@"\n`,
+                  "a foreign writer's entry had no .bin, so shims are regenerated with the direct-exec body"
+                )
+                assert.strictEqual(
+                  readFileSync(join(cached, ".bin", "pn"), "utf8"),
+                  `#!/bin/sh\nexec '${join(cached, "pn")}' "$@"\n`
+                )
+                rmSync(root, { recursive: true, force: true })
+              })
+            )
+            programs.push(cacheHitProgram.run)
           }
 
           const run: TestProgramShape["run"] = Effect.forEach(programs, identity, { concurrency: 1, discard: true })
@@ -2697,7 +2683,10 @@ describe("PackageManagerInstaller", () => {
             })
             const result = yield* Effect.result(install("pnpm@2.0.7", {}).pipe(providedBy(layer)))
             if (runnerOs === "Windows") {
-              const error = Result.getOrThrowWith(Result.flip(result), () => assert.fail("expected a refusal"))
+              const error = result.pipe(
+                Result.flip,
+                Result.getOrThrowWith(() => assert.fail("expected a refusal"))
+              )
               assert.strictEqual(error.reason, "LayoutUnexpected")
               assert.include(subjectOf(error), `bin ${name}`)
               assert.isFalse(existsSync(join(directory, ".bin")))
@@ -2875,7 +2864,7 @@ describe("PackageManagerInstaller", () => {
       Layer.effect(
         TestProgram,
         Effect.gen(function* () {
-          const programs: Array<Effect.Effect<unknown, unknown>> = []
+          const programs: Array<Effect.Effect<void>> = []
 
           for (const runnerOs of ["Linux", "Windows"]) {
             for (const cached of [false, true]) {
@@ -2890,53 +2879,50 @@ describe("PackageManagerInstaller", () => {
                 ".",
                 ".."
               ]) {
-                programs.push(
-                  (yield* Effect.gen(function* () {
-                    const root = yield* scratchResource
-                    const extracted = join(root, "extracted", "package")
-                    mkdirSync(join(extracted, "bin"), { recursive: true })
-                    const manifest = jsonText({
-                      bin: { pnpm: "bin/pnpm.cjs", [name]: "bin/pnpm.cjs" }
-                    })
-                    writeFileSync(join(extracted, "package.json"), manifest)
-                    writeFileSync(join(extracted, "bin", "pnpm.cjs"), "console.log('pnpm')")
-                    const outside = join(root, "extracted", "outside")
-                    writeFileSync(outside, "untouched")
-                    let cachedEntry = false
-                    return yield* prepareTest(
-                      stubbed({
-                        env: { RUNNER_OS: runnerOs },
-                        installer: {
-                          find: dual(2, (_tool: string, _version: string) =>
-                            cached ? Effect.succeedSome(extracted) : Effect.succeedNone
-                          ),
-                          download: dual(2, (_url: string, _options: unknown) =>
-                            Effect.succeed(join(root, "unused-archive"))
-                          ),
-                          extractTar: dual(2, (_archive: string, _options: unknown) =>
-                            Effect.succeed(join(root, "extracted"))
-                          ),
-                          cacheDir: dual(3, (_source: string, _tool: string, _version: string) =>
-                            Effect.sync(() => {
-                              cachedEntry = true
-                              return extracted
-                            })
-                          )
-                        }
-                      }),
-                      Effect.gen(function* () {
-                        const error = yield* Effect.flip(install("pnpm@2.0.7", {}))
-                        assert.instanceOf(error, PackageManagerInstallerError)
-                        assert.strictEqual(error.reason, "LayoutUnexpected")
-                        assert.include(subjectOf(error), `bin ${name}`)
-                        assert.isFalse(existsSync(join(extracted, ".bin")))
-                        assert.isFalse(cachedEntry)
-                        assert.strictEqual(readFileSync(outside, "utf8"), "untouched")
-                        assert.strictEqual(readFileSync(join(extracted, "package.json"), "utf8"), manifest)
-                      })
-                    )
-                  })).run
+                const root = yield* scratchResource
+                const extracted = join(root, "extracted", "package")
+                mkdirSync(join(extracted, "bin"), { recursive: true })
+                const manifest = jsonText({
+                  bin: { pnpm: "bin/pnpm.cjs", [name]: "bin/pnpm.cjs" }
+                })
+                writeFileSync(join(extracted, "package.json"), manifest)
+                writeFileSync(join(extracted, "bin", "pnpm.cjs"), "console.log('pnpm')")
+                const outside = join(root, "extracted", "outside")
+                writeFileSync(outside, "untouched")
+                let cachedEntry = false
+                const escapingProgram = yield* prepareTest(
+                  stubbed({
+                    env: { RUNNER_OS: runnerOs },
+                    installer: {
+                      find: dual(2, (_tool: string, _version: string) =>
+                        cached ? Effect.succeedSome(extracted) : Effect.succeedNone
+                      ),
+                      download: dual(2, (_url: string, _options: unknown) =>
+                        Effect.succeed(join(root, "unused-archive"))
+                      ),
+                      extractTar: dual(2, (_archive: string, _options: unknown) =>
+                        Effect.succeed(join(root, "extracted"))
+                      ),
+                      cacheDir: dual(3, (_source: string, _tool: string, _version: string) =>
+                        Effect.sync(() => {
+                          cachedEntry = true
+                          return extracted
+                        })
+                      )
+                    }
+                  }),
+                  Effect.gen(function* () {
+                    const error = yield* Effect.flip(install("pnpm@2.0.7", {}))
+                    assert.instanceOf(error, PackageManagerInstallerError)
+                    assert.strictEqual(error.reason, "LayoutUnexpected")
+                    assert.include(subjectOf(error), `bin ${name}`)
+                    assert.isFalse(existsSync(join(extracted, ".bin")))
+                    assert.isFalse(cachedEntry)
+                    assert.strictEqual(readFileSync(outside, "utf8"), "untouched")
+                    assert.strictEqual(readFileSync(join(extracted, "package.json"), "utf8"), manifest)
+                  })
                 )
+                programs.push(escapingProgram.run)
               }
             }
           }

@@ -16,6 +16,7 @@ import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
 import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -68,7 +69,7 @@ interface RuntimeParts {
 }
 
 const runtimeWith = (parts: RuntimeParts): Layer.Layer<FileSystem.FileSystem | ToolInstaller> => {
-  const fsLayer = Layer.effect(FileSystem.FileSystem, Effect.map(FileSystem.FileSystem, parts.mutate)).pipe(
+  const fsLayer = Layer.effect(FileSystem.FileSystem, FileSystem.FileSystem.pipe(Effect.map(parts.mutate))).pipe(
     Layer.provide(MemoryFileSystem.layer)
   )
   const dependencies = Layer.mergeAll(
@@ -202,13 +203,13 @@ describe("ToolInstaller failure boundaries", () => {
     it.layer(runtime(mutate), { timeout: "30 seconds" })((it) => {
       it.effect(
         name,
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ToolInstaller> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ToolInstaller | Scope.Scope> {
           const tool = yield* ToolInstaller
           const freshRetryClock = yield* TestClock.make()
           const exit = yield* settle(
-            Effect.result(tool.download("https://example/tool", {})).pipe(
-              Effect.provideService(Clock.Clock, freshRetryClock)
-            ),
+            tool
+              .download("https://example/tool", {})
+              .pipe(Effect.result, Effect.provideService(Clock.Clock, freshRetryClock)),
             freshRetryClock.adjust("10 seconds")
           )
           const result = yield* exit
@@ -234,11 +235,11 @@ describe("ToolInstaller failure boundaries", () => {
     (it) => {
       it.effect(
         "transport errors are typed and retried to the configured limit",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ToolInstaller> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ToolInstaller | Scope.Scope> {
           const tool = yield* ToolInstaller
           const clock = yield* TestClock.make()
           const exit = yield* settle(
-            Effect.result(tool.download("https://example/tool", {})).pipe(Effect.provideService(Clock.Clock, clock)),
+            tool.download("https://example/tool", {}).pipe(Effect.result, Effect.provideService(Clock.Clock, clock)),
             clock.adjust("10 seconds")
           )
           const completed = yield* exit

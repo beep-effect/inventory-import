@@ -52,12 +52,14 @@ export const typeAt: {
    */
   (path: string): (fs: FileSystem.FileSystem) => Effect.Effect<FileSystem.File.Type | undefined>
 } = dual(2, (fs: FileSystem.FileSystem, path: string): Effect.Effect<FileSystem.File.Type | undefined> =>
-  Effect.map(
-    Effect.option(fs.stat(path)),
-    O.match({
-      onNone: (): FileSystem.File.Type | undefined => undefined,
-      onSome: (info) => info.type
-    })
+  fs.stat(path).pipe(
+    Effect.option,
+    Effect.map(
+      O.match({
+        onNone: (): FileSystem.File.Type | undefined => undefined,
+        onSome: (info) => info.type
+      })
+    )
   )
 )
 
@@ -112,7 +114,7 @@ export const escapesRoot: {
    *
    * import { escapesRoot } from "./fsProbe.ts"
    *
-   * const path = Effect.runSync(Effect.provide(Path.Path, Path.layer))
+   * const path = Path.Path.pipe(Effect.service, Effect.provide(Path.layer), Effect.runSync)
    * escapesRoot(path, "../outside") // => true
    * ```
    */
@@ -128,7 +130,7 @@ export const escapesRoot: {
    *
    * import { escapesRoot } from "./fsProbe.ts"
    *
-   * const path = Effect.runSync(Effect.provide(Path.Path, Path.layer))
+   * const path = Path.Path.pipe(Effect.service, Effect.provide(Path.layer), Effect.runSync)
    * escapesRoot("bin/tool")(path) // => false
    * ```
    */
@@ -153,7 +155,7 @@ export const escapesRoot: {
  *
  * import { realDestination } from "./fsProbe.ts"
  *
- * const path = Effect.runSync(Effect.provide(Path.Path, Path.layer))
+ * const path = Path.Path.pipe(Effect.service, Effect.provide(Path.layer), Effect.runSync)
  * const resolve = realDestination({ fs: FileSystem.makeNoop({}), path })
  * Effect.isEffect(resolve("/missing/file")) // => true
  * ```
@@ -231,9 +233,11 @@ export const statIfPresent: {
     fs: FileSystem.FileSystem,
     path: string
   ): Effect.Effect<O.Option<FileSystem.File.Info>, PlatformError.PlatformError> =>
-    Effect.catchIf(
-      Effect.asSome(fs.stat(path)),
-      (error) => error.reason._tag === "NotFound",
-      () => Effect.succeedNone
+    fs.stat(path).pipe(
+      Effect.asSome,
+      Effect.catchIf(
+        (error) => error.reason._tag === "NotFound",
+        () => Effect.succeedNone
+      )
     )
 )

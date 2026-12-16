@@ -248,7 +248,7 @@ export declare namespace PackageManagerInstallerError {
     readonly subject?: string
     readonly expected?: string
     readonly actual?: string
-    readonly cause?: unknown
+    readonly cause?: S.Json
   }
 }
 
@@ -862,10 +862,9 @@ const make = Effect.fn("PackageManagerInstaller.make")(function* (): Effect.fn.R
     })
   )
 
-  const ambientNpmVersion: Effect.Effect<O.Option<string>> = Effect.map(
-    Effect.option(spawner.string(ChildProcess.make("npm", ["--version"]))),
-    O.flatMap(NpmVersionOutput.decodeOption)
-  )
+  const ambientNpmVersion: Effect.Effect<O.Option<string>> = spawner
+    .string(ChildProcess.make("npm", ["--version"]))
+    .pipe(Effect.option, Effect.map(O.flatMap(NpmVersionOutput.decodeOption)))
 
   const assertFile: {
     (file: string, subject: string): (pin: PackageManagerPin) => Effect.Effect<void, PackageManagerInstallerError>
@@ -1044,7 +1043,9 @@ const make = Effect.fn("PackageManagerInstaller.make")(function* (): Effect.fn.R
    * file) is left to the ordinary layout checks.
    */
   const isPlaceholder = (file: string): Effect.Effect<boolean> =>
-    Effect.scoped(Effect.flatMap(fs.open(file), (handle) => handle.readAlloc(2))).pipe(
+    fs.open(file).pipe(
+      Effect.flatMap((handle) => handle.readAlloc(2)),
+      Effect.scoped,
       Effect.map((head) => O.exists(head, (bytes) => bytes[0] === 0x23 && bytes[1] !== 0x21)),
       Effect.orElseSucceed(() => false)
     )
@@ -1273,10 +1274,13 @@ const make = Effect.fn("PackageManagerInstaller.make")(function* (): Effect.fn.R
       packageName: string,
       nativeIntegrity: Readonly<Record<string, string>>
     ): Effect.Effect<ExpectedDigest, PackageManagerInstallerError> =>
-      O.match(O.filter(R.get(nativeIntegrity, packageName), P.isString), {
-        onNone: () => Effect.fail(errorFor(pin)({ reason: "IntegrityMissing", subject: packageName })),
-        onSome: (supplied) => expectedFromSri(pin, supplied, packageName)
-      })
+      R.get(nativeIntegrity, packageName).pipe(
+        O.filter(P.isString),
+        O.match({
+          onNone: () => Effect.fail(errorFor(pin)({ reason: "IntegrityMissing", subject: packageName })),
+          onSome: (supplied) => expectedFromSri(pin, supplied, packageName)
+        })
+      )
   )
 
   const nativeOverlayPlan: {

@@ -14,6 +14,7 @@
 
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -119,7 +120,7 @@ export declare namespace ZipCommandOptions {
 }
 
 // zip's levels are the whole numbers 0 to 9; anything else is clamped and truncated into them.
-const clampLevel = (level: number): number => Math.min(9, Math.max(0, Math.trunc(level)))
+const clampLevel = (level: number): number => Num.clamp(Math.trunc(level), { minimum: 0, maximum: 9 })
 
 const dotnetCompressionLevel = (level: number): string =>
   level === 0 ? "NoCompression" : level <= 3 ? "Fastest" : level <= 8 ? "Optimal" : "SmallestSize"

@@ -69,7 +69,10 @@ const PNPM_EXE_TARGETS = HashSet.fromIterable<string>([
 export const caselessEquals: {
   (word: string): (text: string) => boolean
   (text: string, word: string): boolean
-} = dual(2, (text: string, word: string): boolean => text.localeCompare(word, "en", { sensitivity: "accent" }) === 0)
+} = dual(
+  2,
+  (text: string, word: string): boolean => Str.localeCompare(text, word, ["en"], { sensitivity: "accent" }) === 0
+)
 
 const RUNNER_OS_TO_PLATFORM: ReadonlyArray<readonly [runnerOs: string, platform: string]> = [
   ["linux", "linux"],
@@ -167,7 +170,10 @@ const sriEntry = (entry: string): O.Option<{ readonly algorithm: string; readonl
         A.findFirst(SRI_ALGORITHMS, caselessEquals(Str.slice(0, dash)(entry))),
         (algorithm): O.Option<{ readonly algorithm: string; readonly hex: string }> => {
           const digest = pipe(entry, Str.slice(dash + 1), Str.replace(/\?.*$/s, ""))
-          return O.map(Result.getSuccess(Base64.decode(digest)), (bytes) => ({ algorithm, hex: Hex.encode(bytes) }))
+          return Base64.decode(digest).pipe(
+            Result.getSuccess,
+            O.map((bytes) => ({ algorithm, hex: Hex.encode(bytes) }))
+          )
         }
       )
     )

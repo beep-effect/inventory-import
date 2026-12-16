@@ -32,10 +32,14 @@ it.layer(MemoryFileSystem.layer, { timeout: "30 seconds" })((it) => {
       const file = `${directory}/file`
       yield* fs.makeDirectory(directory, { recursive: true })
       yield* fs.writeFileString(file, text)
-      assert.strictEqual(yield* typeAt(fs, directory), "Directory")
-      assert.strictEqual(yield* typeAt(file)(fs), "File")
-      assert.isUndefined(yield* typeAt(fs, `${directory}/missing`))
-      assert.deepStrictEqual(yield* fs.readFile(file), new TextEncoder().encode(text))
+      const directoryType = yield* typeAt(fs, directory)
+      assert.strictEqual(directoryType, "Directory")
+      const fileType = yield* typeAt(file)(fs)
+      assert.strictEqual(fileType, "File")
+      const missingType = yield* typeAt(fs, `${directory}/missing`)
+      assert.isUndefined(missingType)
+      const bytes = yield* fs.readFile(file)
+      assert.deepStrictEqual(bytes, new TextEncoder().encode(text))
     }),
     runs
   )

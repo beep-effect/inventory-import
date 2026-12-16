@@ -85,7 +85,7 @@ interface LiveWithFileSystemSite extends LiveSite {
 const liveWithFileSystem = (site: LiveWithFileSystemSite): Layer.Layer<ToolInstaller> => {
   const fileSystemOverrideMergedLast = Layer.effect(
     FileSystem.FileSystem,
-    Effect.map(FileSystem.FileSystem, site.mutate)
+    FileSystem.FileSystem.pipe(Effect.map(site.mutate))
   ).pipe(Layer.provide(nativePlatform))
   return ToolInstaller.layer.pipe(
     Layer.provide(
@@ -330,7 +330,7 @@ describe("ToolInstaller", () => {
     )((it) => {
       it.effect(
         "rejects ../victim on cacheFile misses and provisionFile misses and hits without copying or publishing",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Installed> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure | string | ProvisionedFile, Installed> {
           const fs = yield* FileSystem.FileSystem
           const path = yield* Path.Path
           const { root } = yield* TestRoot
@@ -457,7 +457,7 @@ describe("ToolInstaller", () => {
     )((it) => {
       it.effect(
         `maps ${failure} failures to CacheFailed and never advertises an incomplete replacement`,
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Installed> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure | string, Installed> {
           const fs = yield* FileSystem.FileSystem
           const path = yield* Path.Path
           const { root } = yield* TestRoot
@@ -710,7 +710,7 @@ describe("ToolInstaller", () => {
     )((it) => {
       it.effect(
         "does not fall back to a copy for a rename failure that is not EXDEV",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Installed> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure | string, Installed> {
           const { root } = yield* TestRoot
           const fs = yield* FileSystem.FileSystem
           const { join } = yield* Path.Path
@@ -736,7 +736,7 @@ describe("ToolInstaller", () => {
     it.layer(freshLayer(), { timeout: "30 seconds" })((it) => {
       it.effect(
         "leaves NOTHING at the cache path when the install fails",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Installed> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure | string, Installed> {
           const { root } = yield* TestRoot
           const fs = yield* FileSystem.FileSystem
           const { join } = yield* Path.Path
@@ -765,7 +765,7 @@ describe("ToolInstaller", () => {
     it.layer(freshLayer(), { timeout: "30 seconds" })((it) => {
       it.effect(
         "leaves no staging directory behind after a failure",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Installed> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure | string, Installed> {
           const { root } = yield* TestRoot
           const fs = yield* FileSystem.FileSystem
           const { join } = yield* Path.Path
@@ -857,7 +857,7 @@ describe("ToolInstaller", () => {
     it.layer(freshLayer(), { timeout: "30 seconds" })((it) => {
       it.effect(
         "fails typed, carrying tar's own complaint, on a corrupt archive",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Installed> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure | string, Installed> {
           const { root } = yield* TestRoot
           const fs = yield* FileSystem.FileSystem
           const { join } = yield* Path.Path
@@ -922,7 +922,7 @@ describe("ToolInstaller", () => {
         (it) => {
           it.effect(
             "a failed extraction spawns once and reports THAT run's complaint",
-            Effect.fnUntraced(function* (): Effect.fn.Return<void, never, ToolInstaller | Path.Path> {
+            Effect.fnUntraced(function* (): Effect.fn.Return<void, string, ToolInstaller | Path.Path> {
               const { join } = yield* Path.Path
               const error = yield* Effect.flip((yield* ToolInstaller).extractTar(join(root, "a.tgz"), {}))
               assert.instanceOf(error, ToolInstallerError)
@@ -1000,7 +1000,7 @@ describe("ToolInstaller", () => {
     })((it) => {
       it.effect(
         "fails typed on a 404 and does NOT retry it",
-        Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Installed> {
+        Effect.fnUntraced(function* (): Effect.fn.Return<void, string, Installed> {
           const error = yield* Effect.flip((yield* ToolInstaller).download("https://example.test/gone", {}))
           assert.strictEqual(error.reason, "DownloadFailed")
           assert.strictEqual(error.status, 404)
@@ -1030,9 +1030,10 @@ describe("ToolInstaller", () => {
       it.layer(fetchingLayer(stalled), { timeout: "30 seconds" })((it) => {
         it.effect(
           "a connection that stops moving times out typed, statusless, and retryable",
-          Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Installed> {
+          Effect.fnUntraced(function* (): Effect.fn.Return<void, string, Installed> {
+            const installer = yield* ToolInstaller
             const exit = yield* settle(
-              Effect.flip((yield* ToolInstaller).download("https://example.test/stall", {})),
+              installer.download("https://example.test/stall", {}).pipe(Effect.flip),
               TestClock.adjust("6 minutes")
             )
             const error = yield* exit
@@ -1204,9 +1205,10 @@ describe("ToolInstaller", () => {
       )((it) => {
         it.effect(
           "a chmod failure is CacheFailed naming the downloaded file, and nothing is cached",
-          Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Installed> {
-            const error = yield* Effect.flip(
-              Effect.flatMap(ToolInstaller, (installer) => installer.provisionFile(options))
+          Effect.fnUntraced(function* (): Effect.fn.Return<void, ProvisionedFile, Installed> {
+            const error = yield* ToolInstaller.pipe(
+              Effect.flatMap((installer) => installer.provisionFile(options)),
+              Effect.flip
             )
             assert.instanceOf(error, ToolInstallerError)
             assert.strictEqual(error.reason, "CacheFailed")
@@ -1226,10 +1228,10 @@ describe("ToolInstaller", () => {
     it.effect(
       "an unstubbed member dies rather than reporting a tool that is not there",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-        const exit = yield* Effect.exit(
-          Effect.flatMap(ToolInstaller, (installer) => installer.find("node", "1")).pipe(
-            Effect.provideService(ToolInstaller, ToolInstaller.makeTest())
-          )
+        const exit = yield* ToolInstaller.pipe(
+          Effect.flatMap((installer) => installer.find("node", "1")),
+          Effect.provideService(ToolInstaller, ToolInstaller.makeTest()),
+          Effect.exit
         )
         assertExitFailure(
           exit,

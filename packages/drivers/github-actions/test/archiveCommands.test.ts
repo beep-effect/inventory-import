@@ -20,7 +20,7 @@ import { commandArgs } from "./support/commandArgs.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 
 // The PowerShell script a Windows archiver call carries: its fourth argument.
-const scriptOf = (command: ChildProcess.StandardCommand): string => O.getOrThrow(A.get(commandArgs(command), 3))
+const scriptOf = (command: ChildProcess.StandardCommand): string => command.pipe(commandArgs, A.get(3), O.getOrThrow)
 
 describe("archiveCommands: the one pinned spelling of each archiver call that Artifact and ToolInstaller share", () => {
   it.effect(
@@ -312,7 +312,8 @@ describe("UnzipCommandOptions codec property", () => {
     [Arbitrary.schema(UnzipCommandOptions)],
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
       const encoded = yield* S.encodeEffect(UnzipCommandOptions)(value)
-      assert.deepStrictEqual(yield* S.decodeEffect(UnzipCommandOptions)(encoded), value)
+      const decoded = yield* S.decodeEffect(UnzipCommandOptions)(encoded)
+      assert.deepStrictEqual(decoded, value)
     }),
     { arbitrary: fcRuns(100) }
   )
