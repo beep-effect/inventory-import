@@ -23,8 +23,9 @@ refuses an id the request names that is already stored in another organization. 
 id in their own organization, as production's people are
 ([production's people become facts by the earliest admin founding](../explorations/alchemy-domain/decisions/2026-12-16-productions-people-become-facts-by-the-earliest-admin-founding.md)),
 is adopted ([an add adopts a stored row only when unlinked or the same account](2026-12-16-an-add-adopts-a-stored-row-only-when-unlinked-or-the-same-account.md)).
-The option as offered said the handler refuses an id "stored anywhere"; limiting the refusal to another organization
-is the agent's reading, so the production path above keeps working, and is to be confirmed by Benjamin.
+The option as offered said the handler refuses an id "stored anywhere". Asked again by dialog the same day, I chose
+"Ids stored in another organization" over "Any stored id", so the production path above keeps working; the agent
+recommended the same.
 It is built with the hosted slices of move 6 (4 and 5), where the handler first sends `AddMember`: no change to the
 model and no migration. Until then nothing sends `AddMember` but tests, and the gap stays written in the slice's
 history. The other options were the model refusing it, a new rule across organizations with its own proofs, and

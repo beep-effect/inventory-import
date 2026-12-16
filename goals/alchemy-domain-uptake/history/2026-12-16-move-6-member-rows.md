@@ -47,9 +47,8 @@ description: The projection MemberRows over the organization's events, its port,
     `member.id` refuses; the twin keys a row under its organization and does not. By
     [the add mints the member id or refuses one stored elsewhere](../../../decisions/2026-12-16-the-add-mints-the-member-id-or-refuses-one-stored-elsewhere.md),
     the add's handler closes it in slices 4 and 5: it mints the member id on the server, or refuses an id stored in
-    another organization. No model change and no migration. "In another organization" is the agent's reading of
-    the answer "refuses one already stored", so production's people keep their stored ids in their own organization;
-    Benjamin is asked to confirm it.
+    another organization. No model change and no migration. Benjamin confirmed "in another organization" by a
+    second dialog, so production's people keep their stored ids in their own organization.
   - Known gap: which stored row is adopted is judged on the read before the batch, not in it. A row that Better
     Auth's member routes or the directory's handoff (`relinkRemoved`) link to an account between that read and the
     batch is adopted all the same and its account overwritten, until the hosted slices close those writers.
