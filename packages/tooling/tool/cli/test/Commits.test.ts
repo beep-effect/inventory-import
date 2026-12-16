@@ -517,14 +517,19 @@ describe("first-parent merge notes", () => {
         yield* git("merge", "--no-ff", "-m", "merge", "work")
         const read = record({ commit: O.none(), trailers: true })
         const reconstructed = [out("Change-Class: docs"), out("Advances: goals/commit-record#7")]
-        expect(yield* read).toEqual(reconstructed)
-        expect(yield* notes()).toEqual([out("Recorded 1 merges in refs/notes/commit-record")])
+        const before = yield* read
+        expect(before).toEqual(reconstructed)
+        const firstPass = yield* notes()
+        expect(firstPass).toEqual([out("Recorded 1 merges in refs/notes/commit-record")])
         const replace = (value: string) => git("notes", "--ref=commit-record", "add", "-f", "-m", value, "HEAD")
         yield* replace('{"classes":["test"],"advances":[]}')
-        expect(yield* notes()).toEqual([out("Recorded 0 merges in refs/notes/commit-record")])
-        expect(yield* read).toEqual([out("Change-Class: test")])
+        const secondPass = yield* notes()
+        expect(secondPass).toEqual([out("Recorded 0 merges in refs/notes/commit-record")])
+        const stored = yield* read
+        expect(stored).toEqual([out("Change-Class: test")])
         yield* replace("broken")
-        expect(yield* read).toEqual(reconstructed)
+        const fallback = yield* read
+        expect(fallback).toEqual(reconstructed)
       })
     )
   )
