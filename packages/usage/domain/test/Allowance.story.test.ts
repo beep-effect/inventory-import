@@ -183,6 +183,13 @@ it.effect(
     )
 )
 
+it("replays the first call of a new day even when no closing event precedes it", () => {
+  const { organizationId, memberId } = ana
+  const previous = Counting.make({ organizationId, day: thursday, taken: dailyModelCalls })
+  const call = CallTaken.Event.make({ organizationId, day: friday, by: memberId, purpose: "View" })
+  expect(CallTaken.evolve(previous, call)).toEqual(Counting.make({ organizationId, day: friday, taken: 1 }))
+})
+
 it.effect("a call stored for the model check still counts against its day", () =>
   story(
     Story.provide(CurrentActor, ana),
