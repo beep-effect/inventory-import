@@ -979,7 +979,8 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<
     void,
     | RosterFailure
-    | Atom.Failure<typeof directoryChanges | typeof confirmDirectoryChange | typeof dismissDirectoryChange>,
+    | Atom.Failure<typeof directoryChanges | typeof confirmDirectoryChange | typeof dismissDirectoryChange>
+    | void,
     Scope.Scope
   > {
     toast.mockClear()

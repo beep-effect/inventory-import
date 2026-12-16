@@ -262,7 +262,7 @@ layer(twins)("directory review authorization", (it) => {
     "shows a viewer no held changes and refuses their confirm and dismiss",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      DirectoryChangeRefused | Forbidden | StorageUnavailable,
+      DirectoryChangeRefused | Forbidden | StorageUnavailable | void,
       Layer.Success<typeof twins>
     > {
       const endpoints = yield* peopleEndpoints
@@ -287,7 +287,7 @@ layer(twins)("directory review actions", (it) => {
     "passes the stored People services and preserves a superseded review's refusal",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      DirectoryChangeRefused | Forbidden | StorageUnavailable,
+      DirectoryChangeRefused | Forbidden | StorageUnavailable | void,
       Layer.Success<typeof twins>
     > {
       const admin = Member.make(Struct.assign(dana, { role: "admin" as const }))
