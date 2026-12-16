@@ -36,6 +36,19 @@ export const linkedCheckout = Effect.fn("LatestEdit.linkedCheckout")(function* (
   return here.code === 0 && there.code === 0 && Str.isNonEmpty(here.stdout) && here.stdout === there.stdout
 })
 
+const cleanMainSource = Effect.fn("LatestEdit.cleanMainSource")(function* (
+  root: string
+): Effect.fn.Return<boolean, RepoError, Repo> {
+  const repo = yield* Repo
+  if (!(yield* linkedCheckout(root))) return false
+  const merged = yield* repo.run("git", ["merge-base", "--is-ancestor", "HEAD", "refs/remotes/origin/main"], {
+    cwd: root
+  })
+  if (merged.code !== 0) return false
+  const changes = yield* repo.run("git", ["--no-optional-locks", "status", "--porcelain", "--", sources], { cwd: root })
+  return changes.code === 0 && Str.isEmpty(changes.stdout)
+})
+
 const nominatedRoot = Effect.fn("LatestEdit.nominatedRoot")(function* (): Effect.fn.Return<
   O.Option<string>,
   RepoError,
@@ -46,13 +59,8 @@ const nominatedRoot = Effect.fn("LatestEdit.nominatedRoot")(function* (): Effect
   const configured = yield* repo.run("git", ["config", "--local", "--get", "beep.editHookRoot"])
   const root = Str.trim(configured.stdout)
   if (configured.code !== 0 || !path.isAbsolute(root) || root === repo.root) return O.none()
-  if (!(yield* linkedCheckout(root))) return O.none()
-  const merged = yield* repo.run("git", ["merge-base", "--is-ancestor", "HEAD", "refs/remotes/origin/main"], {
-    cwd: root
-  })
-  if (merged.code !== 0) return O.none()
-  const changes = yield* repo.run("git", ["--no-optional-locks", "status", "--porcelain", "--", sources], { cwd: root })
-  return changes.code === 0 && Str.isEmpty(changes.stdout) ? O.some(root) : O.none()
+  const eligible = yield* cleanMainSource(root)
+  return eligible ? O.some(root) : O.none()
 })
 
 /**
