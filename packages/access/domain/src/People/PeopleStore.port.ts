@@ -336,7 +336,7 @@ export interface PeopleStoreShape {
    */
   readonly setRole: (write: SetRoleWrite) => Effect.Effect<RoleWrite, StorageUnavailable>
   /**
-   * Removes `member`, unless that would leave no admin. The row stays (the audit trail and their imports point at
+   * Removes `member` only if {@link keepsAnAdmin} allows it. The row stays (the audit trail and their imports point at
    * it); unlinking the account ends their access at once.
    */
   readonly remove: (write: RemovePersonWrite) => Effect.Effect<RemoveWrite, StorageUnavailable>

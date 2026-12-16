@@ -94,7 +94,7 @@ const modelActsFor: {
 
 /**
  * A refusal the model's record makes that the site's own reads ruled out (an organization not founded after `founded`
- * said it was, a minted id another account holds): the records not agreeing, said as the records not reached.
+ * said it was, a minted id another account holds): a mismatch reported as {@link StorageUnavailable}.
  */
 const recordsDisagree = (step: string): Effect.Effect<never, StorageUnavailable> =>
   Effect.logWarning("The access model refused a people act the site's records allowed").pipe(
@@ -137,9 +137,9 @@ const mintMember = Effect.fnUntraced(function* (): Effect.fn.Return<MemberId, ne
 
 /**
  * The add on the access model uses a stored active member id or a fresh one. An active row with a different role
- * is reported as already a member. If another admin added the account a moment before, the command is sent again
- * under that admin's member id. If the member was removed between the two sends, the admin decides whether to add
- * them anew.
+ * is reported as already a member. If another admin just added the account, {@link AddMember.AddedUnderAnotherId}
+ * supplies the account's member ID for the retry. If the member was removed between the two sends, the admin decides
+ * whether to add them anew.
  */
 const addOnModel = Effect.fnUntraced(function* (add: {
   readonly model: MemberCommandsShape
@@ -259,9 +259,9 @@ export const listPeople = Effect.fnUntraced(function* (): Effect.fn.Return<
  * Adds the person who signed up with the command's email. Answers the person, or why not as data: nobody signed up
  * with that email, or they are already a member with another role. Already there with the role asked for is the
  * same add: the person comes back and nothing is written. In an organization the access model holds, the add is the
- * model's `AddMember`, answered once the list shows it, or with {@link ListBehind} (the person as recorded, and a sentence
- * saying the list follows) when it has not within the model's ten seconds; a list that caught up and no longer holds
- * the member says they were removed a moment ago.
+ * model's {@link AddMember.Command}. The handler waits up to ten seconds for the list to show the new member.
+ * If the list still lags, {@link ListBehind} returns the recorded person and explains the delay. If the list
+ * caught up but the member is gone, the handler reports that they were just removed.
  *
  * @see {@link AddPersonOutcome} for how to distinguish a new membership from a refused add
  * @category programs
@@ -333,8 +333,9 @@ const personNamed: {
 
 /**
  * Changes a member's role. {@link LastAdmin} prevents removing the last admin's privileges. Only a change writes an
- * audit line. For organizations held by the model, `ChangeRole` waits up to ten seconds for the list to reflect the
- * new role. {@link ListBehind} returns the updated member if the list is still behind. If the list catches up and
+ * audit line. For organizations held by the model, the handler sends {@link ChangeRoleCommand.Command}
+ * and waits up to ten seconds for the list to reflect the new role.
+ * {@link ListBehind} returns the updated member if the list is still behind. If the list catches up and
  * the member has left, the result is {@link PersonNotFound}.
  *
  * @category programs
@@ -445,9 +446,9 @@ export const removeStoredPerson = Effect.fnUntraced(function* (
 
 /**
  * Removes a member from the organization. Refused with {@link LastAdmin} when it would leave no admin. In an organization
- * the access model holds, the removal is the model's `RemoveMember`, answered once the list no longer shows them, or
- * with {@link ListBehind} (the member as they were, and a sentence saying the list follows) when the list has not caught up
- * within the model's ten seconds.
+ * the access model holds, the handler sends {@link RemoveMember.Command} and waits up to ten seconds for the member
+ * to disappear from the list. If the list still lags, {@link ListBehind} returns the previous member record
+ * and explains the delay.
  *
  * @category programs
  */

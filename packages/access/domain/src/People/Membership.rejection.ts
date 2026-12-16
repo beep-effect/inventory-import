@@ -132,7 +132,7 @@ export class LastAdmin extends Domain.Rejection(
 export type MembershipRefusal = NotPermitted | OperatorNotPermitted | PersonNotFound
 
 /**
- * What a member command's decision reads: the organization, the member changed, and the sender, both members keyed
+ * A member command reads the {@link Organization} and two {@link Member} records for the target and sender, keyed
  * `<organizationId>/<memberId>`.
  *
  * @category models
@@ -144,7 +144,7 @@ export type MemberReads = {
 }
 
 /**
- * What the decision of an add or a removal reads: a member command's reads, and the claim of the member's account in
+ * An add or removal also reads the {@link MemberAccount} claim for the member's account in
  * the organization, keyed `<organizationId>/<userId>`.
  *
  * @see {@link MemberReads} for the reads shared with changes to existing members

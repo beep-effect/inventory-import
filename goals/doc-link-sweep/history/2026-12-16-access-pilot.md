@@ -210,3 +210,24 @@ The CLI rejected it, so it contributes no review round. The valid pairs disagree
 on the two membership rejections and the headers of `PeopleList.memory.ts` and
 `PeopleStore.port.ts`. The edits identify the session, the absent and removed states,
 the projection's in-memory store and the service that writes the audit line.
+
+## Review of ccb33e7934
+
+[PR #2077](https://github.com/beep-effect/inventory-import/pull/2077) passed 26 hosted checks
+and merged as `796d008c4c`. It told each reader which IDs to return for split files.
+[PR #2074](https://github.com/beep-effect/inventory-import/pull/2074) incorporated that change,
+passed 29 hosted checks and merged as `4502208453`. The Access domain files matched the
+checked head. Both readers returned all 24 verdicts for the first part of `PeopleStore.port.ts`
+and all three for the second. They disagreed on the link from removal to the last-admin rule.
+
+The first run saved 51 individual readings in 25 minutes 57 seconds before exit 143.
+The two readers agreed after three unresolved rounds that `AddedUnderAnotherId` should
+link to `MemberIdTaken`. The first refusal supplies the ID to retry. The second explains
+why that retry fails if the member was removed. The existing `AlreadyMember` reference
+covers the separate case of a different role. Both readers also asked to link the
+`openAdding` permission check from `AddMember.decide` after three rounds.
+
+One reader also requested inline links to the three refusals in `AddMember.decide`.
+Benjamin chose all three alongside `openAdding`. The links distinguish a role mismatch
+(`AlreadyMember`), an unavailable ID (`MemberIdTaken`) and an account held under another
+ID (`AddedUnderAnotherId`). The two existing references still cover `Decided` and `Refusal`.

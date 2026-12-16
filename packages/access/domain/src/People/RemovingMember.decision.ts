@@ -31,9 +31,9 @@ import * as RemoveMember from "./commands/RemoveMember.command.ts"
  *
  * **Details**
  *
- * It reads the organization, the member removed and the sender, both members keyed `<organizationId>/<memberId>`, and
- * the claim of the account the command names, keyed `<organizationId>/<userId>`. An admin removing themselves names
- * one member instance twice, and both names read its one state.
+ * It reads the {@link Organization}, the {@link Member} records for the removed member and sender keyed
+ * `<organizationId>/<memberId>`, and the {@link MemberAccount} claim keyed `<organizationId>/<userId>`.
+ * When an admin removes themselves, both member reads refer to the same state.
  *
  * @see {@link RemoveMember.decide} for the checks and events for this decision
  * @category models

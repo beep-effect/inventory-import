@@ -1,5 +1,5 @@
 /**
- * Remove a member from their organization: what its decision decides of it. The one thing not to break: the member's
+ * {@link decide} checks whether a member can be removed. The one thing not to break: the member's
  * account is released only by the member who holds it, so a removal never frees an account another member holds.
  *
  * @packageDocumentation
@@ -78,9 +78,9 @@ export type Refusal = MembershipRefusal | LastAdmin
  *
  * **Details**
  *
- * It opens with `openMembership`, which refuses whoever may not change this member. An account that is not the
- * member's is not found (`PersonNotFound`), as a member who is not in is. The only admin is not removed (`LastAdmin`),
- * by another admin or by themselves. Otherwise the member records `MemberRemoved` and the organization `LeaveCounted`,
+ * {@link openMembership} checks who may change this member. A mismatched account and an inactive membership
+ * both return {@link PersonNotFound}. No one can remove the only admin ({@link LastAdmin}), even that admin.
+ * Otherwise the member records `MemberRemoved` and the organization `LeaveCounted`,
  * with the role the member held and the sender, and the account's claim `AccountReleased` when this member holds it: a
  * claim another member holds is left as it is.
  *

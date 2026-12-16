@@ -1,5 +1,6 @@
 /**
- * The membership projection marker and the founding record used to select a writer.
+ * Writer selection checks the projection marker via {@link PeopleStore}, then asks {@link MemberCommands}
+ * about founding if the marker is absent.
  *
  * @packageDocumentation
  */

@@ -16,8 +16,8 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * What an add wrote: the person added, or nothing because the account is already a member (`existing` is them, none
- * if they left between the write and the read).
+ * A successful add returns the {@link Person} added. If the account was already a member, nothing is written.
+ * In that case `existing` holds the member unless they left between the write and the read.
  *
  * @see {@link AddWrite.Encoded} for the payloads for a successful add and an existing membership
  * @category models
