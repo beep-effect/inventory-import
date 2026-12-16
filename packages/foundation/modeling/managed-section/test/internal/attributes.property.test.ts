@@ -29,7 +29,10 @@ it.effect.prop(
   [pairs],
   ([values]) =>
     Effect.sync(() => {
-      const expected = R.fromEntries(A.map(values, (value, index): readonly [string, string] => [`a${index}`, value]))
+      const expected = R.fromIterableWith(values.entries(), ([index, value]): readonly [string, string] => [
+        `a${index}`,
+        value
+      ])
       const text = stringify(expected)
       if (A.isReadonlyArrayEmpty(values)) {
         assertNone(parseAttributeRun(text))

@@ -171,16 +171,15 @@ export declare namespace GitmodulesEntry {
   }
 }
 
-const decodeErrorDetails: {
-  readonly [Reason in GitmodulesDecodeError["reason"]]: (error: GitmodulesDecodeError) => string
-} = {
-  MissingPath: (error) => `submodule "${error.submodule}" has no path`,
-  MissingUrl: (error) => `submodule "${error.submodule}" has no url`,
-  InvalidValue: (error) =>
-    `submodule "${error.submodule}": invalid value ${quoteJson(P.isString(error.value) ? error.value : "")} for ${
-      P.isString(error.field) ? error.field : "a field"
-    }`
-}
+const decodeErrorDetails: R.ReadonlyRecord<GitmodulesDecodeError["reason"], (error: GitmodulesDecodeError) => string> =
+  {
+    MissingPath: (error) => `submodule "${error.submodule}" has no path`,
+    MissingUrl: (error) => `submodule "${error.submodule}" has no url`,
+    InvalidValue: (error) =>
+      `submodule "${error.submodule}": invalid value ${quoteJson(P.isString(error.value) ? error.value : "")} for ${
+        P.isString(error.field) ? error.field : "a field"
+      }`
+  }
 
 /**
  * A `[submodule]` section could not be decoded into a GitmodulesEntry.
@@ -315,7 +314,7 @@ const invalidField = (problem: FieldProblem): GitmodulesDecodeError =>
     reason: "InvalidValue"
   })
 
-const missingReasons: { readonly [Field in "path" | "url"]: GitmodulesDecodeError["reason"] } = {
+const missingReasons: R.ReadonlyRecord<"path" | "url", GitmodulesDecodeError["reason"]> = {
   path: "MissingPath",
   url: "MissingUrl"
 }

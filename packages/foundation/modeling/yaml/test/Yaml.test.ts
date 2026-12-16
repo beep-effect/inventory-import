@@ -1136,7 +1136,7 @@ describe("Yaml", () => {
       it.effect(
         "round-trips through the package's own parser unchanged",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
-          const value = R.fromEntries(A.map(coercible, ([, v], i) => [`k${i}`, v]))
+          const value = R.fromIterableWith(coercible.entries(), ([i, [, v]]) => [`k${i}`, v])
           const stringify86 = yield* Yaml.stringifyWith(value, compat)
           const parsed63 = yield* Yaml.parse(stringify86)
           assert.deepStrictEqual(parsed63, value)

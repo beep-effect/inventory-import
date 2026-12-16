@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as HttpClient from "effect/http/HttpClient"
@@ -25,8 +26,8 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { ExtractionResult } from "@beep/file-processing/Extraction/Extraction"
-import { PosInt } from "@beep/file-processing/PosInt/PosInt"
 import type { FileProcessingEngineShape } from "@beep/file-processing/Service/FileProcessingService"
+import { PosInt } from "@beep/schema/PosInt"
 import { URLStr } from "@beep/schema/URL"
 import { UnknownValue } from "@beep/schema/Wire"
 import {
@@ -526,7 +527,7 @@ describe("makeTikaServerFileProcessingEngineFromEnv", () => {
         Effect.provideService(HttpClient.HttpClient, clientFor(serving(rmetaFor("PlainText")))),
         Effect.provideService(
           ConfigProvider.ConfigProvider,
-          ConfigProvider.fromUnknown({ [BEEP_TIKA_TIMEOUT_MILLIS_ENV]: "not-a-number" })
+          ConfigProvider.fromUnknown(R.singleton(BEEP_TIKA_TIMEOUT_MILLIS_ENV, "not-a-number"))
         ),
         Effect.flip
       )

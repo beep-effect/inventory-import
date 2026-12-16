@@ -820,7 +820,7 @@ const advance: {
   })
 })
 
-const VALUE_ESCAPES: Readonly<Record<string, string>> = { n: "\n", t: "\t", b: "\b", '"': '"', "\\": "\\" }
+const VALUE_ESCAPES: R.ReadonlyRecord<string, string> = { n: "\n", t: "\t", b: "\b", '"': '"', "\\": "\\" }
 
 const continuationWidth: {
   (text: string, i: number): number

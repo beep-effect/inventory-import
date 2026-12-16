@@ -8,6 +8,7 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
+import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { GitHubClientShape } from "@beep/github/GitHubClient"
@@ -53,7 +54,7 @@ const completed = runReply({ id: 42, status: "completed", conclusion: "success" 
 const isExactCall = (request: Request): boolean => {
   const url = new URL(request.url)
   return (
-    url.pathname.endsWith("/dispatches") ||
+    Str.endsWith("/dispatches")(url.pathname) ||
     (/^\/repos\/acme\/widget\/actions\/workflows\/ci\.yml\/runs$/u.test(url.pathname) &&
       /^workflow_dispatch$/u.test(`${url.searchParams.get("event")}`))
   )

@@ -61,7 +61,7 @@ export const readJson = <A, I>(input: {
  */
 export const openTrialApp = Effect.fn("TrialAppTest.openTrialApp")(function* (input: {
   readonly pluginRoutes: boolean
-  readonly settings?: Readonly<Record<string, string>>
+  readonly settings?: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<
   TrialApp,
   PlatformError.PlatformError | S.SchemaError | Effect.Error<typeof temporaryPostgres>,

@@ -108,7 +108,7 @@ const metadataValueToString = (value: unknown): O.Option<string> => {
  */
 export const decodeTikaResponseRecord = (
   payload: string
-): Effect.Effect<Readonly<Record<string, unknown>>, TikaError> =>
+): Effect.Effect<R.ReadonlyRecord<string, unknown>, TikaError> =>
   TikaJsonRows.decodeUnknownEffect(payload).pipe(
     Effect.mapError(() => makeTikaError("ResponseDecoding", TikaErrorOptions.make({}))),
     Effect.flatMap((rows) =>
@@ -139,7 +139,7 @@ export const decodeTikaResponseRecord = (
  *
  * @category converting
  */
-export const stringifyTikaMetadata = (record: Readonly<Record<string, unknown>>): Readonly<Record<string, string>> =>
+export const stringifyTikaMetadata = (record: R.ReadonlyRecord<string, unknown>): R.ReadonlyRecord<string, string> =>
   pipe(R.remove(record, tikaContentKey), R.map(metadataValueToString), R.getSomes)
 
 /**
@@ -162,5 +162,5 @@ export const stringifyTikaMetadata = (record: Readonly<Record<string, unknown>>)
  *
  * @category getters
  */
-export const readTikaContentText = (record: Readonly<Record<string, unknown>>): O.Option<TikaContentText> =>
+export const readTikaContentText = (record: R.ReadonlyRecord<string, unknown>): O.Option<TikaContentText> =>
   pipe(R.get(record, tikaContentKey), O.flatMap(TikaContentText.decodeUnknownOption))

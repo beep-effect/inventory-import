@@ -31,6 +31,7 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as PlatformError from "effect/PlatformError"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -120,7 +121,7 @@ interface SeenSpawn {
 
 /** What a spawn-environment case sets: the ambient environment, what the ssh probes answer, and the member it runs. */
 interface SpawnCase {
-  readonly env: Readonly<Record<string, string>>
+  readonly env: R.ReadonlyRecord<string, string>
   readonly probedSshCommand: O.Option<string>
   readonly probedSshVariant: O.Option<string>
   readonly network: boolean
@@ -3882,7 +3883,7 @@ describe("Git — remaining tiers (round 2)", () => {
     const localCase: SpawnCase = { ...plainNetworkCase, network: false }
 
     /** A network member run under the given ambient variables. */
-    const withEnv = (env: Readonly<Record<string, string>>): SpawnCase => ({ ...plainNetworkCase, env })
+    const withEnv = (env: R.ReadonlyRecord<string, string>): SpawnCase => ({ ...plainNetworkCase, env })
 
     it.effect(
       "pins the classification, prompt and askpass keys on every spawn",

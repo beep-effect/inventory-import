@@ -46,6 +46,10 @@ proposal and example separately. The [proof](history/2026-12-15-traversals.md)
 covers the checks and the additional review-table examples. A subsumed row
 names the chosen operation. An exclusion states which contract it would break.
 
+The [rescan ledger](rescan.tsv) and [integration proof](history/2026-12-15-rescan.md)
+add REC-4568 through REC-4619. The three rows for REC-1533, REC-1839 and
+REC-2366 supersede their original review decisions. Count each lead once.
+
 Keep the baseline ID across moves. Assign new IDs outside the original range
 after checking for an existing lead. Track reviews through resolution. Record a
 migration, evidence of prior resolution, or a justified exclusion for each lead.

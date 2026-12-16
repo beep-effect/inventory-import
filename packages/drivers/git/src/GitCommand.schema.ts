@@ -11,6 +11,7 @@ import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -941,7 +942,7 @@ const secretUrl = (value: string): GitArg => SensitiveGitArg.make({ redact: "Url
 const redactUrlUserinfo = (value: string): string =>
   Str.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/]*@/i, `$1${REDACTED}@`)(value)
 
-const masks: { readonly [Redaction in GitArgRedaction]: (value: string) => string } = {
+const masks: R.ReadonlyRecord<GitArgRedaction, (value: string) => string> = {
   Value: () => REDACTED,
   Url: redactUrlUserinfo
 }
@@ -1727,7 +1728,7 @@ const nameStatus: {
 const defaultBranch = (remote?: string): GitInvocation =>
   git(["symbolic-ref", "--quiet", "--short", `refs/remotes/${remoteOrOrigin(remote)}/HEAD`])
 
-const currentBranchArgs: { readonly [Mode in CurrentBranchMode]: ReadonlyArray<string> } = {
+const currentBranchArgs: R.ReadonlyRecord<CurrentBranchMode, ReadonlyArray<string>> = {
   "abbrev-ref": ["rev-parse", "--abbrev-ref", "HEAD"],
   "show-current": ["branch", "--show-current"]
 }
