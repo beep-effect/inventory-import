@@ -11,11 +11,13 @@ import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 
+import * as Prove from "@alchemy.run/domain/Prove"
 import * as Verify from "@alchemy.run/domain/Verify"
 
 import { Knowledge } from "@inventory/knowledge-domain/Knowledge.model"
 import { KnowledgeMember } from "@inventory/knowledge-domain/KnowledgeMember.api"
 import { KnowledgeServer } from "@inventory/knowledge-domain/KnowledgeServer.api"
+import { matchesRulingDigest, validatedProposalDigest } from "@inventory/knowledge-domain/WorkItem/Digest.rules"
 
 layer(NodeServices.layer)("Knowledge", (it) => {
   it.effect(
@@ -33,8 +35,21 @@ layer(NodeServices.layer)("Knowledge", (it) => {
       expect(present, "Knowledge.lock.json must be committed").toBe(true)
       const report = yield* Verify.report(Knowledge, {
         apis: [KnowledgeServer, KnowledgeMember],
+        opaque: [matchesRulingDigest, validatedProposalDigest],
         source: new URL("../src/Knowledge.model.ts", import.meta.url),
         depth: 3,
+        require: {
+          proved: [
+            "WorkItem.OnlyAPersonRules",
+            "WorkItem.OnlyAnAdminRules",
+            "WorkItem.EveryRulingIsSigned",
+            "WorkItem.AcceptedAtTheReviewedHead",
+            "WorkItem.AWithdrawalIsFinal",
+            "WorkItem.RecordedTimeNeverGoesBack",
+            "WorkItem.AnAgentsClearedCarriesItsProbe",
+            "WorkItem.AnAgentsRefutedCarriesAProbe"
+          ]
+        },
         lock
       })
       const said = Verify.render(report)
@@ -47,7 +62,7 @@ layer(NodeServices.layer)("Knowledge", (it) => {
         "an external system answers what its schema allows, and nothing else",
         "middleware lets every caller in: who sends a command is anyone its request context allows",
         "what a projection writes, and what a stream or a query gives, is not checked: only what a projection is given",
-        "a decision's events commit on every instance it recorded on, or on none: how a platform commits them is not checked"
+        ...Prove.pure(["matchesRulingDigest", "validatedProposalDigest"])
       ])
     }),
     3_000_000

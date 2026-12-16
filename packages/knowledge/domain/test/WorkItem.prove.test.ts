@@ -14,6 +14,7 @@ import type * as Path from "effect/Path"
 
 import * as Prove from "@alchemy.run/domain/Prove"
 
+import { matchesRulingDigest, validatedProposalDigest } from "@inventory/knowledge-domain/WorkItem/Digest.rules"
 import { WorkItem } from "@inventory/knowledge-domain/WorkItem/WorkItem.aggregate"
 
 layer(NodeServices.layer)("WorkItem", (it) => {
@@ -21,6 +22,7 @@ layer(NodeServices.layer)("WorkItem", (it) => {
     "53. every command preserves all eight transition rules",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(WorkItem, {
+        opaque: [matchesRulingDigest, validatedProposalDigest],
         source: new URL("../src/WorkItem/WorkItem.aggregate.ts", import.meta.url)
       })
       const said = Prove.render(report)

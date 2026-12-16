@@ -13,3 +13,12 @@ before implementation.
 On `1c27e8b174`, [test 52](https://github.com/beep-effect/inventory-import/actions/runs/49819055086/job/153497769668)
 found an empty server command list. [Test 54](https://github.com/beep-effect/inventory-import/actions/runs/49819055086/job/153497769978)
 found no committed Knowledge lock.
+
+[Test 53](https://github.com/beep-effect/inventory-import/actions/runs/49819055086/job/153497769294)
+reported four commands and no transition rules on the same revision. The prover also could not interpret
+the literal helper or the JSON fingerprint implementation.
+
+The proof treats `matchesRulingDigest` and `validatedProposalDigest` as pure functions. It checks signature
+presence and key identity. The digest vectors and the command stories check actual fingerprinting,
+including a ruling for a different submission of the same claim. The initial lock records the eight
+transition expressions from source. Hosted Verify checks those expressions against the model.

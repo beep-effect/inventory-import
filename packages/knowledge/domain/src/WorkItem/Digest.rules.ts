@@ -15,6 +15,7 @@ import { sha256 } from "@noble/hashes/sha2.js"
 import { JsoncFingerprint } from "@beep/jsonc/JsoncFingerprint"
 
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { Digest } from "@inventory/knowledge-contract/values/Digest.value"
 import type { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
 import type { Revision } from "@inventory/knowledge-contract/values/Revision.value"
@@ -75,4 +76,24 @@ export const rulingDigest = (decision: Ruling) => {
   return decision.ruling === "Withdraw"
     ? fingerprint({ ...context, item: decision.item })
     : fingerprint({ ...context, proposalId: decision.proposalId, proposalDigest: decision.proposalDigest })
+}
+
+/**
+ * Fingerprint a validated command. Failure would mean our claim schema no longer encodes its own values.
+ *
+ * @category converting
+ */
+export const validatedProposalDigest = (proposal: Claim) =>
+  Result.getOrThrowWith(proposalDigest(proposal), (error) =>
+    Invariant.make({ message: `Cannot fingerprint the validated proposal: ${error._tag}` })
+  )
+
+/**
+ * Refuse a signature when the ruling cannot be encoded or its fingerprint differs.
+ *
+ * @category predicates
+ */
+export const matchesRulingDigest = ({ decision, digest }: { readonly decision: Ruling; readonly digest: Digest }) => {
+  const expected = rulingDigest(decision)
+  return Result.isSuccess(expected) && expected.success === digest
 }

@@ -16,7 +16,7 @@ import { Revision } from "@inventory/knowledge-contract/values/Revision.value"
 
 import type { Actor } from "../Actor/Actor.context.ts"
 import { CurrentActor } from "../Actor/Actor.context.ts"
-import { rulingDigest } from "./Digest.rules.ts"
+import { matchesRulingDigest } from "./Digest.rules.ts"
 import { mayRule } from "./Separation.rules.ts"
 import * as Refusal from "./WorkItem.rejection.ts"
 import { Published, Unpublished, WorkItemState } from "./WorkItem.state.ts"
@@ -61,19 +61,21 @@ export const authorize = Effect.fn("WorkItem.authorize")(function* ({
   const signed = cmd.ruler.signed
   if (O.isNone(signed)) return yield* Refusal.NotSigned.make({})
   const context = { organizationId: cmd.organizationId, head: cmd.head, commandId }
-  const digest = yield* Effect.fromResult(
-    rulingDigest(
-      "digest" in cmd
-        ? {
-            ...context,
-            ruling: "returnReason" in cmd ? "Reject" : "Accept",
-            proposalId: cmd.proposalId,
-            proposalDigest: cmd.digest
-          }
-        : { ...context, ruling: "Withdraw", item: cmd.item }
-    )
-  ).pipe(Effect.mapError(() => Refusal.NotSigned.make({})))
-  if (signed.value.digest !== digest) return yield* Refusal.NotSigned.make({})
+  if (
+    !matchesRulingDigest({
+      digest: signed.value.digest,
+      decision:
+        "digest" in cmd
+          ? {
+              ...context,
+              ruling: "returnReason" in cmd ? "Reject" : "Accept",
+              proposalId: cmd.proposalId,
+              proposalDigest: cmd.digest
+            }
+          : { ...context, ruling: "Withdraw", item: cmd.item }
+    })
+  )
+    return yield* Refusal.NotSigned.make({})
   if (WorkItemState.guards.Withdrawn(state)) return yield* Refusal.WorkItemWithdrawn.make({})
   return signed.value.keyId
 })
