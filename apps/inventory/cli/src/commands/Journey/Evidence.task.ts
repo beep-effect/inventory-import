@@ -58,7 +58,7 @@ export const beginEvidence = Effect.fn("journey.beginEvidence")(function* (
             ? incomplete
             : {
                 verdict: "FAIL",
-                reason: O.exists(Cause.findErrorOption(cause), P.isTagged("StepThrew"))
+                reason: cause.pipe(Cause.findErrorOption, O.exists(P.isTagged("StepThrew")))
                   ? "A browser operation failed. Inspect the last screenshot before retrying."
                   : "A journey check or evidence write failed. Check the last step and preserve any pending receipt."
               }
