@@ -12,6 +12,7 @@ import { AccountEmail } from "../../values/AccountEmail.value.ts"
 /**
  * One recipient address, normalized and redacted
  *
+ * @see {@link DemoMailbox.Encoded} for the email address to submit when requesting another link.
  * @category models
  */
 export class DemoMailbox extends S.Opaque<DemoMailbox, { readonly brand: unique symbol }>()(
@@ -28,6 +29,7 @@ export declare namespace DemoMailbox {
   /**
    * The address supplied by the user.
    *
+   * @see {@link DemoMailbox} for the schema that normalizes and redacts the address.
    * @category models
    */
   export interface Encoded {

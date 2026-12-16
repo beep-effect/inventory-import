@@ -13,6 +13,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * One private, single-use proof from a demo email
  *
+ * @see {@link DemoTicket.Encoded} for the proof carried in the email link’s fragment.
  * @category models
  */
 export const DemoTicket = S.RedactedFromValue(S.String.check(S.isPattern(/^[0-9a-f]{64}$/)), {
@@ -31,6 +32,7 @@ export declare namespace DemoTicket {
   /**
    * The lowercase hex carried by a private link.
    *
+   * @see {@link DemoTicket} for the schema that checks for 64 lowercase hexadecimal characters and redacts the proof.
    * @category models
    */
   export type Encoded = string

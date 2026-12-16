@@ -13,6 +13,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * An issued invitation claimed by one new account
  *
+ * @see {@link DemoGrant.Encoded} for the invitation, issuer and account identifiers on a completed claim.
  * @category models
  */
 export class DemoGrant extends S.Opaque<DemoGrant, { readonly brand: unique symbol }>()(
@@ -39,6 +40,7 @@ export declare namespace DemoGrant {
   /**
    * The three stable identifiers read from the claim.
    *
+   * @see {@link DemoGrant} for the schema that checks all three identifiers before the workspace opens.
    * @category models
    */
   export interface Encoded {

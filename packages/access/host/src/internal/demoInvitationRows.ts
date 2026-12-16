@@ -17,6 +17,7 @@ import { $I } from "./identity.ts"
 /**
  * An origin-scoped demo link digest
  *
+ * @see {@link DemoDigest.Encoded} for the hexadecimal digest stored with the invitation.
  * @category models
  */
 export const DemoDigest = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
@@ -29,6 +30,7 @@ export declare namespace DemoDigest {
   /**
    * A SHA-256 digest in lowercase hex as stored in D1.
    *
+   * @see {@link DemoDigest} for the schema that checks the length and lowercase hexadecimal alphabet of the digest.
    * @category models
    */
   export type Encoded = string

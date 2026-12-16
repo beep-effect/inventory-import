@@ -55,6 +55,7 @@ export const liveProof = ({
 /**
  * A proof redemption and the new user id reserved for a first claim
  *
+ * @see {@link Redeem.Encoded} for the values bound to the first account insert.
  * @category models
  */
 export class Redeem extends S.Opaque<Redeem, { readonly brand: unique symbol }>()(
@@ -70,6 +71,7 @@ export declare namespace Redeem {
   /**
    * The statement input after encoding.
    *
+   * @see {@link Redeem} for the schema that checks the proof digest, timestamp and reserved account ID.
    * @category models
    */
   export interface Encoded {

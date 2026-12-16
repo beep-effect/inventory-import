@@ -12,6 +12,7 @@ import { DemoTicket } from "./DemoTicket.value.ts"
 /**
  * A request to open the demo named by an emailed link
  *
+ * @see {@link DemoEntry.Encoded} for the ticket the browser submits when the reader opens the workspace.
  * @category models
  */
 export class DemoEntry extends S.Opaque<DemoEntry, { readonly brand: unique symbol }>()(
@@ -28,6 +29,7 @@ export declare namespace DemoEntry {
   /**
    * A link redemption without any caller-selected account, organization or role.
    *
+   * @see {@link DemoEntry} for the schema that checks the submitted ticket and redacts it.
    * @category models
    */
   export interface Encoded {

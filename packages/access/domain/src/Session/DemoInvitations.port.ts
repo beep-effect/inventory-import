@@ -22,6 +22,7 @@ import type { DemoGrant } from "./values/DemoGrant.value.ts"
 /**
  * The private link cannot be used to open a demo
  *
+ * @see {@link DemoEntryRefused.Encoded} for the refusal sent when the link cannot open a workspace.
  * @category errors
  */
 export class DemoEntryRefused extends S.TaggedError<DemoEntryRefused, { readonly brand: unique symbol }>(
@@ -34,6 +35,7 @@ export declare namespace DemoEntryRefused {
   /**
    * The refusal carries no address or proof.
    *
+   * @see {@link DemoEntryRefused} for the schema that recognizes a refusal by its tag.
    * @category models
    */
   export interface Encoded {
