@@ -299,7 +299,7 @@ const purchasingPreview = Effect.gen(function* () {
   const plan = yield* InfraStage
   if (!StagePlan.guards.Preview(plan)) return false
   const branch = yield* textOf("GITHUB_HEAD_REF")
-  return O.contains(branch, "feat/purchasing-demo")
+  return O.contains(branch, "fix/purchasing-guest-choice")
 })
 
 /** How the two Workers run and which local settings and collector they share. */

@@ -1127,7 +1127,7 @@ layer(
     env: {
       PREVIEW_ACCESS: previewEmailList,
       PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
-      GITHUB_HEAD_REF: "feat/purchasing-demo"
+      GITHUB_HEAD_REF: "fix/purchasing-guest-choice"
     }
   })
 )("purchasing preview", (it) => {
@@ -1161,6 +1161,7 @@ layer(
     env: {
       PREVIEW_ACCESS: previewEmailList,
       PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
+      GITHUB_HEAD_REF: "feat/purchasing-demo",
       OPENROUTER_API_KEY: modelKeyValue,
       SIGN_UP: signUpList
     }
