@@ -108,6 +108,8 @@ export const promiseEntryPoints: Readonly<Record<string, string>> = {
   "apps/inventory/vite.config.ts": "Vite's plugin hooks, which it calls and awaits",
   "apps/inventory/src/server/worker.main.ts": "the Worker's exported fetch, which Cloudflare calls and awaits",
   "apps/inventory/src/web/web.main.tsx": "the browser's root, which starts the app",
+  "apps/inventory/test/server/fixtures/MemberSocketWorker.ts":
+    "the slow test's stand-in site Worker, whose fetch Cloudflare calls and awaits",
   "apps/model/src/internal/rehearsalEntrypoints.ts":
     "the rehearsal's Durable Object methods, which Cloudflare calls over RPC and awaits",
   "apps/model/src/internal/rehearsalWorkflow.ts": "the rehearsal Workflow's run, which Cloudflare calls and awaits",

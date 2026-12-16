@@ -8,6 +8,8 @@ governs:
   - apps/inventory/src/server/Models.service.ts
 supersedes:
   - "explorations/ideal-architecture/decisions/2026-11-30-plain-vite-runs-the-model-worker-beside-the-site"
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-16-plain-vite-answers-live-reads#nothing is pushed live under plain Vite"
 ---
 
 This replaces my earlier pick, a model Worker beside plain Vite

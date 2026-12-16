@@ -28,6 +28,8 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { AddressLimit, CounterFailed } from "./AddressLimit.service.ts"
 import { makeApp, toTracedServe } from "./App.layer.ts"
+import type { SocketEnds } from "./MemberSocket.layer.ts"
+import { liveReadsOn } from "./MemberSocket.layer.ts"
 import { Models, inMemoryHost } from "./Models.service.ts"
 import { RequestTelemetry } from "./RequestTelemetry.service.ts"
 import { collector } from "./Telemetry.layer.ts"
@@ -40,6 +42,19 @@ import { UsernameDirectoryMemory, usernameDirectoryOver } from "./UsernameDirect
  * @category programs
  */
 export const afterResponse = waitUntil
+
+/** A socket of workerd's own: the server's end accepted, the client's carried by the 101. */
+const socketEnds = (): SocketEnds => {
+  const { 0: client, 1: server } = new WebSocketPair()
+  server.accept()
+  return { server, answer: new Response(null, { status: 101, webSocket: client }) }
+}
+
+/** The models in this Worker's memory, their live reads served on workerd's sockets. */
+const modelsHere = () => {
+  const { models, settled } = inMemoryHost()
+  return { models: liveReadsOn(socketEnds).pipe(Layer.provide(models)), settled }
+}
 
 /**
  * Builds the Website's router and tracing on its Cloudflare bindings.
@@ -55,7 +70,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
     onSome: (binding) => ({ models: Models.overBinding(binding), settled: Effect.void }),
     onNone: () =>
       import.meta.env.DEV
-        ? inMemoryHost()
+        ? modelsHere()
         : {
             models: Invariant.make({ message: "The site's Worker has no binding to the model's Worker (MODEL)." }).pipe(
               Effect.die,

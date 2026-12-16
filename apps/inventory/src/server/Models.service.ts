@@ -6,8 +6,8 @@
  * **Details**
  *
  * The development stack and deployed Workers reach the model Worker over the `MODEL` service binding.
- * Standalone Vite runs `modelsOn` in the site Worker with in-memory storage. It handles the same calls
- * but cannot push a live update to a different request.
+ * Standalone Vite runs `modelsOn` in the site Worker with in-memory storage. It handles the same calls, and its live
+ * reads once the Worker gives them sockets (`liveReadsOn`).
  *
  * decision: bun-run-dev-starts-alchemys-stack-and-keeps-its-data
  *
@@ -374,9 +374,8 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
    * composition (`modelsOn`), behind the model Worker's own sessions over the one session lookup this Worker already
    * holds, so a call is
    * judged here as it is there. Built once for the Worker's life, so the day's count lasts until the dev server
-   * restarts. A live read does not work here: the memory host answers an upgrade with the runtime's own WebSocket
-   * pair, which a request Effect's web adapter does not give it. The Match step waits on one, so its column selects
-   * and its Review button stay disabled under plain Vite; an import's Match and Review are run under `bun run dev`.
+   * restarts. A live read needs a request that can be upgraded, which Effect's web adapter does not give: the Worker
+   * lays `liveReadsOn` over these, and without it a live read is answered 400.
    */
   static readonly inMemoryOn = <A, E, R, E2, R2>(host: MemoryHost<A, E, R, E2, R2>) =>
     Models.overHosted().pipe(Layer.provide(Models.hostedInMemory(host)))
@@ -442,9 +441,11 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
               request.modify({ headers, url: memberForwardPath({ model, request }) })
             ),
             Effect.scoped,
-            Effect.catch(() =>
+            Effect.catch((failure) =>
               Effect.as(
-                Effect.logWarning("The member Api could not answer the call in memory"),
+                Effect.logWarning("The member Api could not answer the call in memory").pipe(
+                  Effect.annotateLogs("error.type", Span.errorType(failure.reason))
+                ),
                 HttpServerResponse.empty({ status: 400 })
               )
             )
