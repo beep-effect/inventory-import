@@ -14,6 +14,7 @@ import { hasRole } from "@inventory/kernel/Role"
 
 import type { AppPage } from "./Pages.data.ts"
 import { appPages, purchasingPages } from "./Pages.data.ts"
+import { QualificationSelection } from "./values/QualificationSelection.value.ts"
 
 /**
  * Read only a named page and a fictional request number. A receipt belongs to
@@ -26,14 +27,18 @@ export const qualificationAddress = (hash: string) => {
   return O.match(
     A.findFirst(purchasingPages, (entry) => entry.hash === name),
     {
-      onNone: () => ({ page: purchasingPages[1], selected: "RQ-1042" }),
+      onNone: () => ({ page: purchasingPages[1], selected: QualificationSelection.make({}).selected }),
       onSome: (page) => {
         // Only Knowledge and the Decision log can point at a specific receipt.
         const complete = Str.match(hash, /^#[a-z]+\/(RQ-104[2-5])$/u).pipe(
           O.orElse(() => Str.match(hash, /^#(?:log|knowledge)\/(RQ-104[2-5])\/[a-f0-9]{64}$/u)),
           O.flatMap(A.get(1))
         )
-        return { page, selected: O.match(complete, { onNone: () => "RQ-1042", onSome: (id) => id }) }
+        const { selected } = O.match(complete, {
+          onNone: () => QualificationSelection.make({}),
+          onSome: (id) => QualificationSelection.make({ selected: id })
+        })
+        return { page, selected }
       }
     }
   )
