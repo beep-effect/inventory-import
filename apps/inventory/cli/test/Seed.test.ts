@@ -415,8 +415,10 @@ it.effect(
   "says the founding was refused when the route still answers not found after thirty asks",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const refused = yield* scenario(
-      A.flatMap(A.take(foundings(conflict), 2), (call) =>
-        call.path === found ? A.replicate({ ...call, response: notFoundYet }, 30) : [call]
+      conflict.pipe(
+        foundings,
+        A.take(2),
+        A.flatMap((call) => (call.path === found ? A.replicate({ ...call, response: notFoundYet }, 30) : [call]))
       )
     ).pipe(withRosterRetries, Effect.result)
     assertFailure(refused, CommandFailed.make({ message: "Founding Prairie was refused (HTTP 404)." }))
