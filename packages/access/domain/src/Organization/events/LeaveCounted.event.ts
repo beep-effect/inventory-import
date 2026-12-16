@@ -41,7 +41,7 @@ export class Event extends Domain.Event(
  *
  * **Details**
  *
- * Only a founded organization takes it.
+ * The event applies only in the {@link OrganizationState.Founded} state. Otherwise the state stays unchanged.
  *
  * **Example** (Remove an admin)
  *

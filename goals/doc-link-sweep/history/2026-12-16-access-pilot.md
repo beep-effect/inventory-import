@@ -64,3 +64,6 @@ requests to Benjamin. Each correction still needs two fresh readings.
 | MemberRemoved.evolve | Link the In guard and the Removed state that retains the identifiers. |
 | Organization.state header | Both readers requested the rule behind the minimum administrator count. Link AnOrganizationKeepsAnAdmin where the header states the requirement. |
 | Founded | Both readers requested the same invariant for a different reason. The schema accepts zero, but AnOrganizationKeepsAnAdmin requires at least one admin after founding. Keep Founded.Encoded first. |
+| OrganizationEvent | Both readers requested links from the payload descriptions to the four event schemas. Verified the cases against the union and their fields. Preserve OrganizationEvent.Encoded for the combined representation. |
+| JoinCounted.evolve | The readers split. Benjamin chose an inline link to OrganizationState.Founded for the guard and kept the Event reference for the join payload. |
+| LeaveCounted.evolve | The readers split. Benjamin chose the same state link for the removal guard and retained the Event reference for the departure payload. |

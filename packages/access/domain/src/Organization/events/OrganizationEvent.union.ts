@@ -19,9 +19,10 @@ import * as RoleChangeCounted from "./RoleChangeCounted.event.ts"
  *
  * **Details**
  *
- * The cases are told by `_tag`. Each carries enough to write the organization's people to a store from these events
- * alone: the founder and their account, the account that joined, the role before and after, the role a removed
- * member held.
+ * The `_tag` identifies the event. The store can reconstruct membership from these events alone.
+ * {@link OrganizationFounded.Event} identifies the founder and their account. {@link JoinCounted.Event}
+ * records the account that joined and its initial role. {@link RoleChangeCounted.Event} records the previous
+ * and new roles. {@link LeaveCounted.Event} records the role the member held when removed.
  *
  * **Example** (Telling the founding from a change of people)
  *
