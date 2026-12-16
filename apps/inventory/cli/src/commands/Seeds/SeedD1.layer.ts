@@ -6,7 +6,6 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
@@ -154,7 +153,8 @@ export const makeProvisioner = Effect.fnUntraced(function* (
           return status
         })
         const before = yield* standing
-        const ready = ({ users, accounts, ready }: SeedOperatorStanding) => users === 1 && accounts === 1 && ready === 1
+        const ready = ({ users, accounts, ready }: SeedOperatorStanding.Encoded) =>
+          users === 1 && accounts === 1 && ready === 1
         if (ready(before)) return
         yield* holds({
           ok: before.users === 0 && before.accounts === 0,
@@ -200,7 +200,3 @@ export const makeProvisioner = Effect.fnUntraced(function* (
   )
   return SeedProvisioning.of({ ensureOperator })
 })
-
-/** Build the seed provisioner with the stage's deploy credentials and verified D1 roster. @category layers */
-export const seedD1Layer = (input: SeedTarget): Layer.Layer<SeedProvisioning, CommandFailed, CloudflareRead> =>
-  makeProvisioner(input).pipe(Layer.effect(SeedProvisioning))

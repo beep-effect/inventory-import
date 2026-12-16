@@ -19,11 +19,12 @@ import { JsonValue, UnknownValue } from "@beep/schema/Wire"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { readSeedDeployment } from "../src/commands/Seeds/Seed.command.ts"
+import type { SeedDeployment } from "../src/commands/Seeds/Seed.schema.ts"
 import { SeedOperator } from "../src/commands/Seeds/Seed.schema.ts"
 import { matchesSeedRoster, seedPeople } from "../src/commands/Seeds/SeedPeople.task.ts"
 
 const origin = "https://inventory-website-pr-2021-example.example.workers.dev"
-const deployment = {
+const deployment: SeedDeployment.Encoded = {
   stage: "pr-2021",
   url: origin,
   seedSiteWorker: "inventory-website-pr-2021-example",
