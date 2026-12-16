@@ -441,7 +441,9 @@ export interface ToolInstallerShape {
      * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
-     * const program = Effect.flatMap(ToolInstaller, (installer) => installer.cacheDir("node", "22.11.0")("/tmp/node"))
+     * const program = Effect.flatMap(ToolInstaller, (installer: ToolInstallerShape) =>
+     *   installer.cacheDir("node", "22.11.0")("/tmp/node")
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -457,7 +459,9 @@ export interface ToolInstallerShape {
      * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
-     * const program = Effect.flatMap(ToolInstaller, (installer) => installer.cacheDir("/tmp/node", "node", "22.11.0"))
+     * const program = Effect.flatMap(ToolInstaller, (installer: ToolInstallerShape) =>
+     *   installer.cacheDir("/tmp/node", "node", "22.11.0")
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -478,7 +482,7 @@ export interface ToolInstallerShape {
      * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
-     * const program = Effect.flatMap(ToolInstaller, (installer) =>
+     * const program = Effect.flatMap(ToolInstaller, (installer: ToolInstallerShape) =>
      *   installer.cacheFile("biome", "biome", "2.0.0")("/tmp/download")
      * )
      * Effect.isEffect(program) // => true
@@ -496,7 +500,7 @@ export interface ToolInstallerShape {
      * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
-     * const program = Effect.flatMap(ToolInstaller, (installer) =>
+     * const program = Effect.flatMap(ToolInstaller, (installer: ToolInstallerShape) =>
      *   installer.cacheFile("/tmp/download", "biome", "biome", "2.0.0")
      * )
      * Effect.isEffect(program) // => true
@@ -566,7 +570,9 @@ export interface ToolInstallerShape {
      * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
-     * const program = Effect.flatMap(ToolInstaller, (installer) => installer.download({})("https://example.com/tool"))
+     * const program = Effect.flatMap(ToolInstaller, (installer: ToolInstallerShape) =>
+     *   installer.download({})("https://example.com/tool")
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -582,7 +588,7 @@ export interface ToolInstallerShape {
      * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
-     * const program = Effect.flatMap(ToolInstaller, (installer) =>
+     * const program = Effect.flatMap(ToolInstaller, (installer: ToolInstallerShape) =>
      *   installer.download("https://example.com/tool", { timeout: "1 minute" })
      * )
      * Effect.isEffect(program) // => true
@@ -605,7 +611,9 @@ export interface ToolInstallerShape {
      * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
-     * const program = Effect.flatMap(ToolInstaller, (installer) => installer.extractTar({})("/tmp/node.tar.gz"))
+     * const program = Effect.flatMap(ToolInstaller, (installer: ToolInstallerShape) =>
+     *   installer.extractTar({})("/tmp/node.tar.gz")
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -621,7 +629,7 @@ export interface ToolInstallerShape {
      * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
-     * const program = Effect.flatMap(ToolInstaller, (installer) =>
+     * const program = Effect.flatMap(ToolInstaller, (installer: ToolInstallerShape) =>
      *   installer.extractTar("/tmp/node.tar.gz", { destination: "/tmp/node" })
      * )
      * Effect.isEffect(program) // => true
@@ -644,7 +652,9 @@ export interface ToolInstallerShape {
      * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
-     * const program = Effect.flatMap(ToolInstaller, (installer) => installer.extractZip({})("/tmp/tool.zip"))
+     * const program = Effect.flatMap(ToolInstaller, (installer: ToolInstallerShape) =>
+     *   installer.extractZip({})("/tmp/tool.zip")
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -660,7 +670,9 @@ export interface ToolInstallerShape {
      * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
-     * const program = Effect.flatMap(ToolInstaller, (installer) => installer.extractZip("/tmp/tool.zip", {}))
+     * const program = Effect.flatMap(ToolInstaller, (installer: ToolInstallerShape) =>
+     *   installer.extractZip("/tmp/tool.zip", {})
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -693,7 +705,9 @@ export interface ToolInstallerShape {
      * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
-     * const program = Effect.flatMap(ToolInstaller, (installer) => installer.find("22.11.0")("node"))
+     * const program = Effect.flatMap(ToolInstaller, (installer: ToolInstallerShape) =>
+     *   installer.find("22.11.0")("node")
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -709,7 +723,9 @@ export interface ToolInstallerShape {
      * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
-     * const program = Effect.flatMap(ToolInstaller, (installer) => installer.find("node", "22.11.0"))
+     * const program = Effect.flatMap(ToolInstaller, (installer: ToolInstallerShape) =>
+     *   installer.find("node", "22.11.0")
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */

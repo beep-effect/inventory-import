@@ -205,6 +205,7 @@ export interface BlobStoreShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
      * import * as O from "effect/Option"
      * import * as S from "effect/Schema"
      *
@@ -212,7 +213,10 @@ export interface BlobStoreShape {
      * import { BlobStore } from "@beep/github-actions/BlobStore"
      *
      * const program = Effect.flatMap(BlobStore, (store: BlobStoreShape) => store.get("build/1", S.String))
-     * const task = Effect.provide(program, BlobStore.layerMemory)
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(BlobStore.layerMemory)
+     *   return yield* program.pipe(Effect.provideContext(services))
+     * }).pipe(Effect.scoped)
      * task.pipe(Effect.runSync, O.isNone) // => true
      * ```
      */
@@ -227,6 +231,7 @@ export interface BlobStoreShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
      * import * as O from "effect/Option"
      * import * as S from "effect/Schema"
      *
@@ -234,7 +239,10 @@ export interface BlobStoreShape {
      * import { BlobStore } from "@beep/github-actions/BlobStore"
      *
      * const program = Effect.flatMap(BlobStore, (store: BlobStoreShape) => store.get(S.String)("build/1"))
-     * const task = Effect.provide(program, BlobStore.layerMemory)
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(BlobStore.layerMemory)
+     *   return yield* program.pipe(Effect.provideContext(services))
+     * }).pipe(Effect.scoped)
      * task.pipe(Effect.runSync, O.isNone) // => true
      * ```
      */
@@ -259,6 +267,7 @@ export interface BlobStoreShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
      * import * as S from "effect/Schema"
      *
      * import type { BlobStoreShape } from "@beep/github-actions/BlobStore"
@@ -269,7 +278,10 @@ export interface BlobStoreShape {
      *   yield* store.put("build/1", { metadata: "tag", body: new Uint8Array([1]) }, S.String)
      *   return yield* store.has("build/1")
      * })
-     * const task = Effect.provide(program, BlobStore.layerMemory)
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(BlobStore.layerMemory)
+     *   return yield* program.pipe(Effect.provideContext(services))
+     * }).pipe(Effect.scoped)
      * Effect.runSync(task) // => true
      * ```
      */
@@ -285,6 +297,7 @@ export interface BlobStoreShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
+     * import * as Layer from "effect/Layer"
      * import * as S from "effect/Schema"
      *
      * import type { BlobStoreShape } from "@beep/github-actions/BlobStore"
@@ -295,7 +308,10 @@ export interface BlobStoreShape {
      *   yield* store.put({ metadata: "tag", body: new Uint8Array([1]) }, S.String)("build/1")
      *   return yield* store.has("build/1")
      * })
-     * const task = Effect.provide(program, BlobStore.layerMemory)
+     * const task = Effect.gen(function* () {
+     *   const services = yield* Layer.build(BlobStore.layerMemory)
+     *   return yield* program.pipe(Effect.provideContext(services))
+     * }).pipe(Effect.scoped)
      * Effect.runSync(task) // => true
      * ```
      */
@@ -414,6 +430,7 @@ const unstubbedMembers: BlobStoreShape = {
  *
  * ```ts
  * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
  *
@@ -426,7 +443,10 @@ const unstubbedMembers: BlobStoreShape = {
  *   const stored = yield* store.get("build/1", S.String)
  *   return O.isSome(stored)
  * })
- * const task = Effect.provide(program, BlobStore.layerMemory)
+ * const task = Effect.gen(function* () {
+ *   const services = yield* Layer.build(BlobStore.layerMemory)
+ *   return yield* program.pipe(Effect.provideContext(services))
+ * }).pipe(Effect.scoped)
  * Effect.runSync(task) // => true
  * ```
  *
@@ -497,13 +517,17 @@ export class BlobStore extends Context.Service<BlobStore, BlobStoreShape>()($I.i
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    *
    * import type { BlobStoreShape } from "@beep/github-actions/BlobStore"
    * import { BlobStore } from "@beep/github-actions/BlobStore"
    *
    * const layer = BlobStore.layerTest({ has: () => Effect.succeed(false) })
    * const program = Effect.flatMap(BlobStore, (store: BlobStoreShape) => store.has("build/1"))
-   * const task = Effect.provide(program, layer)
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(layer)
+   *   return yield* program.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
    * Effect.runSync(task) // => false
    * ```
    *
@@ -531,6 +555,7 @@ export class BlobStore extends Context.Service<BlobStore, BlobStoreShape>()($I.i
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    * import * as O from "effect/Option"
    * import * as S from "effect/Schema"
    *
@@ -543,7 +568,10 @@ export class BlobStore extends Context.Service<BlobStore, BlobStoreShape>()($I.i
    *   const stored = yield* store.get("build/1", S.String)
    *   return O.map(stored, (blob) => blob.metadata)
    * })
-   * const task = Effect.provide(program, BlobStore.layerMemory)
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(BlobStore.layerMemory)
+   *   return yield* program.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
    * Effect.runSync(task) // => O.some("x")
    * ```
    *

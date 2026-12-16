@@ -199,6 +199,9 @@ export class PackageManagerInstallerError extends S.TaggedError<
   },
   { description: "Raised when a package manager cannot be provisioned on the runner." }
 ) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+
   /**
    * Explains the provisioning failure using the manager pin and available diagnostic fields.
    *

@@ -894,10 +894,14 @@ export class ActionInput {
   static readonly layerDefault: Layer.Layer<never> = ConfigProvider.layer(
     Effect.context<never>().pipe(
       Effect.map((context) =>
-        O.match(O.fromUndefinedOr(Context.getOrUndefined(context, ConfigProvider.ConfigProvider)), {
-          onNone: () => ActionInput.providerOver(ConfigProvider.fromEnv()),
-          onSome: (installed) => ActionInput.providerOver(installed)
-        })
+        context.pipe(
+          Context.getOrUndefined(ConfigProvider.ConfigProvider),
+          O.fromUndefinedOr,
+          O.match({
+            onNone: () => ActionInput.providerOver(ConfigProvider.fromEnv()),
+            onSome: (installed) => ActionInput.providerOver(installed)
+          })
+        )
       )
     )
   )
