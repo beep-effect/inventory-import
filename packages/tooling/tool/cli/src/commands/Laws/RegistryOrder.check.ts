@@ -30,7 +30,8 @@ import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
  *
  * **Details**
  *
- * What `laws registry-order` finds: both registries in name order, or a refusal and each name out of its place.
+ * What `laws registry-order` finds: the scripts and turbo tasks of the root and of the tooling package in name
+ * order, or a refusal and each name out of its place, with the name before it that sorts after it.
  *
  * @category models
  */

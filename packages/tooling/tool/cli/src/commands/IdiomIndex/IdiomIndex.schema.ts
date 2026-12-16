@@ -87,7 +87,7 @@ export declare namespace IdiomIndexFile {
  *
  * **Details**
  *
- * How a committed file differs from the generated one.
+ * The `idiomIndexDriftWords` static gives the word a drift line prints for each change: "missing", "changed", or "extra".
  *
  * @category models
  */
