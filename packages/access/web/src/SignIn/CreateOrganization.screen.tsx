@@ -96,27 +96,3 @@ export function CreateOrganization(props: CreateOrganizationProps) {
     </Card>
   )
 }
-
-type WaitForOrganizationProps = Pick<CreateOrganizationProps, "onSignOut">
-
-/**
- * Show what happens next when the signed-in account needs its first membership.
- *
- * @category constructors
- */
-export function WaitForOrganization({ onSignOut }: WaitForOrganizationProps) {
-  return (
-    <Card className="mx-auto w-full max-w-sm">
-      <CardHeader>
-        <CardTitle>
-          <h1 className="text-xl font-semibold tracking-tight">{organizationOnboardingWords.waiting}</h1>
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <Button type="button" variant="ghost" onClick={onSignOut}>
-          {organizationOnboardingWords.signOut}
-        </Button>
-      </CardContent>
-    </Card>
-  )
-}

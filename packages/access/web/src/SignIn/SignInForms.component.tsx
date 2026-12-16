@@ -347,19 +347,6 @@ const resolvedSignUpPolicy = (features: SignInFormsProps["features"]) => {
   return { offer, passwordHint, hasTestAccounts, canCreateOrganization }
 }
 
-const enterCredentials = ({
-  boxes,
-  values
-}: {
-  readonly boxes: {
-    readonly setFieldValue: (name: "email" | "password", value: string) => void
-  }
-  readonly values: { readonly email: string; readonly password: string }
-}) => {
-  boxes.setFieldValue("email", values.email)
-  boxes.setFieldValue("password", values.password)
-}
-
 const copyCredentialsOnSwitch = ({
   current,
   signInBoxes,
@@ -371,11 +358,13 @@ const copyCredentialsOnSwitch = ({
 }): ShownForm =>
   ShownForm.match(current, {
     SignIn: () => {
-      enterCredentials({ boxes: signUpBoxes.form, values: signInBoxes.state.values })
+      signUpBoxes.form.setFieldValue("email", signInBoxes.state.values.email)
+      signUpBoxes.form.setFieldValue("password", signInBoxes.state.values.password)
       return ShownForm.Enum.SignUp
     },
     SignUp: () => {
-      enterCredentials({ boxes: signInBoxes, values: signUpBoxes.form.state.values })
+      signInBoxes.setFieldValue("email", signUpBoxes.form.state.values.email)
+      signInBoxes.setFieldValue("password", signUpBoxes.form.state.values.password)
       return ShownForm.Enum.SignIn
     }
   })

@@ -149,13 +149,16 @@ it.effect(
     })
     const body = { name: "Closed Works", slug: "closed-works" }
     const attempts = [
-      () => auth.api.createOrganization({ headers, body }),
-      () => auth.api.createOrganization({ body: { ...body, userId: ada.id } })
+      Effect.tryPromise({ try: () => auth.api.createOrganization({ headers, body }), catch: rejectedAuthCall }),
+      Effect.tryPromise({
+        try: () => auth.api.createOrganization({ body: { ...body, userId: ada.id } }),
+        catch: rejectedAuthCall
+      })
     ]
     yield* Effect.forEach(
       attempts,
-      (tryCreate) =>
-        Effect.tryPromise({ try: tryCreate, catch: rejectedAuthCall }).pipe(
+      (attempt) =>
+        attempt.pipe(
           Effect.asVoid,
           Effect.flip,
           Effect.tap((failure) => Effect.sync(() => expect(failure.cause).toMatchObject({ status: "FORBIDDEN" })))
