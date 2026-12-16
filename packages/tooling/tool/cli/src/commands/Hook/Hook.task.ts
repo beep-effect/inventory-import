@@ -7,6 +7,7 @@
  */
 
 import * as Console from "effect/Console"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -21,6 +22,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import type { RepoError } from "../../Cli.errors.ts"
 import { HookRefused } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { $I } from "../../internal/identity.ts"
 
 /**
  * The payload on standard input, as text; nothing when it cannot be read.
@@ -36,8 +38,15 @@ export const hookPayload: Effect.Effect<string, never, Stdio.Stdio> = Stdio.Stdi
 )
 
 /**
- * The repository this program is in, started from this module's own folder: where a hook runs its tools, whatever
- * folder Claude Code started it in.
+ * The module URL of the hook that launched this call. A shared program receives the
+ * caller's URL so any relay starts from the invoking checkout.
+ *
+ * @category services
+ */
+export const HookOrigin = Context.Reference<string>($I.id("HookOrigin"), { defaultValue: () => import.meta.url })
+
+/**
+ * Where a hook runs its tools, whatever folder Claude Code started it in.
  *
  * @category layers
  */
@@ -46,9 +55,12 @@ export const hereRepo: Layer.Layer<
   PlatformError.BadArgument | RepoError,
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Digest.Digest
 > = Layer.unwrap(
-  Path.Path.use((path) =>
-    Effect.map(path.fromFileUrl(new URL(import.meta.url)), (file) => Repo.layer({ cwd: path.dirname(file) }))
-  )
+  Effect.gen(function* () {
+    const path = yield* Path.Path
+    const origin = yield* HookOrigin
+    const file = yield* path.fromFileUrl(new URL(origin))
+    return Repo.layer({ cwd: path.dirname(file) })
+  })
 )
 
 /**

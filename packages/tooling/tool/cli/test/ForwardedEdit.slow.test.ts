@@ -9,8 +9,10 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
 import * as Str from "effect/String"
 
+import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { readLines } from "../src/Text.schema.ts"
 import { EditRecord } from "../src/commands/Hook/EditOnce.schema.ts"
@@ -25,6 +27,26 @@ const hints = A.makeBy(
   (i) => `export function choose${i}(x: number) { switch (x) { case 1: return true; default: return false } }`
 )
 
+const linkedCli = Effect.fn("linkedCli")(function* (): Effect.fn.Return<
+  string,
+  RepoError | PlatformError.PlatformError,
+  Repo | FileSystem.FileSystem
+> {
+  const repo = yield* Repo
+  const fs = yield* FileSystem.FileSystem
+  const here = repo.resolve(import.meta.dirname, "../../../../..")
+  const other = repo.join(repo.root, "linked")
+  const added = yield* repo.run("git", ["worktree", "add", "--detach", other, "HEAD"])
+  expect(added.code, added.stderr).toBe(0)
+  for (const root of [repo.root, other]) {
+    yield* fs.makeDirectory(repo.join(root, cli), { recursive: true })
+    yield* fs.copy(repo.join(here, cli, "src"), repo.join(root, cli, "src"))
+    yield* fs.symlink(repo.join(here, "node_modules"), repo.join(root, "node_modules"))
+    yield* fs.symlink(repo.join(here, "ledgers"), repo.join(root, "ledgers"))
+  }
+  return other
+})
+
 it.effect("times only the forwarded refusal that reached Cursor and keeps one record per file", () =>
   inGitTree(
     {
@@ -35,17 +57,7 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
     },
     Effect.gen(function* () {
       const repo = yield* Repo
-      const fs = yield* FileSystem.FileSystem
-      const here = repo.resolve(import.meta.dirname, "../../../../..")
-      const other = repo.join(repo.root, "linked")
-      const added = yield* repo.run("git", ["worktree", "add", "--detach", other, "HEAD"])
-      expect(added.code, added.stderr).toBe(0)
-      for (const root of [repo.root, other]) {
-        yield* fs.makeDirectory(repo.join(root, cli), { recursive: true })
-        yield* fs.copy(repo.join(here, cli, "src"), repo.join(root, cli, "src"))
-        yield* fs.symlink(repo.join(here, "node_modules"), repo.join(root, "node_modules"))
-        yield* fs.symlink(repo.join(here, "ledgers"), repo.join(root, "ledgers"))
-      }
+      const other = yield* linkedCli()
       const files = A.map(
         ["first", "hints", "last"],
         (name) => `*** Update File: ${repo.join(other, "packages/x/src", name + ".ts")}`
@@ -125,6 +137,71 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
       expect(selected).toHaveLength(2)
       expect(A.head(selected)).toEqual(A.head(digests))
       expect(A.last(selected)).not.toEqual(A.head(digests))
+    })
+  )
+)
+
+it.effect("uses merged commands with the caller's stdin and temporary index, falling back only before launch", () =>
+  inGitTree(
+    {
+      ".gitignore": "/linked/\n/node_modules\n/ledgers\n",
+      "docs/example.md": "before\n"
+    },
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const other = yield* linkedCli()
+      const source = repo.join(repo.root, cli, "src/Groups.command.ts")
+      const entry = repo.join(other, cli, "src/bin.main.ts")
+      yield* committed("publish the shared commands")
+      yield* repo.run("git", ["update-ref", "refs/remotes/origin/main", "HEAD"])
+      yield* repo.run("git", ["config", "--local", "beep.editHookRoot", repo.root])
+      // A local command that announces itself makes a retry after a refusal observable.
+      yield* repo.write(
+        repo.join(other, cli, "src/Groups.command.ts"),
+        'import * as Console from "effect/Console"\nexport const run = () => Console.log("local")\n'
+      )
+      const ask = repo.run("bun", [entry, "hook", "ask"], {
+        cwd: other,
+        env: { CLAUDE_PROJECT_DIR: other },
+        stdin: json({
+          tool_name: "AskUserQuestion",
+          tool_input: { questions: [{ question: "Which?", options: [{ label: "First" }, { label: "Second" }] }] }
+        })
+      })
+      const refused = yield* ask
+      expect(refused.code, refused.stderr).toBe(2)
+      expect(refused.stderr).toContain("Which?")
+      expect(refused.stdout).not.toContain("local")
+
+      const index = repo.join(other, "alternate-index")
+      const tools = yield* repo.run("git", ["--exec-path"])
+      const metadata = yield* repo.run("git", ["rev-parse", "--absolute-git-dir"], { cwd: other })
+      const env = {
+        GIT_EXEC_PATH: Str.trim(tools.stdout),
+        GIT_DIR: Str.trim(metadata.stdout),
+        GIT_WORK_TREE: other,
+        GIT_INDEX_FILE: index
+      }
+      const staged = { cwd: other, env }
+      const copy = yield* repo.run("git", ["read-tree", "HEAD"], staged)
+      expect(copy.code, copy.stderr).toBe(0)
+      yield* repo.write(repo.join(other, "docs/example.md"), "after\n")
+      const add = yield* repo.run("git", ["add", "docs/example.md"], staged)
+      expect(add.code, add.stderr).toBe(0)
+      const message = repo.join(other, "message")
+      yield* repo.write(message, "docs: example\n")
+      const prepared = yield* repo.run("bun", [entry, "commits", "prepare", "message"], staged)
+      expect(prepared.code, prepared.stderr).toBe(0)
+      const contents = yield* repo.text(message)
+      expect(contents).toContain("Change-Class: docs")
+      const ordinary = yield* repo.run("git", ["diff", "--cached", "--name-only"], { cwd: other })
+      expect(ordinary.stdout).toBe("")
+
+      const original = yield* repo.text(source)
+      yield* repo.write(source, original + "\n// Unpublished.\n")
+      const fallback = yield* ask
+      expect(fallback.code, fallback.stderr).toBe(0)
+      expect(fallback.stdout).toBe("local\n")
     })
   )
 )

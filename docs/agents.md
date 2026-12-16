@@ -87,20 +87,34 @@ whose dependencies are installed (`bun install`); in one without them it fails b
 
 No harness can undo an edit from this hook: each hears the refusal after the file is written.
 
-### Share one edit hook across worktrees
+### Share hook programs across worktrees
 
-An agent starts the CLI in its checkout. Once that checkout contains the shared loader, all five
-agents can use the same edit program from a dedicated checkout of `origin/main`. A running branch
-needs to pick up the loader once. Later hook updates need no branch merges. This covers edits only.
-An untagged `bun run beep hook edit` still exercises the local implementation.
+Each worktree starts its own CLI. Once it has the shared loader, it can run the latest merged
+hook programs from a dedicated checkout of `origin/main`. Worktrees with the original edit loader
+need one more sync to share the other hooks. After that, updates to those programs need no branch
+merges. Changes to which hooks are installed or how an agent launches them still travel with the
+checkout's settings.
 
 The [user service](../packages/tooling/tool/cli/systemd/inventory-import-edit-hook.service)
 fetches main in the background. Its [timer](../packages/tooling/tool/cli/systemd/inventory-import-edit-hook.timer)
 runs it every five minutes. It fast-forwards only the detached copy and skips tracked changes.
-A failed fetch leaves the last copy in place. Each edit selects a program before writing anything.
+A failed fetch leaves the last copy in place. Existing installations keep the same timer and
+`beep.editHookRoot` setting.
+
+- All five agents share the edit program. The edited worktree supplies the file, formatter and
+  ledgers. An edit in a different clone still goes to that clone's hook.
+- Claude Code also shares its Bash and question guards, script check, schema hint and redaction
+  hook. The CLI recognises these commands by their arguments and `CLAUDE_PROJECT_DIR`.
+- Git supplies `GIT_EXEC_PATH` for staged lint and lockfile fixes, commit trailers, merge page
+  regeneration, orphan folder cleanup and boundary sync. The publication hook uses
+  `BEEP_GIT_PRE_PUSH=1`. Git's branch, index, input and arguments stay with the invoking
+  worktree. Generators and checks that the hook starts there still read that checkout.
+- Calls without their launcher variable and unrelated commands run locally. This includes
+  `bun run beep ci preflight HEAD` and an untagged `bun run beep hook edit`.
+
 If the copy is missing, has changed CLI sources, is outside the clone or has not landed on main,
-the local hook takes over. The edited worktree supplies the file, formatter and ledgers.
-An edit in a different clone still goes to that clone's hook.
+the local hook takes over. A copy with only the edit loader still serves edits. Once a hook
+starts, its result stands. A refusal or failure never triggers a second run.
 
 On a Linux workstation with the user manager running, run these commands once from the primary
 clone with dependencies installed. Use an unused directory for the dedicated checkout.

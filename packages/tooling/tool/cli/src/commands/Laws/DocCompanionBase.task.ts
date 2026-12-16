@@ -10,11 +10,9 @@ import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Digest from "effect/crypto/Digest"
@@ -22,9 +20,9 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { CheckFailed } from "../../Cli.errors.ts"
 import { RepoError } from "../../Cli.errors.ts"
-import type { RepoShape, RunOptions } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import { emit, err } from "../../Report.schema.ts"
+import { isolatedGit } from "../../internal/isolatedGit.ts"
 import { newCompanionGaps } from "./DocCompanionLinks.rules.ts"
 import { checkCompanions, reportCompanions } from "./DocCompanionLinks.task.ts"
 import { comparedBase } from "./internal/ledger.ts"
@@ -33,31 +31,6 @@ type Inputs = Repo | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.Chi
 type Scan = Effect.Success<ReturnType<typeof checkCompanions>>
 
 const unavailable = (message: string) => RepoError.make({ path: "doc-links", message })
-
-// Hooks can export the calling checkout's index and object paths. Leave the
-// process environment intact and remove those overrides only in child processes.
-const unsetGit = A.flatMap(
-  [
-    "GIT_DIR",
-    "GIT_WORK_TREE",
-    "GIT_COMMON_DIR",
-    "GIT_INDEX_FILE",
-    "GIT_OBJECT_DIRECTORY",
-    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-    "GIT_PREFIX"
-  ],
-  (name) => ["-u", name]
-)
-
-const isolated = (repo: RepoShape) =>
-  Repo.of({
-    ...repo,
-    run: dual(
-      (args) => P.isString(args[0]),
-      (self: string, args: ReadonlyArray<string>, options?: RunOptions) =>
-        repo.run("env", [...unsetGit, self, ...args], options)
-    )
-  })
 
 const baseCommit = Effect.fn("DocLaw.companionBase")(function* (): Effect.fn.Return<string, RepoError, Repo> {
   const found = yield* comparedBase("doc-links")
@@ -72,7 +45,7 @@ const readBase = Effect.fn("DocLaw.readCompanionBase")(function* (
   const services = Repo.layer({ cwd }).pipe(Layer.provide(Digest.layerWebCrypto))
   const context = yield* Layer.build(services)
   const checkout = Context.get(context, Repo)
-  const repo = isolated(checkout)
+  const repo = isolatedGit(checkout)
   if (repo.root !== cwd) return yield* unavailable("The comparison commit has no workspace manifest at its root.")
   if (yield* repo.exists(repo.join(cwd, "bun.lock"))) {
     const install = yield* repo.run("bun", ["install", "--frozen-lockfile", "--ignore-scripts"], { cwd })
@@ -94,7 +67,7 @@ const baseCompanions = Effect.fn("DocLaw.baseCompanions")(function* (): Effect.f
   Inputs | Scope.Scope
 > {
   const original = yield* Repo
-  const repo = isolated(original)
+  const repo = isolatedGit(original)
   const commit = yield* baseCommit().pipe(Effect.provideService(Repo, repo))
   const fs = yield* FileSystem.FileSystem
   const home = repo.join(repo.root, ".claude", "worktrees")
