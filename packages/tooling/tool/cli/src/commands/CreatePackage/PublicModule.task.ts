@@ -62,6 +62,26 @@ const sources = Effect.fn("PublicModule.sources")(function* (input: {
   return files
 })
 
+const permitted = (input: {
+  readonly workspace: Workspace
+  readonly provider: WorkspaceKind
+  readonly source: string
+  readonly name: string
+}): boolean => {
+  const { workspace, provider, name } = input
+  const { manifest } = workspace
+  if (O.contains(manifest.name, name) || !A.contains(Manifest.dependencyNames(manifest), name)) return false
+  const consumer = kindOf(workspace)
+  if (Result.isFailure(consumer) || !allowed(consumer.success)(provider)) return false
+  const importer = WorkspaceKind.importerOf(consumer.success)
+  if (
+    WorkspaceKind.guards.Context(provider) &&
+    O.exists(importer, (from) => O.isSome(closedTo({ from, target: input.source })))
+  )
+    return false
+  return true
+}
+
 /** A consumer must import the workspace from another workspace's source. */
 const consumersOf = Effect.fn("PublicModule.consumersOf")(function* (input: {
   readonly name: string
@@ -75,19 +95,10 @@ const consumersOf = Effect.fn("PublicModule.consumersOf")(function* (input: {
   const repo = yield* Repo
   const consumers = A.empty<string>()
   for (const workspace of workspaces) {
-    const { manifest } = workspace
-    if (O.contains(manifest.name, name) || !A.contains(Manifest.dependencyNames(manifest), name)) continue
-    const consumer = kindOf(workspace)
-    if (Result.isFailure(consumer) || !allowed(consumer.success)(provider.success)) continue
-    const importer = WorkspaceKind.importerOf(consumer.success)
-    if (
-      WorkspaceKind.guards.Context(provider.success) &&
-      O.exists(importer, (from) => O.isSome(closedTo({ from, target: input.source })))
-    )
-      continue
+    if (!permitted({ workspace, provider: provider.success, source: input.source, name })) continue
     const src = repo.join(workspace.dir, "src")
-    for (const relative of yield* repo.tree(src)) {
-      if (!/\.tsx?$/.test(relative)) continue
+    const paths = yield* repo.tree(src)
+    for (const relative of A.filter(paths, (path) => /\.tsx?$/.test(path))) {
       const file = repo.join(src, relative)
       const source = yield* repo.text(file)
       if (Str.includes(name)(source))
@@ -97,25 +108,22 @@ const consumersOf = Effect.fn("PublicModule.consumersOf")(function* (input: {
   return consumers
 })
 
-/**
- * Return the preview or verify the requested public import, restoring only the files this operation wrote on failure.
- *
- * @category programs
- */
-export const publicModule = Effect.fn("PublicModule.publicModule")(function* (
+interface Location {
+  readonly root: string
+  readonly base: string
+  readonly directory: string
+  readonly manifestPath: string
+  readonly source: string
+  readonly target: string
+  readonly owner: Workspace
+  readonly workspaces: ReadonlyArray<Workspace>
+}
+
+const locate = Effect.fn("PublicModule.locate")(function* (
   request: Request
-): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | FileSystem.FileSystem> {
+): Effect.fn.Return<Location, RepoError, Repo> {
   const repo = yield* Repo
-  const fs = yield* FileSystem.FileSystem
-  const { name, path, adopt, dryRun, accept } = request
-  if (
-    !/^(?:[\w-]+\/)*[\w-]+(?:\.[\w-]+)*\.tsx?$/.test(path) ||
-    /(?:^|\/)(?:internal|node_modules|src)(?:\/|$)|(?:^|\/)index\.|\.d\.ts$/i.test(path)
-  ) {
-    return yield* refuse(path)(
-      "Give a direct .ts or .tsx module under src/, without src/, internal/, index files or traversal."
-    )
-  }
+  const { name, path } = request
   const root = repo.root
   const globs = (yield* repo.json(Manifest)(repo.join(root, "package.json"))).workspaces
   const workspaces = yield* repo.workspaces
@@ -130,9 +138,19 @@ export const publicModule = Effect.fn("PublicModule.publicModule")(function* (
   const base = owners[0].dir
   const directory = repo.relative(base, root)
   const manifestPath = repo.join(base, "package.json")
-  const src = repo.join(base, "src")
+
   const source = `src/${path}`
   const target = repo.join(base, source)
+  return { root, base, directory, manifestPath, source, target, owner: owners[0], workspaces }
+})
+
+const inventory = Effect.fn("PublicModule.inventory")(function* (
+  location: Location
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | FileSystem.FileSystem> {
+  const repo = yield* Repo
+  const fs = yield* FileSystem.FileSystem
+  const { base, manifestPath, root } = location
+  const src = repo.join(base, "src")
   const children = yield* fs.readDirectoryEntries(base).pipe(RepoError.mapReadError({ path: base, root }))
   if (
     (yield* fs.realPath(manifestPath).pipe(RepoError.mapReadError({ path: manifestPath, root }))) !== manifestPath ||
@@ -141,7 +159,48 @@ export const publicModule = Effect.fn("PublicModule.publicModule")(function* (
     return yield* refuse(base)("Use a real workspace, manifest and source directory without links")
   if (A.some(children, (entry) => entry.name === "vendor.json"))
     return yield* refuse(base)("Vendored workspaces follow their upstream manifest.")
-  const existing = (yield* repo.exists(src)) ? yield* sources({ dir: src, base }) : []
+  return (yield* repo.exists(src)) ? yield* sources({ dir: src, base }) : []
+})
+
+const outsideSource = (target: string) =>
+  Str.startsWith("./")(target) && !Str.startsWith("./src/")(target) && target !== "./package.json"
+const invalidTarget = (relative: string) =>
+  A.some(Str.split("/")(relative), (part) => part === ".." || part === "node_modules" || Str.isEmpty(part))
+
+const otherTargets = Effect.fn("PublicModule.otherTargets")(function* (
+  input: Location & { readonly present: boolean }
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const { owner, source, present, base, manifestPath } = input
+  const files = A.empty<string>()
+  const exact = A.flatMap(R.toEntries(owner.manifest.exports), ([key, value]) =>
+    Str.includes("*")(key) ? [] : A.map(targetsOf(value), (target) => ({ key, target }))
+  )
+  for (const { key, target } of exact) {
+    if (!present && target === `./${source}`)
+      return yield* refuse(manifestPath)(`Stale export ${key} already names missing ${source}. Resolve that key first.`)
+    if (!outsideSource(target)) continue
+    const relative = Str.slice(2)(target)
+    if (invalidTarget(relative)) return yield* refuse(manifestPath)(`Invalid target ${target} for ${key}`)
+    if (yield* repo.exists(repo.join(base, relative))) files.push(relative)
+  }
+  return files
+})
+
+interface Change extends Location {
+  readonly request: Request
+  readonly manifest: string
+  readonly plan: Extract<ReturnType<typeof planPublicModule>, { readonly manifest: string }>
+}
+
+const prepare = Effect.fn("PublicModule.prepare")(function* (
+  request: Request
+): Effect.fn.Return<Change, RepoError, Repo | FileSystem.FileSystem> {
+  const repo = yield* Repo
+  const { name, adopt } = request
+  const location = yield* locate(request)
+  const { directory, source, target, manifestPath, owner, workspaces } = location
+  const existing = yield* inventory(location)
   const present = A.contains(existing, source)
   if (present !== adopt)
     return yield* refuse(target)(
@@ -150,29 +209,58 @@ export const publicModule = Effect.fn("PublicModule.publicModule")(function* (
         : "Nothing to adopt. Omit --adopt to create this file."
     )
   const manifest = yield* repo.text(manifestPath)
-  const files = present ? A.fromIterable(existing) : A.append(existing, source)
-  for (const [key, value] of R.toEntries(owners[0].manifest.exports)) {
-    if (Str.includes("*")(key)) continue
-    for (const target of targetsOf(value)) {
-      if (!present && target === `./${source}`)
-        return yield* refuse(manifestPath)(
-          `Stale export ${key} already names missing ${source}. Resolve that key first.`
-        )
-      if (!Str.startsWith("./")(target) || Str.startsWith("./src/")(target) || target === "./package.json") continue
-      const relative = Str.slice(2)(target)
-      if (A.some(Str.split("/")(relative), (part) => part === ".." || part === "node_modules" || Str.isEmpty(part)))
-        return yield* refuse(manifestPath)(`Invalid target ${target} for ${key}`)
-      if (yield* repo.exists(repo.join(base, relative))) files.push(relative)
-    }
-  }
+  const others = yield* otherTargets({ ...location, present })
+  const files = [...existing, ...others]
+  if (!present) files.push(source)
   const consumers = O.exists(
-    owners[0].manifest.beep,
+    owner.manifest.beep,
     (b) => O.contains(b.family, "ui-system") || O.contains(b.layer, "web")
   )
-    ? yield* consumersOf({ name, owner: owners[0], workspaces, source })
+    ? yield* consumersOf({ name, owner: owner, workspaces, source })
     : []
   const plan = planPublicModule({ directory, manifest, source, files, consumers })
   if ("error" in plan) return yield* refuse(manifestPath)(plan.error)
+  return { ...location, request, manifest, plan }
+})
+
+const exposureReview = Effect.fn("PublicModule.exposureReview")(function* (
+  change: Change
+): Effect.fn.Return<{ readonly digest: string; readonly exposure: string }, RepoError, Repo> {
+  const repo = yield* Repo
+  const {
+    plan,
+    manifest,
+    source,
+    directory,
+    base,
+    request: { adopt }
+  } = change
+  const extras = A.sort(plan.extras, Order.String)
+  const hashes = yield* Effect.forEach(
+    adopt ? A.append(extras, source) : extras,
+    (file) => repo.bytes(repo.join(base, file)).pipe(Effect.flatMap(repo.sha256)),
+    { concurrency: 1 }
+  )
+  const digest = yield* repo.sha256(
+    new TextEncoder().encode(A.join([directory, source, manifest, plan.manifest, ...extras, ...hashes], "\0"))
+  )
+  const exposure = `Additional public files:\n${A.join(extras, "\n")}\nTo accept this set, pass --accept-exposure ${digest}`
+  return { digest, exposure }
+})
+
+const needsAcceptance = ({ dryRun, accept }: Request) => !dryRun || O.isSome(accept)
+
+const describeChange = Effect.fn("PublicModule.describeChange")(function* (
+  change: Change
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const {
+    plan,
+    manifest,
+    source,
+    directory,
+    manifestPath,
+    request: { adopt, accept }
+  } = change
   const changed = plan.manifest !== manifest
   const lines = [
     `${adopt ? "Adopt" : "Create"} ${directory}/${source}`,
@@ -182,21 +270,22 @@ export const publicModule = Effect.fn("PublicModule.publicModule")(function* (
       : "Keep package.json unchanged. The existing export covers this path."
   ]
   if (A.isReadonlyArrayNonEmpty(plan.extras)) {
-    const extras = A.sort(plan.extras, Order.String)
-    const hashes = yield* Effect.forEach(
-      adopt ? A.append(extras, source) : extras,
-      (file) => repo.bytes(repo.join(base, file)).pipe(Effect.flatMap(repo.sha256)),
-      { concurrency: 1 }
-    )
-    const digest = yield* repo.sha256(
-      new TextEncoder().encode(A.join([directory, source, manifest, plan.manifest, ...extras, ...hashes], "\0"))
-    )
-    const exposure = `Additional public files:\n${A.join(extras, "\n")}\nTo accept this set, pass --accept-exposure ${digest}`
+    const { digest, exposure } = yield* exposureReview(change)
     lines.push(exposure)
-    if ((!dryRun || O.isSome(accept)) && !O.contains(accept, digest)) return yield* refuse(manifestPath)(exposure)
+    if (needsAcceptance(change.request) && !O.contains(accept, digest)) return yield* refuse(manifestPath)(exposure)
   } else if (O.isSome(accept))
     return yield* refuse(manifestPath)("Exposure changed. Preview again without --accept-exposure.")
-  if (dryRun) return ["Preview only", ...lines]
+  return lines
+})
+
+const applyChange = Effect.fn("PublicModule.applyChange")(function* (
+  change: Change
+): Effect.fn.Return<void, RepoError, Repo | FileSystem.FileSystem> {
+  const repo = yield* Repo
+  const fs = yield* FileSystem.FileSystem
+  const { request, root, source, manifestPath, target, base, directory, plan, manifest } = change
+  const { adopt, path, name } = request
+  const changed = plan.manifest !== manifest
   const made = A.empty<string>()
   const writeError = RepoError.mapWriteError({ path: target, root })
   const rollback = Effect.gen(function* () {
@@ -231,5 +320,29 @@ export const publicModule = Effect.fn("PublicModule.publicModule")(function* (
     )
   })
   yield* Effect.uninterruptible(write.pipe(Effect.tapCause(() => rollback)))
+})
+
+/**
+ * Return the preview or verify the requested public import, restoring only the files this operation wrote on failure.
+ *
+ * @category programs
+ */
+export const publicModule = Effect.fn("PublicModule.publicModule")(function* (
+  request: Request
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | FileSystem.FileSystem> {
+  const { path, dryRun } = request
+  if (
+    !/^(?:[\w-]+\/)*[\w-]+(?:\.[\w-]+)*\.tsx?$/.test(path) ||
+    /(?:^|\/)(?:internal|node_modules|src)(?:\/|$)|(?:^|\/)index\.|\.d\.ts$/i.test(path)
+  ) {
+    return yield* refuse(path)(
+      "Give a direct .ts or .tsx module under src/, without src/, internal/, index files or traversal."
+    )
+  }
+  const change = yield* prepare(request)
+  const lines = yield* describeChange(change)
+  if (dryRun) return ["Preview only", ...lines]
+  yield* applyChange(change)
+  const { plan, directory, source } = change
   return [...lines, `Verified ${plan.specifier} → ${directory}/${source}`]
 })

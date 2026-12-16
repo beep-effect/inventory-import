@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:95a865739601c128bdc2cf508fef97dbda98514677e8be8e4aa18427274ec171",
+  "review_key": "similar-code:review:v1:9f15de2299159d9003df873260031984ae5d9ef70c1ebec2349d44e2b88732cb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The internals law retains the winning key and capture for editing denials and excludes wildcard queries from exact lookup. Docs performs exact lookup first and carries an optional star for rendering."
+}

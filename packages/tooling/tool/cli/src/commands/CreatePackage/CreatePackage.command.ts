@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Argument from "effect/cli/Argument"
@@ -79,11 +80,7 @@ export const createPackageCommand = Command.make(
     const refuse = (message: string) => Effect.fail(RepoError.make({ path: flags.name, message }))
     if (O.isSome(flags.publicPath)) {
       if (
-        O.isSome(flags.family) ||
-        O.isSome(flags.description) ||
-        O.isSome(flags.module) ||
-        O.isSome(flags.kind) ||
-        O.isSome(flags.layer)
+        A.some<O.Option<unknown>>([flags.family, flags.description, flags.module, flags.kind, flags.layer], O.isSome)
       ) {
         return refuse("Use --public-module with an existing workspace name and omit package creation flags")
       }
