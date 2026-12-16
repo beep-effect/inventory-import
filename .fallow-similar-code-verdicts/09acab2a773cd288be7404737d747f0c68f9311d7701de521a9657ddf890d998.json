@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:09acab2a773cd288be7404737d747f0c68f9311d7701de521a9657ddf890d998",
+  "review_key": "similar-code:review:v1:42968bd8bb8a853c776efd88e37c96990fe5e77186e5167a11c60238b550cdb1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "toOxigraphQuad writes an RDF quad as the engine's quad; fromOxigraphQuad reads the engine's quad back, refusing terms an RDF quad cannot hold. Opposite directions with different failure modes."
+}

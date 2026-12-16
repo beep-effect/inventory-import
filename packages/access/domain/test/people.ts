@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 
 import { Story } from "@alchemy.run/domain/Story"
@@ -27,11 +28,17 @@ import * as JoinCounted from "@inventory/access-domain/Organization/events/JoinC
 import * as LeaveCounted from "@inventory/access-domain/Organization/events/LeaveCounted.event"
 import * as OrganizationFounded from "@inventory/access-domain/Organization/events/OrganizationFounded.event"
 import * as RoleChangeCounted from "@inventory/access-domain/Organization/events/RoleChangeCounted.event"
+import { memberRowsMemory } from "@inventory/access-domain/People/MemberRowStore.memory"
 import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
 import * as RemoveMember from "@inventory/access-domain/People/commands/RemoveMember.command"
 import { AgentRun } from "@inventory/kernel/AgentRun"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import type { Role } from "@inventory/kernel/Role"
+
+import { MemberRowsLive } from "../src/People/MemberRows.projection.ts"
+
+/** `MemberRows` on its memory twin: what every story of the model, and Verify's, writes the people's rows through. */
+export const memberRowsInMemory = MemberRowsLive.pipe(Layer.provide(memberRowsMemory))
 
 /** The organization with two admins. */
 export const prairie = OrganizationId.make("org-prairie")
@@ -155,10 +162,15 @@ export const removalOf = ({ who, by }: { readonly who: Person; readonly by: Pers
 export const prairieHistory = [
   Story.given(
     Organization.ref(prairie),
-    OrganizationFounded.Event.make({ name: "Prairie Supply", by: operator.userId }),
-    JoinCounted.Event.make({ memberId: bo.memberId, role: "editor", by: ana.memberId }),
-    JoinCounted.Event.make({ memberId: cy.memberId, role: "editor", by: ana.memberId }),
-    JoinCounted.Event.make({ memberId: dee.memberId, role: "editor", by: ana.memberId }),
+    OrganizationFounded.Event.make({
+      name: "Prairie Supply",
+      founder: ana.memberId,
+      account: ana.userId,
+      by: operator.userId
+    }),
+    JoinCounted.Event.make({ memberId: bo.memberId, userId: bo.userId, role: "editor", by: ana.memberId }),
+    JoinCounted.Event.make({ memberId: cy.memberId, userId: cy.userId, role: "editor", by: ana.memberId }),
+    JoinCounted.Event.make({ memberId: dee.memberId, userId: dee.userId, role: "editor", by: ana.memberId }),
     RoleChangeCounted.Event.make({ memberId: cy.memberId, from: "editor", to: "admin", by: ana.memberId }),
     LeaveCounted.Event.make({ memberId: dee.memberId, role: "editor", by: ana.memberId })
   ),
@@ -176,8 +188,13 @@ export const prairieHistory = [
 export const harborHistory = [
   Story.given(
     Organization.ref(harbor),
-    OrganizationFounded.Event.make({ name: "Harbor Goods", by: operator.userId }),
-    JoinCounted.Event.make({ memberId: ivy.memberId, role: "editor", by: hal.memberId })
+    OrganizationFounded.Event.make({
+      name: "Harbor Goods",
+      founder: hal.memberId,
+      account: hal.userId,
+      by: operator.userId
+    }),
+    JoinCounted.Event.make({ memberId: ivy.memberId, userId: ivy.userId, role: "editor", by: hal.memberId })
   ),
   Story.given(memberRef(hal), joined({ who: hal, role: "admin" })),
   Story.given(memberRef(ivy), joined({ who: ivy, role: "editor" })),

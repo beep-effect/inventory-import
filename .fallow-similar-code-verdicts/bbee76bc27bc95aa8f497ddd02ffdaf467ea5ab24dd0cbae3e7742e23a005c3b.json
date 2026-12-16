@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bbee76bc27bc95aa8f497ddd02ffdaf467ea5ab24dd0cbae3e7742e23a005c3b",
+  "review_key": "similar-code:review:v1:bd751cc342cf1d08594545ff52da8cb5460eaf84c4f1cff4318c716ab0a13eab",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ok in the git test support returns a Result's success; invalidData in the JSONL envelope tests returns the failure and also checks it is an InvalidData. They read opposite sides, in two packages with no shared test support."
+}

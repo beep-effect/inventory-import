@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d062da40e7ca7d90f438d331df83183ec294e49521e418e81673b74f32f2eb67",
+  "review_key": "similar-code:review:v1:794467cfc714100442fa3e13c3ff4d7c3d70fe51769ccf6f1a658a703d3cebc0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fromOxigraphGraph reads nodes and the default graph; fromOxigraphPredicate reads only a named node. Each refuses a variable under its own position's name."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ebe753300d9af0eb486fc10aacc353ac747b6ea5615981e860ea3c5f6ae75fff",
+  "review_key": "similar-code:review:v1:867b560937b5360977f09ba311210efbdb03875cab2c4f9fbc34e77cba7b7f38",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two type guards over a stream part's type, one for the finish part and one for a tool-parameters delta; each narrows to its own part type."
+}

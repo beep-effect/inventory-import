@@ -50,6 +50,18 @@ import {
 } from "./CiPartition.schema.ts"
 import { workspaceTaskReached } from "./TaskInputs.schema.ts"
 
+const inAnyFolder = (input: { readonly dir: string; readonly folders: ReadonlyArray<string> }): boolean =>
+  A.some(input.folders, (folder) => input.dir === folder || Str.startsWith(`${folder}/`)(input.dir))
+
+const selectionTakesPackage = (pkg: ProfilePackage): ((selection: PackageSelection) => boolean) =>
+  PackageSelection.match({
+    All: () => true,
+    Named: ({ packages: names }) => A.contains(names, pkg.name),
+    Under: ({ folders, except }) => inAnyFolder({ dir: pkg.dir, folders }) && !A.contains(except, pkg.name),
+    AllBut: ({ packages: excluded, folders }) =>
+      !A.contains(excluded, pkg.name) && !inAnyFolder({ dir: pkg.dir, folders })
+  })
+
 /**
  * The workspaces a partition's selection takes.
  *
@@ -58,12 +70,7 @@ import { workspaceTaskReached } from "./TaskInputs.schema.ts"
 export const partitionWorkspaces = (input: {
   readonly packages: ReadonlyArray<ProfilePackage>
   readonly selection: PackageSelection
-}): ReadonlyArray<ProfilePackage> =>
-  PackageSelection.match({
-    All: () => input.packages,
-    Named: ({ packages: names }) => A.filter(input.packages, (pkg) => A.contains(names, pkg.name)),
-    AllBut: ({ packages: excluded }) => A.filter(input.packages, (pkg) => !A.contains(excluded, pkg.name))
-  })(input.selection)
+}): ReadonlyArray<ProfilePackage> => A.filter(input.packages, (pkg) => selectionTakesPackage(pkg)(input.selection))
 
 const partitionExtraTargets: ReadonlyArray<{
   readonly partitionId: PartitionId
@@ -277,8 +284,10 @@ const selectionHitsTouchForTask = (input: {
     PackageSelection.match({
       All: () => true,
       Named: ({ packages: names }) => A.contains(names, workspace),
-      AllBut: ({ packages: excluded }) =>
-        !A.contains(excluded, workspace) && A.some(input.packages, (pkg) => pkg.name === workspace)
+      Under: () =>
+        A.some(input.packages, (pkg) => pkg.name === workspace && selectionTakesPackage(pkg)(input.selection)),
+      AllBut: () =>
+        A.some(input.packages, (pkg) => pkg.name === workspace && selectionTakesPackage(pkg)(input.selection))
     })(input.selection)
   return A.some(
     input.touches,
@@ -775,6 +784,8 @@ export const skippedFor = (input: {
     : "nothing"
 }
 
+const folderFilter = (folder: string): string => `./${folder}/**`
+
 /**
  * The turbo filters of a selection of workspaces: none for every workspace, `--filter=<name>` for each named one and
  * `--filter=!<name>` for each left out, as words handed to turbo with no shell between.
@@ -784,7 +795,14 @@ export const skippedFor = (input: {
 export const packageFilters: (selection: PackageSelection) => ReadonlyArray<string> = PackageSelection.match({
   All: (): ReadonlyArray<string> => [],
   Named: ({ packages }): ReadonlyArray<string> => A.map(packages, (name) => `--filter=${name}`),
-  AllBut: ({ packages }): ReadonlyArray<string> => A.map(packages, (name) => `--filter=!${name}`)
+  Under: ({ folders, except }): ReadonlyArray<string> => [
+    ...A.map(folders, (folder) => `--filter=${folderFilter(folder)}`),
+    ...A.map(except, (name) => `--filter=!${name}`)
+  ],
+  AllBut: ({ packages, folders }): ReadonlyArray<string> => [
+    ...A.map(packages, (name) => `--filter=!${name}`),
+    ...A.map(folders, (folder) => `--filter=!${folderFilter(folder)}`)
+  ]
 })
 
 /**

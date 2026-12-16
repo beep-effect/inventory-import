@@ -52,9 +52,9 @@ const stackDefinitions = pipe(
   A.reduce({}, (all: R.ReadonlyRecord<string, unknown>, definitions) => ({ ...all, ...definitions }))
 )
 
-// A tool's own schemas are named for the tool; the positive integer is the package's internal check.
+// A tool's own schemas are named for the tool; the positive integer is a shared constraint, not a stack model.
 const isToolLocal = (toolName: string) => (identifier: string) =>
-  Str.startsWith(`@beep/nlp-processing/${toolName}`)(identifier) || identifier === "@beep/nlp-processing/PosInt"
+  Str.startsWith(`@beep/nlp-processing/${toolName}`)(identifier) || identifier === "@beep/schema/PosInt"
 
 const writeTools = ["CreateCorpus", "LearnCorpus", "LearnCustomEntities", "DeleteCorpus"]
 

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5c9189b176f9e425b433917a931947500f92d29ba9143b0562a24ab374cfcc5e",
+  "review_key": "similar-code:review:v1:a1cff060f3f00fdc1cdfbd8dcfa2a03341cf7119901b9ba1c3fa725821d7fbc2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "toOxigraphLiteral writes a literal by its form (simple, typed, language-tagged); toOxigraphObject writes any object term and calls toOxigraphLiteral for the literal arm."
+}

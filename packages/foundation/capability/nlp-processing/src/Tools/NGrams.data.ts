@@ -8,8 +8,8 @@ import * as S from "effect/Schema"
 import * as Tool from "effect/ai/Tool"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { PosInt } from "@beep/schema/PosInt"
 
-import { PosInt } from "../PosInt.schema.ts"
 import { $I } from "../internal/identity.ts"
 import { readOnlyToolHints } from "../internal/toolHints.ts"
 import { AiNGram, AiToolError } from "./_schemas.schema.ts"

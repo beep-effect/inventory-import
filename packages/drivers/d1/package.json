@@ -19,6 +19,7 @@
     "./DrizzleCheck": "./src/DrizzleCheck.rules.ts",
     "./DrizzleColumn": "./src/DrizzleColumn.rules.ts",
     "./DrizzleShape": "./src/DrizzleShape.rules.ts",
+    "./ProjectionMarker": "./src/ProjectionMarker.rules.ts",
     "./StoredTable": "./src/StoredTable.schema.ts"
   },
   "scripts": {

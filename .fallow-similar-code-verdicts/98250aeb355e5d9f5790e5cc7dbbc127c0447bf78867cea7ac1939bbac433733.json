@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:98250aeb355e5d9f5790e5cc7dbbc127c0447bf78867cea7ac1939bbac433733",
+  "review_key": "similar-code:review:v1:150ebad1726ae3c9586a32f5e90f1d66c96b5e08cdc7f887f320d6783331582b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "submoduleStateOf reads the one-character state prefix of a status line; submoduleEntryOf builds the whole entry from it, splitting sha, path and the optional describe suffix."
+}

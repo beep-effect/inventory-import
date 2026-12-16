@@ -17,7 +17,7 @@ jobs:
     name: Verify trial provider accounts
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     environment: auth-integration
-    runs-on: ubuntu-latest
+    runs-on: beep-fleet-overflow
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -42,6 +42,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.proof == 'plugin-checks' || inputs.proof == 'stripe')
     needs: providers
     environment: auth-integration
+    # Neon migrations need TCP 5432, which the AWS runner fleet does not allow.
     runs-on: ubuntu-latest
     timeout-minutes: 80
     outputs:
@@ -222,7 +223,7 @@ jobs:
     if: always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.stage.outputs.started == format('{0}-{1}', github.run_id, github.run_attempt)
     needs: stage
     environment: auth-integration
-    runs-on: ubuntu-latest
+    runs-on: beep-fleet-overflow
     timeout-minutes: 45
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

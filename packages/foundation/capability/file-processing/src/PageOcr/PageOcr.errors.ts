@@ -8,9 +8,9 @@ import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { PosInt } from "@beep/schema/PosInt"
 
 import { ArtifactId, OperationId } from "../Artifact/Artifact.schema.ts"
-import { PosInt } from "../PosInt/PosInt.schema.ts"
 import { $I } from "../internal/identity.ts"
 
 /**

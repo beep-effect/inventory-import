@@ -46,6 +46,7 @@ layer(NodeServices.layer)("AddingMember", (it) => {
         "Organization.AFoundedOrganizationStaysFounded",
         "Organization.AnOrganizationKeepsAnAdmin",
         "TheAdminCountMovesOnlyWithTheMembersRole",
+        "TheCountedJoinNamesTheAccountClaimed",
         "TheMemberIsInAsTheAccountAndRoleAsked"
       ])
       // The rest of its report: the states it leaves, that it records, that it never dies, its paths, its checks.

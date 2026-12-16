@@ -34,6 +34,7 @@ import * as Tuple from "effect/Tuple"
 
 import type { ItemFacets, ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { WritePlace } from "@inventory/kernel/EventPlace"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { ownValue } from "@inventory/kernel/Invariant"
 
@@ -49,7 +50,6 @@ import { ItemInstance } from "./values/ItemInstance.value.ts"
 import { ItemRow } from "./values/ItemRow.value.ts"
 import { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
 import { ReplacedCopy } from "./values/ReplacedCopy.value.ts"
-import { WritePlace } from "./values/WritePlace.value.ts"
 
 /**
  * When a stored item was created and how many changes it has had since
@@ -228,7 +228,7 @@ export const writeOnce: {
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
    * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
-   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { WritePlace } from "@inventory/kernel/EventPlace"
    * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
    *
    * const item = "org-1/BOLT"
@@ -260,7 +260,7 @@ export const writeOnce: {
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
    * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
-   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { WritePlace } from "@inventory/kernel/EventPlace"
    * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
    *
    * const item = "org-1/BOLT"
@@ -309,7 +309,7 @@ export const versionsIn: {
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
    * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
-   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { WritePlace } from "@inventory/kernel/EventPlace"
    * import { versionsIn } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
    *
    * const item = "org-1/BOLT"
@@ -347,7 +347,7 @@ export const versionsIn: {
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
    * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
-   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { WritePlace } from "@inventory/kernel/EventPlace"
    * import { versionsIn } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
    *
    * const item = "org-1/BOLT"

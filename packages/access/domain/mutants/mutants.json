@@ -1187,6 +1187,36 @@
       ]
     },
     {
+      "key": "founded-founder",
+      "target": "FoundOrganization",
+      "kind": "Field",
+      "file": "src/People/commands/FoundOrganization.command.ts",
+      "anchors": ["Effect.fn(\"Founding.decide\")"],
+      "old": "founder: cmd.memberId",
+      "new": "founder: MemberId.make(\"someone-else\")",
+      "proof": "test/Founding.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["TheFoundingNamesItsFounder"],
+      "trialStories": [
+        "Founding: an operator founds an organization: it counts one admin, the account named joins as that admin, and their account is claimed"
+      ]
+    },
+    {
+      "key": "founded-account",
+      "target": "FoundOrganization",
+      "kind": "Field",
+      "file": "src/People/commands/FoundOrganization.command.ts",
+      "anchors": ["Effect.fn(\"Founding.decide\")"],
+      "old": "account: cmd.userId",
+      "new": "account: operator.userId",
+      "proof": "test/Founding.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["TheFoundingNamesItsFounder"],
+      "trialStories": [
+        "Founding: an operator founds an organization: it counts one admin, the account named joins as that admin, and their account is claimed"
+      ]
+    },
+    {
       "key": "found-role",
       "target": "FoundOrganization",
       "kind": "Field",
@@ -1579,6 +1609,21 @@
       "trialStories": [
         "Adding: an admin adds a person with an account: they join with the role asked, the organization counts them, and their account is claimed",
         "Adding: an admin adds an admin: the organization counts one admin more"
+      ]
+    },
+    {
+      "key": "adding-counted-account",
+      "target": "AddMember",
+      "kind": "Field",
+      "file": "src/People/commands/AddMember.command.ts",
+      "anchors": ["Effect.fn(\"AddingMember.decide\")"],
+      "old": "userId: cmd.userId, by: cmd.by })",
+      "new": "userId: UserId.make(\"someone-else\"), by: cmd.by })",
+      "proof": "test/AddingMember.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["TheCountedJoinNamesTheAccountClaimed"],
+      "trialStories": [
+        "Adding: an admin adds a person with an account: they join with the role asked, the organization counts them, and their account is claimed"
       ]
     },
     {

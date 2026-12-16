@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:753e6f0b5523450e4f0e5c692283f326f367354f248635200e94d5358372af76",
+  "review_key": "similar-code:review:v1:7a837c55ab1e1f75df339153683a8c53fc8200eb72c123effb2f195656c9c302",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ok returns a Result's success and fails the test on a failure; refused is its mirror, returning the failure and failing the test on a success. They read opposite sides."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eb357144eb4a08dbf1d85d93b0a701e7a118839f441a745d0cd5efa05b661f75",
+  "review_key": "similar-code:review:v1:35b97a4ba299b5ac2951391a75bd720b1e88af695d1d89226df4f56a187a400a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "namedNodeFromUnknown reads one named node term; namedNodeLikeFromUnknown also follows the `term` and `ptr` wrappers, recursing through namedNodeFromUnknown."
+}

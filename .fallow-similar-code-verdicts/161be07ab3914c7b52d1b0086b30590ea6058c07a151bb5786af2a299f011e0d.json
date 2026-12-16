@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:161be07ab3914c7b52d1b0086b30590ea6058c07a151bb5786af2a299f011e0d",
+  "review_key": "similar-code:review:v1:3f2e72daaeac113159e4573dbbc5247a75527cf3e0ebc04ae79262fc1d2c7498",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fromOxigraphTerm reads any SPARQL binding, literals and the default graph included, and refuses a quad or variable as a binding; fromOxigraphGraph reads only a quad's graph position and refuses a variable as a graph. They already share nodeArms and readDefaultGraph; each match covers its own Oxigraph term union."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:61b95b5e6351bffdb2dac7fdfd76f01e775a50c34fd742737a51906ec74758d5",
+  "review_key": "similar-code:review:v1:f6d5f4dc6efe627d8741a99952be9e157852c1c3c570f9e79a3f71cc97b93ca8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "toOxigraphObject writes one object term; toOxigraphQuad builds a whole quad and calls toOxigraphObject for its object position alongside the subject, predicate and graph writers."
+}

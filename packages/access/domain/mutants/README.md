@@ -11,7 +11,7 @@ twins and handlers, which no proof reads: none names a `proof`, only a story can
 event's `evolve` names its decision's proof in `proof`, and `expect` says whether a rule or only a story holds it, as
 "The add of a person" and "The account's claim" below say for theirs.
 
-`mutants.json` holds 105: 56 remove or loosen a check, 45 give a recorded field or a refusal a wrong value, and 4 make
+`mutants.json` holds 108: 56 remove or loosen a check, 48 give a recorded field or a refusal a wrong value, and 4 make
 an act do nothing. The table counts the first 45 only.
 
 | Target | File | What is changed |
@@ -66,7 +66,7 @@ could come from, and each has its mutant.
 
 ## The add of a person
 
-Sixteen mutants of the add (`adding-*` but for the three of the claim below, and `evolve-joincounted`), each with `test/AddingMember.prove.test.ts` as its
+Seventeen mutants of the add (`adding-*` but for the three of the claim below, and `evolve-joincounted`), each with `test/AddingMember.prove.test.ts` as its
 proof: the calls of `openSession` and of `openSender` in `openAdding` dropped; each branch of the member check in
 `AddMember.decide` dropped (a member who is in, another account under the id, the same role, a member removed) and the
 member and the role the refusal names; each field of `MemberJoined` and `JoinCounted` the add records; and the count
@@ -77,6 +77,14 @@ that differs rewrites them. Three anchors of the membership checks moved with th
 `membership-unfounded`, `membership-sender` and `membership-held-record` now anchor on `const openSender`, and the add
 reaches them too. Three story names followed their stories: the two operator stories and the story of another
 organization now name the add too.
+
+## The accounts the organization's events name
+
+Three mutants of the ids `MemberRows` writes the people's rows from: the account `JoinCounted` names
+(`adding-counted-account`), and the founder and the account `OrganizationFounded` names (`founded-founder`,
+`founded-account`). Each is held by a rule, `TheCountedJoinNamesTheAccountClaimed` or `TheFoundingNamesItsFounder`,
+and by the story that asserts the event. Their `expect`, `trialRules` and `trialStories` are predictions read from the
+code, not a run's.
 
 ## The account's claim
 

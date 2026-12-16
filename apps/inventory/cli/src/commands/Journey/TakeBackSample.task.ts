@@ -199,6 +199,7 @@ const recover = Effect.fn("journey.takeBack.recover")(function* (
  */
 export const prepareSample = Effect.fn("journey.takeBack.prepareSample")(function* (
   input: Site & {
+    readonly evidenceRoot: string
     readonly samplePath: string
     readonly readBaseline: (expected?: number) => Effect.Effect<number, JourneyFailed | StepThrew>
   }
@@ -215,7 +216,7 @@ export const prepareSample = Effect.fn("journey.takeBack.prepareSample")(functio
   FileSystem.FileSystem
 > {
   const fs = yield* FileSystem.FileSystem
-  const file = `${input.folder}/pending-take-back.json`
+  const file = `${input.evidenceRoot}/pending-take-back.json`
   const finished = fs.remove(file).pipe(JourneyFailed.mapError())
   let baseline: number
   if (yield* fs.exists(file).pipe(JourneyFailed.mapError())) {
