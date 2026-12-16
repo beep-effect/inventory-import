@@ -135,7 +135,7 @@ export const trialOperators = Config.Redacted("AUTH_INTEGRATION_OPERATOR_EMAILS"
  * **Details**
  *
  * decision: 2026-12-16-the-models-worker-reads-the-operator-list-itself
- * decision: 2026-12-16-preview-and-staging-bind-the-auth-trials-operator-list
+ * decision: 2026-12-16-preview-and-staging-get-one-operator-kept-in-1password
  *
  * @category programs
  */
