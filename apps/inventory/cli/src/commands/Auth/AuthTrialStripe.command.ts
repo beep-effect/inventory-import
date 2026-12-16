@@ -48,6 +48,11 @@ import {
   trialOrigin
 } from "./TrialSite.task.ts"
 
+// literal-case: Stripe defines the Checkout session modes on the wire.
+const CheckoutMode = LiteralKit(["payment", "setup", "subscription"]).pipe(
+  $I.annotate("CheckoutMode", { description: "The mode of a Stripe Checkout session" })
+)
+
 // literal-case: Stripe Checkout session statuses on the wire
 const CheckoutStatus = LiteralKit(["open", "complete", "expired"]).pipe(
   $I.annotate("CheckoutStatus", { description: "The status of a Stripe Checkout session" })
@@ -263,7 +268,7 @@ const signedCheckout = Effect.gen(function* () {
   yield* holds({
     ok: Bool.every([
       !opened.livemode,
-      opened.mode === "subscription",
+      CheckoutMode.is.subscription(opened.mode),
       opened.customer === ids.customer,
       CheckoutStatus.is.open(opened.status),
       opened.amount_total === 0,
