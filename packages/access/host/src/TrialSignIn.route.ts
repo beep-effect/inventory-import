@@ -121,8 +121,8 @@ const browserPrefixes = ["/api/auth/organization/", "/api/auth/api-key/"]
 
 /**
  * The plugin routes the integration stage serves when its own config turns them on (`AUTH_TRIAL_PLUGIN_ROUTES`):
- * OpenAPI, admin, OAuth, MCP and device authorization with the JWT key set, and Agent Auth. Sign-up and organization
- * creation and deletion stay closed.
+ * OpenAPI, admin, OAuth, MCP and device authorization with the JWT key set, Agent Auth and the three Stripe proof
+ * endpoints. Sign-up and organization creation and deletion stay closed.
  */
 const pluginPrefixes = [
   "/api/auth/open-api/",
@@ -139,7 +139,10 @@ const pluginPaths = HashSet.fromIterable([
   "/api/auth/jwks",
   "/api/auth/token",
   "/api/auth/device",
-  "/api/auth/agent-configuration"
+  "/api/auth/agent-configuration",
+  "/api/auth/subscription/upgrade",
+  "/api/auth/subscription/list",
+  "/api/auth/stripe/webhook"
 ])
 
 /**

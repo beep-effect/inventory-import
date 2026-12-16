@@ -403,7 +403,7 @@ packages/access/         The access context (who may do what), as four packages:
 packages/catalog/        The catalog context (items and the imports that write them), as four packages: contract/ (the
                         schemas of items, staged files, decisions, changes, suggestions and results, and the imports,
                         items and assistant groups), domain/ (the pure rules the screen and the server both run: the
-                        review, suggestions, the table view's checks, sheet layout, upload pieces; the six ports, their
+                        review, suggestions, the table view's checks, sheet layout, upload pieces; the seven ports, their
                         in-memory twins and what each endpoint does: no SQL, no HTTP; and the review as a model of
                         `@alchemy.run/domain`, in memory only: the `Import`, `Row` and `Group` aggregates, the four
                         decisions that record an act on two of them, their stories and their proofs, docs/verify.md;
@@ -416,6 +416,8 @@ packages/usage/          The usage context (the day's model calls), as two packa
                         and domain/ (the
                         allowance as a model of `@alchemy.run/domain`: its aggregate, view, Apis, proof, stories and
                         mutants, hosted by apps/model).
+packages/knowledge/      The knowledge context. contract/ defines goal step claims and review vocabulary. domain/
+                        tracks evidence and corrections in memory.
 packages/agent-briefings/host/  @inventory/agent-briefings-host, the local stdio MCP process for enrolled Witness readers.
 packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter, duckdb, agent-record-ingest, quickbooks-online, commands, exiftool, github, libpff, n3, wink, nlp-mcp). The kernel
                         also holds the ERP vocabulary (`Terms.vocab.ts`: the one place a term's facts are written) and
@@ -551,10 +553,15 @@ if it passes this test:
 - It names a thing of the business, or it names who acts.
 - Two or more contexts use that name.
 
+The kernel also holds the record's own terms that two or more contexts' projections write by: where an event is in its
+stream (`WritePlace`) and how a write to storage runs (`storageInBackground`)
+([the projections' shared code splits by the kernel test](../explorations/alchemy-domain/decisions/2026-12-16-the-projections-shared-code-splits-by-the-kernel-test.md)).
+
 A technique that reads the same in another product fails the test. It goes to a foundation package:
 
 | Where | What it holds | Example |
 | --- | --- | --- |
+| `packages/knowledge/` | Claims about numbered goal steps and the evidence for them. | `contract/`, `domain/` |
 | `packages/kernel/` | Language that the contexts share. | `MemberId`, `Role`, `CurrentActor`, the ERP terms |
 | `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv`, `@beep/identity`, `@beep/kit-description` |
 | `packages/foundation/browser/` | The browser's APIs, read once and answered as an Option or an Effect, and what every package that runs in the browser shares. | `@beep/browser` |

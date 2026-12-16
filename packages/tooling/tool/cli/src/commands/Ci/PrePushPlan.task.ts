@@ -294,6 +294,9 @@ const defaultWebTasks: ReadonlyArray<string> = ["check", "lint", "test"]
 /** The package and follow-up partitions grouped into the non-document step block. */
 const restPartitions: ReadonlyArray<PartitionId> = [
   "rest-longest",
+  "rest-drivers",
+  "rest-modeling-heavy",
+  "rest-modeling",
   "rest-others",
   "rest-docs",
   "rest-app",
@@ -362,6 +365,9 @@ const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
     ],
     yield* packageStep({ partition: "rest-app", name: "CI packages (the app and the longest tests)" }),
     yield* packageStep({ partition: "rest-docs", name: "CI packages (documentation site)" }),
+    yield* packageStep({ partition: "rest-drivers", name: "CI packages (drivers)" }),
+    yield* packageStep({ partition: "rest-modeling-heavy", name: "CI packages (heaviest modeling packages)" }),
+    yield* packageStep({ partition: "rest-modeling", name: "CI packages (modeling packages)" }),
     yield* packageStep({ partition: "rest-others", name: "CI packages (other workspaces)" }),
     [
       runs("rest-docs") && runsDocsBuild,

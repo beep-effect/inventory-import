@@ -15,7 +15,7 @@ All of them come from the same commit because one `node_modules` holds one `alch
 ## What is here
 
 <!-- pin:start (written by `beep vendor alchemy repin` from sources.json; do not edit by hand) -->
-The commit is `f01970b` of the library's `main`, pinned on 2026-12-15: 25 packages, 45.8 MB as files.
+The commit is `6f7c0aa` of the library's `main`, pinned on 2026-12-15: 25 packages, 45.8 MB as files.
 
 | Package | Version | Licence | Size | Sibling addresses replaced |
 | --- | --- | --- | ---: | ---: |
@@ -24,12 +24,12 @@ The commit is `f01970b` of the library's `main`, pinned on 2026-12-15: 25 packag
 | `@alchemy.run/better-auth` | 2.0.0-beta.88 | Apache-2.0 | 67.7 kB | 8 |
 | `@alchemy.run/cloudflare` | 2.0.0-beta.88 | Apache-2.0 | 4.0 MB | 11 |
 | `@alchemy.run/cloudflare-runtime` | 2.0.0-beta.88 | Apache-2.0 | 1.7 MB | 2 |
-| `@alchemy.run/docker` | 2.0.0-beta.88 | Apache-2.0 | 340.2 kB | 1 |
+| `@alchemy.run/docker` | 2.0.0-beta.88 | Apache-2.0 | 340.4 kB | 1 |
 | `@alchemy.run/domain` | 2.0.0-beta.88 | Apache-2.0 | 2.2 MB | 8 |
 | `@alchemy.run/github` | 2.0.0-beta.88 | Apache-2.0 | 285.1 kB | 3 |
 | `@alchemy.run/neon` | 2.0.0-beta.88 | Apache-2.0 | 344.0 kB | 6 |
 | `@alchemy.run/node-utils` | 2.0.0-beta.88 | Apache-2.0 | 83.1 kB | 0 |
-| `@alchemy.run/ontology` | 2.0.0-beta.88 | Apache-2.0 | 215.6 kB | 5 |
+| `@alchemy.run/ontology` | 2.0.0-beta.88 | Apache-2.0 | 228.6 kB | 5 |
 | `@alchemy.run/sql` | 2.0.0-beta.88 | Apache-2.0 | 136.8 kB | 1 |
 | `@alchemy.run/stripe` | 2.0.0-beta.88 | Apache-2.0 | 523.0 kB | 4 |
 | `@distilled.cloud/acme` | 1.0.0-rc.23 | Apache-2.0 | 55.2 kB | 1 |

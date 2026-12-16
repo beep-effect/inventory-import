@@ -7,10 +7,10 @@
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { PosInt } from "@beep/schema/PosInt"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { ArtifactId, ContentDigest, OperationId } from "../Artifact/Artifact.schema.ts"
-import { PosInt } from "../PosInt/PosInt.schema.ts"
 import { $I } from "../internal/identity.ts"
 
 /**

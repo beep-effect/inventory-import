@@ -12,6 +12,7 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
@@ -25,6 +26,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+import * as Utf8 from "@beep/text/Utf8"
 
 import { IntegrationHost } from "@inventory/access-host/IntegrationStage"
 
@@ -50,7 +52,7 @@ export const entraProviders = { oidc: "entra-oidc", saml: "entra-saml" } as cons
 const emailClaim = "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress"
 
 /** The SSO plugin refuses IdP metadata above this many bytes (its `saml.maxMetadataSize` default). */
-const metadataLimit = 102_400
+const metadataLimit = ByteSize.kibibytes(100)
 
 const microsoftLogin = "login.microsoftonline.com"
 
@@ -291,8 +293,8 @@ const samlMetadata = Effect.fn("TrialSso.samlMetadata")(function* (
     message: "The Entra SAML metadata is not a SAML document."
   })
   yield* holds({
-    ok: new TextEncoder().encode(text).length <= metadataLimit,
-    message: `The Entra SAML metadata is larger than the ${metadataLimit} bytes the SSO plugin accepts.`
+    ok: ByteSize.isLessThanOrEqualTo(Utf8.size(text), metadataLimit),
+    message: `The Entra SAML metadata is larger than the ${ByteSize.toNumberUnsafe(metadataLimit)} bytes the SSO plugin accepts.`
   })
   return text
 })

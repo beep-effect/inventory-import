@@ -89,6 +89,7 @@ import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/Sugge
 import { ItemsBeforeTheModelD1 } from "@inventory/catalog-host/ItemsBeforeTheModelD1"
 import { AnswererOpenRouter } from "@inventory/catalog-host/Model"
 import { ModelAllowanceViaUsage } from "@inventory/catalog-host/ModelAllowance"
+import { ViewReaderOpenRouter } from "@inventory/catalog-host/ViewReader"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -340,16 +341,17 @@ const InMemoryStores = Layer.mergeAll(
 )
 
 /**
- * The catalog's stores for the in-memory app: its twins, on one state of their own. The model and the allowance are
- * the real adapters, on the test's model service and the in-memory models. Confirm, Take back and Remove send their
- * commands to the in-memory models as the Worker's do, over the same twins of the model's rows; an upload here is not
- * recorded in the model, so each uses the fallback write when the model has no record.
+ * The catalog's stores for the in-memory app: its twins, on one state of their own. The model, the table assistant's
+ * model and the allowance are the real adapters, on the test's model service and the in-memory models. Confirm, Take
+ * back and Remove send their commands to the in-memory models as the Worker's do, over the same twins of the model's
+ * rows; an upload here is not recorded in the model, so each uses the fallback write when the model has no record.
  */
 const InMemoryStorage = Layer.mergeAll(
   InMemoryStores,
   McpItemsFromImports.pipe(Layer.provide(InMemoryStores)),
   ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins, ItemOriginsNone))),
   AnswererOpenRouter,
+  ViewReaderOpenRouter,
   ModelAllowanceViaUsage
 )
 

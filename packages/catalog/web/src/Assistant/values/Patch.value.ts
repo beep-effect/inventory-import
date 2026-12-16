@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import type * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -84,7 +85,7 @@ export const Patch = StoredPatch.pipe(
                 onSome: (column) =>
                   FilterRestore.cases.Column.make({
                     column,
-                    filters: O.match(columnFilters, { onNone: A.empty, onSome: (filters) => filters })
+                    filters: O.match(columnFilters, { onNone: A.empty, onSome: identity })
                   })
               })
           })

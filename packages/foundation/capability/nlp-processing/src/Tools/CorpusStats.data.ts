@@ -7,7 +7,8 @@
 import * as S from "effect/Schema"
 import * as Tool from "effect/ai/Tool"
 
-import { PosInt } from "../PosInt.schema.ts"
+import { PosInt } from "@beep/schema/PosInt"
+
 import { $I } from "../internal/identity.ts"
 import { readOnlyToolHints } from "../internal/toolHints.ts"
 import { AiCorpusStats, AiToolError } from "./_schemas.schema.ts"

@@ -11,13 +11,14 @@ import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { WritePlace } from "@inventory/kernel/EventPlace"
+
 import { $I } from "../../internal/identity.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
 import { Aisle, Fields, Version } from "../ItemText.schema.ts"
 import { ItemInstance, organizationOfItem } from "./ItemInstance.value.ts"
 import { ItemRow } from "./ItemRow.value.ts"
 import { ReplacedCopy } from "./ReplacedCopy.value.ts"
-import { WritePlace } from "./WritePlace.value.ts"
 
 /**
  * What one event of an item writes where its rows are stored
@@ -244,7 +245,7 @@ export const isOfOrganization: {
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
    * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
-   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { WritePlace } from "@inventory/kernel/EventPlace"
    * import { isOfOrganization } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
    *
    * const item = "org-1/BOLT"
@@ -272,7 +273,7 @@ export const isOfOrganization: {
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
    * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
-   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { WritePlace } from "@inventory/kernel/EventPlace"
    * import { isOfOrganization } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
    *
    * const item = "org-1/BOLT"

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1f645e13b9d5d44e92fe35155b9ce1b5a70f5fcd6ee5464c47ce6cbaf515c438",
+  "review_key": "similar-code:review:v1:c0f951393ff89d52cf84d49e94d834e7d950ef50ec8fb1a2b493536ba54a82dd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "failedAs is a predicate for any GitCommandErrorKind, used to filter failures in the integration test; assertFailed asserts the Failed kind and fails the unit test otherwise. One answers a boolean, the other is an assertion."
+}

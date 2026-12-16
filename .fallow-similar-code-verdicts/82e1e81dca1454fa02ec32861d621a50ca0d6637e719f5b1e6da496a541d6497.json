@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:82e1e81dca1454fa02ec32861d621a50ca0d6637e719f5b1e6da496a541d6497",
+  "review_key": "similar-code:review:v1:a3118e6923b5829e3b7623c5c31c36dcd7096b261a4ef3f926d9443127236a4e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "propertyShapeQuads writes one property shape under a blank node with its path and count, datatype, class and value constraints; nodeShapeQuads writes a node shape's type and targets and then each of its property shapes."
+}

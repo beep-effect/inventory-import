@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:db3316720a7836f00581891f7633bd944817dbbf928d8130e5b9ba710ea47751",
+  "review_key": "similar-code:review:v1:70ce63a94b27c86a2f3c47c70ac6fad1da1afcccb9108451cd4512bb92c777a1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "toOxigraphObject writes nodes and literals; toOxigraphGraph writes nodes and the default graph. Both already spread the shared toNodeArms; each matches its own term union."
+}

@@ -35,7 +35,7 @@ export const onlyOfOrganization: {
    * import * as Effect from "effect/Effect"
    * import { pipe } from "effect/Function"
    * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
-   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { WritePlace } from "@inventory/kernel/EventPlace"
    * import { onlyOfOrganization } from "@inventory/catalog-domain/Item/ItemRowWrite.rules"
    *
    * const removal = ItemRowWrite.cases.Removed.make({
@@ -57,7 +57,7 @@ export const onlyOfOrganization: {
    * import * as Effect from "effect/Effect"
    * import * as Exit from "effect/Exit"
    * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
-   * import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
+   * import { WritePlace } from "@inventory/kernel/EventPlace"
    * import { onlyOfOrganization } from "@inventory/catalog-domain/Item/ItemRowWrite.rules"
    *
    * const removal = ItemRowWrite.cases.Removed.make({

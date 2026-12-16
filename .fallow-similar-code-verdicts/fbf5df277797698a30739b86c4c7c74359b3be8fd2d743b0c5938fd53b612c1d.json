@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fbf5df277797698a30739b86c4c7c74359b3be8fd2d743b0c5938fd53b612c1d",
+  "review_key": "similar-code:review:v1:477b07abfa757f1662ba253e6fbb4bc7ed3bfeef871eaf2197a4ea234182e8a2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both checks reject URL user information. App-map reachable permits loopback HTTP and WebSockets and leaves host selection to the target. The journey must reject those transports and unrelated HTTPS sites before reading credentials. Sharing the app-map predicate would omit the inventory PR Worker allowlist."
+}

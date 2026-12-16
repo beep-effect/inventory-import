@@ -16,7 +16,7 @@ import * as Str from "effect/String"
 
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
-import { likeBytes, maxSearch } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
+import { maxSearch } from "@inventory/catalog-contract/Item/values/ItemSearchText.value"
 import {
   WordMatch,
   closeMatches,
@@ -178,7 +178,7 @@ describe("a word too long to read one letter off", () => {
     expect(plan({ words: [fits], found: [] })).toEqual([
       WordMatch.cases.Close.make({ word: fits, patterns: closeMatches(fits) })
     ])
-    expect(A.every(closeMatches(fits), (pattern) => bytes(pattern) <= likeBytes)).toBe(true)
+    expect(A.every(closeMatches(fits), (pattern) => bytes(pattern) <= 50)).toBe(true)
     const long = Str.repeat(48)("q")
     expect(plan({ words: [long], found: [] })).toEqual([
       WordMatch.cases.Indexed.make({ word: long, phrase: phrase(long) })

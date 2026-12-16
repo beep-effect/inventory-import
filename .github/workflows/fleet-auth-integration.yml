@@ -42,7 +42,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.proof == 'plugin-checks' || inputs.proof == 'stripe')
     needs: providers
     environment: auth-integration
-    runs-on: beep-fleet-overflow
+    # Neon migrations need TCP 5432, which the AWS runner fleet does not allow.
+    runs-on: ubuntu-latest
     timeout-minutes: 80
     outputs:
       started: ${{ steps.start.outputs.started }}

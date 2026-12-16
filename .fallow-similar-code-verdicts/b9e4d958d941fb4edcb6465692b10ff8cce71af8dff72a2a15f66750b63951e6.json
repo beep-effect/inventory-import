@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b9e4d958d941fb4edcb6465692b10ff8cce71af8dff72a2a15f66750b63951e6",
+  "review_key": "similar-code:review:v1:a9741ac248065a4f7913f83e1454066730fa1c38ebd3e8e081f1f2cbcee10c3b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "conditionTarget walks an exports map's condition objects for types, import, default; metadataValueToString flattens a Tika metadata value (string, string list, number, boolean) to text. Unrelated packages and inputs."
+}

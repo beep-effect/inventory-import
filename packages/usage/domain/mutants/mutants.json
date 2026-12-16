@@ -44,9 +44,9 @@
       "expect": "Rule",
       "trialRules": ["AViewerTakesOnlyTheAssistantsCall"],
       "trialStories": [
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
-        "Allowance: a viewer of another organization asking for the check's call is told the role first, as the catalog asks",
-        "UsageApi: a viewer is refused the check's call NotPermitted, with the role it needs"
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer of another organization asking for the suggestions' call is told the role first, as the catalog asks",
+        "UsageApi: a viewer is refused the suggestions' call NotPermitted, with the role it needs"
       ]
     },
     {
@@ -61,7 +61,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
       ]
     },
@@ -77,9 +77,9 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
-        "Allowance: a viewer of another organization asking for the check's call is told the role first, as the catalog asks",
-        "UsageApi: a viewer is refused the check's call NotPermitted, with the role it needs"
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer of another organization asking for the suggestions' call is told the role first, as the catalog asks",
+        "UsageApi: a viewer is refused the suggestions' call NotPermitted, with the role it needs"
       ]
     },
     {
@@ -110,7 +110,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Allowance: a viewer of another organization asking for the check's call is told the role first, as the catalog asks"
+        "Allowance: a viewer of another organization asking for the suggestions' call is told the role first, as the catalog asks"
       ]
     },
     {
@@ -190,7 +190,7 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included",
         "UsageApi: a member of another organization is refused AllowanceNotFound: a take, a read and a watch of this organization's count"
@@ -241,7 +241,7 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC"
       ]
     },
@@ -262,7 +262,7 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC"
       ]
     },
@@ -283,7 +283,7 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC"
       ]
     },
@@ -323,7 +323,7 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
       ]
@@ -542,7 +542,7 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's"
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's"
       ]
     },
     {
@@ -580,7 +580,7 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
       ]
     },
@@ -601,7 +601,7 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the check's and the suggestions' call, and takes the table assistant's",
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
       ]
     },

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d9361f674ea3e7ad35740cef229033f535d79e0dc9e8b7a8d2a1b1bef3ce0cce",
+  "review_key": "similar-code:review:v1:c41142568a199e3917223a37aaffd3cfdac09936a77d703706fdbef5a99a6676",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "serializeValue quotes a git-config value only when it needs quoting and escapes config escapes; argument (agent-record) always quotes a systemd unit argument and escapes % and $ for systemd. Different grammars in unrelated packages."
+}

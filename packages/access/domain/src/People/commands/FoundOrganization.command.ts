@@ -1,5 +1,7 @@
 /**
  * Found an organization with its first admin: the rejections only it returns, and what its decision decides of it.
+ * The one thing not to break: the first admin's account is claimed in the organization with the founding, so it is
+ * never added there again under another member id.
  *
  * @packageDocumentation
  */
@@ -18,6 +20,9 @@ import { CurrentOperator } from "../../Actor/Operator.context.ts"
 import type { Member } from "../../Member/Member.aggregate.ts"
 import * as MemberState from "../../Member/Member.state.ts"
 import * as MemberJoined from "../../Member/events/MemberJoined.event.ts"
+import type { MemberAccount } from "../../MemberAccount/MemberAccount.aggregate.ts"
+import * as MemberAccountState from "../../MemberAccount/MemberAccount.state.ts"
+import * as AccountClaimed from "../../MemberAccount/events/AccountClaimed.event.ts"
 import type { Organization } from "../../Organization/Organization.aggregate.ts"
 import * as OrganizationState from "../../Organization/Organization.state.ts"
 import * as OrganizationFounded from "../../Organization/events/OrganizationFounded.event.ts"
@@ -26,6 +31,11 @@ import { $I } from "../../internal/identity.ts"
 
 /**
  * The organization was founded already, or its first admin is a member already
+ *
+ * **Details**
+ *
+ * A member already is a member record under the first admin's id, or the first admin's account held by a member of
+ * the organization.
  *
  * @category errors
  */
@@ -84,7 +94,7 @@ export class Command extends Domain.Command(
   {
     middleware: [AdminSession],
     input: { organizationId: OrganizationId, name: OrganizationName, memberId: MemberId, userId: UserId },
-    events: [OrganizationFounded.Event, MemberJoined.Event],
+    events: [OrganizationFounded.Event, MemberJoined.Event, AccountClaimed.Event],
     rejects: [FounderIsTheOperator, AlreadyFounded]
   },
   $I.named("FoundOrganization", {
@@ -92,10 +102,14 @@ export class Command extends Domain.Command(
   })
 ) {}
 
-/** What the decision reads for `FoundOrganization`: the organization, and its first admin's member record. */
+/**
+ * What the decision reads for `FoundOrganization`: the organization, its first admin's member record, and the claim of
+ * their account in it.
+ */
 type Reads = {
   readonly organization: Domain.Decision.Read<typeof Organization>
   readonly founder: Domain.Decision.Read<typeof Member>
+  readonly claim: Domain.Decision.Read<typeof MemberAccount>
 }
 
 /**
@@ -104,7 +118,9 @@ type Reads = {
  * @category models
  */
 export type Decided = ReadonlyArray<
-  Domain.Decision.Recorded<OrganizationFounded.Event> | Domain.Decision.Recorded<MemberJoined.Event>
+  | Domain.Decision.Recorded<OrganizationFounded.Event>
+  | Domain.Decision.Recorded<MemberJoined.Event>
+  | Domain.Decision.Recorded<AccountClaimed.Event>
 >
 
 /**
@@ -115,14 +131,16 @@ export type Decided = ReadonlyArray<
 export type Refusal = FounderIsTheOperator | AlreadyFounded
 
 /**
- * What `Founding` decides of `FoundOrganization`: the organization founded and its first admin joined, or a refusal.
+ * What `Founding` decides of `FoundOrganization`: the organization founded, its first admin joined and their account
+ * claimed, or a refusal.
  *
  * **Details**
  *
  * It refuses, in this order: a first admin whose account is the operator's own (`FounderIsTheOperator`); and an
- * organization founded already, or a first admin who is a member already (`AlreadyFounded`). Who asks is judged
- * before the record is read, so a refused operator is told nothing of it. Otherwise the organization records
- * `OrganizationFounded`, by the operator's own account, and the first admin `MemberJoined`, as an admin.
+ * organization founded already, a first admin who is a member already, or a first admin whose account a member of the
+ * organization holds (`AlreadyFounded`). Who asks is judged before the record is read, so a refused operator is told
+ * nothing of it. Otherwise the organization records `OrganizationFounded`, by the operator's own account, the first
+ * admin `MemberJoined`, as an admin, and their account's claim `AccountClaimed`.
  *
  * @category combinators
  */
@@ -138,6 +156,7 @@ export const decide: {
    * import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
    * import { CurrentOperator, Operator } from "@inventory/access-domain/Actor/Operator.context"
    * import * as MemberState from "@inventory/access-domain/Member/Member.state"
+   * import * as MemberAccountState from "@inventory/access-domain/MemberAccount/MemberAccount.state"
    * import * as OrganizationState from "@inventory/access-domain/Organization/Organization.state"
    * import { Command, decide } from "@inventory/access-domain/People/commands/FoundOrganization.command"
    *
@@ -147,12 +166,14 @@ export const decide: {
    * })
    * const organization = read(organizationId, "Organization/org-1", OrganizationState.Unfounded.make({}))
    * const founder = read("org-1/m1", "Member/org-1/m1", MemberState.Absent.make({}))
+   * const claim = read("org-1/u1", "MemberAccount/org-1/u1", MemberAccountState.Free.make({}))
    * const operator = Operator.make({ userId: UserId.make("u-op") })
    * const command = Command.make({ organizationId, name: "Prairie Supply", memberId: MemberId.make("m1"), userId: UserId.make("u1") })
-   * const recorded = decide(command)({ organization, founder }).pipe(Effect.provideService(CurrentOperator, operator), Effect.runSync)
+   * const recorded = decide(command)({ organization, founder, claim }).pipe(Effect.provideService(CurrentOperator, operator), Effect.runSync)
    *
    * recorded[0]?.event._tag // => "OrganizationFounded"
    * recorded[1]?.event._tag // => "MemberJoined"
+   * recorded[2]?.event._tag // => "AccountClaimed"
    * ```
    */
   (cmd: Command): (self: Reads) => Effect.Effect<Decided, Refusal, CurrentOperator>
@@ -167,6 +188,7 @@ export const decide: {
    * import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
    * import { CurrentOperator, Operator } from "@inventory/access-domain/Actor/Operator.context"
    * import * as MemberState from "@inventory/access-domain/Member/Member.state"
+   * import * as MemberAccountState from "@inventory/access-domain/MemberAccount/MemberAccount.state"
    * import * as OrganizationState from "@inventory/access-domain/Organization/Organization.state"
    * import { Command, decide } from "@inventory/access-domain/People/commands/FoundOrganization.command"
    *
@@ -176,28 +198,41 @@ export const decide: {
    * })
    * const organization = read(organizationId, "Organization/org-1", OrganizationState.Unfounded.make({}))
    * const founder = read("org-1/m1", "Member/org-1/m1", MemberState.Absent.make({}))
+   * const claim = read("org-1/u1", "MemberAccount/org-1/u1", MemberAccountState.Free.make({}))
    * const operator = Operator.make({ userId: UserId.make("u-op") })
    * const command = Command.make({ organizationId, name: "Prairie Supply", memberId: MemberId.make("m1"), userId: UserId.make("u1") })
-   * const recorded = decide({ organization, founder }, command).pipe(Effect.provideService(CurrentOperator, operator), Effect.runSync)
+   * const recorded = decide({ organization, founder, claim }, command).pipe(Effect.provideService(CurrentOperator, operator), Effect.runSync)
    *
    * recorded[0]?.event._tag // => "OrganizationFounded"
    * recorded[1]?.event._tag // => "MemberJoined"
+   * recorded[2]?.event._tag // => "AccountClaimed"
    * ```
    */
   (self: Reads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentOperator>
 } = dual(
   2,
   Effect.fn("Founding.decide")(function* (
-    { organization, founder }: Reads,
+    { organization, founder, claim }: Reads,
     cmd: Command
   ): Effect.fn.Return<Decided, Refusal, CurrentOperator> {
     const operator = yield* CurrentOperator
     if (cmd.userId === operator.userId) return yield* FounderIsTheOperator.make({})
-    if (!OrganizationState.guards.Unfounded(organization.state) || !MemberState.guards.Absent(founder.state)) {
+    if (
+      !OrganizationState.guards.Unfounded(organization.state) ||
+      !MemberState.guards.Absent(founder.state) ||
+      !MemberAccountState.guards.Free(claim.state)
+    ) {
       return yield* AlreadyFounded.make({})
     }
     return [
-      organization.record(OrganizationFounded.Event.make({ name: cmd.name, by: operator.userId })),
+      organization.record(
+        OrganizationFounded.Event.make({
+          name: cmd.name,
+          founder: cmd.memberId,
+          account: cmd.userId,
+          by: operator.userId
+        })
+      ),
       founder.record(
         MemberJoined.Event.make({
           organizationId: cmd.organizationId,
@@ -205,7 +240,8 @@ export const decide: {
           userId: cmd.userId,
           role: "admin"
         })
-      )
+      ),
+      claim.record(AccountClaimed.Event.make({ memberId: cmd.memberId }))
     ]
   })
 )

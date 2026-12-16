@@ -102,16 +102,19 @@ Imported, Updated and Already there add up to its All, which is the rows read; a
 
 A FAIL is a finding. Report it with the evidence; never change the journey to make it pass.
 
-To keep a second run's evidence apart, give it its own folder: `--evidence .scratch/shots/verify-import/<label>`.
+Each run prints its own `run-*` directory. Use `--evidence` to choose the parent directory.
 
 To verify a take-back instead, run `bun run beep app journey take-back --origin <origin>` on an empty or populated stack.
 It uploads a run-specific copy of the sample, takes it back on the Result step, and checks that the Items count
 returns to its starting value and that the Result step and Activity record this file's take-back
-([feature](features/take-back.md)). Its evidence goes to `.scratch/shots/verify-import/take-back/`.
+([feature](features/take-back.md)). Its evidence goes to `.scratch/shots/verify-import/take-back/run-*/`.
+
+For the [changed-item case](features/take-back.md#keeping-a-changed-item), run
+`bun run beep app journey take-back-kept`. It starts and stops its own disposable stack.
 
 ## Evidence
 
-The journey writes to `.scratch/shots/verify-import/` (git-ignored; from the checkout's root):
+The journey writes to `.scratch/shots/verify-import/run-*/` (git-ignored; from the checkout's root):
 
 | File | What it holds |
 | --- | --- |

@@ -27,9 +27,10 @@ import * as Str from "effect/String"
 import { resolvePathWithinRoot } from "@beep/file-processing/PathSafety/PathSafetyService"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { BoolKeyDefaultFalse } from "@beep/schema/SchemaUtils/withKeyDefaults"
+import * as Utf8 from "@beep/text/Utf8"
 
 import { $I } from "../internal/identity.ts"
-import { sampleInOrder, trimEnds, utf8ByteLength } from "../internal/lines.ts"
+import { sampleInOrder, trimEnds } from "../internal/lines.ts"
 
 const NonNegativeFinite = S.Finite.check(S.isGreaterThanOrEqualTo(0))
 const NonNegativeInteger = S.Int.check(S.isGreaterThanOrEqualTo(0))
@@ -727,7 +728,7 @@ export const computeStats: {
           maxLineLength: Num.max(tally.maxLineLength, length),
           minLineLength: Num.min(tally.minLineLength, length),
           nonEmptyLines: Str.isNonEmpty(line) ? tally.nonEmptyLines + 1 : tally.nonEmptyLines,
-          totalBytes: tally.totalBytes + utf8ByteLength(line) + 1,
+          totalBytes: tally.totalBytes + Utf8.byteLength(line) + 1,
           totalLength: tally.totalLength + length,
           totalLines: tally.totalLines + 1
         }

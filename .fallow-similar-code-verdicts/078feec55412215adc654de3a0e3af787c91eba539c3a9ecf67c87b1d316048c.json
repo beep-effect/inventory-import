@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:078feec55412215adc654de3a0e3af787c91eba539c3a9ecf67c87b1d316048c",
+  "review_key": "similar-code:review:v1:8fa0a82d17df41bdb8fffeee52dd244e880e0797da341ef448299d5096f8626f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "The Tika and doc-text engines each build the FileProcessingEngine shape the same way, but detect, extract and the refusal wording differ per engine (Tika classifies by extension and media type with 0.95 confidence; doc-text by extension with its own support table). Independent drivers that do not depend on each other."
+}

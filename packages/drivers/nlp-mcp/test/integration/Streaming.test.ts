@@ -1,7 +1,7 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import * as NodePath from "@effect/platform-node/NodePath"
 import { describe, it } from "@effect/vitest"
-import { assertDefined, assertFalse, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
+import { assertDefined, assertFalse, assertSome, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
@@ -174,13 +174,14 @@ describe("StreamingToolkit integration", () => {
       "stream_text_stats reports aggregate statistics",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
-          content: "ab\ncdef\n\n",
+          content: "é\n😀ab\n\n",
           name: "stats.txt",
           use: (file) => successOf({ name: "stream_text_stats", output: TextStatsOutput, params: { path: file } })
         })
         strictEqual(output.totalLines, 3)
         strictEqual(output.nonEmptyLines, 2)
         strictEqual(output.maxLineLength, 4)
+        strictEqual(output.totalBytes, 11)
       })
     )
 
@@ -252,11 +253,12 @@ describe("StreamingToolkit integration", () => {
       "stream_load_text loads a local file",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, CallFailure, CaseServices> {
         const output = yield* withTempFixture({
-          content: "loaded content",
+          content: "café 😀",
           name: "load.txt",
           use: (file) => successOf({ name: "stream_load_text", output: DataOutput, params: { location: file } })
         })
-        strictEqual(output.data, "loaded content")
+        strictEqual(output.data, "café 😀")
+        assertSome(output.meta.sizeBytes, 10)
         strictEqual(output.meta.sourceType, "file")
       })
     )

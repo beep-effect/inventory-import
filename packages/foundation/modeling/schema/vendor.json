@@ -25,6 +25,7 @@
     "./MimeType": "./src/MimeType.ts",
     "./OpenApiDocument": "./test/support/openApiDocument.ts",
     "./PatternOntology": "./src/PatternOntology/index.ts",
+    "./PosInt": "./src/PosInt.schema.ts",
     "./PosixPath": "./src/PosixPath.ts",
     "./SafeRemoteHost": "./src/SafeRemoteHost.ts",
     "./SchemaUtils": "./src/SchemaUtils/index.ts",
@@ -1929,6 +1930,7 @@
   "local": [
     "src/Cap.schema.ts",
     "src/FileType.schema.ts",
+    "src/PosInt.schema.ts",
     "src/Wire.schema.ts",
     "src/internal/identity.ts",
     "src/internal/mimeTypes.supplement.json",

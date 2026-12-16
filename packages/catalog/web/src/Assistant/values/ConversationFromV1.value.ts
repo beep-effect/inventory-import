@@ -68,7 +68,7 @@ const fromV1 = (old: ConversationV1): Conversation =>
     entries: A.map(old.entries, (entry) =>
       Entry.make(
         Struct.assign(entry, {
-          answeredBy: O.map(entry.answeredBy, (name) => answeredByV1(name, entry.note))
+          answeredBy: O.map(entry.answeredBy, answeredByV1(entry.note))
         })
       )
     ),

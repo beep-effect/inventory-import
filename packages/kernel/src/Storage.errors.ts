@@ -176,3 +176,19 @@ export const storageUnreachable = (input: {
     Effect.annotateLogs({ "error.type": Span.errorType(input.failure), "app.storage.during": input.during }),
     Effect.andThen(Effect.fail(StorageUnavailable.make({ during: input.during })))
   )
+
+/**
+ * Dies with the `StorageUnavailable` itself, for an effect whose only failure is that refusal: a storage refusal where
+ * no person waits, inside a projection or a saga's step.
+ *
+ * **Details**
+ *
+ * A projection's handler fails with `never` and a saga's step with its declared rejections, so a refusal there stays
+ * the defect it was before the refusal was typed, now named by the refusal itself, and the runtime does with it what
+ * it did: a projection's batch is given again, a saga's run is handled as Alchemy handles a defect.
+ *
+ * @category combinators
+ */
+export const storageInBackground = <A, R>(
+  effect: Effect.Effect<A, StorageUnavailable, R>
+): Effect.Effect<A, never, R> => Effect.catchTag(effect, "StorageUnavailable", (refused) => Effect.die(refused))

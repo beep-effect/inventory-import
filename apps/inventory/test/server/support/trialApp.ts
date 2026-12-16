@@ -61,6 +61,7 @@ export const readJson = <A, I>(input: {
  */
 export const openTrialApp = Effect.fn("TrialAppTest.openTrialApp")(function* (input: {
   readonly pluginRoutes: boolean
+  readonly settings?: Readonly<Record<string, string>>
 }): Effect.fn.Return<
   TrialApp,
   PlatformError.PlatformError | S.SchemaError | Effect.Error<typeof temporaryPostgres>,
@@ -112,7 +113,7 @@ export const openTrialApp = Effect.fn("TrialAppTest.openTrialApp")(function* (in
             credential: Redacted.make(SecureRandom.uuidV4Unsafe()),
             delivery: O.none()
           })
-        }).pipe(Layer.provide(settingsLayer({ ...testSettings, PWNED_PASSWORD_CHECK: "false" })))
+        }).pipe(Layer.provide(settingsLayer({ ...testSettings, PWNED_PASSWORD_CHECK: "false", ...input.settings })))
       )
     ),
     (server) => server.dispose

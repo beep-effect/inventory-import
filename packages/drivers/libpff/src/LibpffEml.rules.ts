@@ -11,6 +11,7 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import { pipe } from "effect/Function"
 import * as Match from "effect/Match"
 import * as MutableHashSet from "effect/MutableHashSet"
@@ -23,6 +24,7 @@ import * as Str from "effect/String"
 import * as Base64 from "effect/encoding/Base64"
 
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+import * as Utf8 from "@beep/text/Utf8"
 
 import { $I } from "./internal/identity.ts"
 
@@ -47,7 +49,7 @@ const outlookSenderNameKey = "Sender name"
 const outlookSenderEmailKey = "Sender email address"
 const outlookClientSubmitTimeKey = "Client submit time"
 
-const rfc5322LineOctetLimit = 998
+const rfc5322LineLimit = ByteSize.bytes(998)
 const outlookTimestampPattern = /^([A-Za-z]{3}) (\d{1,2}), (\d{4}) (\d{2}):(\d{2}):(\d{2})(?:\.\d+)? UTC$/
 const monthAbbreviations: ReadonlyArray<string> = [
   "Jan",
@@ -64,7 +66,6 @@ const monthAbbreviations: ReadonlyArray<string> = [
   "Dec"
 ]
 const monthLengths: ReadonlyArray<number> = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-const textEncoder = new TextEncoder()
 
 const trimSurroundingWhitespace = Str.replace(surroundingWhitespacePattern, "")
 
@@ -122,7 +123,7 @@ const headerField = (line: string): O.Option<{ readonly name: string; readonly r
     O.filter((field) => Str.isNonEmpty(field.name))
   )
 
-const octetLength = (value: string): number => textEncoder.encode(value).length
+const exceedsLineLimit = (line: string): boolean => ByteSize.isGreaterThan(Utf8.size(line), rfc5322LineLimit)
 
 /**
  * Fold one physical header line to RFC 5322's 998-octet line limit.
@@ -150,15 +151,13 @@ const octetLength = (value: string): number => textEncoder.encode(value).length
  * @category formatting
  */
 export const foldHeaderLine = (line: string): ReadonlyArray<string> =>
-  octetLength(line) <= rfc5322LineOctetLimit
+  !exceedsLineLimit(line)
     ? A.of(line)
     : A.reduce(Str.split(line, " "), A.empty<string>(), (folded, word) =>
         A.matchRight(folded, {
           onEmpty: () => A.of(word),
           onNonEmpty: (init, last) =>
-            octetLength(`${last} ${word}`) > rfc5322LineOctetLimit
-              ? A.append(folded, ` ${word}`)
-              : A.append(init, `${last} ${word}`)
+            exceedsLineLimit(`${last} ${word}`) ? A.append(folded, ` ${word}`) : A.append(init, `${last} ${word}`)
         })
       )
 
@@ -464,7 +463,7 @@ export declare namespace EmlAssemblyInput {
 }
 
 const presentBodyLines = (body: EmlBodyPart): ReadonlyArray<string> =>
-  A.some(Str.split(body.content, lineBreakPattern), (line) => octetLength(line) > rfc5322LineOctetLimit)
+  A.some(Str.split(body.content, lineBreakPattern), exceedsLineLimit)
     ? [
         `Content-Type: ${body.contentType}`,
         "Content-Transfer-Encoding: base64",

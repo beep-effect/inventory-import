@@ -18,6 +18,7 @@
  * @packageDocumentation
  */
 
+import * as ByteSize from "effect/ByteSize"
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
@@ -56,7 +57,7 @@ export const closeFrom = 4
  *
  * @category constants
  */
-export const likeBytes = 50
+export const likeBytes = ByteSize.bytes(50)
 
 /**
  * Words to find in an item's name, SKU or description, in any order, ignoring case and accents; empty for no search

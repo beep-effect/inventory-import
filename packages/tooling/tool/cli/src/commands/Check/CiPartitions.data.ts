@@ -73,9 +73,17 @@ const modelPart = ({
  * Fifteen minutes: a merge group forces, so every law runs uncached in a group, and the longest part of the root laws
  * takes about seven minutes of work there once each part has a runner of its own; fifteen is twice that.
  */
-const laws = ({ concurrency, times }: { readonly concurrency: number; readonly times: string }) =>
+const laws = ({
+  concurrency,
+  times,
+  timeoutMinutes = 15
+}: {
+  readonly concurrency: number
+  readonly times: string
+  readonly timeoutMinutes?: number
+}) =>
   RunnerSettings.make({
-    timeoutMinutes: 15,
+    timeoutMinutes,
     concurrency: O.some(concurrency),
     vitestWorkers: O.some(1),
     forced: true,
@@ -111,6 +119,19 @@ export const packingCeiling = 480
 const longest = ["@beep/repo-cli", "@inventory/catalog-domain"]
 const screens = "@inventory/catalog-web"
 const docsSite = "@inventory/docs"
+const vocabulary = "@beep/vocabulary"
+const driversFolder = "packages/drivers"
+const modelingFolder = "packages/foundation/modeling"
+const heavyModeling = [
+  "@beep/yaml",
+  "@beep/markdown",
+  "@beep/glob",
+  "@beep/annotation",
+  "@beep/rdf",
+  "@beep/lockfiles",
+  "@beep/toml",
+  "@beep/epistemics"
+]
 // The app with the workspaces whose fast tests take longest after it, so the rest of the package checks fits one runner
 // beside them.
 const appAndLongTests = [
@@ -120,7 +141,7 @@ const appAndLongTests = [
   "@inventory/patches",
   "@inventory/review",
   "@inventory/client",
-  "@beep/vocabulary",
+  vocabulary,
   "@inventory/catalog-contract"
 ]
 const profiled = (job: PartitionReach.Profiled["job"]) => PartitionReach.cases.Profiled.make({ job })
@@ -173,11 +194,56 @@ export const partitions: ReadonlyArray<Partition> = [
     alone: O.none()
   }),
   Partition.make({
+    id: "rest-drivers",
+    name: "Check, test and build (drivers)",
+    required: "Check",
+    work: PartitionWork.cases.Packages.make({
+      selection: PackageSelection.cases.Under.make({ folders: [driversFolder], except: [] }),
+      extras: []
+    }),
+    runner: packageChecks("turbo-runs-rest-drivers"),
+    reach: profiled("rest"),
+    weight: 210,
+    alone: O.some("its driver checks need headroom on a dedicated runner as new drivers land")
+  }),
+  Partition.make({
+    id: "rest-modeling-heavy",
+    name: "Check, test and build (heaviest modeling)",
+    required: "Check",
+    work: PartitionWork.cases.Packages.make({
+      selection: PackageSelection.cases.Named.make({ packages: heavyModeling }),
+      extras: []
+    }),
+    runner: packageChecks("turbo-runs-rest-modeling-heavy"),
+    reach: profiled("rest"),
+    weight: 265,
+    alone: O.some("its slowest modeling checks need their own runner under the ceiling")
+  }),
+  Partition.make({
+    id: "rest-modeling",
+    name: "Check, test and build (modeling)",
+    required: "Check",
+    work: PartitionWork.cases.Packages.make({
+      selection: PackageSelection.cases.Under.make({
+        folders: [modelingFolder],
+        except: [vocabulary, ...heavyModeling]
+      }),
+      extras: []
+    }),
+    runner: packageChecks("turbo-runs-rest-modeling"),
+    reach: profiled("rest"),
+    weight: 190,
+    alone: O.some("its modeling checks stay off other runners so the rest stage balances cleanly")
+  }),
+  Partition.make({
     id: "rest-others",
     name: "Check, test and build (all but the two longest)",
     required: "Check",
     work: PartitionWork.cases.Packages.make({
-      selection: PackageSelection.cases.AllBut.make({ packages: [screens, ...longest, docsSite, ...appAndLongTests] }),
+      selection: PackageSelection.cases.AllBut.make({
+        packages: [screens, ...longest, docsSite, ...appAndLongTests],
+        folders: [driversFolder, modelingFolder]
+      }),
       extras: []
     }),
     runner: packageChecks("turbo-runs-rest"),
@@ -267,7 +333,7 @@ export const partitions: ReadonlyArray<Partition> = [
     name: "The documentation laws",
     required: "Check",
     work: PartitionWork.cases.Laws.make({ shard: "Documentation", laws: LawSelection.cases.Rest.make({}) }),
-    runner: laws({ concurrency: 2, times: "turbo-runs-documentation" }),
+    runner: laws({ concurrency: 2, times: "turbo-runs-documentation", timeoutMinutes: 25 }),
     reach: profiled("rest"),
     weight: 459,
     alone: O.some("its compilers would compete with the root laws for the runner's cores")
@@ -293,7 +359,7 @@ export const partitions: ReadonlyArray<Partition> = [
     required: "Check",
     work: PartitionWork.cases.Turbo.make({
       tasks: ["test:slow", "test:live"],
-      selection: PackageSelection.cases.AllBut.make({ packages: ["@inventory/app"] }),
+      selection: PackageSelection.cases.AllBut.make({ packages: ["@inventory/app"], folders: [] }),
       slowShard: O.none(),
       extras: ["DataGrid"]
     }),

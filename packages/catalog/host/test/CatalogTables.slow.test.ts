@@ -99,6 +99,7 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
         "member",
         "activity",
         "operatorActivity",
+        "accessProjectionMarker",
         "team",
         "teamMember",
         "organizationRole",

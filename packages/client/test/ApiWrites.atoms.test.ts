@@ -16,12 +16,13 @@ import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { makeApiAtoms } from "@inventory/client/Api.runtime"
+import { fitsPastThePage, makeApiAtoms } from "@inventory/client/Api.runtime"
 import { makeApi } from "@inventory/client/Call.runtime"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 
@@ -33,6 +34,12 @@ class WriteItem extends S.Opaque<WriteItem, { readonly brand: unique symbol }>()
 
 it("generates valid write items", () => {
   new TestSchema.Asserts(WriteItem).arbitrary().verifyGeneration()
+})
+
+it("keeps a serialized multibyte body up to and including 32 KiB", () => {
+  const body = Str.repeat("😀", 8191)
+  expect(fitsPastThePage(`"${body}\\n"`)).toBe(true)
+  expect(fitsPastThePage(`"${body}\\na"`)).toBe(false)
 })
 
 interface WriteServerShape {

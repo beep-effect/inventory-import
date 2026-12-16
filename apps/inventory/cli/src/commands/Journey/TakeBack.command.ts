@@ -10,6 +10,8 @@
  */
 
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
+import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
@@ -46,7 +48,7 @@ import {
   tookBackLines,
   tookBackPassed
 } from "./TakeBack.rules.ts"
-import { prepareSample } from "./TakeBackSample.task.ts"
+import { prepareSample, recoverySite } from "./TakeBackSample.task.ts"
 
 /** How long the Activity page has to show the take-back's line before the journey says it shows none. */
 const activityLimit = 15_000
@@ -113,7 +115,7 @@ const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (i
   const { page, origin, headers, limit } = input
   const id = new URL(page.url()).searchParams.get("import")
   if (P.isNull(id)) return yield* JourneyFailed.make({ message: "the Result step's address names no import" })
-  const got = yield* step(() => page.request.get(`${origin}/api/v1/imports/${id}`, { headers }))
+  const got = yield* step(() => page.request.get(`${origin}/api/v1/imports/${id}`, { headers, maxRedirects: 0 }))
   const view: unknown = yield* step(() => got.json())
   const { press } = yield* S.decodeUnknownEffect(PressSeen)(view).pipe(JourneyFailed.mapError())
   const commandId = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe())
@@ -121,6 +123,7 @@ const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (i
     page.request.post(`${origin}/api/v1/imports/${id}/take-back`, {
       data: { seen: press.seen, commandId },
       headers: R.set(headers, "origin", origin),
+      maxRedirects: 0,
       timeout: limit
     })
   ).pipe(
@@ -157,8 +160,12 @@ const cutThenReload = Effect.fn("journey.takeBack.cutThenReload")(function* (inp
   return read
 })
 
-/** A second tab does not follow item writes. Reload it while the import's items arrive or leave. */
-const itemsLine = Effect.fn("journey.takeBack.itemsLine")(function* (input: {
+/**
+ * Reload the separate Items tab while the import’s items arrive or leave.
+ *
+ * @category programs
+ */
+export const itemsLine = Effect.fn("journey.takeBack.itemsLine")(function* (input: {
   readonly page: Page
   readonly expected?: number
 }): Effect.fn.Return<string, StepThrew> {
@@ -169,14 +176,35 @@ const itemsLine = Effect.fn("journey.takeBack.itemsLine")(function* (input: {
     yield* step(() => line.waitFor({ timeout: stepLimit }))
     return yield* step(() => line.innerText()).pipe(Effect.map(spaced))
   })
-  let words = yield* read()
+  return yield* settledItems({ expected, read: read(), reload: step(() => page.reload()).pipe(Effect.asVoid) })
+})
+
+/**
+ * Follow the Items count across reloads and keep the last observation for the verdict even on timeout.
+ *
+ * @category programs
+ */
+export const settledItems = Effect.fn("journey.takeBack.settledItems")(function* (input: {
+  readonly expected: number | undefined
+  readonly read: Effect.Effect<string, StepThrew>
+  readonly reload: Effect.Effect<void, StepThrew>
+}): Effect.fn.Return<string, StepThrew> {
+  const start = yield* Clock.currentTimeMillis
+  let words = yield* input.read
+  const expected = input.expected
   if (expected === undefined) return words
+  let observations = [words]
   for (let attempt = 0; attempt < 15; attempt++) {
     if (O.contains(itemsListed(words), expected)) break
     yield* Effect.sleep("2 seconds")
-    yield* step(() => page.reload())
-    words = yield* read()
+    yield* input.reload
+    words = yield* input.read
+    observations = [...observations, words]
   }
+  const elapsed = (yield* Clock.currentTimeMillis) - start
+  yield* Console.log(
+    `Items: expected ${expected}, ${A.length(observations) - 1} reloads in ${elapsed} ms: ${A.join(observations, " → ")}`
+  )
   return words
 })
 
@@ -190,8 +218,12 @@ const baselineOn = (page: Page) =>
     return count.value
   })
 
-/** The Activity page opened from the side bar, and its take-back row if it shows one in time. */
-const activityRow = Effect.fn("journey.takeBack.activityRow")(function* ({
+/**
+ * Open Activity and read this file’s take-back row if it appears in time.
+ *
+ * @category programs
+ */
+export const activityRow = Effect.fn("journey.takeBack.activityRow")(function* ({
   page,
   rowWords,
   name
@@ -247,7 +279,7 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   StepThrew | JourneyFailed | BrowserMissing,
   Journey | FileSystem.FileSystem | Scope.Scope
 > {
-  const { fs, pages, page, problems, headers } = yield* opened({
+  const { fs, pages, page, problems, headers, folder } = yield* opened({
     name: "take-back",
     origin: input.origin,
     folder: input.folder,
@@ -255,14 +287,18 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   })
   yield* step(() => page.goto(input.origin))
   yield* step(() => page.getByText(sampleFile.firstScreen).first().waitFor({ timeout: stepLimit }))
-  const upload = yield* prepareSample({ ...input, page, headers, readBaseline: baselineOn(page) })
-  const imported = yield* play({ page, origin: input.origin, folder: input.folder, problems, upload })
+  const upload = yield* prepareSample({
+    ...recoverySite({ ...input, page, headers, folder }),
+    evidenceRoot: input.folder,
+    samplePath: input.samplePath,
+    readBaseline: baselineOn(page)
+  })
+  const imported = yield* play({ page, origin: input.origin, folder, problems, upload })
   const importWrong = differences(imported)
   if (A.isReadonlyArrayNonEmpty(importWrong))
     return yield* JourneyFailed.make({
       message: `the import disagreed before the take-back: ${A.join(importWrong, "; ")}`
     })
-  const { folder } = input
   const other = yield* step(() => pages.newPage())
   other.on("pageerror", (error) => MutableRef.update(problems, A.append(threwLine(error))))
   yield* step(() => other.goto(input.origin))

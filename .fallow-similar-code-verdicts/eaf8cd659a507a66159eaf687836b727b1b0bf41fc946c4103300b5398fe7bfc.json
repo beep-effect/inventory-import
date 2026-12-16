@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eaf8cd659a507a66159eaf687836b727b1b0bf41fc946c4103300b5398fe7bfc",
+  "review_key": "similar-code:review:v1:d0cf38a326c8f84a57558ac1fe0f3e826284f8ffd24f471cca66b81dadbfffe9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readPart answers a cached part or loads it once; loadPart inflates, decodes and scans a part's relationships and caches them. readPart delegates to loadPart."
+}

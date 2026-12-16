@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:96f7f4abf6b0e59e3dec23ef0a5bd6e50814fd201273e7af057df19f968e8281",
+  "review_key": "similar-code:review:v1:5d1bc582760a3f9d682aedae52e4764789f96d29d7fdc286e563f21f6c58d0f5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "toCanonizeLiteral writes a literal with its datatype and optional language; toCanonizeObject dispatches an object term to a named node, blank node or, through toCanonizeLiteral, a literal."
+}

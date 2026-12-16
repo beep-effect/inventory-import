@@ -8,7 +8,7 @@ since is kept and named, and the take-back is recorded in the import's history.
 - `take-back-ready` the Result step's **Take back this import** is enabled once the import's writes are done.
 - `take-back-confirm` the confirm says what it removes and keeps.
 - `take-back-done` the Result step reads "Took back <file>" and the Review comes back with every decision.
-- `take-back-kept` a changed item is kept and listed (not driven by the journey).
+- `take-back-kept` a changed item is kept and listed (driven by `take-back-kept`).
 
 ## How to get to it (user POV)
 
@@ -35,7 +35,9 @@ Preconditions:
   `Activity: Took back an import Dana Whitfield <file>: removed 155 items <when>` (`09-activity.png`, the
   **Events** view).
 
-Evidence goes to `.scratch/shots/verify-import/take-back/` unless `--evidence` names another folder.
+Each attempt prints a fresh `run-*` folder under `.scratch/shots/verify-import/take-back/` or the parent
+chosen with `--evidence`. Use that attempt’s screenshots and records together. Retry with the same parent
+directory, where the recovery receipt stays.
 
 ## Gotchas
 
@@ -52,5 +54,16 @@ Evidence goes to `.scratch/shots/verify-import/take-back/` unless `--evidence` n
 - The button is disabled while the take-back is being checked; the journey waits for it (up to a minute).
 - A take-back that fails leaves the heading "Imported <file>"; the journey still reads the Items page and
   Activity and names each page that disagrees, instead of stopping at the heading.
-- The kept-item case (`take-back-kept`) needs an item edited between the import and the take-back; it is driven by
-  hand (the `item-editor` journey edits an item on its own stack).
+
+## Keeping a changed item
+
+Run `bun run beep app journey take-back-kept` from the repository root. The command starts its own in-memory
+Dev stack and closes it on success or failure. It takes no origin or preview credentials. The kept item disappears
+with the stack.
+
+Open the exact `.scratch/shots/verify-import/take-back-kept/run-<suffix>/` folder printed by the command.
+Each invocation gets a new folder. A failed run can leave partial screenshots. Only a successful run writes
+`record.txt`. Check the confirmation in `05-keep-confirm.png` for 154
+items to take back and Kraft Pellets (`TJF-4602`) to keep. The Result in `06-kept.png` names that item.
+After reloading Items, the journey checks its stored ID and the new unit cost of $12.34 in `07-stored-cost.png`.
+Check `08-activity.png` and `record.txt` for 154 removed and one kept.

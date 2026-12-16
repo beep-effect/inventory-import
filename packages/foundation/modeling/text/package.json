@@ -10,6 +10,7 @@
     "./Arbitrary": "./src/Arbitrary.ts",
     "./Capture": "./src/Capture.ts",
     "./LocatorMap": "./src/LocatorMap.schema.ts",
+    "./NameUuid": "./src/NameUuid.ts",
     "./Occurrence": "./src/Occurrence.ts",
     "./OffsetUnit": "./src/OffsetUnit.ts",
     "./QuoteKey": "./src/QuoteKey.ts",
@@ -19,6 +20,7 @@
     "./SourceTextIdentity": "./src/SourceTextIdentity.ts",
     "./TextAnchor": "./src/TextAnchor.ts",
     "./TextNormalization": "./src/TextNormalization.ts",
+    "./Utf8": "./src/Utf8.ts",
     "./VerifiedTextAnchor": "./src/VerifiedTextAnchor.ts",
     "./package.json": "./package.json"
   },

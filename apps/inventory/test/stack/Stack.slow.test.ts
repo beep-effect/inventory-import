@@ -600,8 +600,8 @@ test(
     const dana = yield* memberOf(url, editor)
     const as = (cookie: string) => ({ headers: R.singleton("cookie", cookie) })
 
-    // The one list: the second organization's forty and a forty-first, a viewer's check, a call for an organization
-    // the caller is not in, the first organization's next call, and one with no cookie.
+    // The one list: the second organization's forty and a forty-first, a viewer's suggestions' call, a call for an
+    // organization the caller is not in, the first organization's next call, and one with no cookie.
     const calls = (server: UsageServerClientOf) =>
       Effect.all(
         [
@@ -611,7 +611,7 @@ test(
             { concurrency: 1 }
           ),
           comparable(server.TakeCall({ organizationId: elena.organizationId, purpose: "View" }, as(admin))),
-          comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "Check" }, as(viewer))),
+          comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "Suggest" }, as(viewer))),
           comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "View" }, as(admin))),
           comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "View" }, as(editor))),
           comparable(server.TakeCall({ organizationId: dana.organizationId, purpose: "View" }))
@@ -647,12 +647,13 @@ test(
       Effect.flatMap(calls)
     )
     deepStrictEqual(compared(inMemory), compared(onObjects))
-    // And what the list holds: forty taken, then the day used up, the viewer's check not permitted, the other
-    // organization's allowance not found, the first organization's call taken, and nobody refused with the sentence.
-    const [forty, fortyFirst, viewerCheck, elsewhere, firstsNext, nobody] = onObjects
+    // And what the list holds: forty taken, then the day used up, the viewer's suggestions' call not permitted, the
+    // other organization's allowance not found, the first organization's call taken, and nobody refused with the
+    // sentence.
+    const [forty, fortyFirst, viewerSuggest, elsewhere, firstsNext, nobody] = onObjects
     deepStrictEqual(A.every(forty, Result.isSuccess), true)
     deepStrictEqual(
-      [DayUsedUp.is(fortyFirst), NotPermitted.is(viewerCheck), AllowanceNotFound.is(elsewhere), firstsNext],
+      [DayUsedUp.is(fortyFirst), NotPermitted.is(viewerSuggest), AllowanceNotFound.is(elsewhere), firstsNext],
       [true, true, true, "accepted"]
     )
     deepStrictEqual(nobody, NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))

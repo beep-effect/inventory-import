@@ -10,6 +10,7 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -22,6 +23,7 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import * as Utf8 from "@beep/text/Utf8"
 import * as O from "@beep/utils/Option"
 
 import { GitHubClient } from "./GitHubClient.service.ts"
@@ -294,16 +296,19 @@ export declare namespace CheckRunOutput {
   }
 }
 
-const utf8Length = (value: string): number => new TextEncoder().encode(value).length
+const checkOutputLimit = ByteSize.bytes(CheckRunOutput.LIMIT_BYTES)
+const prefixByteOffset = ByteSize.toNumberUnsafe(
+  ByteSize.subtractUnsafe(checkOutputLimit, Utf8.size(CheckRunOutput.NOTICE))
+)
 
 const isContinuationByte = (byte: number | undefined): boolean => P.isNotUndefined(byte) && (byte & 0xc0) === 0x80
 
 // Cut `value` to GitHub's byte budget without leaving a broken code point: a cut inside a UTF-8 sequence moves back to
 // its leading byte before decoding, so complete characters, an existing U+FFFD included, survive.
 const capBytes = (value: string): string => {
-  if (utf8Length(value) <= CheckRunOutput.LIMIT_BYTES) return value
+  if (ByteSize.isLessThanOrEqualTo(Utf8.size(value), checkOutputLimit)) return value
   const bytes = new TextEncoder().encode(value)
-  let end = CheckRunOutput.LIMIT_BYTES - utf8Length(CheckRunOutput.NOTICE)
+  let end = prefixByteOffset
   while (end > 0 && isContinuationByte(bytes[end])) end -= 1
   return `${new TextDecoder().decode(bytes.subarray(0, end))}${CheckRunOutput.NOTICE}`
 }

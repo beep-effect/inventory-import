@@ -35,6 +35,7 @@
     "@beep/nlp-processing": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@beep/text": "workspace:*",
     "@beep/wink": "workspace:*",
     "@effect/platform-node": "catalog:",
     "effect": "catalog:"

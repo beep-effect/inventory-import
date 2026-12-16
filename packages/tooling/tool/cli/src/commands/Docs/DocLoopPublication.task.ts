@@ -23,6 +23,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { hasGitHook } from "../../internal/gitHooks.ts"
 import { $I } from "../../internal/identity.ts"
 import { GitHub } from "../Pr/GitHub.service.ts"
 import { openPr, openRequest, outcomeLines } from "../Pr/Pr.task.ts"
@@ -559,8 +560,8 @@ const confirmedCommit = Effect.fn("Docs.confirmLoopCommit")(function* (input: {
 const requireHook = Effect.fnUntraced(function* (
   receipt: ReviewReceipt
 ): Effect.fn.Return<void, RepoError, PublicationServices> {
-  const hook = yield* git(["hook", "list", "pre-push"]).pipe(Effect.map(Str.trim))
-  if (Str.isEmpty(hook))
+  const installed = yield* hasGitHook("pre-push")
+  if (!installed)
     return yield* RepoError.make({
       path: receipt.branch,
       message: "Install the pre-push publication hook with bun install"

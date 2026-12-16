@@ -51,11 +51,12 @@ import {
   isReturnStatement
 } from "typescript/unstable/ast/is"
 import type { Checker, Project, Type } from "typescript/unstable/async"
-import { API, SignatureKind, TypeFlags } from "typescript/unstable/async"
+import { SignatureKind, TypeFlags } from "typescript/unstable/async"
 
-import { RepoError } from "../../../Cli.errors.ts"
+import type { RepoError } from "../../../Cli.errors.ts"
 import { collapsedLine } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
+import { ask, failedTo, openChecker } from "./checkerApi.ts"
 
 /**
  * One place the checker reads a Promise that no slot asks for: its file, from the root, its line, and the code.
@@ -105,14 +106,6 @@ declare namespace TupleTypeUnsupported {
     readonly _tag: "TupleTypeUnsupported"
   }
 }
-
-/** A failure of the checker's API as a `RepoError` that names what was asked. */
-const failedTo = ({ what, cause }: { readonly what: string; readonly cause: unknown }): RepoError =>
-  RepoError.make({ path: "typescript", message: `TypeScript's checker could not ${what}: ${Formatter.format(cause)}` })
-
-/** One call of the checker's API, its failure a `RepoError` that names what was asked. */
-const ask = <A>(input: { readonly what: string; readonly call: Asked<A> }): Effect.Effect<A, RepoError> =>
-  Effect.tryPromise({ try: input.call, catch: (cause) => failedTo({ what: input.what, cause }) })
 
 /**
  * One call of the checker's API about a type that may be a tuple: TypeScript 7.0's failure on one, told by its words,
@@ -401,21 +394,7 @@ const readBatch = Effect.fn("promiseTypes.readBatch")(function* (
   input: CheckerInput
 ): Effect.fn.Return<CheckedRead, RepoError, Scope.Scope> {
   const path = (file: string) => `${input.root}/${file}`
-  const api = yield* Effect.acquireRelease(
-    Effect.try({
-      try: () => new API({ cwd: input.root }),
-      catch: (cause) =>
-        RepoError.make({
-          path: "typescript",
-          message: `TypeScript's checker could not start: ${Formatter.format(cause)}`
-        })
-    }),
-    (opened) =>
-      Effect.ignore(ask({ what: "stop", call: () => opened.close() }), {
-        log: "Debug",
-        message: "TypeScript's checker did not stop cleanly; everything it read is already said"
-      })
-  )
+  const api = yield* openChecker(input.root)
   const snapshot = yield* ask({
     what: "open the files",
     call: () => api.updateSnapshot({ openFiles: A.map(input.files, path) })

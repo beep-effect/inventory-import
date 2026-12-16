@@ -33,6 +33,7 @@ import { declaredShape } from "@beep/d1/DrizzleShape"
 import { IndexPart } from "@beep/d1/StoredTable"
 import { readerTags } from "@beep/locale/LocaleTag"
 
+import { accessProjectionMarker } from "@inventory/access-host/AccessProjectionMarker.table"
 import { account } from "@inventory/access-host/Account.table"
 import { activity } from "@inventory/access-host/Activity.table"
 import { StoredActivity } from "@inventory/access-host/AuditTrailStoreD1"
@@ -76,6 +77,7 @@ const accessTables: ReadonlyArray<SQLiteTable> = [
   organization,
   user,
   member,
+  accessProjectionMarker,
   session,
   account,
   verification,

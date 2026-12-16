@@ -7,10 +7,8 @@
 import { expect, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as R from "effect/Record"
@@ -21,8 +19,6 @@ import * as Headers from "effect/http/Headers"
 import * as SqlClient from "effect/sql/SqlClient"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
-import { D1Binding } from "@beep/d1/D1"
-import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 import { readerTags } from "@beep/locale/LocaleTag"
 import { UnknownValue } from "@beep/schema/Wire"
 
@@ -60,7 +56,6 @@ import { GroupStoreD1 } from "@inventory/access-host/GroupStoreD1"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { PeopleStoreD1 } from "@inventory/access-host/PeopleStoreD1"
 import { ReaderPreferences, ReaderPreferencesD1 } from "@inventory/access-host/ReaderPreferences"
-import { signIn } from "@inventory/access-host/SignIn"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
@@ -72,29 +67,8 @@ import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName, Instant } from "@inventory/kernel/Text"
 
-const app = new URL("../../../../apps/inventory/", import.meta.url)
-const database = D1Test.layer(
-  D1TestOptions.make({
-    migrations: new URL("migrations/", app),
-    seeds: [new URL("seeds/organizations.sql", app), new URL("seeds/accounts.sql", app)]
-  })
-)
-const signInLayer = Layer.unwrap(
-  Effect.gen(function* () {
-    const db = yield* D1Binding
-    return signIn({
-      database: db,
-      production: false,
-      backgroundTasks: O.none(),
-      rateLimit: false,
-      signInCodes: O.none(),
-      configureReference: identity
-    })
-  })
-)
-const testConfig = ConfigProvider.layer(
-  ConfigProvider.fromUnknown({ BETTER_AUTH_SECRET: "a-test-secret-that-is-at-least-32-characters" })
-)
+import { database, signInLayer, testConfig } from "./support/seededD1.ts"
+
 const adapters = Layer.mergeAll(
   PeopleStoreD1,
   GroupStoreD1,

@@ -56,6 +56,8 @@ export const EFFECT_NEED_TITLES: R.ReadonlyRecord<EffectNeed, string> = {
  * @category constants
  */
 export const EFFECT_MODULE_NEEDS: R.ReadonlyRecord<string, A.NonEmptyReadonlyArray<EffectNeed>> = {
+  "@effect/ai-anthropic": ["ai"],
+  "@effect/ai-openai": ["ai"],
   "@effect/ai-openrouter": ["ai"],
   "@effect/atom-react": ["mutable-state"],
   "@effect/platform-bun": ["wiring", "files-processes", "network", "storage", "distributed", "crypto"],
@@ -766,6 +768,8 @@ export const EFFECT_MODULE_EXCLUSIONS: R.ReadonlyRecord<string, string> = {
  * @category constants
  */
 export const BEEP_MODULE_OVERLAY: R.ReadonlyRecord<string, string> = {
+  "@effect/ai-anthropic": "@beep/anthropic",
+  "@effect/ai-openai": "@beep/openai",
   "@effect/ai-openrouter": "@beep/openrouter",
   "@effect/sql-d1": "@beep/d1",
   "effect/Schema": "@beep/schema",

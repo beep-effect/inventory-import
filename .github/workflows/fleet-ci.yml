@@ -51,7 +51,7 @@ jobs:
   plan:
     name: The plan of this run
     if: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     # Fifteen minutes: on a pull request this job runs the first-stage laws before any heavy job takes a runner
     # (Benjamin, 2026-12-10: explorations/check-selection/decisions/2026-12-10-the-plan-job-takes-fifteen-minutes.md).
     timeout-minutes: 15
@@ -184,7 +184,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.laws) }}
     name: ${{ matrix.name }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     # Fifteen minutes, the table's: a merge group forces, so every law runs uncached in a group, about seven minutes of
     # work on the longest part of the root laws, which the room here has to cover or no group ever passes.
     timeout-minutes: ${{ matrix.timeoutMinutes }}
@@ -331,7 +331,7 @@ jobs:
     needs: plan
     if: ${{ contains(fromJSON(needs.plan.outputs.jobs), 'parts') }}
     name: ${{ matrix.name }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.timeoutMinutes }}
     strategy:
       # One runner failing does not stop the others: a red run says everything that is wrong.
@@ -380,21 +380,21 @@ jobs:
         env:
           VITEST_MAX_WORKERS: 2
           SLOW_SHARD: 2/2
+      # The data grid's typing, in a real browser: what is typed on a cell is what is stored. The runner image has
+      # Chrome at this path (CHROME_BIN in actions/runner-images). The browser says its version first, so a path that
+      # is wrong fails on that line with the path in it. It runs when the slow tests failed as well, so a red run says
+      # whether the grid still stores what is typed.
+      - name: Install Chromium for browser steps
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && (contains(matrix.partitions, 'slow-grid') || contains(matrix.partitions, 'two-reviewers') || (contains(matrix.partitions, 'rest-docs') && contains(matrix.extras, 'StaticReference'))) }}
+        uses: ./.github/actions/setup-fleet-tools
+        with:
+          chrome: "true"
       # Every other workspace's slow tests, sharing a runner with the browser grid: no `SLOW_SHARD`, which only the app's read.
       - name: The other workspaces' slow tests
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-grid') }}
         run: bunx turbo run test:slow test:live --filter='!@inventory/app' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 2
-      # The data grid's typing, in a real browser: what is typed on a cell is what is stored. The runner image has
-      # Chrome at this path (CHROME_BIN in actions/runner-images). The browser says its version first, so a path that
-      # is wrong fails on that line with the path in it. It runs when the slow tests failed as well, so a red run says
-      # whether the grid still stores what is typed.
-      - name: Install Chromium for browser steps
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && ((contains(matrix.partitions, 'slow-grid') && contains(matrix.extras, 'DataGrid')) || contains(matrix.partitions, 'two-reviewers') || (contains(matrix.partitions, 'rest-docs') && contains(matrix.extras, 'StaticReference'))) }}
-        uses: ./.github/actions/setup-fleet-tools
-        with:
-          chrome: "true"
       - name: Type on the data grid
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-grid') && contains(matrix.extras, 'DataGrid') }}
         run: |
@@ -431,7 +431,7 @@ jobs:
       # results only because both leave it unset. Once the cache exists a pull request leaves it unset too, and pays
       # today's counts on the tests it changed (Benjamin's decision of 2026-11-26, the second).
       - name: Fewer property runs on a pull request, while no cache is shared
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' && (contains(matrix.partitions, 'rest-longest') || contains(matrix.partitions, 'cli-tests-second') || contains(matrix.partitions, 'rest-others') || contains(matrix.partitions, 'rest-docs') || contains(matrix.partitions, 'rest-app') || contains(matrix.partitions, 'web')) }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && github.event_name == 'pull_request' && vars.TURBO_CACHE_API == '' && (contains(matrix.partitions, 'rest-longest') || contains(matrix.partitions, 'cli-tests-second') || contains(matrix.partitions, 'rest-drivers') || contains(matrix.partitions, 'rest-modeling-heavy') || contains(matrix.partitions, 'rest-modeling') || contains(matrix.partitions, 'rest-others') || contains(matrix.partitions, 'rest-docs') || contains(matrix.partitions, 'rest-app') || contains(matrix.partitions, 'web')) }}
         run: echo "PROPERTY_RUNS=short" >> "$GITHUB_ENV"
       - name: Install ripgrep for the CLI's published search test
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'cli-tests-second') }}
@@ -451,9 +451,27 @@ jobs:
         run: bunx turbo run test:second --filter=@beep/repo-cli --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
+      - name: Check, test and build (drivers)
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-drivers') }}
+        run: bun run beep check packages --part rest-drivers -- --filter='./packages/drivers/**' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          VITEST_MAX_WORKERS: 1
+      - name: Check, test and build (heaviest modeling)
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-modeling-heavy') }}
+        run: bun run beep check packages --part rest-modeling-heavy -- --filter=@beep/yaml --filter=@beep/markdown --filter=@beep/glob --filter=@beep/annotation --filter=@beep/rdf --filter=@beep/lockfiles --filter=@beep/toml --filter=@beep/epistemics --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          VITEST_MAX_WORKERS: 1
+      - name: Check, test and build (modeling)
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-modeling') }}
+        run: bun run beep check packages --part rest-modeling -- --filter='./packages/foundation/modeling/**' --filter='!@beep/vocabulary' --filter='!@beep/yaml' --filter='!@beep/markdown' --filter='!@beep/glob' --filter='!@beep/annotation' --filter='!@beep/rdf' --filter='!@beep/lockfiles' --filter='!@beep/toml' --filter='!@beep/epistemics' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+          VITEST_MAX_WORKERS: 1
       - name: Check, test and build (all but the two longest)
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'rest-others') }}
-        run: bun run beep check packages --part rest-others -- --filter='!@inventory/catalog-web' --filter='!@beep/repo-cli' --filter='!@inventory/catalog-domain' --filter='!@inventory/docs' --filter='!@inventory/app' --filter='!@beep/agent-record' --filter='!@inventory/model-app' --filter='!@inventory/patches' --filter='!@inventory/review' --filter='!@inventory/client' --filter='!@beep/vocabulary' --filter='!@inventory/catalog-contract' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
+        run: bun run beep check packages --part rest-others -- --filter='!@inventory/catalog-web' --filter='!@beep/repo-cli' --filter='!@inventory/catalog-domain' --filter='!@inventory/docs' --filter='!@inventory/app' --filter='!@beep/agent-record' --filter='!@inventory/model-app' --filter='!@inventory/patches' --filter='!@inventory/review' --filter='!@inventory/client' --filter='!@beep/vocabulary' --filter='!@inventory/catalog-contract' --filter='!./packages/drivers/**' --filter='!./packages/foundation/modeling/**' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           PLAN: ${{ needs.plan.outputs.plan }}
           VITEST_MAX_WORKERS: 1
@@ -509,7 +527,7 @@ jobs:
   verification:
     name: Domain verification
     needs: plan
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -537,7 +555,7 @@ jobs:
     name: Check, test and build
     if: ${{ always() && ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
     needs: [plan, laws, parts, verification]
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every part passed or was skipped by the plan
@@ -569,7 +587,7 @@ jobs:
     needs: plan
     if: ${{ contains(fromJSON(needs.plan.outputs.jobs), 'model') }}
     name: ${{ matrix.name }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.timeoutMinutes }}
     # A merge group writes the shared cache, through the environment that alone holds the write token and that only
     # main and the queue's own branches (`gh-readonly-queue/main/*`) may use; so does a push to main the queue did not
@@ -642,7 +660,7 @@ jobs:
     name: Proofs and search of the model
     if: ${{ always() && ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
     needs: [plan, model]
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every part passed or was skipped by the plan
@@ -660,7 +678,7 @@ jobs:
   rehearsal:
     name: A night made red on purpose
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.rehearse_red }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Fail, as asked
@@ -674,7 +692,7 @@ jobs:
     name: A red night opens its issue
     if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && contains(needs.*.result, 'failure') }}
     needs: [plan, laws, parts, check, model, proofs, reason, similar-code-review, rehearsal]
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
@@ -708,7 +726,7 @@ jobs:
   relevance:
     name: Weekly CI relevance
     if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
@@ -769,7 +787,7 @@ jobs:
     needs: plan
     if: ${{ contains(fromJSON(needs.plan.outputs.jobs), 'reason') }}
     name: ${{ matrix.name }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.timeoutMinutes }}
     strategy:
       matrix: ${{ fromJSON(needs.plan.outputs.reason) }}
@@ -840,7 +858,7 @@ jobs:
       github.event_name == 'pull_request' && github.event.action != 'closed' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       contains(fromJSON(needs.plan.outputs.started || '[]'), 'preview')
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     # 45 minutes, as staging's in deploy.yml, for the same wait for the model's new views to be filled.
     timeout-minutes: 45
     environment: preview
@@ -903,7 +921,7 @@ jobs:
     name: Fallow audit
     needs: plan
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(fromJSON(needs.plan.outputs.started || '[]'), 'audit') }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
@@ -989,7 +1007,7 @@ jobs:
     name: Fallow similar code review
     needs: plan
     if: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
       FALLOW_TELEMETRY_DISABLED: "1"
