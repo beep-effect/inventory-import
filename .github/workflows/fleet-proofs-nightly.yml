@@ -4,9 +4,10 @@ name: Proofs, every night
 # region, every mutant of it, and more walks over it on a new seed, and every mutant of the usage model and of the
 # packages with no proof, again with nothing replayed, once a night and on request. The jobs in ci.yml replay each
 # result until what it reads changes, and run only a sample of each model's mutants; these jobs do not, so what
-# changed under them (the runner's image, a solver that answers otherwise) shows here. Six jobs: the proofs, the
-# search and the fold; the walks; the review's mutants but the slow one; the slow one alone; the usage model's
-# mutants; the mutants of the packages with no proof (the contracts, the access domain, the review). A failure of any
+# changed under them (the runner's image, a solver that answers otherwise) shows here. Seven jobs: the proofs, the
+# search and the fold; the walks; the review's mutants but the slow one (four shards); the slow one alone; the access
+# model's mutants (two shards); the usage model's mutants; the mutants of the packages with no proof (the contracts and
+# the review). A failure of any
 # of them opens one issue, or adds a comment to it while it is open (`bun run beep ci nightly-failed`, through
 # `gh api`; each job installs first, so the step can run). GitHub turns a schedule off, without a word, after 60 days
 # in which a public repository had no commit: turn it on again from the Actions tab, or with `gh workflow enable`.
@@ -92,16 +93,19 @@ jobs:
         run: |
           bun run beep ci nightly-failed "The nightly walks over the model (explore) failed: a rule was broken by a sequence its log gives as a story's steps, with the seed, or it ran out of time"
 
-  # Every mutant of the model but the slow one (packages/catalog/domain/mutants/README.md): 228 changes, each run
+  # Every mutant of the model but the slow one (packages/catalog/domain/mutants/README.md): 335 changes, each run
   # against its proof and the story files its mutants file names, by the repository's own runner
-  # (`beep-cli mutants`, the package's `mutants` script). Measured on a busy workstation for the first 148, four at a
-  # time: 5,402 s of test time in 24 minutes. On this runner, four cores each about half as fast, four at a time:
-  # about an hour, and the step's limit leaves room for twice that. Not measured on this runner.
+  # (`beep-cli mutants`, the package's `mutants` script), split round-robin into four shards (~84 mutants per shard)
+  # so every runner finishes well within the 70-minute step limit and 80-minute fleet job ceiling.
   mutants:
-    name: Every mutant of the model but the slow one, nothing replayed
+    name: Every mutant of the model but the slow one (${{ matrix.shard }}), nothing replayed
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/4", "2/4", "3/4", "4/4"]
     permissions:
       contents: read
       issues: write
@@ -119,7 +123,7 @@ jobs:
         # The model's package only: the flags after `--` are its runner's, and turbo hands them to every package with a
         # `mutants` script. `@inventory/patches` has one of its own (the prover patch's wrong readings), which refuses
         # them, and its failure stopped this run every night from 2026-11-23 to 2026-11-25 (issue 7).
-        run: bunx turbo run mutants --filter=@inventory/catalog-domain --force --summarize -- --jobs 4 --except row-open
+        run: bunx turbo run mutants --filter=@inventory/catalog-domain --force --summarize -- --jobs 4 --except row-open --shard ${{ matrix.shard }}
       - name: Install GitHub CLI for failure reporting
         if: failure()
         uses: ./.github/actions/setup-fleet-tools
@@ -129,7 +133,45 @@ jobs:
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bun run beep ci nightly-failed "The nightly run of the model's mutants failed"
+        run: bun run beep ci nightly-failed "The nightly run of the model's mutants (shard ${{ matrix.shard }}) failed"
+
+  # Every mutant of the access model (packages/access/domain/mutants/README.md): 108 changes (63 backed by its four
+  # Alchemy proof files plus 45 story mutants), split round-robin into two shards (~54 mutants per shard) in its own
+  # job so proof-backed mutants never crowd the story-only job.
+  access-mutants:
+    name: Every mutant of the access model (${{ matrix.shard }}), nothing replayed
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/2", "2/2"]
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Run every mutant of the access model, nothing replayed
+        timeout-minutes: 70
+        run: bunx turbo run mutants --filter=@inventory/access-domain --force --summarize -- --jobs 4 --shard ${{ matrix.shard }}
+      - name: Install GitHub CLI for failure reporting
+        if: failure()
+        uses: ./.github/actions/setup-fleet-tools
+        with:
+          gh: "true"
+      - name: Open the issue, or add to it
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun run beep ci nightly-failed "The nightly run of the access model's mutants (shard ${{ matrix.shard }}) failed"
 
   # Every mutant of the usage model (packages/usage/domain/mutants/mutants.json): 39 changes to the allowance's
   # `decide` and `evolve`, its view's fold and `validate`, and `leftOn` and `dayOf`, each run against the allowance's
@@ -168,15 +210,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bun run beep ci nightly-failed "The nightly run of the usage model's mutants failed"
 
-  # Every mutant of the packages that have no proof (each `mutants/mutants.json`): the three contracts, the access
-  # domain and the review region, each change held by the package's own stories alone, by the same runner. Measured
-  # on a busy workstation, two at a time: from 4 s (usage contract) to 49 s (catalog contract) a package. Not measured
-  # on this runner. A job of its own, so a failure of a story-only mutant is told apart from one of a model's.
+  # Every mutant of the packages that have no proof (each `mutants/mutants.json`): the three contracts and the
+  # review region, each change held by the package's own stories alone, by the same runner. Run one package at a time
+  # (`--concurrency=1`, four mutant jobs inside each package) so four packages do not oversubscribe four cores. A job
+  # of its own, so a failure of a story-only mutant is told apart from one of a model's.
   story-mutants:
-    name: Every mutant of the contracts, the access domain and the review, nothing replayed
+    name: Every mutant of the contracts and the review, nothing replayed
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     permissions:
       contents: read
       issues: write
@@ -190,12 +232,12 @@ jobs:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - name: Run every story-only mutant, nothing replayed
-        timeout-minutes: 20
+        timeout-minutes: 30
         # Each package by name; one without a `mutants` script is passed over. The flags after `--` are the runner's.
         run: >-
-          bunx turbo run mutants --force --summarize
+          bunx turbo run mutants --force --concurrency=1 --summarize
           --filter=@inventory/catalog-contract --filter=@inventory/usage-contract
-          --filter=@inventory/access-contract --filter=@inventory/access-domain --filter=@inventory/review
+          --filter=@inventory/access-contract --filter=@inventory/review
           -- --jobs 4
       - name: Install GitHub CLI for failure reporting
         if: failure()

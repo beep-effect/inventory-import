@@ -1224,6 +1224,8 @@ export interface MutantsFlags {
   readonly only: O.Option<string>
   /** Keys to leave out, comma-separated. */
   readonly except: string
+  /** One slice of the chosen mutants, as `<index>/<total>`. */
+  readonly shard: O.Option<string>
   readonly jobs: number
   readonly keep: boolean
   readonly baseline: boolean
@@ -1411,6 +1413,30 @@ const pickMutants = ({
   return Result.succeed({ chosen, leftOut })
 }
 
+const shardPattern = /^([1-9][0-9]*)\/([1-9][0-9]*)$/
+
+const parseShard = (raw: string): Result.Result<{ readonly index: number; readonly total: number }, MutantsFinding> =>
+  Result.fromOption(
+    Str.match(shardPattern)(Str.trim(raw)).pipe(
+      O.flatMap((matched) =>
+        O.all({
+          index: O.flatMap(A.get(matched, 1), Num.parse),
+          total: O.flatMap(A.get(matched, 2), Num.parse)
+        })
+      ),
+      O.filter(({ index, total }) => Number.isSafeInteger(index) && Number.isSafeInteger(total) && index <= total)
+    ),
+    () => cases.Usage.make({ said: `--shard must be <index>/<total> with 1 <= index <= total (got ${quoted(raw)})` })
+  )
+
+const shardOf = ({
+  chosen,
+  shard
+}: {
+  readonly chosen: ReadonlyArray<Mutant>
+  readonly shard: { readonly index: number; readonly total: number }
+}): ReadonlyArray<Mutant> => A.filter(chosen, (_, at) => at % shard.total === shard.index - 1)
+
 /** The mutants a run takes and those it leaves out, by its flags, or the finding that refuses the flags. */
 const pickedRun = (input: {
   readonly file: MutantsFile
@@ -1430,9 +1456,17 @@ const pickedRun = (input: {
   const selection = selected.success
   const usage = mutantUsageProblem(flags)
   if (O.isSome(usage)) return Result.fail(usage.value)
+  const shard = O.match(flags.shard, {
+    onNone: () => Result.succeed(O.none<{ readonly index: number; readonly total: number }>()),
+    onSome: (raw) => Result.map(parseShard(raw), O.some)
+  })
+  if (Result.isFailure(shard)) return Result.fail(shard.failure)
   return Result.map(pickMutants({ file, fileName, flags, selection }), ({ chosen, leftOut }) => ({
     selection,
-    chosen,
+    chosen: O.match(shard.success, {
+      onNone: () => chosen,
+      onSome: (slice) => shardOf({ chosen, shard: slice })
+    }),
     leftOut
   }))
 }
@@ -1559,7 +1593,7 @@ export const mutants: {
    *
    * const tree = { "mutants/mutants.json": json({ mutants: [], stories: [], sample: [] }) }
    * const flags: MutantsFlags = {
-   *   folder: ".", except: "", jobs: 1, keep: false, baseline: true, nice: 0,
+   *   folder: ".", except: "", shard: O.none(), jobs: 1, keep: false, baseline: true, nice: 0,
    *   timeout: Duration.seconds(30), proofLimit: O.none(),
    *   all: false, list: false, sample: false, only: O.some("wrong-total")
    * }
@@ -1585,7 +1619,7 @@ export const mutants: {
    *
    * const tree = { "mutants/mutants.json": json({ mutants: [], stories: [], sample: [] }) }
    * const flags: MutantsFlags = {
-   *   folder: ".", except: "", jobs: 1, keep: false, baseline: true, nice: 0,
+   *   folder: ".", except: "", shard: O.none(), jobs: 1, keep: false, baseline: true, nice: 0,
    *   timeout: Duration.seconds(30), proofLimit: O.none(),
    *   all: true, list: false, sample: true, only: O.none()
    * }
