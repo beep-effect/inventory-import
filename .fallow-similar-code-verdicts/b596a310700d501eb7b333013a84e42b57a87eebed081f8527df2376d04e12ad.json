@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b596a310700d501eb7b333013a84e42b57a87eebed081f8527df2376d04e12ad",
+  "review_key": "similar-code:review:v1:baf8ccc4ab010f0d1fd35a43e09beb8caca4fb0decf76832dad9475a9c82c194",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelPart and laws are distinct RunnerSettings presets: modelPart fixes timeoutMinutes 60, vitestWorkers none, forced false, readsRuns false, and takes propertyRuns; laws sets vitestWorkers 1, forced true, propertyRuns Full, readsRuns true, and configurable concurrency and timeoutMinutes."
+}

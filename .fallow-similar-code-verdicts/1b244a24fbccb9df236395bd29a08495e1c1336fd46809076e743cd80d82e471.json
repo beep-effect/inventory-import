@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1b244a24fbccb9df236395bd29a08495e1c1336fd46809076e743cd80d82e471",
+  "review_key": "similar-code:review:v1:7f9e80e6239709f09732120f9bba75dc26fd2b4918f1ed64821d14362cc00e82",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "laws and slowTests are distinct RunnerSettings presets: laws sets vitestWorkers 1, continueOnFailure false, readsRuns true, and configurable concurrency and timeoutMinutes; slowTests fixes timeoutMinutes 25, concurrency 2, vitestWorkers 2, continueOnFailure true, and readsRuns false."
+}
