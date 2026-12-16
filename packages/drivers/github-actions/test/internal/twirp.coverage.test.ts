@@ -48,7 +48,7 @@ const answering = (
 
 // The malformed answer, its reported status replaced by an informational one. The copy keeps only the response's own
 // fields, so it is used only where the body is never read.
-const informational = answering((request) => Struct.assign(malformedBody(request), { status: 199 }))
+const informational = answering((request) => request.pipe(malformedBody, Struct.assign({ status: 199 })))
 
 // The malformed answer as it is.
 const malformedJson = answering(malformedBody)

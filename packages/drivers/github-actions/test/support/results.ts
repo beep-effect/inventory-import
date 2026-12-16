@@ -9,7 +9,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
-import { dual, identity } from "effect/Function"
+import { dual, identity, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -132,13 +132,13 @@ export const twirpFetch = (
     Effect.sync(() => {
       const url = target.href
       const method = methodOf(url)
-      const body = Result.getOrThrowWith(RequestBodyJson.decodeResult(bodyText(requestText(request))), identity)
+      const body = request.pipe(requestText, bodyText, RequestBodyJson.decodeResult, Result.getOrThrowWith(identity))
       const index = A.filter(calls, (call) => call.method === method).length
       calls.push({
         url,
         method,
         body,
-        authorization: request.headers.pipe(Headers.get("authorization"), O.getOrNull)
+        authorization: pipe(request.headers, Headers.get("authorization"), O.getOrNull)
       })
       const response = O.match(R.get(handlers, method), {
         onNone: () => new Response(null, { status: 501 }),

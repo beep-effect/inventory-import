@@ -5,6 +5,7 @@ import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
@@ -66,7 +67,7 @@ const answering = (handle: (sent: Sent) => Response): HttpClient.HttpClient =>
     )
   )
 
-const authorizationHeader = (sent: Sent): string | null => sent.headers.pipe(Headers.get("authorization"), O.getOrNull)
+const authorizationHeader = (sent: Sent): string | null => pipe(sent.headers, Headers.get("authorization"), O.getOrNull)
 
 const CONFIG: S3Config.Encoded = {
   bucket: "cache",
@@ -605,7 +606,7 @@ describe("BlobStore", () => {
 
       const fake = answering((sent) => {
         seen.push({
-          date: sent.headers.pipe(Headers.get("x-amz-date"), O.getOrNull),
+          date: pipe(sent.headers, Headers.get("x-amz-date"), O.getOrNull),
           authorization: authorizationHeader(sent)
         })
         return new Response(null, { status: 200 })
@@ -667,7 +668,7 @@ describe("BlobStore", () => {
       it.layer(
         Layer.mergeAll(
           s3(present),
-          Layer.effect(AlternateBlobStore, BlobStore).pipe(Layer.provide(Layer.fresh(s3(absent))))
+          Layer.effect(AlternateBlobStore, BlobStore).pipe(Layer.provide(absent.pipe(s3, Layer.fresh)))
         ),
         { timeout: "30 seconds" }
       )((it) => {
