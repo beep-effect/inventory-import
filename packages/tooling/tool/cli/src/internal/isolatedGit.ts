@@ -32,12 +32,11 @@ const unsetGit = A.flatMap(
  *
  * @category constructors
  */
-export const isolatedGit = (repo: RepoShape): RepoShape =>
-  Repo.of({
-    ...repo,
-    run: dual(
-      (args) => P.isString(args[0]),
-      (self: string, args: ReadonlyArray<string>, options?: RunOptions) =>
-        repo.run("env", [...unsetGit, self, ...args], options)
-    )
-  })
+export const isolatedGit = (repo: RepoShape) => {
+  const run: RepoShape["run"] = dual(
+    (args) => P.isString(args[0]),
+    (self: string, args: ReadonlyArray<string>, options?: RunOptions) =>
+      repo.run("env", [...unsetGit, self, ...args], options)
+  )
+  return Repo.of({ ...repo, run })
+}
