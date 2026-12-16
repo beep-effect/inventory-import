@@ -757,7 +757,8 @@ layer(
     "adds a row under the id it is given once, and leaves a row already stored as it is",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthError, BetterAuth | RuntimeContext> {
       const auth = yield* BetterAuth
-      const row = { id: "org_founded", name: "Founded Goods", slug: "org_founded", createdAt: new Date(0) }
+      const founded = DateTime.toDateUtc(DateTime.makeUnsafe(0))
+      const row = { id: "org_founded", name: "Founded Goods", slug: "org_founded", createdAt: founded }
       const first = yield* auth.adapter.createOne({ model: "organization", data: row })
       const again = yield* auth.adapter.createOne({ model: "organization", data: { ...row, name: "Renamed" } })
       const stored = yield* auth.adapter.findMany({ model: "organization", where: [{ field: "id", value: row.id }] })
