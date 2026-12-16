@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:65375bced176d10784e4099bf384b5f6214af2718cbec96a03cd881252fd8a40",
+  "review_key": "similar-code:review:v1:c7b646cc6d4ed02c05d5dbddc2b53cd631c582d42667ccb237cfb7b1265ffa07",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "attributesNamed returns the attribute records of spans with one name; spanTexts flattens every span's name and attribute keys and text values to check nothing secret was traced. Different readings of recorded spans."
+}

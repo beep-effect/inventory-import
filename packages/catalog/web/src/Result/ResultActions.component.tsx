@@ -73,6 +73,7 @@ type ImportedActionsProps = Omit<ResultActionsProps, "canImport"> & { readonly c
 function PurchaseSample({ view, ready }: Pick<ResultActionsProps, "view" | "ready">) {
   const available = useAtomValue(purchasingAvailable)
   const opening = useAtomValue(openPurchasing)
+  const problem = AsyncResult.error(opening)
   const open = useAtomSet(openPurchasing)
   const last = A.last(view.takeBack.confirms)
   if (!available || O.isNone(last)) return null
@@ -81,13 +82,15 @@ function PurchaseSample({ view, ready }: Pick<ResultActionsProps, "view" | "read
       <Button
         variant="outline"
         disabled={!ready || opening.waiting}
+        focusableWhenDisabled={opening.waiting}
+        data-agent-confirm="Opens Purchasing with the three saved sample items and leaves this page"
         onClick={() => open({ importId: view.id, batchId: last.value })}
       >
         {opening.waiting ? "Opening Purchasing" : "Open in Purchasing"}
       </Button>
-      {AsyncResult.isFailure(opening) && !opening.waiting ? (
+      {O.isSome(problem) && !opening.waiting ? (
         <span className="text-sm text-destructive" role="alert">
-          Refresh the result and check that the three sample items are unchanged.
+          {problem.value}
         </span>
       ) : null}
     </>

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6ad15077feb625b0e4a34f91f621ab5a721c9c9f795b0895a4f4829cef3f4976",
+  "review_key": "similar-code:review:v1:7c7b29414d4e8a0392ec7ba0dc590d328ef4e1b71512d85ba0f5c35f39709619",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "assertRoundTrip starts from a value and checks encode-decode-encode; assertWire starts from a wire input, decodes it and checks its exact encoded shape. Opposite starting points."
+}

@@ -2,7 +2,7 @@
 type: Goal
 title: Create or adopt a public module
 description: Extend create-package to update a module’s public paths and verify the resulting import in two package families.
-status: active
+status: done
 from: explorations/package-manifests
 ---
 
@@ -32,15 +32,15 @@ only in module-folder families. Do not infer permission from a file's presence.
 
 ## Acceptance
 
-- [ ] `bun run beep create-package --help` and the [creation guide](../../docs/standards/new-packages.md) show preview, create and adopt. `bun run --cwd packages/tooling/tool/cli test` and `bun run --cwd packages/tooling/tool/cli test:second` prove existing invocations still work and previews make no writes.
+- [x] `bun run beep create-package --help` and the [creation guide](../../docs/standards/new-packages.md) show preview, create and adopt. `bun run --cwd packages/tooling/tool/cli test` and `bun run --cwd packages/tooling/tool/cli test:second` prove existing invocations still work and previews make no writes.
 
-- [ ] Under those CLI test commands, creating `ConfigSnapshot` adds exactly `./ConfigSnapshot` → `./src/ConfigSnapshot.ts` to the export map. Adopting `People/Invite.rules.ts` preserves file bytes and uses `./*.rules` unchanged. Repeating adoption leaves no diff.
+- [x] Under those CLI test commands, creating `ConfigSnapshot` adds exactly `./ConfigSnapshot` → `./src/ConfigSnapshot.ts` to the export map. Adopting `People/Invite.rules.ts` preserves file bytes and uses `./*.rules` unchanged. Repeating adoption leaves no diff.
 
-- [ ] The CLI tests compare preview with actual changes, resolve both reported imports from a permitted consumer, type-check usage and deny a private sibling. Refuse traversal, internal targets, collisions, stale keys, ambiguous aliases and unsupported kinds. Inject a verification failure and compare the tree to its pre-run state, including unrelated edits.
+- [x] The CLI tests compare preview with actual changes, resolve both reported imports from a permitted consumer, type-check usage and deny a private sibling. Refuse traversal, internal targets, collisions, stale keys, ambiguous aliases and unsupported kinds. Inject a verification failure and compare the tree to its pre-run state, including unrelated edits.
 
-- [ ] The CLI tests enumerate every extra path before widening a pattern, require explicit acceptance of that set and reject stale acceptance after a file change. Never bypass nested denials, forbidden kinds or consumer requirements.
+- [x] The CLI tests enumerate every extra path before widening a pattern, require explicit acceptance of that set and reject stale acceptance after a file change. Never bypass nested denials, forbidden kinds or consumer requirements.
 
-- [ ] `bun run beep laws internals`, `bun run beep laws boundaries`, `bun run beep laws pattern-keys` and `bun run check:changed` pass. Record both fixture transcripts and the tested revision in goal history.
+- [x] `bun run beep laws internals`, `bun run beep laws boundaries`, `bun run beep laws pattern-keys` and `bun run check:changed` pass. Record both fixture transcripts and the tested revision in goal history.
 
 ## Decisions
 

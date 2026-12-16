@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:09051d76f5a35765ad2e22f148bf54a160721d1e7d8b08d925e01c2aa1469b9e",
+  "review_key": "similar-code:review:v1:8cce09c891d8bbfd1a2fddddd863a4ac983fe97f9363560d4a1d5bfbd24bdd62",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "m365's readString reads a string property through a guarded Reflect.get that survives a throwing getter; shacl's stringProperty reads an RDF term's string field with a plain hasProperty check. Module-private helpers of two driver packages that do not depend on each other."
+}

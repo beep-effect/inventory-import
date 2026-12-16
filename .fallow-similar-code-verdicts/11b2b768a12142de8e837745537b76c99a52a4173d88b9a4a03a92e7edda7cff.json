@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:11b2b768a12142de8e837745537b76c99a52a4173d88b9a4a03a92e7edda7cff",
+  "review_key": "similar-code:review:v1:1dc479f9b21253db8d61546e74ea13f5e687210290809946d248881422245700",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "decodeRequest passes a caller's request through when it already is the type and otherwise decodes it, failing with an M365 RequestEncoding error; trialApp's readJson awaits a Fetch Response body and decodes it in the app's server tests. Different inputs, errors and packages."
+}

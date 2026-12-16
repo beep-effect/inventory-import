@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4e44462e303d0b8d0b98e7cf57d4af147e443f91a3a2bd53c3f47cde13170355",
+  "review_key": "similar-code:review:v1:1775b66e9f19dc5edbd0d08344aeb6ae16d9bc980d01538d2bd6b51e83a14296",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "m365's assertRoundTrip encodes, decodes, re-encodes and checks both the wire shape and the value; the utils parity test's expectRoundTrip only checks the decoded value is equivalent. A stricter check, in packages that do not depend on each other."
+}

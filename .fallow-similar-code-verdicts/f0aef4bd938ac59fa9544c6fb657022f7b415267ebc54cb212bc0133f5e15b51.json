@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f0aef4bd938ac59fa9544c6fb657022f7b415267ebc54cb212bc0133f5e15b51",
+  "review_key": "similar-code:review:v1:cff3b535bd1a05469f2fc8cf9195ab3054b3bca79ef811ec8f9ef388dd67adcd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OutboxHandlers.test conversationMessage builds a received message in a conversation; OutboxCheckDrafts.test draft builds a stored draft with categories and a parent folder for the check-drafts cases. Different Graph messages for different tests."
+}

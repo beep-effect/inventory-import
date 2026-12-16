@@ -120,7 +120,7 @@ const countedPaths = [
   /^\/api\/auth\/sign-up\//,
   /^\/api\/v1\/assistant\/view$/,
   /^\/api\/purchasing\/confirmed\//,
-  /^\/purchasing\/api\/(?:lineage\/ask|knowledge\/ingest|live\/purchase|demo\/(?:new|example))$/
+  /^\/purchasing\/api\/(?:guest|lineage\/ask|knowledge\/ingest|live\/purchase|demo\/(?:new|example))$/
 ]
 
 /**

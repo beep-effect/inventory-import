@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:658dd0411bcccb9d5e05dd8bd15d325a46af3f65b3dfc05e8f3ded9f78777cb2",
+  "review_key": "similar-code:review:v1:e9f3f2e276067815a1af40e839f596a0386f5add127951cd117d65673392bec3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ffmpeg's fixtureOf wires a spawner that writes ffmpeg's real outputs on the node file system; exiftool's fixtureOf wires a staging spawner over an in-memory volume. Each package's own test fixture over a different file system and tool, both already built on the shared ScriptedSpawner."
+}

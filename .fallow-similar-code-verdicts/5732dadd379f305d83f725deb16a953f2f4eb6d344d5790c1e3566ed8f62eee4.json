@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5732dadd379f305d83f725deb16a953f2f4eb6d344d5790c1e3566ed8f62eee4",
+  "review_key": "similar-code:review:v1:15dcbec79790758ebfa4fe8cd40c60e59ac196348baddbc2dc5b86f53a880a9b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pdf-tools' handleWith is a finished child that exits 0 with a given stdout; mcp-kit's fakeSpawner is a spawner whose child keeps running, reads stdin into a host and streams the host's lines as stdout. A finished run versus a live stdio peer."
+}

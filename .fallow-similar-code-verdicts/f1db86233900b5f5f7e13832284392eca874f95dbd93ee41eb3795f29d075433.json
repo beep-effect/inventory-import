@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f1db86233900b5f5f7e13832284392eca874f95dbd93ee41eb3795f29d075433",
+  "review_key": "similar-code:review:v1:5cdd001fdabb53097bb49ddb2f4187000860da829ba921f1cd4d89b250bfc3e4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "changedFieldsOf collects the distinct changed fields of a basis report for the handler's answer; the test's verdictAndPins projects the verdict and each pin's status or changed fields to compare a report. Production logic versus a test's view of the report."
+}

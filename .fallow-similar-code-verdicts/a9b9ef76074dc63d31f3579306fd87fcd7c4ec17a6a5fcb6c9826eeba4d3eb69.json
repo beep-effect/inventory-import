@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a9b9ef76074dc63d31f3579306fd87fcd7c4ec17a6a5fcb6c9826eeba4d3eb69",
+  "review_key": "similar-code:review:v1:b81dd0723efbded541b2ef2e8cdd83c989877c313bd60b4522ee9f266b216bb4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "M365.appOnly.live's liveLayer builds the app-only lane with a certificate credential and no retries; M365.live's liveLayer builds the delegated lane with a token cache. The two live lanes the smokes exercise."
+}
