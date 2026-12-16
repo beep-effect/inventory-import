@@ -65,7 +65,7 @@ const memberPlace = (node: Node): ReadonlyArray<number> => {
 }
 
 /** How each kind of node that can use a native collection is read, by its type. */
-const readers: Readonly<Record<string, (node: Node) => ReadonlyArray<number>>> = {
+const readers: R.ReadonlyRecord<string, (node: Node) => ReadonlyArray<number>> = {
   NewExpression: (node) => (isNativeValue(operandOf(node)) ? [node.start] : []),
   CallExpression: (node) => (isNativeValue(operandOf(node)) ? [node.start] : []),
   BinaryExpression: (node) => (isNativeValue(operandOf(node)) ? [node.start] : []),

@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import type * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -48,8 +49,8 @@ export declare namespace Named {
    * @category models
    */
   export interface Encoded {
-    readonly rows: Readonly<Record<string, O.Option<DecisionValue.Encoded>>>
-    readonly beside: Readonly<Record<string, ReadonlyArray<O.Option<DecisionValue.Encoded>>>>
-    readonly theirs: Readonly<Record<string, O.Option<DecisionValue.Encoded>>>
+    readonly rows: R.ReadonlyRecord<string, O.Option<DecisionValue.Encoded>>
+    readonly beside: R.ReadonlyRecord<string, ReadonlyArray<O.Option<DecisionValue.Encoded>>>
+    readonly theirs: R.ReadonlyRecord<string, O.Option<DecisionValue.Encoded>>
   }
 }

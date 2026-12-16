@@ -13,6 +13,7 @@ import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import type * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
@@ -65,7 +66,7 @@ const decoderOf = Effect.fnUntraced(function* (
   yield* fs.writeFileString(file, `${imported}\nexport const decode = S.decodeUnknownExit(${module.root})\n`)
   const exported = yield* Effect.map(
     Effect.promise(() => import(file)),
-    (loaded: Readonly<Record<string, unknown>>) => loaded
+    (loaded: R.ReadonlyRecord<string, unknown>) => loaded
   )
   const decode = exported["decode"]
   return (value: unknown) => {

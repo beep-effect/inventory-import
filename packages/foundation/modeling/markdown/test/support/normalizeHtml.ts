@@ -55,7 +55,7 @@ import * as BStr from "@beep/utils/Str"
 
 import { decodeLower, decodeTrim } from "./htmlWriter.ts"
 
-const NAME_TO_CODEPOINT: Readonly<Record<string, number>> = {
+const NAME_TO_CODEPOINT: R.ReadonlyRecord<string, number> = {
   AElig: 198,
   Aacute: 193,
   Acirc: 194,
@@ -435,7 +435,7 @@ type LastEvent = typeof LastEvent.Type
 const LEADING_NEWLINES = /^\n+/
 const WHITESPACE_RUN = /\s+/gu
 
-const REESCAPED: Readonly<Record<string, string>> = Object.freeze({
+const REESCAPED: R.ReadonlyRecord<string, string> = Object.freeze({
   "<": "&lt;",
   ">": "&gt;",
   "&": "&amp;",

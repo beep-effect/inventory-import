@@ -46,7 +46,7 @@ const matchNoticesOf = (input: {
   readonly review: {
     readonly columnsAt: ColumnsAt
     readonly decisions: ReadonlyArray<DecisionRow>
-    readonly namesByChange: Readonly<Record<string, string>>
+    readonly namesByChange: R.ReadonlyRecord<string, string>
     readonly takenBack: ReadonlyArray<TakenBack>
   }
   readonly dismissed: ReadonlyArray<string>

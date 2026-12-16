@@ -354,8 +354,8 @@ describe("laws block-files", () => {
     "reads a maker through parentheses, !, as, satisfies, <T>x, x<T> and a sequence",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const policy: {
-        (callee: string): (stem: string) => Readonly<Record<string, string>>
-        (stem: string, callee: string): Readonly<Record<string, string>>
+        (callee: string): (stem: string) => R.ReadonlyRecord<string, string>
+        (stem: string, callee: string): R.ReadonlyRecord<string, string>
       } = dual(2, (stem: string, callee: string) => ({
         [`packages/shop/domain/src/${stem}.rules.ts`]: `${domain}export class ${stem} extends ${callee}("${stem}", {}) {}\n`
       }))

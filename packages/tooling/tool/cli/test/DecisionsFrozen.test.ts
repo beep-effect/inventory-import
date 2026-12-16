@@ -432,7 +432,7 @@ describe("supersedes: and superseded_by:", () => {
   const fresh = "explorations/a/decisions/2026-12-04-new.md"
   const research = "explorations/a/research/01-report.md"
   const text = (front: ReadonlyArray<string>) => decision({ front, body: "Answer: yes.\n" })
-  const checked = (files: Readonly<Record<string, string>>) =>
+  const checked = (files: R.ReadonlyRecord<string, string>) =>
     supersession(A.map(R.toEntries(files), ([name, content]) => ({ file: name, text: content }))).findings
 
   it.effect(
@@ -1091,7 +1091,7 @@ describe("the comparison with main the plan law and the freeze share", () => {
 
   const renames: ReadonlyArray<{
     readonly name: string
-    readonly files: Readonly<Record<string, string>>
+    readonly files: R.ReadonlyRecord<string, string>
     readonly refusal: string
   }> = [
     { name: "pure rename", files: { [moved]: answered }, refusal: "" },

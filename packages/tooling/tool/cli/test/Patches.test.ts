@@ -40,7 +40,7 @@ import { applyEach, inTempFolder, readPatches, resolutionsOf } from "../src/comm
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, printed, repoRunLayer } from "./support/tree.ts"
 
-type HeaderOptions = { readonly fields?: Readonly<Record<string, string>> }
+type HeaderOptions = { readonly fields?: R.ReadonlyRecord<string, string> }
 
 const header: {
   (options: HeaderOptions): (appliesTo: string) => string
@@ -102,9 +102,9 @@ type KeptOptions = { readonly files?: Tree }
 
 /** `left` kept as `vendor/left-<commit>.tgz`, each made by tar from a folder that says what its commit says. */
 const kept: {
-  (options: KeptOptions): (commits: Readonly<Record<string, string>>) => Tree
-  (commits: Readonly<Record<string, string>>, options: KeptOptions): Tree
-} = dual(2, (commits: Readonly<Record<string, string>>, { files = {} }: KeptOptions): Tree => ({
+  (options: KeptOptions): (commits: R.ReadonlyRecord<string, string>) => Tree
+  (commits: R.ReadonlyRecord<string, string>, options: KeptOptions): Tree
+} = dual(2, (commits: R.ReadonlyRecord<string, string>, { files = {} }: KeptOptions): Tree => ({
   "package.json": json({
     name: "root",
     workspaces: ["packages/*"],
@@ -281,7 +281,7 @@ describe("patches check", () => {
   it.effect(
     "refuses a task that does not wait for what is installed to be read, in the root's turbo.json or a package's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const turbo = (tasks: Readonly<Record<string, unknown>>) =>
+      const turbo = (tasks: R.ReadonlyRecord<string, unknown>) =>
         `{\n  // which task waits for which\n  "tasks": ${json(tasks)}\n}\n`
       const wired = {
         transit: { dependsOn: ["^transit", "@inventory/patches#patches:installed"] },

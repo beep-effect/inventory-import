@@ -5,6 +5,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -73,8 +74,8 @@ export class QuickBooksRequestOptions extends S.Opaque<QuickBooksRequestOptions,
     ),
     extraQuery: S.Record(S.String, S.String).pipe(
       S.annotateKey({ description: "Additional query parameters appended to the request URL" }),
-      S.withConstructorDefault(Effect.succeed<Readonly<Record<string, string>>>({})),
-      S.withDecodingDefaultTypeKey(Effect.succeed<Readonly<Record<string, string>>>({}))
+      S.withConstructorDefault(Effect.succeed<R.ReadonlyRecord<string, string>>({})),
+      S.withDecodingDefaultTypeKey(Effect.succeed<R.ReadonlyRecord<string, string>>({}))
     )
   }).pipe(
     $I.annotate("QuickBooksRequestOptions", {

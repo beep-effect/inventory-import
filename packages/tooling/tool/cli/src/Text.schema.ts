@@ -847,7 +847,7 @@ const unquoted = (value: string): string => {
 const quoted = (value: string): string => `"${pipe(value, Str.replaceAll("\\", "\\\\"), Str.replaceAll('"', '\\"'))}"`
 
 /** The fields of a text's frontmatter, the first of each name kept and the empty ones dropped. */
-const fieldsOf = (text: string): Readonly<Record<string, string>> => {
+const fieldsOf = (text: string): R.ReadonlyRecord<string, string> => {
   const lines = Str.split("\n")(text)
   if (!O.exists(A.head(lines), (line) => Str.trim(line) === "---")) return {}
   const block = A.takeWhile(A.drop(lines, 1), (line) => Str.trim(line) !== "---")
@@ -882,7 +882,7 @@ export const Frontmatter = S.String.pipe(
   S.decodeTo(S.Record(S.String, S.String), {
     decode: SchemaGetter.transform(fieldsOf),
     encode: SchemaGetter.transform(
-      (fields: Readonly<Record<string, string>>) =>
+      (fields: R.ReadonlyRecord<string, string>) =>
         `---\n${A.join(
           A.map(R.toEntries(fields), ([name, value]) => `${name}: ${quoted(value)}\n`),
           ""

@@ -327,7 +327,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
 }
 
 /** Each step's widths before this change, now its ceilings: turbo's, and vitest's when the step bounded it. */
-const todaysWidths: Readonly<Record<string, readonly [number, number | undefined]>> = {
+const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefined]> = {
   "CI documentation laws": [2, 1],
   "CI root laws": [10, 1],
   "CI packages (CLI and catalog domain)": [2, 1],

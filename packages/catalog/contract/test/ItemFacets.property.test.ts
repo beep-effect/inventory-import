@@ -19,6 +19,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -43,7 +44,7 @@ const junkValue = Arbitrary.schema(
   S.String.check(S.makeFilter((text: string) => !A.contains(offered, text), { expected: "a value no item can have" }))
 )
 // The values each list may offer, read from the item's own lists.
-const valuesOf: Readonly<Record<ListName, ReadonlyArray<string>>> = {
+const valuesOf: R.ReadonlyRecord<ListName, ReadonlyArray<string>> = {
   category: categories,
   uom: uoms,
   isActive: ["true", "false"],
@@ -134,7 +135,7 @@ describe("what the Items filters offer", () => {
     ([facets, fraction]) => {
       // The tops: a stock number at most `maxCount`; a cost has twelve dollar digits at most, so no range reaches past
       // a trillion dollars.
-      const past: Readonly<Record<RangeName, number>> = { quantityOnHand: maxCount + 1, unitCost: 1e12 + fraction }
+      const past: R.ReadonlyRecord<RangeName, number> = { quantityOnHand: maxCount + 1, unitCost: 1e12 + fraction }
       for (const name of rangeNames) {
         const { min } = facets[name]
         if (facets.total > 0) {

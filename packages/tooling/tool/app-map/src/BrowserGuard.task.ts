@@ -67,7 +67,7 @@ export interface Refused {
 export interface BrowserRequest {
   readonly url: string
   readonly method: string
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
   readonly body?: string
 }
 
@@ -85,7 +85,7 @@ export type RequestJudge = (request: BrowserRequest) => Effect.Effect<Decision>
  */
 export interface HeldReply {
   readonly status: number
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
   readonly body: Uint8Array
 }
 
@@ -98,7 +98,7 @@ export interface HeldRequest {
   /** The address as the target asked for it, its fragment included. */
   readonly url: string
   readonly method: string
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
   /** The exact bytes of the body, when the request has one. */
   readonly body: Uint8Array | undefined
   /** The protocol's resource type: Document, XHR, Fetch, EventSource and more. */

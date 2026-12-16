@@ -79,11 +79,11 @@ const run: {
 type BaselineOptions = { readonly reads?: ReadonlyArray<string> }
 
 const baseline: {
-  (options: BaselineOptions): (files: Readonly<Record<string, ReadonlyArray<number>>>) => string
-  (files: Readonly<Record<string, ReadonlyArray<number>>>, options: BaselineOptions): string
+  (options: BaselineOptions): (files: R.ReadonlyRecord<string, ReadonlyArray<number>>) => string
+  (files: R.ReadonlyRecord<string, ReadonlyArray<number>>, options: BaselineOptions): string
 } = dual(
   2,
-  (files: Readonly<Record<string, ReadonlyArray<number>>>, { reads = whatIsCounted }: BaselineOptions): string =>
+  (files: R.ReadonlyRecord<string, ReadonlyArray<number>>, { reads = whatIsCounted }: BaselineOptions): string =>
     json({ counts: ["Fallback", "Absence", "Unwrap", "Normalise"], reads, files })
 )
 
@@ -1445,7 +1445,7 @@ describe("a carried line", () => {
 
   /** The run after `held` is split into `left` and `right`, with the baseline's lines for the two halves. */
   const split = Effect.fnUntraced(function* (
-    lines: Readonly<Record<string, unknown>>
+    lines: R.ReadonlyRecord<string, unknown>
   ): Effect.fn.Return<
     { readonly check: ReadonlyArray<string>; readonly stored: string },
     RepoError | S.SchemaError,

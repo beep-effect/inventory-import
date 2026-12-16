@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 /** Per-test memory backing and execution lifecycle for the model's Better Auth adapter. */
 import * as Num from "effect/Number"
+import type * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 
 import type { DatabaseService as DatabaseShape } from "@alchemy.run/better-auth/Database"
@@ -47,7 +48,7 @@ const TrackedDatabase = Layer.effect(
   })
 )
 
-export const modelAuth = (settings: Readonly<Record<string, string>>) =>
+export const modelAuth = (settings: R.ReadonlyRecord<string, string>) =>
   secureCookiesSetting.pipe(
     Effect.map((secureCookies) => ModelSignIn({ secureCookies })),
     Layer.unwrap,

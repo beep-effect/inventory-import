@@ -123,7 +123,7 @@ const selectedId = ({
   fields
 }: {
   readonly action: Action
-  readonly args: Readonly<Record<string, unknown>>
+  readonly args: R.ReadonlyRecord<string, unknown>
   readonly fields: ReadonlyArray<string>
 }): Effect.Effect<unknown, string> => {
   const selected = selectedField(action)

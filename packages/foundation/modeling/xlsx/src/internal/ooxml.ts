@@ -51,7 +51,7 @@ export const localName = (name: string): string => {
  * @category getters
  */
 export const attribute = (input: {
-  readonly attributes: Readonly<Record<string, string>>
+  readonly attributes: R.ReadonlyRecord<string, string>
   readonly name: string
 }): O.Option<string> =>
   O.orElse(R.get(input.attributes, input.name), () =>

@@ -937,7 +937,7 @@ const c14 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
 type Retirable = { readonly deprecation: O.Option<Deprecation> }
 
 const successorOf =
-  <T extends Retirable>(table: Readonly<Record<string, T>>) =>
+  <T extends Retirable>(table: R.ReadonlyRecord<string, T>) =>
   (key: string): ReadonlyArray<string> =>
     R.get(table, key).pipe(
       O.flatMap((term) => term.deprecation),
@@ -953,9 +953,9 @@ const retirements: {
     vocabulary: Vocabulary,
     kind: TermKind,
     keyOf: (key: string) => string
-  ): <T extends Retirable>(table: Readonly<Record<string, T>>) => ReadonlyArray<Finding>
+  ): <T extends Retirable>(table: R.ReadonlyRecord<string, T>) => ReadonlyArray<Finding>
   <T extends Retirable>(
-    table: Readonly<Record<string, T>>,
+    table: R.ReadonlyRecord<string, T>,
     vocabulary: Vocabulary,
     kind: TermKind,
     keyOf: (key: string) => string
@@ -963,7 +963,7 @@ const retirements: {
 } = dual(
   4,
   <T extends Retirable>(
-    table: Readonly<Record<string, T>>,
+    table: R.ReadonlyRecord<string, T>,
     vocabulary: Vocabulary,
     kind: TermKind,
     keyOf: (key: string) => string
@@ -997,9 +997,9 @@ const retirements: {
 )
 
 const isRetired: {
-  (key: string): <T extends Retirable>(table: Readonly<Record<string, T>>) => boolean
-  <T extends Retirable>(table: Readonly<Record<string, T>>, key: string): boolean
-} = dual(2, <T extends Retirable>(table: Readonly<Record<string, T>>, key: string): boolean =>
+  (key: string): <T extends Retirable>(table: R.ReadonlyRecord<string, T>) => boolean
+  <T extends Retirable>(table: R.ReadonlyRecord<string, T>, key: string): boolean
+} = dual(2, <T extends Retirable>(table: R.ReadonlyRecord<string, T>, key: string): boolean =>
   O.exists(R.get(table, key), (term) => O.isSome(term.deprecation))
 )
 
@@ -1010,9 +1010,9 @@ const liveLink: {
     key: string,
     link: string,
     target: string
-  ): <T extends Retirable>(table: Readonly<Record<string, T>>) => ReadonlyArray<Finding>
+  ): <T extends Retirable>(table: R.ReadonlyRecord<string, T>) => ReadonlyArray<Finding>
   <T extends Retirable>(
-    table: Readonly<Record<string, T>>,
+    table: R.ReadonlyRecord<string, T>,
     kind: TermKind,
     key: string,
     link: string,
@@ -1021,7 +1021,7 @@ const liveLink: {
 } = dual(
   5,
   <T extends Retirable>(
-    table: Readonly<Record<string, T>>,
+    table: R.ReadonlyRecord<string, T>,
     kind: TermKind,
     key: string,
     link: string,
@@ -1040,7 +1040,7 @@ const liveLink: {
  */
 const c15 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
   const { classes, datatypeProperties, objectProperties, schemes } = vocabulary
-  const live = <T extends Retirable>(table: Readonly<Record<string, T>>): ReadonlyArray<readonly [string, T]> =>
+  const live = <T extends Retirable>(table: R.ReadonlyRecord<string, T>): ReadonlyArray<readonly [string, T]> =>
     A.filter(R.toEntries(table), ([, term]) => O.isNone(term.deprecation))
   return [
     ...retirements(classes, vocabulary, "Class", identity),

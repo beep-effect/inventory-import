@@ -77,7 +77,7 @@ interface Hooked {
 const hooked = Effect.fn("HookCommandTest.hooked")(function* (input: {
   readonly hook: string
   readonly stdin: string
-  readonly env?: Readonly<Record<string, string>>
+  readonly env?: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<Hooked, never, Services> {
   const io = yield* HookIO
   yield* io.reset({ stdin: input.stdin, env: O.getOrElse(O.fromUndefinedOr(input.env), () => ({})) })
@@ -108,7 +108,7 @@ const checkout = new URL("../../../../../", import.meta.url).pathname
 /** A folder of its own under a folder of this checkout, removed when the case ends. */
 const plantedIn = (under: string) =>
   Effect.fn("HookCommandTest.planted")(function* (
-    files: Readonly<Record<string, string>>
+    files: R.ReadonlyRecord<string, string>
   ): Effect.fn.Return<string, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path | Scope.Scope> {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path

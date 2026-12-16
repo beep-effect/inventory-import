@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -473,7 +474,7 @@ export const canonical: {
  *
  * @category predicates
  */
-export const discontinuedYetActive = (values: Readonly<Record<Field, string>>): boolean =>
+export const discontinuedYetActive = (values: R.ReadonlyRecord<Field, string>): boolean =>
   O.isSome(readDate(values.discontinuedOn)) && (isBlank(values.isActive) || values.isActive === "true")
 
 /**

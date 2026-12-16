@@ -19,21 +19,24 @@ example dispositions and independent alternatives.
 
 | Lead ID | Related IDs | Current path and binding | Owner | Outcome and reason | Pattern IDs | Proof and result | Commit and PR |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| REC-3554 | None | Comments.check.ts, firstLedger | CLI | Migrated the file count without changing place totals | COUNT-01 | [Before and after](history/2026-12-15-launch.md) | First slice, recorded by REC-3554 in git |
-| REC-3315 | None | CiPlan.rules.ts, partitionTaskKindMap | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | Launch batch |
-| REC-3317 | None | CiPlan.rules.ts, extraRequiredTask | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | Launch batch |
-| REC-3319 | None | CiPlan.rules.ts, jobOfRequired | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | Launch batch |
-| REC-3382 | None | Decisions.check.ts, decisions | CLI | Count own string keys directly | COUNT-01 | [CLI proof](history/2026-12-15-launch.md) | Launch batch |
-| REC-3466 | None | Origins.rules.ts, carriedGoals | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | Launch batch |
-| REC-3467 | None | Origins.rules.ts, oldOrigins | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | Launch batch |
-| REC-3646 | None | fixReads.ts, declaringFields | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | Launch batch |
-| REC-3647 | None | fixReads.ts, patternFields | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | Launch batch |
-| REC-3648 | None | fixReads.ts, fieldNodes.table | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | Launch batch |
-| REC-3748 | None | typedRule.ts, loosenedProfile | CLI | Count own string keys directly | COUNT-01 | [CLI proof](history/2026-12-15-launch.md) | Launch batch |
-| REC-3770 | None | Provenance.rules.ts, entities | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | Launch batch |
-| REC-3771 | None | Provenance.rules.ts, escapedWith.table | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | Launch batch |
-| REC-3772 | None | Provenance.rules.ts, entrypoints | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | Launch batch |
-| REC-3777 | None | Strict.check.ts, withoutLedger | CLI | Count own string keys directly | COUNT-01 | [CLI proof](history/2026-12-15-launch.md) | Launch batch |
+| REC-3554 | None | Comments.check.ts, firstLedger | CLI | Migrated the file count without changing place totals | COUNT-01 | [Before and after](history/2026-12-15-launch.md) | 70974c7033, [#1968](https://github.com/beep-effect/inventory-import/pull/1968) |
+| REC-3315 | None | CiPlan.rules.ts, partitionTaskKindMap | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | 70974c7033, [#1968](https://github.com/beep-effect/inventory-import/pull/1968) |
+| REC-3317 | None | CiPlan.rules.ts, extraRequiredTask | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | 70974c7033, [#1968](https://github.com/beep-effect/inventory-import/pull/1968) |
+| REC-3319 | None | CiPlan.rules.ts, jobOfRequired | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | 70974c7033, [#1968](https://github.com/beep-effect/inventory-import/pull/1968) |
+| REC-3382 | None | Decisions.check.ts, decisions | CLI | Count own string keys directly | COUNT-01 | [CLI proof](history/2026-12-15-launch.md) | 70974c7033, [#1968](https://github.com/beep-effect/inventory-import/pull/1968) |
+| REC-3466 | None | Origins.rules.ts, carriedGoals | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | 70974c7033, [#1968](https://github.com/beep-effect/inventory-import/pull/1968) |
+| REC-3467 | None | Origins.rules.ts, oldOrigins | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | 70974c7033, [#1968](https://github.com/beep-effect/inventory-import/pull/1968) |
+| REC-3646 | None | fixReads.ts, declaringFields | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | 70974c7033, [#1968](https://github.com/beep-effect/inventory-import/pull/1968) |
+| REC-3647 | None | fixReads.ts, patternFields | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | 70974c7033, [#1968](https://github.com/beep-effect/inventory-import/pull/1968) |
+| REC-3648 | None | fixReads.ts, fieldNodes.table | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | 70974c7033, [#1968](https://github.com/beep-effect/inventory-import/pull/1968) |
+| REC-3748 | None | typedRule.ts, loosenedProfile | CLI | Count own string keys directly | COUNT-01 | [CLI proof](history/2026-12-15-launch.md) | 70974c7033, [#1968](https://github.com/beep-effect/inventory-import/pull/1968) |
+| REC-3770 | None | Provenance.rules.ts, entities | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | 70974c7033, [#1968](https://github.com/beep-effect/inventory-import/pull/1968) |
+| REC-3771 | None | Provenance.rules.ts, escapedWith.table | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | 70974c7033, [#1968](https://github.com/beep-effect/inventory-import/pull/1968) |
+| REC-3772 | None | Provenance.rules.ts, entrypoints | CLI | Preserve the readonly mapped keys and values | TYPE-01 | [CLI proof](history/2026-12-15-launch.md) | 70974c7033, [#1968](https://github.com/beep-effect/inventory-import/pull/1968) |
+| REC-3777 | None | Strict.check.ts, withoutLedger | CLI | Count own string keys directly | COUNT-01 | [CLI proof](history/2026-12-15-launch.md) | 70974c7033, [#1968](https://github.com/beep-effect/inventory-import/pull/1968) |
+
+The [readonly outcomes](readonly.tsv) extend this table. The [batch proof](history/2026-12-15-readonly.md)
+records the consumer counterexample and verification commands.
 
 Keep the baseline ID across moves. Assign new IDs outside the original range
 after checking for an existing lead. Track reviews through resolution. Record a
@@ -47,9 +50,10 @@ controls for fixture selection.
 
 | Pattern ID | Site IDs | Before and after | Binding and type preconditions | Observable invariant | Positive fixture | Near miss | Proof command and result | Owner and commit | Proposed enforcement |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| COUNT-01 | REC-3554 | A.length(R.keys(ledger)) → R.size(ledger) | Effect Array and Record on a string-keyed ledger | Own enumerable string key count, no value reads | Two files with three findings | Stored paths still require their keys | [Comments tests and type check](history/2026-12-15-launch.md) | CLI, REC-3554 | Typed law candidate |
-| COUNT-01 | REC-3382, 3748, 3777 | Length of R.keys → R.size | Resolved Record keys and built-in length or Effect Array length | Same count without reading values | Strict severity count | Membership check still needs every rule | [CLI proof](history/2026-12-15-launch.md) | CLI launch | Typed law candidate |
-| TYPE-01 | REC-3315, 3317, 3319, 3466, 3467, 3646–3648, 3770–3772 | Readonly mapped dictionary → R.ReadonlyRecord | Concrete string or finite literal keys, homogeneous value | Required keys and shallow readonly access | CI job lookup | REC-0221 generic input | [CLI proof](history/2026-12-15-launch.md) | CLI launch | Check resolved types before blocking |
+| COUNT-01 | REC-3554 | A.length(R.keys(ledger)) → R.size(ledger) | Effect Array and Record on a string-keyed ledger | Own enumerable string key count, no value reads | Two files with three findings | Stored paths still require their keys | [Comments tests and type check](history/2026-12-15-launch.md) | CLI 70974c7033 | Typed law candidate |
+| COUNT-01 | REC-3382, 3748, 3777 | Length of R.keys → R.size | Resolved Record keys and built-in length or Effect Array length | Same count without reading values | Strict severity count | Membership check still needs every rule | [CLI proof](history/2026-12-15-launch.md) | CLI 70974c7033 | Typed law candidate |
+| TYPE-01 | REC-3315, 3317, 3319, 3466, 3467, 3646–3648, 3770–3772 | Readonly mapped dictionary → R.ReadonlyRecord | Concrete string or finite literal keys, homogeneous value | Required keys and shallow readonly access | CI job lookup | REC-0221 generic input | [CLI proof](history/2026-12-15-launch.md) | CLI 70974c7033 | Check resolved types before blocking |
+| TYPE-01 | [Readonly batch](readonly.tsv) | Readonly of Record → R.ReadonlyRecord | Built-in mapped types over string or finite literal keys | Identical JavaScript and preserved caller assignability | Locale catalog translations | REC-2442, finite English keys | [Consumer checks](history/2026-12-15-readonly.md) | Per row, effect-record/readonly | Advise where an invariant key could reject an existing caller |
 
 Use the same family ID for repeated operations with the same semantics. Add a
 row per batch so later proofs cannot replace earlier ones. Split patterns when

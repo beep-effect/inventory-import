@@ -9,6 +9,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -46,7 +47,7 @@ type PublicationServices =
 const checked = Effect.fn("Docs.loopProcess")(function* (call: {
   readonly command: string
   readonly args: ReadonlyArray<string>
-  readonly env?: Readonly<Record<string, string>>
+  readonly env?: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
   const answer = yield* repo.run(call.command, call.args, call.env === undefined ? undefined : { env: call.env })

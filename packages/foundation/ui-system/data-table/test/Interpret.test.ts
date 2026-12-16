@@ -382,7 +382,7 @@ describe("text in the person's language", () => {
 
 describe("a column of codes", () => {
   // Stored codes whose words order differently from the codes: "Zinc" reads "anode", "Apple" reads "pome".
-  const words: Readonly<Record<string, string>> = { Zinc: "anode", Apple: "pome", Mango: "drupe" }
+  const words: R.ReadonlyRecord<string, string> = { Zinc: "anode", Apple: "pome", Mango: "drupe" }
   const say = (value: unknown) => O.fromUndefinedOr(typeof value === "string" ? words[value] : undefined)
   const withWords = (locale: LocaleTag): HeldOptions<Item> => ({
     ...itemOptions(locale),
@@ -406,7 +406,7 @@ describe("a column of codes", () => {
 
   // A code is text: words given for a column of numbers ("two", "ten") never reorder it.
   it("sorts a column of numbers in its own order, whatever words it is given", () => {
-    const numberWords: Readonly<Record<string, string>> = { "2": "two", "10": "ten" }
+    const numberWords: R.ReadonlyRecord<string, string> = { "2": "two", "10": "ten" }
     const sayNumber = (value: unknown) => O.fromUndefinedOr(numberWords[String(value)])
     const counts = A.map(["10", "2"], (count) => item({ name: count, big: BigInt(count) }))
     const sorted = interpret(sortedBy("big"), counts, items, {

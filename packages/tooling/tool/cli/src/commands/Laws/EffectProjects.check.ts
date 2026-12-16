@@ -165,9 +165,10 @@ const onePlugin = (config: EffectProject): Effect.Effect<unknown, RepoError> => 
 // Each rule the pinned engine publishes whose severity differs from the policy (off for an inactive rule, error for
 // any other), and each severity the profile sets for a rule the engine does not publish or has retired.
 const severityProblems = (input: {
-  readonly diagnosticSeverity: Readonly<Record<string, string>>
-  readonly published: Readonly<
-    Record<string, { readonly deprecated?: boolean | undefined; readonly description: string }>
+  readonly diagnosticSeverity: R.ReadonlyRecord<string, string>
+  readonly published: R.ReadonlyRecord<
+    string,
+    { readonly deprecated?: boolean | undefined; readonly description: string }
   >
 }): ReadonlyArray<string> => {
   const { diagnosticSeverity } = input
@@ -229,7 +230,7 @@ const checkInheritance = Effect.fn("EffectProjects.inheritance")(function* ({
   configs
 }: {
   readonly file: string
-  readonly configs: Readonly<Record<string, EffectProject>>
+  readonly configs: R.ReadonlyRecord<string, EffectProject>
 }): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
   let seen = HashSet.empty<string>()

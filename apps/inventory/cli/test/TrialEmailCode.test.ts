@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
@@ -46,7 +47,7 @@ const LowercaseText = S.String.pipe(
 )
 
 const fieldText = (input: {
-  readonly record: Readonly<Record<string, unknown>>
+  readonly record: R.ReadonlyRecord<string, unknown>
   readonly key: string
   readonly lower?: boolean
 }): string => {
@@ -77,7 +78,7 @@ type MailRecord = {
 type RouteContext = {
   readonly request: Request
   readonly parsed: URL
-  readonly body: Readonly<Record<string, unknown>>
+  readonly body: R.ReadonlyRecord<string, unknown>
 }
 
 const createStageTwin = (options?: {
@@ -284,7 +285,7 @@ const createStageTwin = (options?: {
     return Response.json({ id: invitationId, email, role: "viewer" })
   }
 
-  const routes: Readonly<Record<string, (ctx: RouteContext) => Response>> = {
+  const routes: R.ReadonlyRecord<string, (ctx: RouteContext) => Response> = {
     "/api/auth/email-otp/send-verification-otp": handleSendOtp,
     "/api/auth/sign-in/email-otp": handleSignInOtp,
     "/api/auth/email-otp/verify-email": handleVerifyEmail,

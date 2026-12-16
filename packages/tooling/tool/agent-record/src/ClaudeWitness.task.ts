@@ -10,6 +10,7 @@ import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -306,7 +307,7 @@ const toolRows = ({
   readonly line: Line
   readonly segment: Segment
   readonly base: Event
-  readonly children: Readonly<Record<string, ReadonlyArray<Progress>>>
+  readonly children: R.ReadonlyRecord<string, ReadonlyArray<Progress>>
   readonly results: ReturnType<typeof indexCalls>["results"]
   readonly unread: (reason: string) => WitnessUnread
 }): ReadonlyArray<WitnessRow> =>

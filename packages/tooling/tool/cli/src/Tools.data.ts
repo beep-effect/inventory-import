@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import { ToolRun } from "./Tool.schema.ts"
 
 /**
@@ -75,4 +77,4 @@ export const tools = {
   /** `scratch serve`: the scratchpad's own Vite server, from the scratchpad. */
   scratchLint: ToolRun.make({ tool: "oxlint", args: ["--quiet", "scratchpad"], folder: ".", env: {} }),
   scratchServe: ToolRun.make({ tool: "bun", args: ["run", "serve"], folder: "scratchpad", env: {} })
-} satisfies Readonly<Record<string, ToolRun>>
+} satisfies R.ReadonlyRecord<string, ToolRun>

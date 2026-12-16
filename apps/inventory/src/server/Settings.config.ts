@@ -16,6 +16,7 @@
 
 import * as Config from "effect/Config"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -77,7 +78,7 @@ const OtlpHeaders = S.String.pipe(
 export const telemetrySettings = Config.all({
   endpoint: optionalUrl("OTEL_EXPORTER_OTLP_ENDPOINT"),
   headers: Config.schema(OtlpHeaders.pipe(S.Redacted), "OTEL_EXPORTER_OTLP_HEADERS").pipe(
-    Config.withDefault(Redacted.make<Readonly<Record<string, string>>>({}))
+    Config.withDefault(Redacted.make<R.ReadonlyRecord<string, string>>({}))
   ),
   traceSamplingRate,
   serviceName: Config.String("OTEL_SERVICE_NAME").pipe(Config.withDefault("inventory"))

@@ -97,7 +97,7 @@ export declare namespace AnnotationProperties {
 }
 
 /** Property values the runner accepts on a command. */
-type CommandProperties = Readonly<Record<string, string | number | boolean | undefined>>
+type CommandProperties = R.ReadonlyRecord<string, string | number | boolean | undefined>
 
 /**
  * Escape a command's message.
@@ -206,7 +206,7 @@ export class WorkflowCommand {
      * WorkflowCommand.render("notice", { title: "API: v1", file: undefined }, "50%\nready") // => "::notice title=API%3A v1::50%25%0Aready"
      * ```
      */
-    (name: string, properties: Readonly<Record<string, string | number | boolean | undefined>>, message: string): string
+    (name: string, properties: R.ReadonlyRecord<string, string | number | boolean | undefined>, message: string): string
     /**
      * Data-last: the properties and the message first, for a pipe over the command name.
      *
@@ -220,14 +220,14 @@ export class WorkflowCommand {
      * ```
      */
     (
-      properties: Readonly<Record<string, string | number | boolean | undefined>>,
+      properties: R.ReadonlyRecord<string, string | number | boolean | undefined>,
       message: string
     ): (name: string) => string
   } = dual(
     3,
     (
       name: string,
-      properties: Readonly<Record<string, string | number | boolean | undefined>>,
+      properties: R.ReadonlyRecord<string, string | number | boolean | undefined>,
       message: string
     ): string => {
       const rendered = pipe(

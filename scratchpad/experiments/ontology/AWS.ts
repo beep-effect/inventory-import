@@ -579,7 +579,7 @@ export const Athena = (
       )
       const query: Lake.EngineShape["query"] = Effect.fn(function* (
         sql: string
-      ): Effect.fn.Return<ReadonlyArray<Readonly<Record<string, unknown>>>, StoreError> {
+      ): Effect.fn.Return<ReadonlyArray<R.ReadonlyRecord<string, unknown>>, StoreError> {
         const result = yield* runQuery({
           QueryString: sql,
           QueryExecutionContext: { Database: yield* database }
@@ -641,7 +641,7 @@ class ResultPage extends S.Opaque<ResultPage, { readonly brand: unique symbol }>
   /** The page's records, each by its columns' names, and the page after it, as `Stream.paginate` steps. */
   static readonly step = (
     page: ResultPage
-  ): readonly [ReadonlyArray<Readonly<Record<string, unknown>>>, O.Option<O.Option<string>>] => {
+  ): readonly [ReadonlyArray<R.ReadonlyRecord<string, unknown>>, O.Option<O.Option<string>>] => {
     const names = A.map(page.columns, (column) => column.name)
     return [
       A.map(page.records, (record) => R.fromEntries(A.zip(names, A.map(record, cellOf)))),
@@ -700,7 +700,7 @@ export const Redshift: {
       const dialect: Lake.EngineShape["dialect"] = "redshift"
       const query: Lake.EngineShape["query"] = Effect.fn(function* (
         sql: string
-      ): Effect.fn.Return<ReadonlyArray<Readonly<Record<string, unknown>>>, StoreError> {
+      ): Effect.fn.Return<ReadonlyArray<R.ReadonlyRecord<string, unknown>>, StoreError> {
         const refused = (cause: unknown) => StoreError.make({ message: `Redshift refused: ${sql}`, cause })
         const id = yield* statements.execute({ Sql: sql }).pipe(
           Effect.flatMap(({ Id }) => Effect.fromNullishOr(Id)),

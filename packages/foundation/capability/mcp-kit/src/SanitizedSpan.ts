@@ -201,7 +201,7 @@ export const withSanitizedToolSpan: {
   )
 )
 
-type JsonObject = Readonly<Record<string, unknown>>
+type JsonObject = R.ReadonlyRecord<string, unknown>
 
 const mcpSessionIdHeader = "mcp-session-id" as const
 

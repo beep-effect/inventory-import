@@ -213,7 +213,7 @@ const fixesFor = Effect.fn("Docs.loopFixesFor")(function* (
   )
 })
 
-const markdownEscapes: Readonly<Record<string, string>> = {
+const markdownEscapes: R.ReadonlyRecord<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
   ">": "&gt;",
@@ -285,8 +285,8 @@ const sourceChunksForTargets = ({
   docsById
 }: {
   readonly fingerprints: ReadonlyArray<FingerprintSource>
-  readonly sources: Readonly<Record<string, SourceReview>>
-  readonly docsById: Readonly<Record<string, DocReviewTarget>>
+  readonly sources: R.ReadonlyRecord<string, SourceReview>
+  readonly docsById: R.ReadonlyRecord<string, DocReviewTarget>
 }) => {
   const chunks = A.filterMap(
     fingerprints,
@@ -309,7 +309,7 @@ const sourceChunksForTargets = ({
 
 const staleTarget = Effect.fn("Docs.staleReviewTarget")(function* (input: {
   readonly candidate: FingerprintSource
-  readonly sources: Readonly<Record<string, SourceReview>>
+  readonly sources: R.ReadonlyRecord<string, SourceReview>
 }): Effect.fn.Return<DocReviewTarget, RepoError> {
   const { candidate, sources } = input
   const module = R.get(sources, candidate.file)
@@ -335,9 +335,9 @@ const staleTarget = Effect.fn("Docs.staleReviewTarget")(function* (input: {
 
 const staleTargets = Effect.fn("Docs.staleReviewTargets")(function* (input: {
   readonly pkg: DocPackage
-  readonly sources: Readonly<Record<string, SourceReview>>
+  readonly sources: R.ReadonlyRecord<string, SourceReview>
   readonly candidates: ReadonlyArray<FingerprintSource>
-}): Effect.fn.Return<Readonly<Record<string, DocReviewTarget>>, RepoError, DocExtractor> {
+}): Effect.fn.Return<R.ReadonlyRecord<string, DocReviewTarget>, RepoError, DocExtractor> {
   const { pkg, sources, candidates } = input
   const targets = yield* Effect.forEach(candidates, (candidate) => staleTarget({ candidate, sources }), {
     concurrency: 1
@@ -380,8 +380,8 @@ const normalizeUnder = Effect.fn("Docs.normalizeUnder")(function* (input: {
 
 const addCategoryTargets = Effect.fn("Docs.addCategoryTargets")(function* (input: {
   readonly pkg: DocPackage
-  readonly sources: Readonly<Record<string, SourceReview>>
-  readonly docsById: Readonly<Record<string, DocReviewTarget>>
+  readonly sources: R.ReadonlyRecord<string, SourceReview>
+  readonly docsById: R.ReadonlyRecord<string, DocReviewTarget>
   readonly under: ReadonlyArray<string>
 }): Effect.fn.Return<
   {
@@ -467,7 +467,7 @@ const nextProseHashes = Effect.fn("Docs.nextProseHashes")(function* (input: {
   readonly pkg: DocPackage
   readonly under: ReadonlyArray<string>
   readonly modules: ReadonlyArray<SourceReview>
-  readonly changed: Readonly<Record<string, string>>
+  readonly changed: R.ReadonlyRecord<string, string>
   readonly prose: ReadonlyArray<DocReviewTarget>
   readonly already: ReadonlyArray<string>
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {

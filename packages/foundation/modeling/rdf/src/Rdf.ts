@@ -224,7 +224,7 @@ export declare namespace PrefixLabel {
 const PrefixMapKeyChecks = S.makeFilterGroup(
   [
     S.makeFilter(
-      (prefixes: Readonly<Record<string, unknown>>) =>
+      (prefixes: R.ReadonlyRecord<string, unknown>) =>
         R.every(prefixes, (_namespace, prefix) => S.is(PrefixLabel)(prefix)),
       {
         title: "Prefix Map Keys",
@@ -1299,7 +1299,7 @@ export declare namespace PrefixMap {
    *
    * @category models
    */
-  export type Encoded = Readonly<Record<string, IRI.Encoded>>
+  export type Encoded = R.ReadonlyRecord<string, IRI.Encoded>
 }
 
 /**

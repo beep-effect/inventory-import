@@ -92,7 +92,7 @@ export type Context = {
   /** How many rows have a value in this field at all. */
   readonly filledOf: (field: Field) => number
   /** How each date column's own rows settle "03/04": rows that can only be day first, and only month first. */
-  readonly dateOrder: Readonly<Record<DateField, { readonly dayFirst: number; readonly monthFirst: number }>>
+  readonly dateOrder: R.ReadonlyRecord<DateField, { readonly dayFirst: number; readonly monthFirst: number }>
   /** How many costs write a point for decimals ("12.33"): evidence that a lone comma is a decimal one. */
   readonly pointCosts: number
   /** The stored suggestions for this import: each answers only where no rule does. */
@@ -121,7 +121,7 @@ export const makeContext = (input: {
   )
   const totalNumbers = totalRowNumbers({ table: input.table, skuColumn: columns.sku })
   // A field with no column reads as an empty cell, as a cell the row ends before does.
-  const read = (row: StagedRow): Readonly<Record<Field, string>> =>
+  const read = (row: StagedRow): R.ReadonlyRecord<Field, string> =>
     ofEachField((field) =>
       columns[field].pipe(
         O.flatMap((index) => cellAt(row, index)),

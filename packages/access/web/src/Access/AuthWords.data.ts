@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import { sayRequestIssue } from "@inventory/client/SayError.rules"
 
 /**
@@ -156,7 +158,7 @@ const reloadToSee = "Reload to see the organizations you belong to."
  *
  * @category constants
  */
-export const byCode: Readonly<Record<string, string>> = {
+export const byCode: R.ReadonlyRecord<string, string> = {
   INVALID_USERNAME_OR_PASSWORD: "The username or password is wrong. Check both, then sign in again.",
   MISSING_RESPONSE: "Complete the verification before submitting the form.",
   VERIFICATION_FAILED: "Verification expired or was refused. Complete the new challenge and try again.",

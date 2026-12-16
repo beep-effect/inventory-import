@@ -14,6 +14,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as TestConsole from "effect/testing/TestConsole"
@@ -179,7 +180,7 @@ const namedBookFixture = { catalog: catalogPath, sources: { [catalogPath]: catal
 
 const namedCatalog = Effect.fnUntraced(function* (input: {
   readonly catalog: string
-  readonly sources: Readonly<Record<string, string>>
+  readonly sources: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<
   { readonly path: string; readonly app: Layer.Layer<App, never, NodeServices.NodeServices> },
   never,

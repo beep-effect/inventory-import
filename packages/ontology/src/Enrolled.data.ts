@@ -11,6 +11,7 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
 import type * as S from "effect/Schema"
 
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
@@ -43,7 +44,7 @@ const membership = "packages/access/contract/src/Session/values/Membership.value
  *
  * @category constants
  */
-export const enrolled: Readonly<Record<string, S.Top>> = {
+export const enrolled: R.ReadonlyRecord<string, S.Top> = {
   [member]: Member,
   [role]: Role,
   [activity]: Activity,
@@ -66,7 +67,7 @@ export const enrolled: Readonly<Record<string, S.Top>> = {
  *
  * @category constants
  */
-export const variants: Readonly<Record<string, Readonly<Record<string, S.Top>>>> = {
+export const variants: R.ReadonlyRecord<string, R.ReadonlyRecord<string, S.Top>> = {
   [activity]: {
     select: Activity.select,
     insert: Activity.insert,

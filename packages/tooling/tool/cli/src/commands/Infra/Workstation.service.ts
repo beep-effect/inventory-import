@@ -25,6 +25,7 @@ import * as Layer from "effect/Layer"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -84,7 +85,7 @@ export const promptChoice = (input: (typeof Choice)["~type.make.in"]) => Choice.
  *
  * @category models
  */
-export type Given = Readonly<Record<string, string>>
+export type Given = R.ReadonlyRecord<string, string>
 
 const notStarted = (command: string) => (cause: unknown) =>
   RepoError.make({ path: command, message: `${command} could not be run: ${Formatter.format(cause)}` })

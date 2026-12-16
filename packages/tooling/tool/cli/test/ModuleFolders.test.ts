@@ -371,9 +371,9 @@ describe("laws module-folders, over a repository", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const held = { ...workspaces, [ledgerPart]: json({ [file]: 1 }), [file]: "export {}\n" }
       const moveTo: {
-        (ledger: Readonly<Record<string, number>>): (to: string) => TreeResult<ReadonlyArray<string>, RepoError, Repo>
-        (to: string, ledger: Readonly<Record<string, number>>): TreeResult<ReadonlyArray<string>, RepoError, Repo>
-      } = dual(2, (to: string, ledger: Readonly<Record<string, number>>) =>
+        (ledger: R.ReadonlyRecord<string, number>): (to: string) => TreeResult<ReadonlyArray<string>, RepoError, Repo>
+        (to: string, ledger: R.ReadonlyRecord<string, number>): TreeResult<ReadonlyArray<string>, RepoError, Repo>
+      } = dual(2, (to: string, ledger: R.ReadonlyRecord<string, number>) =>
         inTree(
           held,
           Effect.gen(function* () {

@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -146,17 +147,17 @@ export const maybe = ({ name = "x" }: { readonly name?: string }) => name
 
   const loosened: {
     (options: {
-      readonly rules?: Readonly<Record<string, unknown>>
-    }): (extra: Readonly<Record<string, unknown>>) => Effect.Effect<ReadonlyArray<string>, RepoError>
+      readonly rules?: R.ReadonlyRecord<string, unknown>
+    }): (extra: R.ReadonlyRecord<string, unknown>) => Effect.Effect<ReadonlyArray<string>, RepoError>
     (
-      extra: Readonly<Record<string, unknown>>,
-      options: { readonly rules?: Readonly<Record<string, unknown>> }
+      extra: R.ReadonlyRecord<string, unknown>,
+      options: { readonly rules?: R.ReadonlyRecord<string, unknown> }
     ): Effect.Effect<ReadonlyArray<string>, RepoError>
   } = dual(
     2,
     (
-      extra: Readonly<Record<string, unknown>>,
-      { rules: given = rules }: { readonly rules?: Readonly<Record<string, unknown>> }
+      extra: R.ReadonlyRecord<string, unknown>,
+      { rules: given = rules }: { readonly rules?: R.ReadonlyRecord<string, unknown> }
     ) =>
       said({
         "packages/use/src/Use.ts": `${point}export const called = String(point)\n`,

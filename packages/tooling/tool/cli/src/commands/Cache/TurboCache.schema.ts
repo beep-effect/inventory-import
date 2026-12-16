@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -777,7 +778,7 @@ export declare namespace CachePlan {
  *
  * @category converting
  */
-export const planEnv: (plan: CachePlan) => Readonly<Record<string, string | Redacted.Redacted<string> | undefined>> =
+export const planEnv: (plan: CachePlan) => R.ReadonlyRecord<string, string | Redacted.Redacted<string> | undefined> =
   CachePlan.match({
     Workflow: () => ({}),
     ReadWrite: ({ settings, caller }) => ({

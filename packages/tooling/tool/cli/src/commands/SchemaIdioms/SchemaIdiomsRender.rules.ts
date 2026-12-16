@@ -10,6 +10,7 @@ import { dual, flow, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import type * as R from "effect/Record"
 import * as SemVer from "effect/SemVer"
 import * as Str from "effect/String"
 
@@ -65,7 +66,7 @@ const WireType = LiteralKit(["string", "number", "bigint", "Date"]).pipe(
   }))
 )
 
-const SLICE_TITLES: Readonly<Record<SchemaIndexSlice, string>> = {
+const SLICE_TITLES: R.ReadonlyRecord<SchemaIndexSlice, string> = {
   "wire-string": "string on the wire",
   "wire-number": "number on the wire",
   "wire-bigint": "bigint on the wire",
@@ -76,7 +77,7 @@ const SLICE_TITLES: Readonly<Record<SchemaIndexSlice, string>> = {
   getters: "named getters and transformations"
 }
 
-const SLICE_HOLDS: Readonly<Record<SchemaIndexSlice, string>> = {
+const SLICE_HOLDS: R.ReadonlyRecord<SchemaIndexSlice, string> = {
   "wire-string": "Schemas that read a string, and checks on strings.",
   "wire-number": "Schemas that read a number, and checks on numbers.",
   "wire-bigint": "Schemas that read a bigint, and checks on bigints.",

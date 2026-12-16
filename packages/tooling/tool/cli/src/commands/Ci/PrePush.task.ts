@@ -16,6 +16,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import type * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
@@ -284,7 +285,7 @@ interface StepPlace {
   readonly index: number
   readonly of: number
   readonly checkout: PushCheckout
-  readonly cacheEnv: Readonly<Record<string, string>>
+  readonly cacheEnv: R.ReadonlyRecord<string, string>
   readonly tmp: string
   readonly capture?: boolean
 }
@@ -487,7 +488,7 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
     readonly cwd: string
     readonly step: PrePushStep
     readonly checkout: PushCheckout
-    readonly cacheEnv: Readonly<Record<string, string>>
+    readonly cacheEnv: R.ReadonlyRecord<string, string>
   }) => ({
     ...place,
     root,

@@ -9,13 +9,13 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-const sources: Readonly<Record<string, string>> = import.meta.glob<string>("../../src/**/*.ts", {
+const sources: R.ReadonlyRecord<string, string> = import.meta.glob<string>("../../src/**/*.ts", {
   eager: true,
   import: "default",
   query: "?raw"
 })
 
-const fixtures: Readonly<Record<string, string>> = import.meta.glob<string>("../fixtures/*.json", {
+const fixtures: R.ReadonlyRecord<string, string> = import.meta.glob<string>("../fixtures/*.json", {
   eager: true,
   import: "default",
   query: "?raw"
@@ -26,7 +26,7 @@ const fixtures: Readonly<Record<string, string>> = import.meta.glob<string>("../
  *
  * @category constants
  */
-export const sourceModules: Readonly<Record<string, string>> = R.fromEntries(
+export const sourceModules: R.ReadonlyRecord<string, string> = R.fromEntries(
   A.map(R.toEntries(sources), ([key, text]) => [Str.replace("../../src/", "")(key), text] as const)
 )
 

@@ -227,7 +227,7 @@ const options = {
 const fixtures = (input: {
   readonly root: string
   readonly path: Path.Path
-  readonly shell?: Readonly<Record<string, string>> | undefined
+  readonly shell?: R.ReadonlyRecord<string, string> | undefined
 }) =>
   Layer.mergeAll(
     Layer.mock(Repo)({
@@ -256,8 +256,8 @@ const fixtures = (input: {
   )
 
 type RunOptions = Partial<typeof options> & {
-  readonly shell?: Readonly<Record<string, string>>
-  readonly dotenv?: Readonly<Record<string, string>>
+  readonly shell?: R.ReadonlyRecord<string, string>
+  readonly dotenv?: R.ReadonlyRecord<string, string>
   readonly beforeDump?: (home: string) => Effect.Effect<void, PlatformError>
   readonly afterDump?: (home: string) => Effect.Effect<void, PlatformError>
   readonly withFileSystem?: (fs: FileSystem.FileSystem) => FileSystem.FileSystem

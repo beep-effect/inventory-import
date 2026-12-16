@@ -40,7 +40,7 @@ const answered: {
 
 /** What each stand-in source answers; a lookup the table does not name finds nothing. */
 export interface SourceTable {
-  readonly t3?: Readonly<Record<string, Answer<T3Thread>>>
+  readonly t3?: R.ReadonlyRecord<string, Answer<T3Thread>>
   readonly claudeIndex?: Answer<O.Option<ClaudeIndex>>
   readonly claudeTitle?: Answer<O.Option<string>>
   readonly claudeModel?: Answer<O.Option<string>>
@@ -152,7 +152,7 @@ export const seedSources = Effect.fn("test.seedSources")(function* (
 
 /** `effect` with the session's variables set to `env` and nothing else. */
 export const withEnv: {
-  (env: Readonly<Record<string, string>>): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+  (env: R.ReadonlyRecord<string, string>): <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
 } =
   (env) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>) =>

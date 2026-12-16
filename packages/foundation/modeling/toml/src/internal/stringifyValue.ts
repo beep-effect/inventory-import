@@ -85,7 +85,7 @@ const jsTypeName = (value: unknown): string => {
   return P.isString(name) && Str.isNonEmpty(name) ? name : "object"
 }
 
-const STRING_ESCAPES: Readonly<Record<string, string>> = {
+const STRING_ESCAPES: R.ReadonlyRecord<string, string> = {
   "\u0000": "\\u0000",
   "\u0001": "\\u0001",
   "\u0002": "\\u0002",

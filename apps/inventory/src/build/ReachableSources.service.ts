@@ -114,7 +114,7 @@ export declare namespace Walk {
     readonly entry: string
     readonly root: string
     readonly alias: string
-    readonly packages: Readonly<Record<string, string>>
+    readonly packages: R.ReadonlyRecord<string, string>
     readonly except: ReadonlyArray<string>
   }
 }
@@ -206,7 +206,7 @@ const longestFirst = Order.flip(Order.mapInput(Order.Number, (pattern: Pattern) 
  * resolves to the jobs fixture with that extension.
  */
 const exportTarget = (input: {
-  readonly exports: Readonly<Record<string, string>>
+  readonly exports: R.ReadonlyRecord<string, string>
   readonly key: string
 }): O.Option<string> => {
   const { exports, key } = input
@@ -244,7 +244,7 @@ const make = Effect.gen(function* () {
   /** The file a workspace package's export names, none when the specifier is not one of `packages`. */
   const exported = Effect.fnUntraced(function* (input: {
     readonly specifier: string
-    readonly packages: Readonly<Record<string, string>>
+    readonly packages: R.ReadonlyRecord<string, string>
   }): Effect.fn.Return<O.Option<string>, SourcesUnreachable> {
     const owner = A.findFirst(
       R.toEntries(input.packages),

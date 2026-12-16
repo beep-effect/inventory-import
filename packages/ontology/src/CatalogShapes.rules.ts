@@ -39,7 +39,7 @@ const SchemaObject = S.Record(S.String, S.Unknown).pipe(
     )
   }))
 )
-type FieldSchemas = Readonly<Record<string, Readonly<Record<string, unknown>>>>
+type FieldSchemas = R.ReadonlyRecord<string, R.ReadonlyRecord<string, unknown>>
 const itemFields = S.decodeUnknownEffect(S.Record(S.Literals(R.keys(StoredItem.fields)), SchemaObject))
 const vendorFields = S.decodeUnknownEffect(S.Record(S.Literals(R.keys(Vendor.fields)), SchemaObject))
 const codes = S.decodeUnknownEffect(S.NonEmptyArray(S.String))

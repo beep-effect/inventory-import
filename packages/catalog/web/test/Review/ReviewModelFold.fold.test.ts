@@ -19,6 +19,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -219,7 +220,7 @@ interface TwoScreenResult {
   readonly translation: ReadonlyArray<string>
   readonly answered: boolean
   readonly last: ReadonlyArray<string>
-  readonly folded: Readonly<Record<string, DecisionFlags.Encoded>>
+  readonly folded: R.ReadonlyRecord<string, DecisionFlags.Encoded>
   readonly groups: ReadonlyArray<GroupUnit>
 }
 

@@ -24,7 +24,7 @@ import { $I } from "../internal/identity.ts"
 import * as Obs from "../internal/observability.ts"
 import { NlpToolkit, NlpTools } from "./NlpToolkit.data.ts"
 
-const toolParameterNames: Readonly<Record<string, ReadonlyArray<string>>> = {
+const toolParameterNames: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
   ChunkBySentences: ["text", "maxChunkChars"],
   CorpusStats: ["corpusId", "includeIdf", "includeMatrix", "topIdfTerms"],
   CreateCorpus: ["corpusId", "bm25Config"],
@@ -38,7 +38,7 @@ const toolParameterNames: Readonly<Record<string, ReadonlyArray<string>>> = {
   TverskySimilarity: ["text1", "text2", "alpha", "beta"]
 }
 
-const usageExamples: Readonly<Record<string, ReadonlyArray<string>>> = {
+const usageExamples: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
   ChunkBySentences: ['const { chunks } = await ChunkBySentences("One. Two. Three.", 1200)'],
   CorpusStats: ["const stats = await CorpusStats(corpusId, true, false, 20)"],
   CreateCorpus: ['const { corpusId } = await CreateCorpus("product-docs")'],
@@ -63,7 +63,7 @@ const renderError = (error: unknown): string => (P.isString(error) ? error : For
 const hasStructFields = (
   schema: unknown
 ): schema is {
-  readonly fields: Readonly<Record<string, unknown>>
+  readonly fields: R.ReadonlyRecord<string, unknown>
 } => P.hasProperty(schema, "fields") && P.isObject(schema.fields)
 
 const parameterNamesForTool = (tool: NlpTool): ReadonlyArray<string> =>
@@ -186,12 +186,12 @@ const buildArgsObject: {
   /**
    * Data-last: the parameter names first.
    */
-  (parameterNames: ReadonlyArray<string>): (args: ReadonlyArray<unknown>) => Readonly<Record<string, unknown>>
+  (parameterNames: ReadonlyArray<string>): (args: ReadonlyArray<unknown>) => R.ReadonlyRecord<string, unknown>
   /**
    * Data-first: the positional arguments, then the names they take in order.
    */
-  (args: ReadonlyArray<unknown>, parameterNames: ReadonlyArray<string>): Readonly<Record<string, unknown>>
-} = dual(2, (args: ReadonlyArray<unknown>, parameterNames: ReadonlyArray<string>): Readonly<Record<string, unknown>> =>
+  (args: ReadonlyArray<unknown>, parameterNames: ReadonlyArray<string>): R.ReadonlyRecord<string, unknown>
+} = dual(2, (args: ReadonlyArray<unknown>, parameterNames: ReadonlyArray<string>): R.ReadonlyRecord<string, unknown> =>
   A.reduce(parameterNames, R.empty<string, unknown>(), (output, name, index) =>
     O.match(pipe(A.get(args, index), O.filter(P.isNotUndefined)), {
       onNone: () => output,

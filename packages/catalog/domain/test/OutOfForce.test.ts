@@ -180,9 +180,9 @@ const own: {
   decision: RowDecision.fromFlags(flags)
 }))
 const ownRows: {
-  (madeOn: number): (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => Record<string, OwnMade>
-  (set: Readonly<Record<string, RowDecisionFlags.Encoded>>, madeOn: number): Record<string, OwnMade>
-} = dual(2, (set: Readonly<Record<string, RowDecisionFlags.Encoded>>, madeOn: number): Record<string, OwnMade> =>
+  (madeOn: number): (set: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>) => Record<string, OwnMade>
+  (set: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>, madeOn: number): Record<string, OwnMade>
+} = dual(2, (set: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>, madeOn: number): Record<string, OwnMade> =>
   R.map(set, (flags) => own(madeOn, flags))
 )
 
@@ -208,7 +208,7 @@ const read = (input: {
   readonly table?: StagedTable
   readonly storedItems?: ReadonlyArray<ItemFields>
   readonly columnsAt: ColumnsAt
-  readonly own?: Readonly<Record<string, OwnMade>>
+  readonly own?: R.ReadonlyRecord<string, OwnMade>
   readonly groups?: ReadonlyArray<GroupMade>
 }) => {
   const given = { table: reviewed, storedItems: [], own: {}, groups: [], ...input }
@@ -924,7 +924,7 @@ describe("what a match took back, read from the columns at each matching", () =>
           const startMoves: ReadonlyArray<ColumnMove> = []
           const startDecisions: SavedDecisions = {}
           const startTaken: ReadonlyArray<Taken> = []
-          const startOwn: Readonly<Record<string, OwnMade>> = {}
+          const startOwn: R.ReadonlyRecord<string, OwnMade> = {}
           const initial = {
             today: {
               choices: startChoices,

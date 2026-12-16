@@ -13,6 +13,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -203,7 +204,7 @@ const issueKey = Effect.fnUntraced(function* (input: {
 const callItems = (input: {
   readonly send: RouteSend
   readonly organizationId: string
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
 }) =>
   input.send(
     new Request(`${issuer}${apiKeyItemsPathOf(input.organizationId)}`, {
@@ -215,7 +216,7 @@ const callItems = (input: {
 const expectRefusal = Effect.fnUntraced(function* (input: {
   readonly send: RouteSend
   readonly organizationId: string
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
   readonly status: number
   readonly reason: ApiKeyRefused["reason"]
 }): Effect.fn.Return<void, AuthCallFailed> {

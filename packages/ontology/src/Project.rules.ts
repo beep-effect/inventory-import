@@ -131,7 +131,7 @@ export declare namespace Projection {
    */
   export interface Encoded {
     readonly header: readonly [string, string]
-    readonly prefixes: Readonly<Record<string, Iri.Encoded>>
+    readonly prefixes: R.ReadonlyRecord<string, Iri.Encoded>
     readonly sections: ReadonlyArray<ReadonlyArray<Triple.Encoded>>
     readonly predicates: ReadonlyArray<Iri.Encoded>
   }
@@ -163,7 +163,7 @@ export class ProjectContext extends S.Opaque<ProjectContext, { readonly brand: u
   }).pipe($I.annotate("ProjectContext", { description: "Vocabulary and prefix for a projection" }))
 ) {
   /** The registry namespaces and the context's two vocabulary namespaces, by prefix. */
-  static readonly prefixesOf = (context: ProjectContext): Readonly<Record<string, Iri>> => ({
+  static readonly prefixesOf = (context: ProjectContext): R.ReadonlyRecord<string, Iri> => ({
     ...w3,
     gist: context.vocabulary.gist.namespace,
     [context.prefix]: context.vocabulary.namespace

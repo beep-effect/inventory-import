@@ -665,7 +665,7 @@ export const assertPermissions: {
    */
   (
     token: InstallationToken,
-    required: Readonly<Record<string, PermissionLevel>>
+    required: R.ReadonlyRecord<string, PermissionLevel>
   ): Effect.Effect<InstallationToken, TokenPermissionError>
   /**
    * Data-last: what the token must hold first, then the token.
@@ -689,13 +689,13 @@ export const assertPermissions: {
    * ```
    */
   (
-    required: Readonly<Record<string, PermissionLevel>>
+    required: R.ReadonlyRecord<string, PermissionLevel>
   ): (token: InstallationToken) => Effect.Effect<InstallationToken, TokenPermissionError>
 } = dual(
   2,
   (
     token: InstallationToken,
-    required: Readonly<Record<string, PermissionLevel>>
+    required: R.ReadonlyRecord<string, PermissionLevel>
   ): Effect.Effect<InstallationToken, TokenPermissionError> =>
     TokenPermissions.fromGitHub(token.permissions).assertSufficient(required).pipe(Effect.as(token))
 )

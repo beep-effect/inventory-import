@@ -16,6 +16,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type * as Types from "effect/Types"
@@ -406,7 +407,7 @@ export declare namespace ProgrammaticCompilerOptions {
 }
 
 const encodeCompilerOptions = (options: CompilerOptions.Type): ProgrammaticCompilerOptions => {
-  const source: Readonly<Record<string, unknown>> = options
+  const source: R.ReadonlyRecord<string, unknown> = options
   const result: Record<string, unknown> = { ...source }
 
   for (const [key, family] of COMPILER_OPTION_ENUM_KEYS) {
@@ -429,7 +430,7 @@ const encodeCompilerOptions = (options: CompilerOptions.Type): ProgrammaticCompi
   return result
 }
 
-const decodeCompilerOptions = (numeric: Readonly<Record<string, unknown>>): Record<string, unknown> => {
+const decodeCompilerOptions = (numeric: R.ReadonlyRecord<string, unknown>): Record<string, unknown> => {
   const result: Record<string, unknown> = { ...numeric }
 
   for (const [key, family] of COMPILER_OPTION_ENUM_KEYS) {

@@ -269,7 +269,7 @@ export const createLoader: {
  *
  * @category models
  */
-export type TableStateRecord = Readonly<Record<string, unknown>>
+export type TableStateRecord = R.ReadonlyRecord<string, unknown>
 
 const nothingSet: TableStateRecord = {}
 

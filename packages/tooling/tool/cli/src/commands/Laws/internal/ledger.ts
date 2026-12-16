@@ -59,7 +59,7 @@ import { $I } from "../../../internal/identity.ts"
  *
  * @category models
  */
-export type Ledger = Readonly<Record<string, number>>
+export type Ledger = R.ReadonlyRecord<string, number>
 
 /** A number of places in a ledger: one at least, since a file at none comes off. */
 const Places = S.Int.check(S.isGreaterThanOrEqualTo(1))
@@ -213,7 +213,7 @@ export declare namespace LedgerLine {
 }
 
 /** Each listed file, from the root, with its line as written: a number, or a carried line. */
-type LedgerLines = Readonly<Record<string, LedgerLine>>
+type LedgerLines = R.ReadonlyRecord<string, LedgerLine>
 
 /** The number of places a line holds the file to. */
 const placesOf = (line: LedgerLine): number => line.places
@@ -478,9 +478,9 @@ export const readsAgainst = (input: {
 const carriedAgainst = (input: {
   readonly path: string
   readonly now: Ledger
-  readonly carried: Readonly<Record<string, ReadonlyArray<string>>>
+  readonly carried: R.ReadonlyRecord<string, ReadonlyArray<string>>
   readonly before: Ledger
-  readonly renamed: Readonly<Record<string, string>>
+  readonly renamed: R.ReadonlyRecord<string, string>
   readonly partOf: (file: string) => string
   readonly extraOf: (file: string) => number
 }): ReadonlyArray<string> => {
@@ -1076,8 +1076,8 @@ const ledgerPartsAt = Effect.fn("ledger.ledgerPartsAt")(function* (at: {
  * @category getters
  */
 export const joinParts =
-  <V>(read: { readonly decode: (text: string) => O.Option<Readonly<Record<string, V>>>; readonly what: string }) =>
-  (at: { readonly shard: string } & LedgerParts): Result.Result<Readonly<Record<string, V>>, string> => {
+  <V>(read: { readonly decode: (text: string) => O.Option<R.ReadonlyRecord<string, V>>; readonly what: string }) =>
+  (at: { readonly shard: string } & LedgerParts): Result.Result<R.ReadonlyRecord<string, V>, string> => {
     const partOf = shardFor(at)
     const entries = Result.all(
       Iterable.map(at.parts, (part) => {
@@ -1115,7 +1115,7 @@ const decodeLines = (text: string): O.Option<LedgerLines> =>
 const decodeLedger = (text: string): O.Option<Ledger> => O.map(decodeLines(text), R.map(placesOf))
 
 /** The carried lines of a ledger: each file with the files its places came from. */
-const carriedOf = (lines: LedgerLines): Readonly<Record<string, Carried["from"]>> =>
+const carriedOf = (lines: LedgerLines): R.ReadonlyRecord<string, Carried["from"]> =>
   R.filterMap(
     lines,
     LedgerLine.match({
@@ -1186,7 +1186,7 @@ export const writeLedger = Effect.fn("ledger.writeLedger")(function* (at: {
   // A carried line keeps its from while main does not list its file: only its number is the writer's.
   const carried = joinParts({ decode: decodeLines, what: ledgerWhat })({ shard: at.shard, ...found.success }).pipe(
     Result.match({
-      onFailure: (): Readonly<Record<string, Carried["from"]>> => ({}),
+      onFailure: (): R.ReadonlyRecord<string, Carried["from"]> => ({}),
       onSuccess: carriedOf
     }),
     R.filter((_, file: string) => !O.exists(onMain, (lines) => R.has(lines, file)))
@@ -1359,7 +1359,7 @@ const pushBaseProblem = Effect.fn("ledger.pushBaseProblem")(function* (
  */
 const renamedSince = Effect.fn("ledger.renamedSince")(function* (
   base: string
-): Effect.fn.Return<Result.Result<Readonly<Record<string, string>>, string>, RepoError, Repo> {
+): Effect.fn.Return<Result.Result<R.ReadonlyRecord<string, string>, string>, RepoError, Repo> {
   const repo = yield* Repo
   const answer = yield* repo.run("git", ["diff", "--name-status", "-M", "-z", base])
   if (answer.code !== 0) return Result.fail(`git diff --name-status -M ${base} failed (${Str.trim(answer.stderr)})`)
@@ -1562,11 +1562,11 @@ export const atBase: {
  *
  * @category programs
  */
-export const joinedAt = <V>(decode: (text: string) => O.Option<Readonly<Record<string, V>>>) =>
+export const joinedAt = <V>(decode: (text: string) => O.Option<R.ReadonlyRecord<string, V>>) =>
   Effect.fn("ledger.joinedAt")(function* (at: {
     readonly commit: string
     readonly shard: string
-  }): Effect.fn.Return<Result.Result<O.Option<Readonly<Record<string, V>>>, string>, RepoError, Repo> {
+  }): Effect.fn.Return<Result.Result<O.Option<R.ReadonlyRecord<string, V>>, string>, RepoError, Repo> {
     const parts = yield* ledgerPartsAt(at)
     if (A.isReadonlyArrayEmpty(parts)) return Result.succeed(O.none())
     const entries = Result.all(
@@ -1710,7 +1710,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
   readonly keySeparator?: "#@"
   readonly rules?: {
     readonly names: A.NonEmptyReadonlyArray<string>
-    readonly places: Readonly<Record<string, Readonly<Record<string, number>>>>
+    readonly places: R.ReadonlyRecord<string, R.ReadonlyRecord<string, number>>
   }
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
@@ -1721,9 +1721,9 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
     packages: Result.match(here, { onFailure: () => [], onSuccess: (parts) => parts.packages })
   })
   // The carried lines, by the files the caller holds to the ledger: a part that is not a ledger was said by its reader.
-  const carried: Readonly<Record<string, Carried["from"]>> = here.pipe(
+  const carried: R.ReadonlyRecord<string, Carried["from"]> = here.pipe(
     Result.flatMap((parts) => joinParts({ decode: decodeLines, what: ledgerWhat })({ shard: input.path, ...parts })),
-    Result.match({ onFailure: (): Readonly<Record<string, Carried["from"]>> => ({}), onSuccess: carriedOf }),
+    Result.match({ onFailure: (): R.ReadonlyRecord<string, Carried["from"]> => ({}), onSuccess: carriedOf }),
     R.filter((_, file: string) => R.has(input.now, file))
   )
   const base = yield* atBase(input.path, input.files)
@@ -1762,7 +1762,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
   // The rules the ledger rises for, and the places they find in a file now: all that may join it while it rises.
   const { said: readsSaid, rising } = readsParts(reads)
   const placesOf = O.match(O.fromUndefinedOr(input.rules), {
-    onNone: (): Readonly<Record<string, Readonly<Record<string, number>>>> => ({}),
+    onNone: (): R.ReadonlyRecord<string, R.ReadonlyRecord<string, number>> => ({}),
     onSome: (rules) => rules.places
   })
   const extraOf = (file: string): number =>
@@ -1813,7 +1813,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
   const before = joined.success.value
   const oldKey =
     (key: string) =>
-    (renames: Readonly<Record<string, string>>): O.Option<string> => {
+    (renames: R.ReadonlyRecord<string, string>): O.Option<string> => {
       const [file, suffix] = keyParts(key)
       return O.map(R.get(renames, file), (was) => `${was}${suffix}`)
     }
@@ -1850,7 +1850,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
             ]
     })
   })
-  const carriedHere: Readonly<Record<string, Carried["from"]>> = R.filter(
+  const carriedHere: R.ReadonlyRecord<string, Carried["from"]> = R.filter(
     carried,
     (_, file: string) => !R.has(before, wasOf(file))
   )

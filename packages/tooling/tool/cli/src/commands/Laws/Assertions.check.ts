@@ -1062,13 +1062,13 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
 })
 
 /** The unsafe approvals as a part of their ledger holds them. */
-type UnsafeApprovals = Readonly<Record<string, Readonly<Record<string, UnsafeApproval>>>>
+type UnsafeApprovals = R.ReadonlyRecord<string, R.ReadonlyRecord<string, UnsafeApproval>>
 
 const decodeUnsafe = (text: string): O.Option<UnsafeApprovals> =>
   UnsafeLedger.decodeOption(text, { onExcessProperty: "error" })
 
 /** Each reason of an approval with its count. */
-const countsOf = (reasons: Readonly<Record<string, UnsafeApproval>>): Readonly<Record<string, number>> =>
+const countsOf = (reasons: R.ReadonlyRecord<string, UnsafeApproval>): R.ReadonlyRecord<string, number> =>
   R.map(reasons, (approval) => approval.count)
 
 /** The modes git gives a file of text in its index; a link is 120000 and a submodule 160000. */

@@ -67,7 +67,7 @@ import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 
 const runs = { arbitrary: { runs: 50 } }
-const schemas: Readonly<Record<string, S.Top>> = {
+const schemas: R.ReadonlyRecord<string, S.Top> = {
   ImportId,
   ItemId,
   ConfirmId,

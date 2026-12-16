@@ -156,9 +156,9 @@ const failure = ReviewFailure.cases
  * it is not read (not judged, not counted against the draft's revision). Worked out once per request.
  */
 const madeOnRead = (request: {
-  readonly madeOn: Readonly<Record<string, number>>
+  readonly madeOn: R.ReadonlyRecord<string, number>
   readonly set: SavedDecisions
-}): Readonly<Record<string, number>> => R.filter(request.madeOn, (_revision, rowId) => R.has(request.set, rowId))
+}): R.ReadonlyRecord<string, number> => R.filter(request.madeOn, (_revision, rowId) => R.has(request.set, rowId))
 
 /** What a match asks the file's review: the columns as matched, their moves, and the rows to compare. */
 type Asked = {
@@ -168,7 +168,7 @@ type Asked = {
 }
 
 /** What a confirm is judged on: the revision each row was decided at, and the decisions it sets. */
-type JudgedRequest = { readonly madeOn: Readonly<Record<string, number>>; readonly set: SavedDecisions }
+type JudgedRequest = { readonly madeOn: R.ReadonlyRecord<string, number>; readonly set: SavedDecisions }
 
 /** A request's decisions as judged: what may be applied, what was taken back, and what was read. */
 type Judged = {
@@ -188,7 +188,7 @@ type ServerReview = {
   readonly createdIds: ReadonlyArray<RowId>
   readonly decisions: SavedDecisions
   readonly saved: SavedDecisions
-  readonly authors: Readonly<Record<string, string>>
+  readonly authors: R.ReadonlyRecord<string, string>
   readonly current: Review
 }
 
@@ -265,9 +265,9 @@ const currentReference: Effect.Effect<O.Option<TraceId>> = Effect.currentParentS
  * the draft's.
  */
 const latestNamed: {
-  (also: number): (madeOn: Readonly<Record<string, number>>) => number
-  (madeOn: Readonly<Record<string, number>>, also: number): number
-} = dual(2, (madeOn: Readonly<Record<string, number>>, also: number): number =>
+  (also: number): (madeOn: R.ReadonlyRecord<string, number>) => number
+  (madeOn: R.ReadonlyRecord<string, number>, also: number): number
+} = dual(2, (madeOn: R.ReadonlyRecord<string, number>, also: number): number =>
   R.reduce(madeOn, also, (latest, revision) => Math.max(latest, revision))
 )
 

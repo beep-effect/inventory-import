@@ -45,11 +45,11 @@ const rules = ["one", "two"] as const
 /** What a law of the two rules hands its ledger: their names, and the places rule `two` finds in each file now. */
 interface Handed {
   readonly names: typeof rules
-  readonly places: Readonly<Record<string, Readonly<Record<string, number>>>>
+  readonly places: R.ReadonlyRecord<string, R.ReadonlyRecord<string, number>>
 }
 
 /** The two rules, rule `two` finding `two` places in each file. */
-const handing = (two: Readonly<Record<string, number>>): O.Option<Handed> => O.some({ names: rules, places: { two } })
+const handing = (two: R.ReadonlyRecord<string, number>): O.Option<Handed> => O.some({ names: rules, places: { two } })
 const files = {
   "packages/x/package.json": json({ name: "@x/x" }),
   [a]: "export const a = 1\n",

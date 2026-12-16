@@ -18,6 +18,7 @@ import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -69,7 +70,7 @@ class BoundaryText extends S.Opaque<BoundaryText, { readonly brand: unique symbo
   })
 ) {}
 
-const bytesPerChar: Readonly<Record<LongText["char"], number>> = { a: 1, é: 2, '"': 2, "€": 3 }
+const bytesPerChar: R.ReadonlyRecord<LongText["char"], number> = { a: 1, é: 2, '"': 2, "€": 3 }
 
 /**
  * A piece drawn to land on the edge: one to three values of up to 100,000 characters, then a last value of "a"s sized

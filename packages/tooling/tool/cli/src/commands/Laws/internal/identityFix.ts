@@ -1481,7 +1481,7 @@ export const fixIdentity = (input: FixInput): FixOutput => {
       }),
       A.fromNullishOr
     )
-  const migrationRules: Readonly<Record<string, (location: Location) => Iterable<Finding>>> = {
+  const migrationRules: R.ReadonlyRecord<string, (location: Location) => Iterable<Finding>> = {
     VariableDeclarator: variableRule,
     CallExpression: ({ node, scope }) =>
       A.fromNullishOr(isBlockCall(node) ? blockRule({ call: node, scope }) : undefined),

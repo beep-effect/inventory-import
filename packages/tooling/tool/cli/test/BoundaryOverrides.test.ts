@@ -97,9 +97,9 @@ class OxlintJsonReport extends S.Opaque<OxlintJsonReport, { readonly brand: uniq
 
 const pkgJson = (input: {
   readonly name: string
-  readonly beep?: Readonly<Record<string, unknown>>
+  readonly beep?: R.ReadonlyRecord<string, unknown>
   readonly description?: string
-  readonly dependencies?: Readonly<Record<string, string>>
+  readonly dependencies?: R.ReadonlyRecord<string, string>
 }): string =>
   json({
     name: input.name,

@@ -8,6 +8,7 @@
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import type { Book } from "@beep/locale/Catalog"
@@ -266,7 +267,7 @@ export class NotSignedIn extends S.TaggedError<NotSignedIn, { readonly brand: un
   }
 
   /** Which case it is, on the line the reporter writes. */
-  override get [ErrorReporter.attributes](): Readonly<Record<string, unknown>> {
+  override get [ErrorReporter.attributes](): R.ReadonlyRecord<string, unknown> {
     return {
       "app.not_signed_in.cause": NotSignedInCause.match(this.cause, {
         NoSession: () => "no session",

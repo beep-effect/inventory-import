@@ -564,7 +564,7 @@ describe("header view", () => {
   it.effect(
     "refuses, as a schema error, rows whose headings its own decode would refuse or the table cannot hold, never as a defect",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const refused = (rows: ReadonlyArray<Readonly<Record<string, string>>>) =>
+      const refused = (rows: ReadonlyArray<R.ReadonlyRecord<string, string>>) =>
         S.encodeEffect(codec)(rows).pipe(
           Effect.result,
           Effect.map((result) => Result.mapError(result, () => "refused"))

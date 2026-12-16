@@ -174,7 +174,7 @@ export const invalidDecides = (graph: DocumentGraph): ReadonlyArray<string> =>
  *
  * @category getters
  */
-export const termUsers = (graph: DocumentGraph): Readonly<Record<string, ReadonlyArray<string>>> => {
+export const termUsers = (graph: DocumentGraph): R.ReadonlyRecord<string, ReadonlyArray<string>> => {
   const uses = A.flatMap(graph.edges, (edge) =>
     Edge.guards.Field(edge) &&
     (edge.field === "terms" || (edge.field === "broader" && isTermFile(edge.from))) &&

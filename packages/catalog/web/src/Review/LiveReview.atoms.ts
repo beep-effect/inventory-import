@@ -226,7 +226,7 @@ const settlingIds = (queue: Queue) =>
  * @category constructors
  */
 export const liveReviewLinesOf = perKey((id: ImportId) =>
-  Atom.readable((get): Readonly<Record<string, LineShown>> => {
+  Atom.readable((get): R.ReadonlyRecord<string, LineShown> => {
     const read = AsyncResult.value(get(importReviewOf(id)))
     if (O.isNone(read)) return {}
     const queue = get(keptQueue(id))

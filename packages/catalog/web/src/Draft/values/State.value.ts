@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -36,21 +37,21 @@ export type RowDecision = SavedDecisions[string]
  *
  * @category models
  */
-export type RowChanges = Readonly<Record<string, O.Option<RowDecision>>>
+export type RowChanges = R.ReadonlyRecord<string, O.Option<RowDecision>>
 
 /**
  * Several decisions of each row.
  *
  * @category models
  */
-export type Several = Readonly<Record<string, ReadonlyArray<O.Option<RowDecision>>>>
+export type Several = R.ReadonlyRecord<string, ReadonlyArray<O.Option<RowDecision>>>
 
 /**
  * For each of the person's rows, the revision of the picture its decision was made on, as a save names it.
  *
  * @category models
  */
-export type MadeOn = Readonly<Record<string, number>>
+export type MadeOn = R.ReadonlyRecord<string, number>
 
 /**
  * The catalog review draft on one screen
@@ -183,15 +184,15 @@ export declare namespace State {
   export interface Encoded {
     readonly held: O.Option<Picture.Encoded>
     readonly landed: O.Option<{
-      readonly rows: Readonly<Record<string, O.Option<DecisionValue.Encoded>>>
+      readonly rows: R.ReadonlyRecord<string, O.Option<DecisionValue.Encoded>>
       readonly at: number
-      readonly said: Readonly<Record<string, number>>
+      readonly said: R.ReadonlyRecord<string, number>
     }>
     readonly flight: O.Option<Flight.Encoded>
     readonly lastId: number
-    readonly strays: Readonly<Record<string, Stray.Encoded>>
-    readonly unsent: Readonly<Record<string, Side.Encoded>>
-    readonly lines: Readonly<Record<string, Line.Encoded>>
+    readonly strays: R.ReadonlyRecord<string, Stray.Encoded>
+    readonly unsent: R.ReadonlyRecord<string, Side.Encoded>
+    readonly lines: R.ReadonlyRecord<string, Line.Encoded>
     readonly matches: ReadonlyArray<number>
     readonly takenBack: ReadonlyArray<TakenBackAt.Encoded>
     readonly waitsForPicture: boolean
@@ -213,6 +214,6 @@ export declare namespace State {
     readonly ended: boolean
     readonly endedOn: SavedDecisions.Encoded
     readonly saidByClose: O.Option<Named.Encoded>
-    readonly sentBefore: Readonly<Record<string, ReadonlyArray<O.Option<DecisionValue.Encoded>>>>
+    readonly sentBefore: R.ReadonlyRecord<string, ReadonlyArray<O.Option<DecisionValue.Encoded>>>
   }
 }

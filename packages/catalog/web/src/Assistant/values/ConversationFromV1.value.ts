@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Struct from "effect/Struct"
@@ -105,6 +106,6 @@ export declare namespace ConversationFromV1 {
   export interface Encoded {
     readonly version: 1
     readonly entries: ReadonlyArray<Types.MergeRight<Entry.Encoded, { readonly answeredBy: string | null }>>
-    readonly visibility: Readonly<Record<string, boolean>>
+    readonly visibility: R.ReadonlyRecord<string, boolean>
   }
 }

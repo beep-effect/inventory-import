@@ -19,6 +19,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -64,7 +65,7 @@ const reference = "op://test/cache/token"
 const secret = "the-token-itself"
 
 /** One request as the fake Worker saw it. */
-type Seen = { readonly method: string; readonly url: string; readonly headers: Readonly<Record<string, string>> }
+type Seen = { readonly method: string; readonly url: string; readonly headers: R.ReadonlyRecord<string, string> }
 
 /**
  * A Worker that stores what is put and hands it back; with `readOnly` it refuses every upload with
@@ -422,7 +423,7 @@ describe("cache probe", () => {
  */
 const onLiveHost = <A, E, R>(input: {
   readonly machineFile?: string
-  readonly env?: Readonly<Record<string, string>>
+  readonly env?: R.ReadonlyRecord<string, string>
   readonly use: (host: { readonly service: TurboCacheShape; readonly root: string }) => Effect.Effect<A, E, R>
 }) =>
   inTree(
@@ -465,7 +466,7 @@ const opCalls = Effect.fnUntraced(function* (root: string): Effect.fn.Return<num
 })
 
 /** The live service's read for `turbo run check` over such a tree. */
-const readHere = (input: { readonly machineFile?: string; readonly env?: Readonly<Record<string, string>> }) =>
+const readHere = (input: { readonly machineFile?: string; readonly env?: R.ReadonlyRecord<string, string> }) =>
   onLiveHost({ ...input, use: ({ service }) => service.read(["run", "check"]) })
 
 /** What `cache status` prints over the inputs a run read. */

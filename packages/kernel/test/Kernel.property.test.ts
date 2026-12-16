@@ -28,7 +28,7 @@ import { SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { DisplayName, Instant, Sentence } from "@inventory/kernel/Text"
 
 const runs = { arbitrary: { runs: 50 } }
-const schemas: Readonly<Record<string, S.Top>> = {
+const schemas: R.ReadonlyRecord<string, S.Top> = {
   OrganizationId,
   MemberId,
   UserId,

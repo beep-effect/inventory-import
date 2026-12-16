@@ -57,7 +57,7 @@ const upstreamPatched = ({
 }: {
   readonly dir: string
   readonly file: string
-}): Readonly<Record<string, string>> => ({
+}): R.ReadonlyRecord<string, string> => ({
   ...upstreamTree,
   [`${dir}/package.json`]: Str.replaceAll("./src/A.ts", `./${file}`)(upstreamTree[`${dir}/package.json`] ?? ""),
   [`${dir}/${file}`]: A.join(

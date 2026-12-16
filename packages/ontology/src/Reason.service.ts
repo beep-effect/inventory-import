@@ -25,6 +25,7 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -1220,12 +1221,12 @@ const machineReadWords = {
   ReadJar: "read the jar",
   ListJavaInstallations: "list the Java installations",
   ReadProfileReport: "read the profile report"
-} satisfies Readonly<Record<MachineRead, string>>
+} satisfies R.ReadonlyRecord<MachineRead, string>
 
 const workStepWords = {
   MakeWorkFolder: "make the work folder",
   WriteDocument: "write the document"
-} satisfies Readonly<Record<WorkStep, string>>
+} satisfies R.ReadonlyRecord<WorkStep, string>
 
 const causeSentence = (cause: unknown): string => {
   const file =

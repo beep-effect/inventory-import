@@ -16,6 +16,7 @@ import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -66,7 +67,7 @@ interface Ran {
 /** What a run of a step is given: its arguments, its settings, what GitHub answers and the tools it runs. */
 interface StepRun {
   readonly args: ReadonlyArray<string>
-  readonly vars?: Readonly<Record<string, string>>
+  readonly vars?: R.ReadonlyRecord<string, string>
   readonly github?: Partial<CiGitHubShape>
   readonly tools?: Layer.Layer<Repo, never, Repo>
 }

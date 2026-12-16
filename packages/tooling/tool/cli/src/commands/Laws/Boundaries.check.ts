@@ -1570,7 +1570,7 @@ export const resolveExport = ({
   exports,
   subpath
 }: {
-  readonly exports: Readonly<Record<string, unknown>>
+  readonly exports: R.ReadonlyRecord<string, unknown>
   readonly subpath: string
 }): O.Option<unknown> =>
   O.orElse(R.get(exports, subpath), () =>
@@ -1631,7 +1631,7 @@ export const keysAgainstKinds = ({
 }: {
   readonly where: string
   readonly layer: Layer
-  readonly exports: Readonly<Record<string, unknown>>
+  readonly exports: R.ReadonlyRecord<string, unknown>
 }): ReadonlyArray<BoundariesFinding> =>
   A.contains(patterned, layer)
     ? A.flatMap(R.toEntries(exports), ([key, target]) => {

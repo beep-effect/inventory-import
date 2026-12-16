@@ -142,7 +142,7 @@ describe("private telemetry", () => {
               yield* withdrawn
               return ""
             }
-            const ports: Readonly<Record<string, string>> = { "3000": "40001", "4318": "40002", "4317": "40003" }
+            const ports: R.ReadonlyRecord<string, string> = { "3000": "40001", "4318": "40002", "4317": "40003" }
             const native = R.get(ports, last).pipe(O.getOrElse(() => expect.unreachable("unknown container port")))
             return "127.0.0.1:" + native
           })
@@ -157,8 +157,9 @@ describe("private telemetry", () => {
             tool
           ): Effect.fn.Return<ToolAnswer, PlatformError.PlatformError> {
             MutableRef.update(ran, A.append(tool))
-            const commands: Readonly<
-              Record<string, (input: ToolRun) => Effect.Effect<string, PlatformError.PlatformError>>
+            const commands: R.ReadonlyRecord<
+              string,
+              (input: ToolRun) => Effect.Effect<string, PlatformError.PlatformError>
             > = { flock: lock, curl, docker, portless: alias }
             const run = R.get(commands, tool.command).pipe(O.getOrElse(() => expect.unreachable("unknown tool")))
             return { stdout: yield* run(tool), stderr: "", code: 0 }

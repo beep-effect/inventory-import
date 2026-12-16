@@ -9,6 +9,7 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import type { GenericEndpointContext } from "@better-auth/core"
@@ -48,7 +49,7 @@ const Text = S.NonEmptyString.pipe(withStatics((schema) => ({ decodeUnknownOptio
 
 /** The changed body a `before` hook hands back to Better Auth. */
 interface ChangedBody {
-  readonly context: { readonly body: Readonly<Record<string, unknown>> }
+  readonly context: { readonly body: R.ReadonlyRecord<string, unknown> }
 }
 
 const refused = (message: string) => HookRefused.make({ message })
@@ -60,7 +61,7 @@ const roleOf = (row: unknown): O.Option<Role> =>
   )
 
 /** The ceiling asked for in a create body's metadata, as text. */
-const askedCeiling = (body: Readonly<Record<string, unknown>>): O.Option<string> =>
+const askedCeiling = (body: R.ReadonlyRecord<string, unknown>): O.Option<string> =>
   Fields.decodeUnknownOption(body["metadata"]).pipe(
     O.flatMap((metadata) => Text.decodeUnknownOption(metadata["ceiling"]))
   )
@@ -84,13 +85,13 @@ const membership = (input: {
 
 /** The create body with its metadata replaced by what the rules decided. */
 const withMetadata = (input: {
-  readonly body: Readonly<Record<string, unknown>>
-  readonly metadata: Readonly<Record<string, string>>
+  readonly body: R.ReadonlyRecord<string, unknown>
+  readonly metadata: R.ReadonlyRecord<string, string>
 }): ChangedBody => ({
   context: { body: { ...input.body, metadata: input.metadata } }
 })
 
-const guardOrganization = (body: Readonly<Record<string, unknown>>): Effect.Effect<ChangedBody, HookRefused> =>
+const guardOrganization = (body: R.ReadonlyRecord<string, unknown>): Effect.Effect<ChangedBody, HookRefused> =>
   askedCeiling(body).pipe(
     O.flatMap(OrganizationCeiling.decodeUnknownOption),
     O.match({
@@ -113,7 +114,7 @@ const signedInSession = (ctx: GenericEndpointContext) =>
 
 const guardPersonal = Effect.fnUntraced(function* (input: {
   readonly ctx: GenericEndpointContext
-  readonly body: Readonly<Record<string, unknown>>
+  readonly body: R.ReadonlyRecord<string, unknown>
 }): Effect.fn.Return<ChangedBody, HookRefused> {
   const signedIn = yield* signedInSession(input.ctx)
   if (O.isNone(signedIn)) return yield* refused(signInFirst)

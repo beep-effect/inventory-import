@@ -18,6 +18,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { constVoid, dual, flow } from "effect/Function"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
@@ -289,7 +290,7 @@ class TransportFailure extends S.TaggedError<TransportFailure, { readonly brand:
   { description: "Carries an Octokit throwable until it is classified." }
 ) {}
 
-type HeaderRecord = Readonly<Record<string, unknown>>
+type HeaderRecord = R.ReadonlyRecord<string, unknown>
 
 interface ObservedCall {
   readonly kind: RateLimitRequestKind
@@ -317,7 +318,7 @@ interface FingerprintFacts {
 
 const SINK_TIMEOUT = Duration.millis(250)
 
-const DEFAULT_RESOURCE: Readonly<Record<RateLimitRequestKind, GitHubRateLimitResource>> = {
+const DEFAULT_RESOURCE: R.ReadonlyRecord<RateLimitRequestKind, GitHubRateLimitResource> = {
   Rest: GitHubRateLimitResource.Enum.unknown,
   Graphql: GitHubRateLimitResource.Enum.graphql
 }
@@ -744,7 +745,7 @@ const MUTATION_OPERATION = /(?:^|\})(?:\s|#[^\n]*\n)*mutation\b/u
 const writeSafetyOfDocument = (document: string): WriteSafety =>
   MUTATION_OPERATION.test(document) ? WriteSafety.Enum.NonIdempotent : WriteSafety.Enum.Idempotent
 
-const requestOptions = (params: Readonly<Record<string, unknown>>): object =>
+const requestOptions = (params: R.ReadonlyRecord<string, unknown>): object =>
   P.isObjectKeyword(params.request) && !P.isFunction(params.request) ? params.request : {}
 
 const withRequestOptions: {

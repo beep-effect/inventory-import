@@ -21,7 +21,7 @@ import { $I } from "../../../internal/identity.ts"
 import { BarrelKind, ImportFault } from "../EffectImports.schema.ts"
 
 /** The modules whose namespace name is not the module's own. beep-effect: effect-laws-v1 law 1, EF-4. */
-const aliases: Readonly<Record<string, ReadonlyArray<string>>> = {
+const aliases: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
   "effect/Array": ["A"],
   "effect/Option": ["O"],
   "effect/Predicate": ["P"],
@@ -70,7 +70,7 @@ export const isEffect = (source: string): boolean => O.isSome(effectPackageOf(so
  * @category models
  */
 export interface Installed {
-  readonly dist: Readonly<Record<string, HashSet.HashSet<string>>>
+  readonly dist: R.ReadonlyRecord<string, HashSet.HashSet<string>>
   readonly functionNames: ReadonlyArray<string>
 }
 

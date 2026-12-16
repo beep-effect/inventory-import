@@ -346,8 +346,8 @@ describe("the widths of a check run", () => {
 
 /** The real host's readings, with these variables and the repository `tree` as `$HOME`. */
 const readingsWith = (input: {
-  readonly tree: Readonly<Record<string, string>>
-  readonly variables: Readonly<Record<string, string>>
+  readonly tree: R.ReadonlyRecord<string, string>
+  readonly variables: R.ReadonlyRecord<string, string>
 }) =>
   inTree(
     input.tree,
@@ -369,8 +369,8 @@ const readingsWith = (input: {
  * after; `variables` names more of the environment, each `<root>` in them the repository's root.
  */
 const joinedWith = (input: {
-  readonly tree: Readonly<Record<string, string>>
-  readonly variables?: Readonly<Record<string, string>>
+  readonly tree: R.ReadonlyRecord<string, string>
+  readonly variables?: R.ReadonlyRecord<string, string>
 }) =>
   inTree(
     input.tree,

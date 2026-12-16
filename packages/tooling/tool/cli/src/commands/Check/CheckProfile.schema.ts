@@ -686,7 +686,7 @@ export const unmappedRootFiles = (paths: ReadonlyArray<string>): ReadonlyArray<s
     A.sort(Str.Order)
   )
 
-const rootTaskKindsMap: Readonly<Record<string, ReadonlyArray<TaskKind>>> = {
+const rootTaskKindsMap: R.ReadonlyRecord<string, ReadonlyArray<TaskKind>> = {
   lint: ["Lint"],
   check: ["Types"],
   test: ["Test"],
@@ -717,7 +717,7 @@ export const taskKindsOfRootTask = (task: string): ReadonlyArray<TaskKind> =>
  *
  * @category constants
  */
-export const jobTaskKinds: Readonly<Record<ProfileJob, ReadonlyArray<TaskKind>>> = {
+export const jobTaskKinds: R.ReadonlyRecord<ProfileJob, ReadonlyArray<TaskKind>> = {
   rest: ["Lint", "Format", "Types", "Test", "Build", "Laws"],
   web: ["Lint", "Types", "Test"],
   slow: ["Test"],
@@ -730,7 +730,7 @@ export const jobTaskKinds: Readonly<Record<ProfileJob, ReadonlyArray<TaskKind>>>
   fallow: ["Fallow"]
 }
 
-const jobTouchTasks: Readonly<Record<ProfileJob, ReadonlyArray<string>>> = {
+const jobTouchTasks: R.ReadonlyRecord<ProfileJob, ReadonlyArray<string>> = {
   rest: ["check", "lint", "test", "test:second", "build"],
   web: ["check", "lint", "test"],
   slow: ["test:slow", "test:live"],
@@ -1319,7 +1319,7 @@ const running = (...scripts: ReadonlyArray<string>) => JobRule.cases.Reaches.mak
  *
  * @category constants
  */
-export const jobs: Readonly<Record<ProfileJob, JobRule>> = {
+export const jobs: R.ReadonlyRecord<ProfileJob, JobRule> = {
   rest: JobRule.cases.RootLaws.make({}),
   fallow: JobRule.cases.EveryCodeChange.make({}),
   web: named("@inventory/catalog-web"),

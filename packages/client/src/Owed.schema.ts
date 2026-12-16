@@ -5,6 +5,7 @@
  */
 
 import type * as DateTime from "effect/DateTime"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { Commit } from "./Receipt.schema.ts"
@@ -38,7 +39,7 @@ export declare namespace Owed {
    */
   export interface Encoded {
     readonly id: number
-    readonly keys: ReadonlyArray<unknown> | Readonly<Record<string, ReadonlyArray<unknown>>>
+    readonly keys: ReadonlyArray<unknown> | R.ReadonlyRecord<string, ReadonlyArray<unknown>>
     readonly receipt: Commit.Encoded
     readonly at: DateTime.Utc
   }

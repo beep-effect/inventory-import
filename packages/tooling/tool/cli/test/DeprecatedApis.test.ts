@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Order from "effect/Order"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { vi } from "vitest"
@@ -315,12 +316,12 @@ export const framed = <iframe title="Frame" frameBorder={0} />
   const loosened: {
     (options: {
       readonly rule?: string
-    }): (extra: Readonly<Record<string, unknown>>) => Effect.Effect<ReadonlyArray<string>, RepoError>
+    }): (extra: R.ReadonlyRecord<string, unknown>) => Effect.Effect<ReadonlyArray<string>, RepoError>
     (
-      extra: Readonly<Record<string, unknown>>,
+      extra: R.ReadonlyRecord<string, unknown>,
       options: { readonly rule?: string }
     ): Effect.Effect<ReadonlyArray<string>, RepoError>
-  } = dual(2, (extra: Readonly<Record<string, unknown>>, { rule = "error" }: { readonly rule?: string }) =>
+  } = dual(2, (extra: R.ReadonlyRecord<string, unknown>, { rule = "error" }: { readonly rule?: string }) =>
     said(
       {
         "packages/use/src/Use.ts": `import { old } from "@x/lib/Lib"\nexport const value = old\n`,

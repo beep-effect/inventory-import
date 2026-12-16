@@ -88,7 +88,7 @@ const owlPath = "generated/inventory.owl.ttl"
 const skosPath = "generated/inventory.skos.ttl"
 const graphPath = "generated/fixtures/CQ-P06.graph.ttl"
 
-const committed: Readonly<Record<string, { readonly kind: FileKind; readonly text: string }>> = {
+const committed: R.ReadonlyRecord<string, { readonly kind: FileKind; readonly text: string }> = {
   [owlPath]: { kind: "Owl", text: committedOwl },
   [skosPath]: { kind: "Skos", text: committedSkos },
   [graphPath]: { kind: "Graph", text: committedGraph }

@@ -155,7 +155,7 @@ const outcomePieces = jsonPieces({ of: OutcomeInsert, most: chunkRows })
 const changePieces = jsonPieces({ of: ChangeInsert, most: chunkRows })
 
 /** Decisions as they travel to SQL, in pieces. */
-const decisionPieces = (set: Readonly<Record<string, RowDecision>>) =>
+const decisionPieces = (set: R.ReadonlyRecord<string, RowDecision>) =>
   decisionEntryPieces(A.map(R.toEntries(set), ([rowId, json]) => DecisionEntry.make({ rowId, json })))
 
 const changeReadFields = {

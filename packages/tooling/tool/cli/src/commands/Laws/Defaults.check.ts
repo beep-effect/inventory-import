@@ -1069,7 +1069,7 @@ export declare namespace DefaultsFinding {
 }
 
 /** Each kind as a finding line counts it. */
-const defaultsWords: Readonly<Record<DefaultsKind, string>> = {
+const defaultsWords: R.ReadonlyRecord<DefaultsKind, string> = {
   Fallback: "fallback",
   Absence: "absence",
   Unwrap: "unwrap",
@@ -1077,7 +1077,7 @@ const defaultsWords: Readonly<Record<DefaultsKind, string>> = {
 }
 
 /** What to write instead, for each kind: the line an agent reads the moment it wrote the place. */
-const remedy: Readonly<Record<DefaultsKind, string>> = {
+const remedy: R.ReadonlyRecord<DefaultsKind, string> = {
   Fallback:
     "Keep an existing Option through to the renderer and use O.match there to render Some and None. Set a starting value on the schema (S.withConstructorDefault, S.withDecodingDefaultTypeKey), or decode missing input to an Option at the boundary (SF-5). The flagged patterns include a `??`, a `||` before a value, a getOrElse or an O.match whose onSome gives its value back, a zero-argument synchronous onNone expression arrow returning a number, empty string/array/object, null or undefined in contract/domain/host, a Result.getOrThrow or Effect.runSync call in src outside tests, and a default on a parameter or a destructured name.",
   Absence:
@@ -1087,7 +1087,7 @@ const remedy: Readonly<Record<DefaultsKind, string>> = {
   Normalise:
     "a trim or a change of case in code. Make it a transformation on the schema (S.decodeTo with SchemaTransformation.trim(), SchemaGetter.toUpperCase()), so the decoded type is already clean (SF-3)"
 }
-const testRemedy: Readonly<Record<DefaultsKind, string>> = {
+const testRemedy: R.ReadonlyRecord<DefaultsKind, string> = {
   ...remedy,
   Fallback:
     "a `??`, a getOrElse or an O.match whose onSome gives its value back in a test hides a value that is missing. Narrow with assertSome, assertDefined or assertSuccess from @effect/vitest/utils, which fail with the value",
@@ -1210,7 +1210,7 @@ const Said = DefaultsFinding.cases.Ledger
 
 /** The baseline's lines for files the law reads no more: each named, with where the file moved when git saw it move. */
 const missingLines = (input: {
-  readonly now: Readonly<Record<string, Held>>
+  readonly now: R.ReadonlyRecord<string, Held>
   readonly write: boolean
   readonly base: AtBase
   readonly inScope: ReadonlyArray<string>
@@ -1293,8 +1293,8 @@ const scopeAt = Effect.fnUntraced(function* ({
  * push that widens the reader.
  */
 const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
-  readonly now: Readonly<Record<string, Held>>
-  readonly carried: Readonly<Record<string, Carried["from"]>>
+  readonly now: R.ReadonlyRecord<string, Held>
+  readonly carried: R.ReadonlyRecord<string, Carried["from"]>
   readonly write: boolean
   readonly base: AtBase
   readonly inScope: ReadonlyArray<string>
@@ -1500,7 +1500,7 @@ const writeBaseline = Effect.fnUntraced(function* ({
   baselinePath
 }: {
   readonly holding: ReadonlyArray<{ readonly file: string; readonly count: Held }>
-  readonly carried: Readonly<Record<string, Carried["from"]>>
+  readonly carried: R.ReadonlyRecord<string, Carried["from"]>
   readonly baselinePath: string
 }): Effect.fn.Return<ReadonlyArray<DefaultsFinding>, RepoError | S.SchemaError, Repo> {
   const repo = yield* Repo
@@ -1626,8 +1626,8 @@ export const defaults: {
     const kept = yield* repo.exists(baselinePath)
     const stored = kept ? yield* Effect.asSome(repo.json(DefaultsBaseline)(baselinePath)) : O.none()
     const lines = O.match(stored, { onNone: (): DefaultsBaseline["files"] => ({}), onSome: (one) => one.files })
-    const baseline: Readonly<Record<string, Held>> = R.map(lines, heldOf)
-    const carried: Readonly<Record<string, Carried["from"]>> = R.filterMap(lines, (line) =>
+    const baseline: R.ReadonlyRecord<string, Held> = R.map(lines, heldOf)
+    const carried: R.ReadonlyRecord<string, Carried["from"]> = R.filterMap(lines, (line) =>
       BaselineLine.guards.Carried(line) ? Result.succeed(line.from) : Result.failVoid
     )
     // A baseline written before the reader counted more holds numbers of fewer things: every file would be over it for

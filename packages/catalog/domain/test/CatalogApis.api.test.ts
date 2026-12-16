@@ -92,7 +92,7 @@ const answer = <A, E>(call: Effect.Effect<A, E>): Effect.Effect<unknown> =>
   Effect.match(call, { onFailure: told, onSuccess: () => "accepted" })
 
 /** One call of each command a member's browser may send, on the import `ana` staged. */
-const memberCases: Readonly<Record<string, (client: Member) => Effect.Effect<unknown>>> = {
+const memberCases: R.ReadonlyRecord<string, (client: Member) => Effect.Effect<unknown>> = {
   RecordSuggestion: (client) => answer(client.RecordSuggestion({ importId })),
   MatchColumn: (client) => answer(client.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 })),
   ReopenImport: (client) => answer(client.ReopenImport({ importId, seen: 0 })),
@@ -151,7 +151,7 @@ const memberCases: Readonly<Record<string, (client: Member) => Effect.Effect<unk
 }
 
 /** One call of each command only the server sends, on the same import. */
-const serverCases: Readonly<Record<string, (client: Server) => Effect.Effect<unknown>>> = {
+const serverCases: R.ReadonlyRecord<string, (client: Server) => Effect.Effect<unknown>> = {
   StageImport: (client) =>
     answer(client.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })),
   ConfirmImport: (client) =>
@@ -188,7 +188,7 @@ const serverCases: Readonly<Record<string, (client: Server) => Effect.Effect<unk
 }
 
 /** The commands of an item the server sends, on an item of Prairie's: a person's edit, and a take-back's removal. */
-const serverItemCases: Readonly<Record<string, (client: Server) => Effect.Effect<unknown>>> = {
+const serverItemCases: R.ReadonlyRecord<string, (client: Server) => Effect.Effect<unknown>> = {
   EditItem: (client) =>
     answer(
       client.EditItem({
@@ -215,7 +215,7 @@ const serverItemCases: Readonly<Record<string, (client: Server) => Effect.Effect
 const pending = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c77")
 
 /** The two commands of an upload the server sends as the person, on the upload `ana` began. */
-const serverUploadCases: Readonly<Record<string, (client: Server) => Effect.Effect<unknown>>> = {
+const serverUploadCases: R.ReadonlyRecord<string, (client: Server) => Effect.Effect<unknown>> = {
   BeginUpload: (client) => answer(client.BeginUpload({ uploadId: pending, rows: 3, pieces: 1 })),
   DiscardUpload: (client) => answer(client.DiscardUpload({ uploadId: pending }))
 }

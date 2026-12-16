@@ -240,7 +240,7 @@ layer(services)("the replay cut", (it) => {
             at: "2031-01-10T00:00:00Z"
           }))
         })
-      const readings: Readonly<Record<string, string>> = {
+      const readings: R.ReadonlyRecord<string, string> = {
         [commit("2")]: yield* reading({ merge: commit("2"), mark: "Reworked", lines: [3, 2] }),
         [commit("3")]: yield* reading({ merge: commit("3"), mark: "Unknown", lines: [] }),
         [commit("4")]: yield* reading({ merge: commit("4"), mark: "NoReworkObserved", lines: [] }),

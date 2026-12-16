@@ -1821,7 +1821,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   }
 
   /** How the walk goes on below a node, by the node's type. */
-  const walkByType: Readonly<Record<string, (step: WalkStep) => ReadonlyArray<Seen>>> = {
+  const walkByType: R.ReadonlyRecord<string, (step: WalkStep) => ReadonlyArray<Seen>> = {
     ExportNamedDeclaration: ({ at, own }) =>
       A.appendAll(own, walkChildren({ node: at.node, scope: { ...at.scope, exported: at.scope.top } })),
     TSModuleDeclaration: moduleWalk,

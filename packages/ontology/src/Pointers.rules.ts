@@ -627,11 +627,11 @@ const fieldMarks = (ast: SchemaAST.AST): ReadonlyArray<FieldMark> =>
  * what P5 ("any other term on a field names a property ...") refuses. A malformed `path` breaks P7, a malformed
  * `noTerm` P9.
  */
-const MarkKeyRule: Readonly<Record<MarkKey, PointerRule>> = { term: "P5", path: "P7", noTerm: "P9" }
+const MarkKeyRule: R.ReadonlyRecord<MarkKey, PointerRule> = { term: "P5", path: "P7", noTerm: "P9" }
 
 type Context = PointerInput & {
   readonly local: (curie: string) => O.Option<string>
-  readonly enrolled: Readonly<Record<string, S.Top>>
+  readonly enrolled: R.ReadonlyRecord<string, S.Top>
 }
 
 /**
@@ -1113,11 +1113,11 @@ const variantMarkFindings: {
  * misplaced.
  */
 const variantFindings: {
-  (entry: string, table: O.Option<Readonly<Record<string, S.Top>>>): (schema: S.Top) => ReadonlyArray<PointerFinding>
-  (schema: S.Top, entry: string, table: O.Option<Readonly<Record<string, S.Top>>>): ReadonlyArray<PointerFinding>
+  (entry: string, table: O.Option<R.ReadonlyRecord<string, S.Top>>): (schema: S.Top) => ReadonlyArray<PointerFinding>
+  (schema: S.Top, entry: string, table: O.Option<R.ReadonlyRecord<string, S.Top>>): ReadonlyArray<PointerFinding>
 } = dual(
   3,
-  (schema: S.Top, entry: string, table: O.Option<Readonly<Record<string, S.Top>>>): ReadonlyArray<PointerFinding> => {
+  (schema: S.Top, entry: string, table: O.Option<R.ReadonlyRecord<string, S.Top>>): ReadonlyArray<PointerFinding> => {
     const none = O.none<string>()
     const own = ownVariants(schema)
     if (O.isNone(own)) {
@@ -1235,8 +1235,8 @@ const collectionFindings: {
 // The gate
 // ---------------------------------------------------------------------------------------------------------------
 
-type EnrolledSchemas = Readonly<Record<string, S.Top>>
-type VariantSchemas = Readonly<Record<string, EnrolledSchemas>>
+type EnrolledSchemas = R.ReadonlyRecord<string, S.Top>
+type VariantSchemas = R.ReadonlyRecord<string, EnrolledSchemas>
 
 /**
  * Runs P1 to P15 and returns every finding. The list is empty when all enrolled schemas and their variants

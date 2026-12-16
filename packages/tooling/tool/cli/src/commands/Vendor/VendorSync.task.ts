@@ -305,7 +305,7 @@ const vendorClosure = Effect.fnUntraced(function* ({
   resolveSpecifier
 }: {
   readonly show: (file: string) => Effect.Effect<Uint8Array, RepoError>
-  readonly byName: Readonly<Record<string, KitPackage>>
+  readonly byName: R.ReadonlyRecord<string, KitPackage>
   readonly resolveSpecifier: (specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>
 }): Effect.fn.Return<
   { readonly chosen: ReadonlyArray<Chosen>; readonly introduced: ReadonlyArray<PatchImport> },
@@ -485,7 +485,7 @@ export const vendorSync: {
     // ── Resolution against the upstream export maps ───────────────────────────────────────────────────────────────
     const manifests = yield* upstreamManifests({ show, commit })
     const byName = R.fromEntries(A.map(packages, (pkg) => [pkg.name, pkg] as const))
-    const exportsOf = (pkgName: string): Readonly<Record<string, unknown>> =>
+    const exportsOf = (pkgName: string): R.ReadonlyRecord<string, unknown> =>
       O.match(R.get(manifests, pkgName), { onNone: () => R.empty(), onSome: (manifest) => manifest.exports })
 
     /** Tests whether the target matches both sides of an export wildcard. */
@@ -785,7 +785,7 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
       const exports = manifest.exports.pipe(
         O.match({
           onNone: () => R.empty<string, unknown>(),
-          onSome: (map): Readonly<Record<string, unknown>> => (P.isObject(map) && !A.isArray(map) ? map : R.empty())
+          onSome: (map): R.ReadonlyRecord<string, unknown> => (P.isObject(map) && !A.isArray(map) ? map : R.empty())
         }),
         R.toEntries,
         A.filter((entry): entry is [string, string] => P.isString(entry[1]) && A.contains(targets, entry[1]))

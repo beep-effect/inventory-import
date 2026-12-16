@@ -10,6 +10,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Tracer from "effect/Tracer"
@@ -52,7 +53,7 @@ class TraceApi extends Domain.Api("TraceApi", {
 /** One live-read transport span recorded through the model's actual request handler. */
 const recordedRead = Effect.fnUntraced(function* (options: {
   readonly server: ApiServer
-  readonly read: Readonly<Record<string, unknown>>
+  readonly read: R.ReadonlyRecord<string, unknown>
   readonly socket: O.Option<Socket.Socket>
 }): Effect.fn.Return<
   { readonly response: HttpServerResponse.HttpServerResponse; readonly spans: ReadonlyArray<Tracer.Span> },

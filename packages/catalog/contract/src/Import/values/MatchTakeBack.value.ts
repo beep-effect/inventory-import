@@ -32,7 +32,7 @@ export const takenBackRowsNamed = 200
 type TakeBackParts = {
   readonly count: number
   readonly rows: ReadonlyArray<string>
-  readonly saved: O.Option<Readonly<Record<string, number>>>
+  readonly saved: O.Option<R.ReadonlyRecord<string, number>>
 }
 
 /**

@@ -9,6 +9,7 @@
 import type * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import type * as SemVer from "effect/SemVer"
@@ -285,9 +286,9 @@ export declare namespace EffectModuleTables {
    * @category models
    */
   export interface Encoded {
-    readonly needs: Readonly<Record<string, A.NonEmptyReadonlyArray<EffectNeed.Encoded>>>
-    readonly exclusions: Readonly<Record<string, string>>
-    readonly overlay: Readonly<Record<string, string>>
+    readonly needs: R.ReadonlyRecord<string, A.NonEmptyReadonlyArray<EffectNeed.Encoded>>
+    readonly exclusions: R.ReadonlyRecord<string, string>
+    readonly overlay: R.ReadonlyRecord<string, string>
   }
 }
 
@@ -331,7 +332,7 @@ export declare namespace EffectRootManifest {
    */
   export interface Encoded {
     readonly version: string
-    readonly exports: Readonly<Record<string, string | null | Readonly<Record<string, string>>>>
+    readonly exports: R.ReadonlyRecord<string, string | null | R.ReadonlyRecord<string, string>>
   }
 }
 

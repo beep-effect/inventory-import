@@ -36,7 +36,7 @@ export const restOf: {
    * restOf({ name: "Ann", twitter: "@ann" }, HashSet.make("name", "email", "url")) // => { twitter: "@ann" }
    * ```
    */
-  (wire: { readonly [k: string]: unknown }, known: HashSet.HashSet<string>): Readonly<Record<string, unknown>>
+  (wire: { readonly [k: string]: unknown }, known: HashSet.HashSet<string>): R.ReadonlyRecord<string, unknown>
   /**
    * Data-last: fix the documented key set and extract unknown keys from a wire object.
    *
@@ -50,10 +50,10 @@ export const restOf: {
    * pipe({ name: "Ann", twitter: "@ann" }, restOf(HashSet.make("name", "email", "url"))) // => { twitter: "@ann" }
    * ```
    */
-  (known: HashSet.HashSet<string>): (wire: { readonly [k: string]: unknown }) => Readonly<Record<string, unknown>>
+  (known: HashSet.HashSet<string>): (wire: { readonly [k: string]: unknown }) => R.ReadonlyRecord<string, unknown>
 } = dual(
   2,
-  (wire: { readonly [k: string]: unknown }, known: HashSet.HashSet<string>): Readonly<Record<string, unknown>> =>
+  (wire: { readonly [k: string]: unknown }, known: HashSet.HashSet<string>): R.ReadonlyRecord<string, unknown> =>
     R.fromEntries(A.filter(R.toEntries(wire), ([key]) => !HashSet.has(known, key)))
 )
 
@@ -83,20 +83,20 @@ export const restOf: {
  * @category constructors
  */
 export const makeWire = <Self, RD = never, RE = never>(
-  Class: S.Codec<Self, unknown, RD, RE> & { readonly fields: Readonly<Record<string, unknown>> }
+  Class: S.Codec<Self, unknown, RD, RE> & { readonly fields: R.ReadonlyRecord<string, unknown> }
 ): S.Codec<Self, { readonly [k: string]: unknown }, RD, RE> => {
   const knownKeys = HashSet.fromIterable(A.filter(R.keys(Class.fields), (k) => k !== "rest"))
   return RawJson.pipe(
     S.decode(
       SchemaTransformation.transform({
-        decode: (raw: { readonly [k: string]: unknown }): Readonly<Record<string, unknown>> => {
+        decode: (raw: { readonly [k: string]: unknown }): R.ReadonlyRecord<string, unknown> => {
           const known = R.fromEntries(A.filter(R.toEntries(raw), ([key]) => HashSet.has(knownKeys, key)))
           const rest = restOf(raw, knownKeys)
           return { ...known, rest }
         },
         encode: (
           encoded: Readonly<Record<string, unknown>> & { readonly rest?: Readonly<Record<string, unknown>> }
-        ): Readonly<Record<string, unknown>> => {
+        ): R.ReadonlyRecord<string, unknown> => {
           const { rest, ...known } = encoded
           return { ...rest, ...known }
         }

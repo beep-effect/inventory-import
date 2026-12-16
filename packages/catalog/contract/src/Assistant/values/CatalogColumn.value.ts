@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
@@ -18,7 +19,7 @@ import { ViewOperator } from "./ViewOperator.value.ts"
  *
  * @category constants
  */
-export const operatorsFor: Readonly<Record<ColumnType, ReadonlyArray<ViewOperator>>> = {
+export const operatorsFor: R.ReadonlyRecord<ColumnType, ReadonlyArray<ViewOperator>> = {
   Text: ["iLike", "notILike", "eq", "ne"],
   Number: ["eq", "ne", "lt", "lte", "gt", "gte", "isEmpty", "isNotEmpty"],
   Boolean: ["eq"],

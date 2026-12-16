@@ -126,7 +126,7 @@ const firstFilled = ({
   args,
   paths
 }: {
-  readonly args: Readonly<Record<string, unknown>>
+  readonly args: R.ReadonlyRecord<string, unknown>
   readonly paths: ReadonlyArray<string>
 }): O.Option<string> =>
   A.findFirst(paths, (path) => !A.every(exactlyAt({ value: args, path: Str.split(path, ".") }), isEmptyValue))
@@ -135,7 +135,7 @@ interface RuleInput {
   readonly target: Target
   readonly records: RecordList
   readonly rule: Rule
-  readonly args: Readonly<Record<string, unknown>>
+  readonly args: R.ReadonlyRecord<string, unknown>
   readonly schemaIds: ReadonlyArray<unknown>
   readonly allowRecordWrite?: boolean | undefined
   /** Whether listed writes are held: the browser that sends the request is not recording. */

@@ -333,7 +333,7 @@ export declare namespace TokenPermissionError {
 }
 
 const gapsAgainst =
-  (granted: Readonly<Record<string, PermissionLevel>>) =>
+  (granted: R.ReadonlyRecord<string, PermissionLevel>) =>
   ([permission, want]: readonly [string, PermissionLevel]): ReadonlyArray<PermissionGap> =>
     R.get(granted, permission).pipe(
       O.match({
@@ -344,7 +344,7 @@ const gapsAgainst =
     )
 
 const extrasAgainst =
-  (required: Readonly<Record<string, PermissionLevel>>) =>
+  (required: R.ReadonlyRecord<string, PermissionLevel>) =>
   ([permission, have]: readonly [string, PermissionLevel]): ReadonlyArray<ExtraPermission> =>
     R.get(required, permission).pipe(
       O.match({
@@ -413,7 +413,7 @@ export class TokenPermissions extends S.Class<TokenPermissions, { readonly brand
    *
    * @category constructors
    */
-  static fromGitHub(permissions: Readonly<Record<string, string>>): TokenPermissions {
+  static fromGitHub(permissions: R.ReadonlyRecord<string, string>): TokenPermissions {
     const entries = R.toEntries(permissions)
     const known = A.flatMap(entries, ([name, level]) => (PermissionLevel.is(level) ? [[name, level] as const] : []))
     return TokenPermissions.make({ granted: R.fromEntries(known) })
@@ -432,7 +432,7 @@ export class TokenPermissions extends S.Class<TokenPermissions, { readonly brand
    *
    * @category getters
    */
-  compare(required: Readonly<Record<string, PermissionLevel>>): PermissionResult {
+  compare(required: R.ReadonlyRecord<string, PermissionLevel>): PermissionResult {
     const wanted = R.toEntries(required)
     const held = R.toEntries(this.granted)
     return PermissionResult.make({
@@ -459,7 +459,7 @@ export class TokenPermissions extends S.Class<TokenPermissions, { readonly brand
    *
    * @category predicates
    */
-  assertSufficient(required: Readonly<Record<string, PermissionLevel>>): Effect.Effect<void, TokenPermissionError> {
+  assertSufficient(required: R.ReadonlyRecord<string, PermissionLevel>): Effect.Effect<void, TokenPermissionError> {
     const result = this.compare(required)
     return result.satisfied
       ? Effect.void
@@ -489,7 +489,7 @@ export class TokenPermissions extends S.Class<TokenPermissions, { readonly brand
    *
    * @category predicates
    */
-  assertExact(required: Readonly<Record<string, PermissionLevel>>): Effect.Effect<void, TokenPermissionError> {
+  assertExact(required: R.ReadonlyRecord<string, PermissionLevel>): Effect.Effect<void, TokenPermissionError> {
     const result = this.compare(required)
     if (!result.satisfied) {
       return Effect.fail(TokenPermissionError.make({ kind: TokenPermissionErrorKind.Enum.Insufficient, result }))

@@ -85,7 +85,7 @@ export const examplesSentence: (finding: ExamplesFinding) => Line = ExamplesFind
 
 /** What one package's sources make: the files wanted, by path from the root, and what was counted or refused. */
 interface Wanted {
-  readonly files: Readonly<Record<string, string>>
+  readonly files: R.ReadonlyRecord<string, string>
   readonly run: number
   readonly checked: number
   readonly broken: number
@@ -249,7 +249,7 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
       const lacking = yield* untestedWhy({ folder, tracked, all })
       if (O.isSome(lacking))
         return [...all.refused, ExamplesFinding.cases.Untested.make({ folder, why: lacking.value })]
-      const files: Readonly<Record<string, string>> = R.isEmptyRecord(all.files)
+      const files: R.ReadonlyRecord<string, string> = R.isEmptyRecord(all.files)
         ? A.contains(configured, folder)
           ? { [repo.join(repo.root, folder, emptyExamplesFile)]: "No doc examples to generate.\n" }
           : all.files

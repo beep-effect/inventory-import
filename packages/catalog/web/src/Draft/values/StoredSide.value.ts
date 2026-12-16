@@ -46,7 +46,7 @@ export declare namespace StoredSide {
   export interface Encoded {
     readonly decision: StoredDecision.Encoded
     readonly madeOn: number
-    readonly dates?: Readonly<Record<string, number>>
+    readonly dates?: R.ReadonlyRecord<string, number>
     readonly seen: StoredSeveral.Encoded
     readonly here: boolean
     readonly overtaken: boolean

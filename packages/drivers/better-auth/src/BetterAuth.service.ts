@@ -203,7 +203,7 @@ const endpointTemplate: {
 )
 
 export type McpBearerVerdict = Data.TaggedEnum<{
-  readonly Verified: { readonly claims: Readonly<Record<string, unknown>> }
+  readonly Verified: { readonly claims: R.ReadonlyRecord<string, unknown> }
   readonly Rejected: { readonly response: Response }
 }>
 
@@ -538,7 +538,7 @@ export const oauthConsentStands: {
 
 const memoryStatements: Statements = defaultStatements
 const memoryAc = createAccessControl(memoryStatements)
-const memoryRoles: Readonly<Record<string, (typeof defaultRoles)[keyof typeof defaultRoles]>> = defaultRoles
+const memoryRoles: R.ReadonlyRecord<string, (typeof defaultRoles)[keyof typeof defaultRoles]> = defaultRoles
 const makeMemoryOrg = () =>
   organization({
     ac: memoryAc,
@@ -551,7 +551,7 @@ type UpdateUserEndpoint = (input: {
   readonly body: {
     readonly name?: string | undefined
     readonly image?: string | null | undefined
-  } & Readonly<Record<string, unknown>>
+  } & R.ReadonlyRecord<string, unknown>
   readonly headers: Headers
 }) => Effect.Effect<unknown, BetterAuthApiError, RuntimeContext>
 type CoreDriverApi = Omit<CoreAuthApi, "updateUser"> & {
@@ -562,8 +562,8 @@ type CreateOrgRoleEndpoint = (input: {
   readonly body: {
     readonly organizationId?: string | undefined
     readonly role: string
-    readonly permission: Readonly<Record<string, ReadonlyArray<string>>>
-    readonly additionalFields?: Readonly<Record<string, unknown>> | undefined
+    readonly permission: R.ReadonlyRecord<string, ReadonlyArray<string>>
+    readonly additionalFields?: R.ReadonlyRecord<string, unknown> | undefined
   }
   readonly headers: Headers
 }) => Effect.Effect<unknown, BetterAuthApiError, RuntimeContext>

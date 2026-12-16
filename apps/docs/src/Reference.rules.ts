@@ -44,7 +44,7 @@ export interface PackagePage {
 export interface Reference {
   readonly modules: ReadonlyArray<ModulePage>
   readonly packages: ReadonlyArray<PackagePage>
-  readonly hrefs: Readonly<Record<string, string>>
+  readonly hrefs: R.ReadonlyRecord<string, string>
 }
 
 const packagePath = (name: string): string => `/reference/${name}/`

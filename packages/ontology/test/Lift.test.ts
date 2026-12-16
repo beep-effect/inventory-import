@@ -34,6 +34,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -350,8 +351,9 @@ describe("the lift", () => {
       const id = "test-call"
       const subject = data(organization, "ModelCall", id)
       const purposes = ["View", "Check", "Suggest"] as const
-      const notations = { View: "view", Check: "check", Suggest: "suggest" } satisfies Readonly<
-        Record<(typeof purposes)[number], string>
+      const notations = { View: "view", Check: "check", Suggest: "suggest" } satisfies R.ReadonlyRecord<
+        (typeof purposes)[number],
+        string
       >
       const purposeSchema = S.Literals(purposes).annotate({
         ...aboutScheme("inv:ModelCallPurposeScheme"),

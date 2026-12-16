@@ -31,7 +31,7 @@ import { inTree, json, onMain, printed } from "./support/tree.ts"
 const big = "packages/x/src/big.ts"
 const left = "packages/x/src/left.ts"
 const right = "packages/x/src/right.ts"
-const ledger = (entries: Readonly<Record<string, unknown>>) => ({ [diagnosticsLedger]: json(entries) })
+const ledger = (entries: R.ReadonlyRecord<string, unknown>) => ({ [diagnosticsLedger]: json(entries) })
 const ok = [expect.stringContaining("out: diagnostics:check OK")]
 
 /** Writes `tree` into the repository, a file given as "" removed. */

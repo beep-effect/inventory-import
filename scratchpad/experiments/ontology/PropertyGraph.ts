@@ -35,7 +35,7 @@ import { $I } from "./internal/identity.ts"
  *
  * @category models
  */
-export type Row = Readonly<Record<string, unknown>>
+export type Row = R.ReadonlyRecord<string, unknown>
 
 /**
  * An openCypher query and the parameters it names. Every value a query uses is a parameter, never its text.
@@ -142,7 +142,7 @@ type Pair = readonly [subject: unknown, value: unknown]
 type Keyed<V> = readonly [key: string, value: V]
 
 /** Values gathered by their names, in the order they came. */
-const byKey = <V>(entries: ReadonlyArray<Keyed<V>>): Readonly<Record<string, ReadonlyArray<V>>> =>
+const byKey = <V>(entries: ReadonlyArray<Keyed<V>>): R.ReadonlyRecord<string, ReadonlyArray<V>> =>
   R.map(
     A.groupBy(entries, ([key]) => key),
     A.map(([, value]) => value)

@@ -256,8 +256,8 @@ describe("laws pattern-keys", () => {
         "./*.browser": "./src/*.browser.ts"
       }
       const tree = (exports: {
-        readonly kit: Readonly<Record<string, string>>
-        readonly form: Readonly<Record<string, string>>
+        readonly kit: R.ReadonlyRecord<string, string>
+        readonly form: R.ReadonlyRecord<string, string>
       }): Tree => ({
         "package.json": root,
         [`${kit}/package.json`]: manifest({

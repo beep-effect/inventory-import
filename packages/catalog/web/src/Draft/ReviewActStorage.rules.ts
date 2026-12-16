@@ -29,7 +29,7 @@ import { ReviewActEntry } from "./values/ReviewActEntry.value.ts"
 import type { ReviewActSend } from "./values/ReviewActSend.value.ts"
 import { StoredReviewQueue } from "./values/StoredReviewQueue.value.ts"
 
-const oldStates: Readonly<Record<string, string>> = {
+const oldStates: R.ReadonlyRecord<string, string> = {
   waiting: "Waiting",
   sent: "Sent",
   held: "Held",

@@ -39,6 +39,7 @@ import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -1356,7 +1357,7 @@ export const turboWidthArgs = (widths: CheckWidths): ReadonlyArray<string> =>
  *
  * @category converting
  */
-export const vitestWidthEnv = (widths: CheckWidths): Readonly<Record<string, string>> =>
+export const vitestWidthEnv = (widths: CheckWidths): R.ReadonlyRecord<string, string> =>
   Width.guards.Environment(widths.vitest) ? {} : { VITEST_MAX_WORKERS: Width.widthText(widths.vitest) }
 
 /**
@@ -1364,7 +1365,7 @@ export const vitestWidthEnv = (widths: CheckWidths): Readonly<Record<string, str
  *
  * @category converting
  */
-export const ceilingsEnv = (ceilings: Ceilings): Readonly<Record<string, string>> => ({
+export const ceilingsEnv = (ceilings: Ceilings): R.ReadonlyRecord<string, string> => ({
   [hostVariables.turboCeiling]: `${ceilings.turbo}`,
   ...O.match(ceilings.vitest, {
     onNone: () => ({}),
@@ -1393,7 +1394,7 @@ export const ceilingsWords = (ceilings: Ceilings): string =>
 export const hostRunEnv = (input: {
   readonly readings: HostReadings
   readonly run: HostRun
-}): Readonly<Record<string, string>> => ({
+}): R.ReadonlyRecord<string, string> => ({
   ...O.match(input.readings.budgetPath, { onNone: () => ({}), onSome: (path) => ({ [hostVariables.budget]: path }) }),
   ...O.match(input.run.file, { onNone: () => ({}), onSome: (file) => ({ [hostVariables.run]: file }) })
 })

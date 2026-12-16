@@ -414,16 +414,14 @@ const buildPath: {
   }
 )
 
-const pathThroughFirstCoveringChild: Readonly<
-  Record<
-    "object" | "array",
-    (
-      children: ReadonlyArray<JsoncNode>,
-      offset: number,
-      currentPath: ReadonlyArray<JsoncSegment>,
-      depth: number
-    ) => O.Option<JsoncPath>
-  >
+const pathThroughFirstCoveringChild: R.ReadonlyRecord<
+  "object" | "array",
+  (
+    children: ReadonlyArray<JsoncNode>,
+    offset: number,
+    currentPath: ReadonlyArray<JsoncSegment>,
+    depth: number
+  ) => O.Option<JsoncPath>
 > = {
   object: (children, offset, currentPath, depth) =>
     O.match(

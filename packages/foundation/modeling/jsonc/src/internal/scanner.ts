@@ -193,7 +193,7 @@ const endsStringRun = (ch: string): boolean =>
   ch === LINE_SEPARATOR ||
   ch === PARAGRAPH_SEPARATOR
 
-const CODE_UNIT_NUMBERS_WITHOUT_AN_OPTION_PER_LOOKUP: Readonly<Record<string, number>> = {
+const CODE_UNIT_NUMBERS_WITHOUT_AN_OPTION_PER_LOOKUP: R.ReadonlyRecord<string, number> = {
   ...R.fromEntries(A.makeBy(128, (code): readonly [string, number] => [String.fromCharCode(code), code])),
   "\u00a0": 0xa0,
   "\ufeff": 0xfeff,

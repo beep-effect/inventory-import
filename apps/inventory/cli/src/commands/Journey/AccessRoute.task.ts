@@ -9,6 +9,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import type * as R from "effect/Record"
 
 import type { BrowserContext, Route, WebSocketRoute } from "playwright-core"
 
@@ -23,7 +24,7 @@ import { StepThrew } from "./Journey.errors.ts"
 export const accessRoute = Effect.fn("journey.accessRoute")(function* (input: {
   readonly pages: BrowserContext
   readonly origin: string
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<void, StepThrew> {
   const { pages } = input
   const host = new URL(input.origin).host

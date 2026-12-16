@@ -64,7 +64,7 @@ const makeSyntheticResponse = Effect.fnUntraced(function* (entry: ContractManife
   const entity = { Id: "42", SyncToken: "0" }
   const time = "2026-12-09T00:00:00Z"
   const entities = { [Str.isNonEmpty(entry.envelopeKey) ? entry.envelopeKey : "Customer"]: [entity] }
-  const fixtures: Readonly<Record<string, Record<string, unknown>>> = {
+  const fixtures: R.ReadonlyRecord<string, Record<string, unknown>> = {
     JsonEntity: entry.allowEmptyEnvelope ? { time } : { [entry.envelopeKey]: entity, time },
     JsonReport: { Header: { ReportName: entry.resource }, Columns: { Column: [] }, Rows: { Row: [] } },
     JsonQuery: { QueryResponse: { ...entities, startPosition: 1, maxResults: 1 }, time },
@@ -134,11 +134,11 @@ const assertWireBody = ({
 }
 
 const assertWireQuery = ({ entry, url }: { readonly entry: ContractManifestEntry; readonly url: URL }): void => {
-  const byGroup: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  const byGroup: R.ReadonlyRecord<string, R.ReadonlyRecord<string, string>> = {
     Report: { start_date: "2026-01-01", end_date: "2026-12-09" },
     ChangeDataCapture: { entities: "Customer,Invoice", changedSince: "2026-12-01" }
   }
-  const byAction: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  const byAction: R.ReadonlyRecord<string, R.ReadonlyRecord<string, string>> = {
     Send: { sendTo: "ap@example.com" },
     ReadByCurrency: { sourcecurrencycode: "EUR", asofdate: "2026-12-09" },
     ReadByLevel: { level: "2" }

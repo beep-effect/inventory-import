@@ -8,6 +8,7 @@
 
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -116,9 +117,9 @@ export declare namespace Notice {
       readonly _tag: "Removed"
       readonly importId: string
       readonly fileName: string | null
-      readonly rows: Readonly<Record<string, RowDecision.Encoded | null>>
-      readonly beside: Readonly<Record<string, ReadonlyArray<RowDecision.Encoded | null>>>
-      readonly theirs?: Readonly<Record<string, RowDecision.Encoded | null>>
+      readonly rows: R.ReadonlyRecord<string, RowDecision.Encoded | null>
+      readonly beside: R.ReadonlyRecord<string, ReadonlyArray<RowDecision.Encoded | null>>
+      readonly theirs?: R.ReadonlyRecord<string, RowDecision.Encoded | null>
       readonly at: number
     }
   }

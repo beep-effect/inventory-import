@@ -119,7 +119,7 @@ const renamedRef = ({
   renamed
 }: {
   readonly ref: unknown
-  readonly renamed: Readonly<Record<string, string>>
+  readonly renamed: R.ReadonlyRecord<string, string>
 }): O.Option<string> =>
   P.isString(ref) && Str.startsWith(refPrefix)(ref)
     ? O.map(R.get(renamed, Str.slice(refPrefix.length)(ref)), (name) => `${refPrefix}${name}`)
@@ -127,9 +127,9 @@ const renamedRef = ({
 
 /** Every `$ref` to a component schema, anywhere in the document, pointed at the component's new name. */
 const renameRefs: {
-  (renamed: Readonly<Record<string, string>>): (node: unknown) => void
-  (node: unknown, renamed: Readonly<Record<string, string>>): void
-} = dual(2, (node: unknown, renamed: Readonly<Record<string, string>>): void => {
+  (renamed: R.ReadonlyRecord<string, string>): (node: unknown) => void
+  (node: unknown, renamed: R.ReadonlyRecord<string, string>): void
+} = dual(2, (node: unknown, renamed: R.ReadonlyRecord<string, string>): void => {
   if (A.isArray(node)) {
     for (const item of node) renameRefs(item, renamed)
     return

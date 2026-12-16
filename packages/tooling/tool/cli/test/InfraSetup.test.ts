@@ -103,7 +103,7 @@ interface World {
   readonly cloudflare: boolean
   readonly accounts: ReadonlyArray<{ readonly id: string; readonly name: string }>
   /** Each Alchemy profile with what it is connected to, as `profile list` prints it. */
-  readonly profiles: Readonly<Record<string, string>>
+  readonly profiles: R.ReadonlyRecord<string, string>
   readonly vaults: ReadonlyArray<{ readonly id: string; readonly name: string }>
   readonly items: ReadonlyArray<{
     readonly id: string
@@ -122,7 +122,7 @@ interface World {
   /** How many `alchemy profile list` calls answer before the listing fails; each call counts. */
   readonly listFailsAfter: number
   /** The account each profile ends up connected to when Alchemy's own login is used. */
-  readonly connects: Readonly<Record<string, string>>
+  readonly connects: R.ReadonlyRecord<string, string>
   /** The account the owner's own token belongs to. */
   readonly tokenAccount: string
   /** The second account's token: whether it verifies, and what it allows (none when it may not say). */
@@ -602,7 +602,7 @@ type RunOptions = {
   readonly env?: string
   readonly mine?: O.Option<string>
   /** Other files of the repository, such as a root `.env`. */
-  readonly beside?: Readonly<Record<string, string>>
+  readonly beside?: R.ReadonlyRecord<string, string>
 }
 
 /** One run in a repository holding this `op.env`: why it stopped (if it did), and the file afterwards. */

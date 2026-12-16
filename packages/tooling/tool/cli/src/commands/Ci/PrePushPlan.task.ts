@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
+import type * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -80,7 +81,7 @@ const twoTasks = Ceilings.make({ turbo: 2, vitest: O.none() })
 export interface PrePushStep {
   readonly name: string
   readonly args: ReadonlyArray<string>
-  readonly env?: Readonly<Record<string, string>>
+  readonly env?: R.ReadonlyRecord<string, string>
   readonly directory?: string
   /** The most the step's turbo run may start, handed on as `BEEP_TURBO_CEILING` and `BEEP_VITEST_CEILING`. */
   readonly ceilings?: Ceilings
@@ -185,13 +186,13 @@ export const prePushCache = Effect.fn("PrePush.cache")(function* (): Effect.fn.R
 export const prepareStepCache = Effect.fn("PrePush.prepareStepCache")(function* (
   tmp: string
 ): Effect.fn.Return<
-  Readonly<Record<string, string>>,
+  R.ReadonlyRecord<string, string>,
   Config.ConfigError | PlatformError.PlatformError,
   FileSystem.FileSystem
 > {
   const cache = yield* prePushCache()
   if (PushCache.guards.Own(cache)) {
-    const own: Readonly<Record<string, string>> = { TURBO_CACHE: "local:rw" }
+    const own: R.ReadonlyRecord<string, string> = { TURBO_CACHE: "local:rw" }
     return own
   }
   const fs = yield* FileSystem.FileSystem
@@ -218,9 +219,9 @@ export const prePushStepEnv = (input: {
   readonly home: string
   readonly tmp: string
   readonly push: O.Option<PushHost>
-  readonly recordedBy: Readonly<Record<string, string>>
-  readonly cacheEnv: Readonly<Record<string, string>>
-}): Readonly<Record<string, string>> => ({
+  readonly recordedBy: R.ReadonlyRecord<string, string>
+  readonly cacheEnv: R.ReadonlyRecord<string, string>
+}): R.ReadonlyRecord<string, string> => ({
   ...input.step.env,
   ...O.match(O.fromNullishOr(input.step.ceilings), { onNone: () => ({}), onSome: ceilingsEnv }),
   ...O.match(input.push, { onNone: () => ({}), onSome: (push) => push.env }),
@@ -595,7 +596,7 @@ export const runPrePushStep = Effect.fn("PrePush.step")(function* ({
   readonly cwd: string
   readonly step: PrePushStep
   readonly tmp: string
-  readonly cacheEnv?: Readonly<Record<string, string>>
+  readonly cacheEnv?: R.ReadonlyRecord<string, string>
   readonly capture?: boolean
 }): Effect.fn.Return<
   PrePushProcessResult,

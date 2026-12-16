@@ -11,6 +11,7 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -51,7 +52,7 @@ type TableName = (typeof tableNames)[number]
  * The columns that identify a row and the rows it points at: never a value a person typed, a token or a key. The
  * readback prints these and compares them across the two stores.
  */
-const identity: Readonly<Record<TableName, ReadonlyArray<string>>> = {
+const identity: R.ReadonlyRecord<TableName, ReadonlyArray<string>> = {
   user: ["id"],
   organization: ["id"],
   member: ["id", "organizationId", "userId"],
@@ -82,7 +83,7 @@ const identity: Readonly<Record<TableName, ReadonlyArray<string>>> = {
  * column for schema parity. Any other D1 column without a PostgreSQL one refuses the copy, so no stored value is
  * dropped without a word.
  */
-const keptInD1: Readonly<Partial<Record<TableName, Readonly<Record<string, string>>>>> = {
+const keptInD1: Readonly<Partial<Record<TableName, R.ReadonlyRecord<string, string>>>> = {
   member: { removedAt: "membership reads stay on D1, the roster's one authority" }
 }
 

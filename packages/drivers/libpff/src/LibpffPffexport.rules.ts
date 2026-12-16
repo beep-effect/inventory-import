@@ -475,7 +475,7 @@ const isItemHeadersEntry = (entry: ExportedEntry): boolean => {
   )
 }
 
-const collectItemSeeds = (entries: ReadonlyArray<ExportedEntry>): Readonly<Record<string, ItemSeed>> =>
+const collectItemSeeds = (entries: ReadonlyArray<ExportedEntry>): R.ReadonlyRecord<string, ItemSeed> =>
   R.fromEntries(
     A.map(A.filter(entries, isItemHeadersEntry), (entry): readonly [string, ItemSeed] => {
       const directoryPath = posixDirname(entry.ref.relativePath)
@@ -485,7 +485,7 @@ const collectItemSeeds = (entries: ReadonlyArray<ExportedEntry>): Readonly<Recor
 
 const findOwnerItemDirectory = (search: {
   readonly directory: string
-  readonly seeds: Readonly<Record<string, ItemSeed>>
+  readonly seeds: R.ReadonlyRecord<string, ItemSeed>
 }): O.Option<string> =>
   Str.isEmpty(search.directory)
     ? O.none()
@@ -504,7 +504,7 @@ const roleInOwnDirectory = (baseName: string): ItemFileRole =>
 
 const attributeItemFile = (attribution: {
   readonly entry: ExportedEntry
-  readonly seeds: Readonly<Record<string, ItemSeed>>
+  readonly seeds: R.ReadonlyRecord<string, ItemSeed>
 }): O.Option<ItemFile> => {
   const parent = posixDirname(attribution.entry.ref.relativePath)
   const definesItem = posixBasename(attribution.entry.ref.relativePath) === outlookHeadersFileName
@@ -1479,7 +1479,7 @@ export const makePffexportFileProcessingEngine = Effect.fn("Libpff.makePffexport
 
   const assembleItemEmlBytes = Effect.fn("Libpff.pffexport.assembleItemEmlBytes")(function* (assembly: {
     readonly item: ExportedItemDirectory
-    readonly outlookHeaders: Readonly<Record<string, string>>
+    readonly outlookHeaders: R.ReadonlyRecord<string, string>
     readonly run: ExportRun
   }): Effect.fn.Return<Uint8Array, LibpffError, Digest.Digest> {
     const headerBlock = yield* O.match(assembly.item.internetHeaders, {
@@ -1560,7 +1560,7 @@ export const makePffexportFileProcessingEngine = Effect.fn("Libpff.makePffexport
     readonly budget: O.Option<number>
     readonly entryPaths: HashSet.HashSet<string>
     readonly item: ExportedItemDirectory
-    readonly outlookHeaders: Readonly<Record<string, string>>
+    readonly outlookHeaders: R.ReadonlyRecord<string, string>
     readonly run: ExportRun
   }): Effect.fn.Return<O.Option<ArtifactReference>, LibpffError, Digest.Digest> {
     if (!qualifiesForEml(resolution.item)) {

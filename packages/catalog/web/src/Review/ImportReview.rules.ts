@@ -160,7 +160,7 @@ const sideNote: {
 )
 
 // The side of the stored item each answer keeps, said on its button.
-const sideOf: Readonly<Record<string, StoredDifferenceSide>> = {
+const sideOf: R.ReadonlyRecord<string, StoredDifferenceSide> = {
   Keep: "stored",
   Replace: "file"
 } satisfies Record<StoredAnswer, StoredDifferenceSide>

@@ -799,7 +799,7 @@ export const weakNameRows: ReadonlyArray<ReviewRow> = A.map(
 /** The gallery's pure check of one row after the person typed a value. Copies need the whole file, so not here. */
 export function recheck(input: {
   readonly row: ReviewRow
-  readonly cells: Readonly<Record<string, string>>
+  readonly cells: R.ReadonlyRecord<string, string>
 }): O.Option<Problem> {
   const { cells } = input
   if (O.match(R.get(cells, "name"), { onNone: () => true, onSome: (name) => Str.isEmpty(ReviewText.comparison(name)) }))

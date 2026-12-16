@@ -907,7 +907,7 @@ export class Package extends S.Class<Package, { readonly brand: unique symbol }>
    * @category constructors
    */
   static wireFor<Self extends Package, RD = never, RE = never>(
-    Class: S.Codec<Self, unknown, RD, RE> & { readonly fields: Readonly<Record<string, unknown>> }
+    Class: S.Codec<Self, unknown, RD, RE> & { readonly fields: R.ReadonlyRecord<string, unknown> }
   ): S.Codec<Self, { readonly [k: string]: unknown }, RD, RE> {
     return makeWire(Class)
   }

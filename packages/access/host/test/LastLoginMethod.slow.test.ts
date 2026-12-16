@@ -13,6 +13,7 @@ import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -71,7 +72,7 @@ const RequestBody = S.fromJsonString(S.Record(S.String, S.String)).pipe(
 
 /** One POST: the route under /api/auth and its JSON body. */
 interface Sent {
-  readonly headers?: Readonly<Record<string, string>>
+  readonly headers?: R.ReadonlyRecord<string, string>
   readonly path: string
   readonly body: Record<string, string>
 }

@@ -838,7 +838,7 @@ export interface LineShown extends Pick<Line, "sides" | "theirs"> {
  *
  * @category getters
  */
-export const linesShown = (draft: State): Readonly<Record<string, LineShown>> =>
+export const linesShown = (draft: State): R.ReadonlyRecord<string, LineShown> =>
   R.map(draft.lines, (line, rowId) =>
     Struct.assign(line, {
       going: O.map(R.get(flying(draft), rowId), (side) => side.decision),

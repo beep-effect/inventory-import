@@ -128,7 +128,7 @@ const passing: Tree = {
 const runCommand =
   (request: string | ReadonlyArray<string> | { readonly command: string; readonly writeGlossary: true }) =>
   (
-    then: Readonly<Record<string, string | ((page: string) => string)>>,
+    then: R.ReadonlyRecord<string, string | ((page: string) => string)>,
     base: Tree = {},
     unread: ReadonlyArray<string> = []
   ) =>
@@ -195,7 +195,7 @@ const runCommand =
     )
 
 const runCommandOn =
-  (initial: Tree) => (command: string) => (then: Readonly<Record<string, string | ((page: string) => string)>>) =>
+  (initial: Tree) => (command: string) => (then: R.ReadonlyRecord<string, string | ((page: string) => string)>) =>
     runCommand(command)(then, initial)
 const run = runCommand("check")
 

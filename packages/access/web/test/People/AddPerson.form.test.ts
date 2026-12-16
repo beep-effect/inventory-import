@@ -16,6 +16,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -88,7 +89,7 @@ const form = addPersonForm
 const typed = (values: Partial<AddPersonForm.Encoded>): AddPersonForm.Encoded => form.blank(values)
 
 /** Problems said on boxes, none of the form. */
-const onBoxes = (fields: Readonly<Record<string, string>>): Problems => Problems.make({ fields })
+const onBoxes = (fields: R.ReadonlyRecord<string, string>): Problems => Problems.make({ fields })
 
 describe("the form opens from its blanks", () => {
   it("opens with no email and the editor role, as the dialog did", () => {

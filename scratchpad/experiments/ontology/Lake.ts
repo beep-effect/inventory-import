@@ -399,7 +399,7 @@ export interface Layout {
 const spannerRefusal = "a lake's views, which Spanner cannot answer: keep it in tables, with SpannerStore"
 
 /** What a value is cast to, where MySQL and Spanner name it apart from a column's type. */
-const castsOf = (dialect: Dialect): Readonly<Record<ValueType, string>> =>
+const castsOf = (dialect: Dialect): R.ReadonlyRecord<ValueType, string> =>
   Dialect.matchOrElse(
     dialect,
     {
@@ -451,7 +451,7 @@ const layoutOf: {
   const { table } = options
   const facts = Relation.match(options.from, { Own: () => quoted(table), Given: ({ sql }) => sql })
   const spanner = dialect === "spanner"
-  const types: Readonly<Record<ValueColumn, string>> = {
+  const types: R.ReadonlyRecord<ValueColumn, string> = {
     integer: columnType("integer", dialect),
     decimal: columnType("decimal", dialect),
     boolean: columnType("boolean", dialect),
@@ -1315,7 +1315,7 @@ export interface EngineShape {
   /** Make the lake's table and views, given every statement at once, when the engine changes its schema that way. */
   readonly setup?: (statements: ReadonlyArray<string>) => Effect.Effect<void, StoreError>
   /** Run one statement and give back its rows, each by column name. */
-  readonly query: (sql: string) => Effect.Effect<ReadonlyArray<Readonly<Record<string, unknown>>>, StoreError>
+  readonly query: (sql: string) => Effect.Effect<ReadonlyArray<R.ReadonlyRecord<string, unknown>>, StoreError>
 }
 
 /**

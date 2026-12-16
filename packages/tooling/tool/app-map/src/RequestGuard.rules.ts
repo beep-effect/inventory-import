@@ -30,7 +30,7 @@ const readJson = (body: string): unknown => {
 const formType = "application/x-www-form-urlencoded"
 
 // Each key once, every value a string; a key sent twice gives no arguments, so the request is refused.
-const readPairs = (params: URLSearchParams): Readonly<Record<string, string>> | undefined => {
+const readPairs = (params: URLSearchParams): R.ReadonlyRecord<string, string> | undefined => {
   const pairs = A.fromIterable(params)
   const keys = A.map(pairs, ([key]) => key)
   return A.dedupe(keys).length === keys.length ? R.fromEntries(pairs) : undefined

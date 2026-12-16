@@ -272,7 +272,7 @@ export const revertsOn = Effect.fn("replay.revertsOn")(function* (input: {
   readonly clone: string
   readonly tip: CommitId
 }): Effect.fn.Return<
-  Readonly<Record<string, CommitId>>,
+  R.ReadonlyRecord<string, CommitId>,
   PlatformError.PlatformError | TransferStopped | S.SchemaError,
   ChildProcessSpawner.ChildProcessSpawner
 > {

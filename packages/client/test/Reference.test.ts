@@ -11,6 +11,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
@@ -47,7 +48,7 @@ const openedAgain = TraceId.make("fedcba9876543210fedcba9876543210")
 
 const request = HttpClientRequest.get("http://localhost:5173/api/v1/activity")
 /** The answer of a handler that died: an empty body with the status, and the headers given. */
-const answered = (options: { readonly status: number; readonly headers: Readonly<Record<string, string>> }) =>
+const answered = (options: { readonly status: number; readonly headers: R.ReadonlyRecord<string, string> }) =>
   new HttpClientError.HttpClientError({
     reason: new HttpClientError.StatusCodeError({
       request,

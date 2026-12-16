@@ -42,9 +42,9 @@ const stringify = (command: ReturnType<typeof parse>): string =>
   WorkflowCommand.render(command.name, command.properties, command.message)
 const canonicalize = (wire: string): string => stringify(parse(wire))
 const fidelity: {
-  (name: string, properties: Readonly<Record<string, string>>, message: string): (wire: string) => void
-  (wire: string, name: string, properties: Readonly<Record<string, string>>, message: string): void
-} = dual(4, (wire: string, name: string, properties: Readonly<Record<string, string>>, message: string): void => {
+  (name: string, properties: R.ReadonlyRecord<string, string>, message: string): (wire: string) => void
+  (wire: string, name: string, properties: R.ReadonlyRecord<string, string>, message: string): void
+} = dual(4, (wire: string, name: string, properties: R.ReadonlyRecord<string, string>, message: string): void => {
   const parsed = parse(wire)
   assert.deepStrictEqual(parsed, { name, properties, message })
   assert.deepStrictEqual(parse(stringify(parsed)), parsed)

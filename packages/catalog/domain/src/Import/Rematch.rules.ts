@@ -250,7 +250,7 @@ export const madeOnOf: {
    * // => 7
    * ```
    */
-  (rowId: string): (madeOn: Readonly<Record<string, number>>) => number
+  (rowId: string): (madeOn: R.ReadonlyRecord<string, number>) => number
   /**
    * Data-first. Pass the input before the other arguments.
    *
@@ -263,8 +263,8 @@ export const madeOnOf: {
    * // => 7
    * ```
    */
-  (madeOn: Readonly<Record<string, number>>, rowId: string): number
-} = dual(2, (madeOn: Readonly<Record<string, number>>, rowId: string): number =>
+  (madeOn: R.ReadonlyRecord<string, number>, rowId: string): number
+} = dual(2, (madeOn: R.ReadonlyRecord<string, number>, rowId: string): number =>
   O.match(R.get(madeOn, rowId), { onNone: () => stagedRevision, onSome: identity })
 )
 
@@ -288,7 +288,7 @@ export const savedAtOf: {
    * // => 0
    * ```
    */
-  (rowId: string): (savedAt: Readonly<Record<string, number>>) => number
+  (rowId: string): (savedAt: R.ReadonlyRecord<string, number>) => number
   /**
    * Data-first. Pass the input before the other arguments.
    *
@@ -301,8 +301,8 @@ export const savedAtOf: {
    * // => 0
    * ```
    */
-  (savedAt: Readonly<Record<string, number>>, rowId: string): number
-} = dual(2, (savedAt: Readonly<Record<string, number>>, rowId: string): number =>
+  (savedAt: R.ReadonlyRecord<string, number>, rowId: string): number
+} = dual(2, (savedAt: R.ReadonlyRecord<string, number>, rowId: string): number =>
   O.match(R.get(savedAt, rowId), { onNone: () => stagedRevision, onSome: identity })
 )
 
@@ -514,7 +514,7 @@ const judgeRow = (input: {
 export const comparisonQuestions = (input: {
   readonly choices: ReadonlyArray<MappingChoice>
   readonly moves: ReadonlyArray<ColumnMove>
-  readonly madeOn: Readonly<Record<string, number>>
+  readonly madeOn: R.ReadonlyRecord<string, number>
   readonly set: SavedDecisions
 }): ReadonlyArray<ComparisonQuestion> =>
   A.flatMap(R.toEntries(input.set), ([rowId, decision]) => {
@@ -578,7 +578,7 @@ export const comparisonQuestions = (input: {
 export const withoutStaleDecisions = (input: {
   readonly choices: ReadonlyArray<MappingChoice>
   readonly moves: ReadonlyArray<ColumnMove>
-  readonly madeOn: Readonly<Record<string, number>>
+  readonly madeOn: R.ReadonlyRecord<string, number>
   readonly set: SavedDecisions
   readonly changed: ReadonlyArray<ComparisonChanged>
 }): { readonly applied: SavedDecisions; readonly notApplied: ReadonlyArray<StaleAccept> } => {
@@ -746,7 +746,7 @@ const changedComparisons = (
       suggestions: input.suggestions
     })
     // Keyed by plain text: a question names its row as the request did.
-    const byId: Readonly<Record<string, (typeof reviewed.rows)[number]>> = R.fromEntries(
+    const byId: R.ReadonlyRecord<string, (typeof reviewed.rows)[number]> = R.fromEntries(
       A.map(reviewed.rows, (row) => [row.id, row] as const)
     )
     return (rowId: string): O.Option<RowComparison> =>
@@ -884,7 +884,7 @@ const byMatching = Order.mapInput(Order.Number, (entry: MatchingColumns) => entr
 // Each row's own decision and the parts of every group laid over it: a group whose change is not after the row's own
 // decision is not laid over it, as the fold reads it. Groups taken back are kept: one may have been in force when a
 // match landed.
-const rowsMade = (made: DecisionsMade): Readonly<Record<string, RowMade>> => {
+const rowsMade = (made: DecisionsMade): R.ReadonlyRecord<string, RowMade> => {
   // Each row a part names once, in the order the groups were decided and their parts listed.
   const laid = A.groupBy(
     A.flatMap(A.sort(made.groups, byChange), (group: GroupMade) =>
@@ -944,9 +944,9 @@ const atMatch = (
   input: ComparedWith & {
     readonly before: MatchingColumns
     readonly after: MatchingColumns
-    readonly rows: Readonly<Record<string, RowMade>>
+    readonly rows: R.ReadonlyRecord<string, RowMade>
   }
-): { readonly rows: Readonly<Record<string, RowMade>>; readonly taken: ReadonlyArray<TakenBack> } => {
+): { readonly rows: R.ReadonlyRecord<string, RowMade>; readonly taken: ReadonlyArray<TakenBack> } => {
   const { before, after } = input
   const columnCount = input.table.columns.length
   const was = (field: Field) => columnRead(before.columns, { field, columnCount })
@@ -1046,7 +1046,7 @@ const atMatch = (
               )
             : []
         )
-  const changed: Readonly<Record<string, Field>> = A.isReadonlyArrayEmpty(questions)
+  const changed: R.ReadonlyRecord<string, Field> = A.isReadonlyArrayEmpty(questions)
     ? {}
     : R.fromEntries(
         A.map(
@@ -1193,7 +1193,7 @@ export const outOfForceWithoutFile = (made: DecisionsMade): OutOfForce =>
   OutOfForce.make({ reads: readsOf(rowsMade(made)), takenBack: [] })
 
 // Each row as its own decision and the group parts still in force read together; a row with neither reads as nothing.
-const readsOf = (rows: Readonly<Record<string, RowMade>>): SavedDecisions =>
+const readsOf = (rows: R.ReadonlyRecord<string, RowMade>): SavedDecisions =>
   R.filterMap(rows, (row) =>
     row.own.pipe(
       O.map((own) => own.decision),
@@ -1671,7 +1671,7 @@ export const takenBackOfMatch = (input: {
   readonly by: string
   readonly matched: Field
   readonly reads: (field: Field) => boolean
-  readonly savedAt: Readonly<Record<string, number>>
+  readonly savedAt: R.ReadonlyRecord<string, number>
   readonly notApplied: ReadonlyArray<StaleAccept>
 }): ReadonlyArray<MatchTakeBack> => {
   const groups = A.groupBy(input.notApplied, (taken) => `${taken.kind}:${taken.field}`)
@@ -1721,7 +1721,7 @@ export const takenBackOfMatch = (input: {
   )
 }
 
-const kindWords: Readonly<Record<TakenBackKind, readonly [string, string]>> = {
+const kindWords: R.ReadonlyRecord<TakenBackKind, readonly [string, string]> = {
   Accept: ["accepted proposal", "accepted proposals"],
   Stored: ["Replace or Keep-stored", "Replaces or Keep-storeds"],
   Twin: ["keep of one of two", "keeps of one of two"],
@@ -1796,7 +1796,7 @@ type MatchPlan = {
   readonly at: number
   readonly choices: ReadonlyArray<MappingChoice>
   readonly moves: ReadonlyArray<ColumnMove>
-  readonly rewrites: Readonly<Record<string, RowDecision>>
+  readonly rewrites: R.ReadonlyRecord<string, RowDecision>
   readonly notApplied: ReadonlyArray<StaleAccept>
   readonly reads: (moved: Field) => boolean
   readonly read: O.Option<ItemsAsRead>
@@ -1829,7 +1829,7 @@ export const planMatch = Effect.fnUntraced(function* (input: {
   readonly choices: ReadonlyArray<MappingChoice>
   readonly moves: ReadonlyArray<ColumnMove>
   readonly decisions: SavedDecisions
-  readonly savedAt: Readonly<Record<string, number>>
+  readonly savedAt: R.ReadonlyRecord<string, number>
   readonly choice: { readonly field: Field; readonly column: O.Option<number> }
   readonly revision: number
   readonly compare: CompareAtMatch

@@ -113,13 +113,13 @@ const transformCompilerOptionPaths: {
     transform: (value: string) => string,
     includePathsValues: boolean
   ): CompilerOptions.Type => {
-    const stringPatch: Readonly<Record<string, unknown>> = R.fromEntries(
+    const stringPatch: R.ReadonlyRecord<string, unknown> = R.fromEntries(
       A.filterMap(PATH_STRING_KEYS, (key) => {
         const value = co[key]
         return P.isString(value) ? Result.succeed([key, transform(value)] as const) : Result.failVoid
       })
     )
-    const listPatch: Readonly<Record<string, unknown>> = R.fromEntries(
+    const listPatch: R.ReadonlyRecord<string, unknown> = R.fromEntries(
       A.filterMap(PATH_LIST_KEYS, (key) => {
         const value = co[key]
         return A.isArray(value) ? Result.succeed([key, transformPathList(value, transform)] as const) : Result.failVoid
@@ -352,7 +352,7 @@ const substituteWatchExcludes: {
   O.match(O.fromUndefinedOr(wo), {
     onNone: () => undefined,
     onSome: (watchOptions) => {
-      const patch: Readonly<Record<string, unknown>> = R.fromEntries(
+      const patch: R.ReadonlyRecord<string, unknown> = R.fromEntries(
         A.filterMap(["excludeDirectories", "excludeFiles"] as const, (key) => {
           const value = watchOptions[key]
           return A.isArray(value)

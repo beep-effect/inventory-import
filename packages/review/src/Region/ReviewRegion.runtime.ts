@@ -78,7 +78,7 @@ const isCellMarkApplied = CellMark.guards.Applied
  */
 export type Recheck = (input: {
   readonly row: ReviewRow
-  readonly cells: Readonly<Record<string, string>>
+  readonly cells: R.ReadonlyRecord<string, string>
 }) => O.Option<Problem>
 
 /**
@@ -703,7 +703,7 @@ export const makeRegion: {
       registry.update(ui, (before) => {
         const patch = update(before)
         const now = Struct.assign(before, {})
-        const fields: Readonly<Record<string, unknown>> = now
+        const fields: R.ReadonlyRecord<string, unknown> = now
         const same = A.every(R.toEntries<string, unknown>(patch), ([key, value]) => Object.is(fields[key], value))
         return same ? before : { ...now, ...patch }
       }),

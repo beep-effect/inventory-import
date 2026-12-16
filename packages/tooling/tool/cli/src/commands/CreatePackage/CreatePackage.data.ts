@@ -62,7 +62,7 @@ const license = lines([
   "SOFTWARE."
 ])
 
-const catalog = (names: ReadonlyArray<string>): Readonly<Record<string, string>> =>
+const catalog = (names: ReadonlyArray<string>): R.ReadonlyRecord<string, string> =>
   R.fromEntries(A.map(names, (name) => [name, "catalog:"] as const))
 
 /**

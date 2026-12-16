@@ -46,7 +46,7 @@ const inRepository = Effect.fn("inRepository")(function* (
 const off = `// ${diagnosticDirective} strictEffectProvide:off\nconst a = 1\n// ${diagnosticDirective}-next-line floatingEffect:off\nconst b = 2\nconst said = "${diagnosticDirective} schemaSync:off"\n`
 
 const listed = "packages/x/src/listed.ts"
-const ledger = (entries: Readonly<Record<string, number>>) => ({ [diagnosticsLedger]: json(entries) })
+const ledger = (entries: R.ReadonlyRecord<string, number>) => ({ [diagnosticsLedger]: json(entries) })
 
 describe("laws diagnostics", () => {
   it("finds each directive, in a comment or a string, and not the word alone; two on a line are two", () => {

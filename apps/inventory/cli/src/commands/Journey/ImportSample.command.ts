@@ -15,6 +15,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -210,7 +211,7 @@ export const gateOf = (input: {
  *
  * @category constructors
  */
-export const accessHeaders = (gate: PreviewGate): Readonly<Record<string, string>> => ({
+export const accessHeaders = (gate: PreviewGate): R.ReadonlyRecord<string, string> => ({
   "cf-access-client-id": Redacted.value(gate.clientId),
   "cf-access-client-secret": Redacted.value(gate.clientSecret)
 })
@@ -252,7 +253,7 @@ export interface Opened {
   readonly pages: BrowserContext
   readonly page: Page
   readonly problems: MutableRef.MutableRef<ReadonlyArray<string>>
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
 }
 
 /**
@@ -292,7 +293,7 @@ export const opened = Effect.fn("journey.opened")(function* (input: {
   )
   const headers = input.gate.pipe(
     O.map(accessHeaders),
-    O.getOrElse((): Readonly<Record<string, string>> => ({}))
+    O.getOrElse((): R.ReadonlyRecord<string, string> => ({}))
   )
   return { fs, pages, page, problems, headers }
 })

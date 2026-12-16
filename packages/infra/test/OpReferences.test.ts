@@ -74,7 +74,7 @@ const fixtures = (readFileString: FileSystem.FileSystem["readFileString"]) =>
 
 const packagePath = Str.slice(0, -"/test".length)(import.meta.dirname)
 const absentFiles = FileSystem.makeNoop({})
-const files = (contents: Readonly<Record<string, string>>) =>
+const files = (contents: R.ReadonlyRecord<string, string>) =>
   fixtures((file) =>
     O.match(R.get(contents, Str.slice(packagePath.length + 1)(file)), {
       onSome: Effect.succeed,

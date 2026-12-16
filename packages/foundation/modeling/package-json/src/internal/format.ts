@@ -152,7 +152,7 @@ const SORTED_MAP_KEYS = HashSet.make(
 const sortMapEntries = (value: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> =>
   R.fromEntries(A.map(A.sort(R.keys(value), byCodePoint), (key) => [key, value[key]] as const))
 
-const isPlainObject: (value: unknown) => value is Readonly<Record<string, unknown>> = P.isObject
+const isPlainObject: (value: unknown) => value is R.ReadonlyRecord<string, unknown> = P.isObject
 
 /**
  * Order top-level keys canonically and alphabetize known map entries.
@@ -372,7 +372,7 @@ export const renderJson: {
    * pipe({ version: "1.0.0", name: "p", scripts: {} }, renderJson(resolveFormatOptions({ indent: 0, newline: false }))) // => '{"name":"p","version":"1.0.0"}'
    * ```
    */
-  (options: ResolvedFormatOptions): (raw: Readonly<Record<string, unknown>>) => string
+  (options: ResolvedFormatOptions): (raw: R.ReadonlyRecord<string, unknown>) => string
   /**
    * Data-first: render `raw` with `options`.
    *
@@ -384,8 +384,8 @@ export const renderJson: {
    * renderJson({ version: "1.0.0", name: "p", scripts: {} }, resolveFormatOptions({ indent: 0, newline: false })) // => '{"name":"p","version":"1.0.0"}'
    * ```
    */
-  (raw: Readonly<Record<string, unknown>>, options: ResolvedFormatOptions): string
-} = dual(2, (raw: Readonly<Record<string, unknown>>, options: ResolvedFormatOptions): string => {
+  (raw: R.ReadonlyRecord<string, unknown>, options: ResolvedFormatOptions): string
+} = dual(2, (raw: R.ReadonlyRecord<string, unknown>, options: ResolvedFormatOptions): string => {
   const stripped = options.stripEmpty ? stripEmptyDependencyMaps(raw) : raw
   const record = options.sort ? sortKeys(stripped) : stripped
   const json = Result.match(S.encodeResult(S.fromJsonString(S.Unknown, { space: options.indent }))(record), {

@@ -291,7 +291,7 @@ export const parseOutlookHeaders = (text: string): Record<string, string> =>
     })
   )
 
-const synthesizedFromLine = (headers: Readonly<Record<string, string>>): O.Option<string> => {
+const synthesizedFromLine = (headers: R.ReadonlyRecord<string, string>): O.Option<string> => {
   const senderName = R.get(headers, outlookSenderNameKey).pipe(O.map(sanitizeQuotedValue), O.filter(Str.isNonEmpty))
   return R.get(headers, outlookSenderEmailKey).pipe(
     O.map(sanitizeHeaderValue),
@@ -325,7 +325,7 @@ const synthesizedFromLine = (headers: Readonly<Record<string, string>>): O.Optio
  *
  * @category formatting
  */
-export const synthesizeEmlHeaderBlock = (headers: Readonly<Record<string, string>>): string =>
+export const synthesizeEmlHeaderBlock = (headers: R.ReadonlyRecord<string, string>): string =>
   A.join(
     A.flatMap(
       A.getSomes([

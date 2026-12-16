@@ -95,7 +95,7 @@ const inheritedGoalList = ({
   fields
 }: {
   readonly prior: string
-  readonly fields: Readonly<Record<string, unknown>>
+  readonly fields: R.ReadonlyRecord<string, unknown>
 }): boolean => {
   const before = frontmatterOf(prior)
   return (
@@ -270,7 +270,7 @@ const checkedGoalList = ({
   fields,
   members
 }: {
-  readonly fields: Readonly<Record<string, unknown>>
+  readonly fields: R.ReadonlyRecord<string, unknown>
   readonly members: HashSet.HashSet<string>
 }): boolean => {
   const list = fields.goals

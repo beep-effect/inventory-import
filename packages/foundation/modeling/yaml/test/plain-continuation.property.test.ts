@@ -4,6 +4,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -40,14 +41,12 @@ const Layout = S.Literals(["Map", "NestedMap", "Seq", "CompactMap", "Root", "Flo
 
 type Layout = typeof Layout.Type
 
-const layouts: Readonly<
-  Record<
-    Layout,
-    {
-      readonly parentIndentPlusOne: number
-      readonly wrapInDocument: (parts: { readonly value: string; readonly body: string }) => string
-    }
-  >
+const layouts: R.ReadonlyRecord<
+  Layout,
+  {
+    readonly parentIndentPlusOne: number
+    readonly wrapInDocument: (parts: { readonly value: string; readonly body: string }) => string
+  }
 > = {
   Map: { parentIndentPlusOne: 1, wrapInDocument: ({ value, body }) => `k: ${value}\n${body}z: 1\n` },
   NestedMap: { parentIndentPlusOne: 3, wrapInDocument: ({ value, body }) => `p:\n  k: ${value}\n${body}  z: 1\n` },

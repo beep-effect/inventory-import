@@ -9,6 +9,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -115,7 +116,7 @@ export declare namespace Patch {
     readonly column?: string
     readonly columnFilters?: ReadonlyArray<ViewFilter.Encoded>
     readonly filters?: ReadonlyArray<ViewFilter.Encoded>
-    readonly visibility?: Readonly<Record<string, boolean>>
+    readonly visibility?: R.ReadonlyRecord<string, boolean>
     readonly search?: string
   }
 }

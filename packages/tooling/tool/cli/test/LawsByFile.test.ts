@@ -56,7 +56,7 @@ const passed = (findings: ReadonlyArray<ListedFinding>): boolean => A.every(find
 
 /** Main holds `main`; the change writes `change` (a path to text, or none to delete it) and is committed. */
 const bothWays = Effect.fn("bothWays")(function* (
-  change: Readonly<Record<string, O.Option<string>>>
+  change: R.ReadonlyRecord<string, O.Option<string>>
 ): Effect.fn.Return<{ readonly whole: boolean; readonly byFile: boolean }, RepoError, Repo> {
   const repo = yield* Repo
   yield* onMain()
@@ -85,7 +85,7 @@ describe("a listed law run by file", () => {
     "gives the whole run's verdict on a change whose main passed it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const main = { [ledger]: json({ [listed]: 2 }), [listed]: matched(2), [other]: matched(0) }
-      const cases: ReadonlyArray<readonly [string, Readonly<Record<string, O.Option<string>>>, boolean]> = [
+      const cases: ReadonlyArray<readonly [string, R.ReadonlyRecord<string, O.Option<string>>, boolean]> = [
         ["a clean file added", { "packages/tooling/x/src/new.ts": O.some(matched(0)) }, true],
         ["a place added to a file no ledger names", { [other]: O.some(matched(1)) }, false],
         ["a listed file that gained a place", { [listed]: O.some(matched(3)) }, false],

@@ -173,8 +173,8 @@ const curieOf = (term: Term): string => `${term.namespace}:${term.local}`
 
 const makeView = (data: {
   readonly vocab: VocabShape
-  readonly bindings: Readonly<Record<string, { readonly iri: string }>>
-  readonly deprecations: Readonly<Record<string, { readonly replacement?: string | undefined }>>
+  readonly bindings: R.ReadonlyRecord<string, { readonly iri: string }>
+  readonly deprecations: R.ReadonlyRecord<string, { readonly replacement?: string | undefined }>
 }): RegistryView => {
   const namespaces = A.map(R.toEntries(data.vocab), ([prefix, entry]) => ({
     namespace: Namespace.make({ prefix, iri: NamespaceIri.make(entry.iri) }),
@@ -528,9 +528,9 @@ export declare namespace RegistryMintError {
   }
 }
 
-const deprecatedTerms: Readonly<Record<string, unknown>> = RegistryDeprecations
+const deprecatedTerms: R.ReadonlyRecord<string, unknown> = RegistryDeprecations
 
-const publishedReasons: Readonly<Record<string, RegistryMintError["reason"]>> = {
+const publishedReasons: R.ReadonlyRecord<string, RegistryMintError["reason"]> = {
   ...R.fromEntries(A.map(R.values(RegistryVocab), (entry) => [entry.iri, "NamespaceIri"] as const)),
   ...R.map(deprecatedTerms, constant<RegistryMintError["reason"]>("DeprecatedTerm"))
 }

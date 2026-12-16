@@ -131,7 +131,7 @@ export const callSite = Effect.fn("TrialAppTest.callSite")(function* (input: {
   readonly cookie?: string
   readonly bearer?: string
   readonly jsonBody?: unknown
-  readonly formBody?: Readonly<Record<string, string>>
+  readonly formBody?: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<Response> {
   const cookie = O.fromUndefinedOr(input.cookie).pipe(O.filter(Str.isNonEmpty))
   const formBody = O.fromUndefinedOr(input.formBody)

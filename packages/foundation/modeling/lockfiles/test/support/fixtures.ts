@@ -42,7 +42,7 @@ const baseNameOf = (relative: string): string => A.lastNonEmpty(Str.split("/")(r
  *
  * @category constants
  */
-export const corpus: Readonly<Record<string, string>> = R.fromEntries(
+export const corpus: R.ReadonlyRecord<string, string> = R.fromEntries(
   A.map(
     A.filter(allFixtureFiles, Str.endsWith(FIXTURE_SUFFIX)),
     (relative) => [logicalPathOf(relative), readUtf8(relative)] as const

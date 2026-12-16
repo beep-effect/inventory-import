@@ -130,9 +130,9 @@ const deploy = Effect.gen(function* () {
 
 /** One fact about each job, by the job's name. */
 const each: {
-  <T>(read: (job: Job) => T): (jobs: Readonly<Record<string, Job>>) => Record<string, T>
-  <T>(jobs: Readonly<Record<string, Job>>, read: (job: Job) => T): Record<string, T>
-} = dual(2, <T>(jobs: Readonly<Record<string, Job>>, read: (job: Job) => T): Record<string, T> => R.map(jobs, read))
+  <T>(read: (job: Job) => T): (jobs: R.ReadonlyRecord<string, Job>) => Record<string, T>
+  <T>(jobs: R.ReadonlyRecord<string, Job>, read: (job: Job) => T): Record<string, T>
+} = dual(2, <T>(jobs: R.ReadonlyRecord<string, Job>, read: (job: Job) => T): Record<string, T> => R.map(jobs, read))
 
 /** The three jobs that deploy, each of which waits for the model's new views to be filled. */
 // literal-case: job names of the deploy workflow
@@ -152,9 +152,9 @@ const statedWait = (source: string) =>
 
 /** For each deploy job, whether its limit is longer than the wait; none for a job not there or a wait not stated. */
 const againstTheWait: {
-  (wait: O.Option<number>): (jobs: Readonly<Record<string, Job>>) => A.NonEmptyReadonlyArray<O.Option<string>>
-  (jobs: Readonly<Record<string, Job>>, wait: O.Option<number>): A.NonEmptyReadonlyArray<O.Option<string>>
-} = dual(2, (jobs: Readonly<Record<string, Job>>, wait: O.Option<number>): A.NonEmptyReadonlyArray<O.Option<string>> =>
+  (wait: O.Option<number>): (jobs: R.ReadonlyRecord<string, Job>) => A.NonEmptyReadonlyArray<O.Option<string>>
+  (jobs: R.ReadonlyRecord<string, Job>, wait: O.Option<number>): A.NonEmptyReadonlyArray<O.Option<string>>
+} = dual(2, (jobs: R.ReadonlyRecord<string, Job>, wait: O.Option<number>): A.NonEmptyReadonlyArray<O.Option<string>> =>
   A.map(deploys, (name) =>
     R.get(jobs, name).pipe(
       O.zipWith(wait, (job, seconds) => job["timeout-minutes"] * 60 > seconds),

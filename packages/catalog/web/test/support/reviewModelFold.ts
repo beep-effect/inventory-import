@@ -187,7 +187,7 @@ interface Own {
 }
 /** The model's instances as a screen holds them: each decided row's own decision, and every group act. */
 export interface Instances {
-  readonly own: Readonly<Record<string, Own>>
+  readonly own: R.ReadonlyRecord<string, Own>
   readonly groups: ReadonlyArray<GroupUnit>
 }
 /** The same instances as the model's fold takes them. */
@@ -212,7 +212,7 @@ const coveredIn: {
 } = dual(2, (instances: Instances, row: string): boolean => ReviewFold.coveredIn(asModel(instances), row))
 
 /** Every row's decision, read through its groups by the model's fold. */
-export const fold = (instances: Instances): Readonly<Record<string, ReviewDecision>> =>
+export const fold = (instances: Instances): R.ReadonlyRecord<string, ReviewDecision> =>
   toRegionDecisions(ReviewFold.fold(asModel(instances)))
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -442,7 +442,7 @@ const Flags = S.fromJsonString(RowDecision).pipe(
     decodeEffect: S.decodeEffect(schema)
   }))
 )
-const textsOf = (decisions: SavedDecisions): Effect.Effect<Readonly<Record<string, string>>> =>
+const textsOf = (decisions: SavedDecisions): Effect.Effect<R.ReadonlyRecord<string, string>> =>
   Effect.orDie(Texts.encodeEffect(decisions))
 /** Both sides of one independent-oracle comparison; an unwritten decision is the existing empty decision text. */
 class ComparedRow extends S.Opaque<ComparedRow, { readonly brand: unique symbol }>()(
@@ -459,7 +459,7 @@ class ComparedRow extends S.Opaque<ComparedRow, { readonly brand: unique symbol 
   }).pipe($I.annotate("ComparedRow", { description: "A complete comparison of one row's independent decision texts" }))
 ) {}
 /** The region's decisions as the texts the server is sent. */
-export const regionTexts = (decisions: Readonly<Record<string, ReviewDecision>>) =>
+export const regionTexts = (decisions: R.ReadonlyRecord<string, ReviewDecision>) =>
   textsOf(toServerDecisions(decisions))
 
 /** What a press sent: nothing, one row's act, or one group act. */
@@ -500,8 +500,8 @@ interface Sending {
 /** The instances as read back after one press, before they are decoded. */
 interface Reading {
   readonly change: number
-  readonly rows: Readonly<Record<string, RowState.State>>
-  readonly groups: Readonly<Record<string, GroupState.State>>
+  readonly rows: R.ReadonlyRecord<string, RowState.State>
+  readonly groups: R.ReadonlyRecord<string, GroupState.State>
 }
 
 /**
@@ -511,10 +511,10 @@ interface Reading {
 interface Seen {
   readonly lastGroup: number
   readonly changes: number
-  readonly tops: Readonly<Record<string, number>>
-  readonly undone: Readonly<Record<string, number>>
+  readonly tops: R.ReadonlyRecord<string, number>
+  readonly undone: R.ReadonlyRecord<string, number>
   /** Each row's own decisions and the groups, as that screen holds them: what it says of a row is read from these. */
-  readonly own: Readonly<Record<string, ReadonlyArray<Held>>>
+  readonly own: R.ReadonlyRecord<string, ReadonlyArray<Held>>
   readonly groups: ReadonlyArray<KnownGroup>
 }
 /**
@@ -609,14 +609,14 @@ export const modelSide = (input: {
   let changes = 0
   let lastGroup = 0
   let topGroup = 0
-  let own: Readonly<Record<string, ReadonlyArray<Held>>> = R.fromEntries(
+  let own: R.ReadonlyRecord<string, ReadonlyArray<Held>> = R.fromEntries(
     A.map(input.rowIds, (row) => [row, A.empty<Held>()])
   )
   let groups: ReadonlyArray<KnownGroup> = []
   let touchedRows: ReadonlyArray<string> = []
   let touchedGroups: ReadonlyArray<string> = []
-  let readRows: Readonly<Record<string, RowState.State>> = {}
-  let readGroups: Readonly<Record<string, GroupState.State>> = {}
+  let readRows: R.ReadonlyRecord<string, RowState.State> = {}
+  let readGroups: R.ReadonlyRecord<string, GroupState.State> = {}
   // Group undos taken while a row the group names holds a row act made after the group (N1), and row undos taken on a
   // row three or more decisions deep, which bring a sealed level back.
   let behindRowActs = 0
@@ -628,7 +628,7 @@ export const modelSide = (input: {
   let noChangeCovered = 0
   // Presses from a screen that is behind, by the command and what the model answered; group undos sent from one.
   // Every observed refusal category starts at zero before the first press.
-  let behindAnswers: Readonly<Record<string, number>> = {
+  let behindAnswers: R.ReadonlyRecord<string, number> = {
     "DecideRow GroupedSince": 0,
     "DecideRow DecidedSince": 0,
     "DecideRow PutBackSince": 0,
@@ -645,7 +645,7 @@ export const modelSide = (input: {
   let behindCoveredOtherwise = 0
   let behindGroupUndos = 0
   // Each row's last undo taken: the change it took back and whose undo it was.
-  let undoneOf: Readonly<Record<string, LastUndo>> = R.fromEntries(
+  let undoneOf: R.ReadonlyRecord<string, LastUndo> = R.fromEntries(
     A.map(input.rowIds, (row) => [row, LastUndo.make({})])
   )
   const lastUndo = (row: string): LastUndo => {
@@ -705,7 +705,7 @@ export const modelSide = (input: {
   }
   /** The instances a screen holds: each row's top decision, and the groups. */
   const instancesOf = (held: {
-    readonly own: Readonly<Record<string, ReadonlyArray<Held>>>
+    readonly own: R.ReadonlyRecord<string, ReadonlyArray<Held>>
     readonly groups: ReadonlyArray<KnownGroup>
   }): Instances => ({
     own: R.fromEntries(
@@ -1315,13 +1315,13 @@ export const decoded = Effect.fnUntraced(function* (reading: Reading): Effect.fn
 
 /** The rows where the fold of the model's instances and the decisions `act` holds say different things. */
 const apartFrom: {
-  (expected: Readonly<Record<string, string>>): (reading: Reading) => Effect.Effect<ReadonlyArray<string>>
-  (reading: Reading, expected: Readonly<Record<string, string>>): Effect.Effect<ReadonlyArray<string>>
+  (expected: R.ReadonlyRecord<string, string>): (reading: Reading) => Effect.Effect<ReadonlyArray<string>>
+  (reading: Reading, expected: R.ReadonlyRecord<string, string>): Effect.Effect<ReadonlyArray<string>>
 } = dual(
   2,
   Effect.fnUntraced(function* (
     reading: Reading,
-    expected: Readonly<Record<string, string>>
+    expected: R.ReadonlyRecord<string, string>
   ): Effect.fn.Return<ReadonlyArray<string>, never> {
     const instances = yield* decoded(reading)
     const folded = yield* regionTexts(fold(instances))
@@ -1340,7 +1340,7 @@ const apartFrom: {
 // ---------------------------------------------------------------------------------------------------------------
 
 /** Which step last named each row: an undo or a redo has an answer only while its rows still carry the touch it left. */
-type Touches = Readonly<Record<string, number>>
+type Touches = R.ReadonlyRecord<string, number>
 
 /** A press as it was translated and sent, kept for its undo, with the touches it found on its rows and left there. */
 interface Done {
@@ -1404,17 +1404,17 @@ interface Pressed {
  */
 export const liveReview = (input: {
   readonly side: ModelSide
-  readonly rows: (decisions: Readonly<Record<string, ReviewDecision>>) => ReadonlyArray<ReviewRow>
+  readonly rows: (decisions: R.ReadonlyRecord<string, ReviewDecision>) => ReadonlyArray<ReviewRow>
   readonly recheck: Recheck
   /** Which steps count as naming a row: any whose rows hold it (the default), or only one that changed it. */
   readonly touching: "Named" | "Changed"
 }) => {
   let decisions = HashMap.empty<string, ReviewDecision>()
-  let people: Readonly<Record<string, Person>> = { [dana.memberId]: nobody, [ana.memberId]: nobody }
+  let people: R.ReadonlyRecord<string, Person> = { [dana.memberId]: nobody, [ana.memberId]: nobody }
   let touch: Touches = R.fromEntries(A.map(input.rows({}), (row) => [row.id, 0]))
   let tick = 0
   let presses = 0
-  const expected: Array<O.Option<Readonly<Record<string, string>>>> = []
+  const expected: Array<O.Option<R.ReadonlyRecord<string, string>>> = []
   const apart: Array<string> = []
   const checking = { recheck: input.recheck }
   const stateOf = (steps: Person["steps"]): ReviewState => ({ decisions, undo: steps.undo, redo: steps.redo })
@@ -1727,17 +1727,17 @@ export const liveReview = (input: {
  */
 export const verdict: {
   (
-    expected: ReadonlyArray<O.Option<Readonly<Record<string, string>>>>
+    expected: ReadonlyArray<O.Option<R.ReadonlyRecord<string, string>>>
   ): (side: ModelSide) => Effect.Effect<ReadonlyArray<string>, StoryFailure>
   (
     side: ModelSide,
-    expected: ReadonlyArray<O.Option<Readonly<Record<string, string>>>>
+    expected: ReadonlyArray<O.Option<R.ReadonlyRecord<string, string>>>
   ): Effect.Effect<ReadonlyArray<string>, StoryFailure>
 } = dual(
   2,
   Effect.fnUntraced(function* (
     side: ModelSide,
-    expected: ReadonlyArray<O.Option<Readonly<Record<string, string>>>>
+    expected: ReadonlyArray<O.Option<R.ReadonlyRecord<string, string>>>
   ): Effect.fn.Return<ReadonlyArray<string>, StoryFailure> {
     yield* story(...side.steps)
     expect(side.readings.length).toBe(expected.length)
@@ -1901,7 +1901,7 @@ export const screenReads = Effect.fnUntraced(function* (input: {
 })
 
 /** The decisions as plain flags, to compare by value. */
-export const flagsOf = (decisions: Readonly<Record<string, ReviewDecision>>) => R.map(decisions, (d) => toFlags(d))
+export const flagsOf = (decisions: R.ReadonlyRecord<string, ReviewDecision>) => R.map(decisions, (d) => toFlags(d))
 
 // ---------------------------------------------------------------------------------------------------------------
 // 2 and 3. One person on a live screen, on the messy sample
@@ -1911,13 +1911,13 @@ export const flagsOf = (decisions: Readonly<Record<string, ReviewDecision>>) => 
 const messy = (table: StagedTable) => {
   const input = { ...noHistory, table, choices: [], storedItems: [] }
   const check = recheckRow({ ...input, formatters: englishReviewFormatters })
-  const recheck = (asked: { readonly row: ReviewRow; readonly cells: Readonly<Record<string, string>> }) => {
+  const recheck = (asked: { readonly row: ReviewRow; readonly cells: R.ReadonlyRecord<string, string> }) => {
     const problem = check({ id: asked.row.id, values: asked.cells })
     const answered = asked.cells[storedChoice] === "Keep" || asked.cells[storedChoice] === "Replace"
     if (O.exists(problem, (open) => open.kind === "Changed") && answered) return ReviewRow.problemOf(asked.row)
     return O.map(problem, (problem) => toRegionProblem(problem, { withoutRivals: false, stored: [] }))
   }
-  const rows = (decisions: Readonly<Record<string, ReviewDecision>>) => {
+  const rows = (decisions: R.ReadonlyRecord<string, ReviewDecision>) => {
     const server = toServerDecisions(decisions)
     return toRegionRows(review({ formatters: englishReviewFormatters, ...input, decisions: server }), server)
   }

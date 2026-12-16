@@ -876,7 +876,7 @@ export const scanSchemaOperations = (input: ScanInput): ReadonlyArray<SchemaOper
     jsx: ts.JsxEmit.Preserve
   }
   const templates = O.fromUndefinedOr(input.templates).pipe(O.getOrElse(A.empty))
-  const virtual: Readonly<Record<string, string>> = R.fromEntries(
+  const virtual: R.ReadonlyRecord<string, string> = R.fromEntries(
     A.map(templates, ({ file, source }) => [`${root}/${file}`, source] as const)
   )
   const host = ts.createCompilerHost(options, true)

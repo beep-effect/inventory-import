@@ -31,7 +31,7 @@ const observationWindow = Duration.days(30)
 interface Window {
   readonly tip: string
   readonly complete: boolean
-  readonly successors: Readonly<Record<string, string>>
+  readonly successors: R.ReadonlyRecord<string, string>
 }
 
 const windowAt = Effect.fn("rework.window")(function* ({
@@ -93,7 +93,7 @@ const blamePath = Effect.fn("rework.blamePath")(function* (input: {
 const rewrites = Effect.fn("rework.rewrites")(function* (input: {
   readonly selected: EnrolledHistory
   readonly window: Window
-}): Effect.fn.Return<{ readonly counts: Readonly<Record<string, number>>; readonly binary: boolean }, RepoError> {
+}): Effect.fn.Return<{ readonly counts: R.ReadonlyRecord<string, number>; readonly binary: boolean }, RepoError> {
   const { git, merge, offset, history } = input.selected
   const parent = history[offset + 1]
   const changes = yield* git(

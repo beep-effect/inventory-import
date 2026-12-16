@@ -141,7 +141,7 @@ export const Engine = <E = never, R = never>(
         })
       const query: Lake.EngineShape["query"] = Effect.fn("Trino.query")(function* (
         sql: string
-      ): Effect.fn.Return<ReadonlyArray<Readonly<Record<string, unknown>>>, StoreError> {
+      ): Effect.fn.Return<ReadonlyArray<R.ReadonlyRecord<string, unknown>>, StoreError> {
         const refused = (cause: unknown) => StoreError.make({ message: `Trino refused: ${sql}`, cause })
         const refusedFor = (detail: string) => (cause: unknown) =>
           StoreError.make({ message: `Trino refused (${detail}): ${sql}`, cause })

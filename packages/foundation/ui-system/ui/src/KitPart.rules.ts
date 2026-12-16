@@ -13,7 +13,7 @@ import * as Str from "effect/String"
 
 import { ComponentDescription } from "@beep/kit-description/ComponentDescription"
 
-const resolve = (bindings: Readonly<Record<string, string>>) => (tokens: ReadonlyArray<string>) =>
+const resolve = (bindings: R.ReadonlyRecord<string, string>) => (tokens: ReadonlyArray<string>) =>
   pipe(
     tokens,
     A.map((token) => {
@@ -67,12 +67,12 @@ export const kitChoice =
     return { description, initial, bind }
   }
 
-type Treatments = Readonly<Record<string, string>> & { readonly Base: string }
+type Treatments = R.ReadonlyRecord<string, string> & { readonly Base: string }
 
 const partWith =
   (name: string) =>
   (accessibility: ComponentDescription["accessibility"], words: ComponentDescription["words"]) =>
-  (styles: Readonly<Record<string, string>>) => {
+  (styles: R.ReadonlyRecord<string, string>) => {
     const prefix = Str.kebabCase(name)
     const entries = R.toEntries(styles)
     const key = (state: string) => `${prefix}-${Str.kebabCase(state)}`
@@ -110,7 +110,7 @@ const partWith =
 export const kitPart = (name: string) => (styles: Treatments) =>
   partWith(name)(ComponentDescription.accessibility.Native.make({}), [])(styles)
 
-const named = (name: string) => (label: string) => (styles: Readonly<Record<string, string>>) => {
+const named = (name: string) => (label: string) => (styles: R.ReadonlyRecord<string, string>) => {
   const part = partWith(name)(ComponentDescription.accessibility.Named.make({ slot: "Label" }), [["Label", label]])(
     styles
   )

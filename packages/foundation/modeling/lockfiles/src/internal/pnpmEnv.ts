@@ -140,7 +140,7 @@ const PnpmEnvJsonString = S.fromJsonString(S.String).pipe(
 )
 
 const own = <V>(input: {
-  readonly record: Readonly<Record<string, V>> | undefined
+  readonly record: R.ReadonlyRecord<string, V> | undefined
   readonly key: string
 }): O.Option<V> => O.flatMap(O.fromUndefinedOr(input.record), R.get(input.key))
 
@@ -197,7 +197,7 @@ interface EnvDependency {
 const rootDeclarations = (input: {
   readonly raw: PnpmEnvRaw
   readonly section: "packageManagerDependencies" | "configDependencies"
-}): O.Option<Readonly<Record<string, EnvDependency>>> =>
+}): O.Option<R.ReadonlyRecord<string, EnvDependency>> =>
   O.flatMap(own({ record: input.raw.importers, key: ROOT_IMPORTER }), (importer) =>
     O.fromUndefinedOr(importer[input.section])
   )

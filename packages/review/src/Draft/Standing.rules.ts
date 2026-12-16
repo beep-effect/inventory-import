@@ -58,7 +58,7 @@ export const leaveOut = (decision: O.Option<ReviewDecision>): ReviewDecision =>
  */
 export type Recheck = (input: {
   readonly row: ReviewRow
-  readonly cells: Readonly<Record<string, string>>
+  readonly cells: R.ReadonlyRecord<string, string>
 }) => O.Option<Problem>
 
 /**
@@ -405,7 +405,7 @@ export function viewRows(input: {
   // Read once into a record, then looked up per row: at 50,000 rows a HashMap lookup per row (twice per decision
   // press, once in `act` and once for the screen) made a press measurably slower. Row ids are the region's own. Each
   // decision is wrapped once here, so a row with none is the one shared `none` and no row allocates on its lookup.
-  const byRow: Readonly<Record<string, O.Option<ReviewDecision>>> = decisions.pipe(
+  const byRow: R.ReadonlyRecord<string, O.Option<ReviewDecision>> = decisions.pipe(
     HashMap.map((decision) => O.some(decision)),
     R.fromEntries
   )

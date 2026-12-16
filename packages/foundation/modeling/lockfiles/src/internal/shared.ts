@@ -358,7 +358,7 @@ const buildImporterDependency = (input: {
  *
  * @category models
  */
-export type ImporterSections<V> = { readonly [K in DependencyField]?: Readonly<Record<string, V>> }
+export type ImporterSections<V> = { readonly [K in DependencyField]?: R.ReadonlyRecord<string, V> }
 
 /**
  * Collect an importer's declared dependencies off the shared dependency-sections table.
@@ -492,9 +492,9 @@ export declare namespace PeerDeclarations {
 const EMPTY_PEERS: PeerDeclarations.Encoded = { peerDependencies: {}, peerDependenciesMeta: {} }
 
 const optionalFlags = (input: {
-  readonly meta: Readonly<Record<string, { readonly optional?: boolean }>> | undefined
+  readonly meta: R.ReadonlyRecord<string, { readonly optional?: boolean }> | undefined
   readonly optionalPeers: ReadonlyArray<string> | undefined
-}): Readonly<Record<string, { readonly optional: boolean }>> => {
+}): R.ReadonlyRecord<string, { readonly optional: boolean }> => {
   const entries = P.isUndefined(input.meta)
     ? []
     : A.map(R.toEntries(input.meta), ([name, value]) => [name, value?.optional === true] as const)
@@ -538,9 +538,9 @@ export const peerDeclarations: {
    * ```
    */
   (
-    meta: Readonly<Record<string, { readonly optional?: boolean }>> | undefined,
+    meta: R.ReadonlyRecord<string, { readonly optional?: boolean }> | undefined,
     optionalPeers: ReadonlyArray<string> | undefined
-  ): (peers: Readonly<Record<string, string>> | undefined) => PeerDeclarations.Encoded
+  ): (peers: R.ReadonlyRecord<string, string> | undefined) => PeerDeclarations.Encoded
   /**
    * Data-first: peer ranges, metadata, and optional peer names.
    *
@@ -553,15 +553,15 @@ export const peerDeclarations: {
    * ```
    */
   (
-    peers: Readonly<Record<string, string>> | undefined,
-    meta: Readonly<Record<string, { readonly optional?: boolean }>> | undefined,
+    peers: R.ReadonlyRecord<string, string> | undefined,
+    meta: R.ReadonlyRecord<string, { readonly optional?: boolean }> | undefined,
     optionalPeers: ReadonlyArray<string> | undefined
   ): PeerDeclarations.Encoded
 } = dual(
   3,
   (
-    peers: Readonly<Record<string, string>> | undefined,
-    meta: Readonly<Record<string, { readonly optional?: boolean }>> | undefined,
+    peers: R.ReadonlyRecord<string, string> | undefined,
+    meta: R.ReadonlyRecord<string, { readonly optional?: boolean }> | undefined,
     optionalPeers: ReadonlyArray<string> | undefined
   ): PeerDeclarations.Encoded =>
     P.isUndefined(peers) && P.isUndefined(meta) && P.isUndefined(optionalPeers)
@@ -1284,7 +1284,7 @@ export const extractWorkspaceDeps: {
  *
  * @category models
  */
-export type DependencyMap = Readonly<Record<string, string>>
+export type DependencyMap = R.ReadonlyRecord<string, string>
 
 const addSectionNames = (input: {
   readonly names: MutableHashSet.MutableHashSet<string>

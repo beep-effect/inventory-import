@@ -27,7 +27,7 @@ const runs = { arbitrary: { runs: 100 } }
 const press = { commandId: "0b5d3c0e-6a4c-4f8e-9a3e-2f6f1b7c9d10", seen: 0, shown: "" }
 
 /** What a confirm that says this of its rows is read as saying; none where it is refused. */
-const read = (madeOn: Readonly<Record<string, number>>) =>
+const read = (madeOn: R.ReadonlyRecord<string, number>) =>
   O.map(
     ConfirmRequest.decodeUnknownOption({ ...press, revision: 1, madeOn, set: {}, clear: [] }),
     (request) => request.madeOn

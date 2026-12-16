@@ -434,7 +434,7 @@ export declare namespace SriIntegrityHash {
 }
 
 const BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-const SEXTET_BY_BASE64_CHAR: Readonly<Record<string, number>> = R.fromEntries(
+const SEXTET_BY_BASE64_CHAR: R.ReadonlyRecord<string, number> = R.fromEntries(
   A.map(Str.split("")(BASE64_ALPHABET), (char, index): readonly [string, number] => [char, index])
 )
 

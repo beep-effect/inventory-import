@@ -322,8 +322,8 @@ const named = (findings: ReadonlyArray<PointerFinding>) =>
   A.map(findings, (found) => [found.rule, found.entry, O.match(found.field, { onNone: () => "", onSome: identity })])
 
 type GateOverrides = Partial<Omit<PointerInput, "brand">> & {
-  readonly enrolled?: Readonly<Record<string, S.Top>>
-  readonly variants?: Readonly<Record<string, Readonly<Record<string, S.Top>>>>
+  readonly enrolled?: R.ReadonlyRecord<string, S.Top>
+  readonly variants?: R.ReadonlyRecord<string, R.ReadonlyRecord<string, S.Top>>
 }
 
 /** The real inputs, decoded; a negative overrides one of them. */
@@ -662,7 +662,7 @@ describe("gate 5's negatives, one rule each", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       // Typed as a plain record, as code the type-checker does not read would write it: `term` is declared to Effect's
       // annotations as text (`@beep/vocabulary`'s `Pointer.ts`), so a number is refused there.
-      const mark: Readonly<Record<string, unknown>> = { term: 5 }
+      const mark: R.ReadonlyRecord<string, unknown> = { term: 5 }
       const planted = memberWith({ name: DisplayName.pipe(S.annotateKey(mark)) })
       const found = yield* gate({
         enrolled: { ...enrolled, [member]: planted },

@@ -39,8 +39,8 @@ class GatedFixtureError extends S.TaggedError<GatedFixtureError, { readonly bran
 
 const taggedRecord = (input: {
   readonly tag: string
-  readonly fields?: Readonly<Record<string, unknown>>
-}): Readonly<Record<string, unknown>> => ({
+  readonly fields?: R.ReadonlyRecord<string, unknown>
+}): R.ReadonlyRecord<string, unknown> => ({
   ...R.singleton("_tag", input.tag),
   ...input.fields
 })

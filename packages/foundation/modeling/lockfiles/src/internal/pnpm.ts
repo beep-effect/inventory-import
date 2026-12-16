@@ -416,7 +416,7 @@ const snapshotEdges = (input: {
   )
 
 const toSpecifierMap = (
-  deps: Readonly<Record<string, { readonly specifier: string; readonly version: string }>> | undefined
+  deps: R.ReadonlyRecord<string, { readonly specifier: string; readonly version: string }> | undefined
 ): DependencyMap | undefined =>
   P.isUndefined(deps)
     ? undefined

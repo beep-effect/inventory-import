@@ -7,6 +7,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -49,7 +50,7 @@ export declare namespace Conversation {
   export interface Encoded {
     readonly version: 2
     readonly entries: ReadonlyArray<Entry.Encoded>
-    readonly visibility: Readonly<Record<string, boolean>>
+    readonly visibility: R.ReadonlyRecord<string, boolean>
   }
 }
 

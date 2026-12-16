@@ -31,7 +31,7 @@ const stored = (column: AnySQLiteColumn) => {
  */
 export const oauthChecks = (source: {
   readonly table: string
-  readonly columns: Readonly<Record<string, AnySQLiteColumn>>
+  readonly columns: R.ReadonlyRecord<string, AnySQLiteColumn>
 }) =>
   A.map(R.toEntries(source.columns), ([name, column]) => {
     const { table } = source

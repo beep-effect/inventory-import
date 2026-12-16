@@ -209,8 +209,8 @@ export type Book<Cases extends Sayable> = {
 const field = (value: string): string => `${value.length}:${value}`
 type TextBook = {
   readonly en: Readonly<Record<string, string>>
-  readonly es: Readonly<Record<string, { readonly text: string }>>
-  readonly "es-MX": Readonly<Record<string, { readonly text: string }>>
+  readonly es: R.ReadonlyRecord<string, { readonly text: string }>
+  readonly "es-MX": R.ReadonlyRecord<string, { readonly text: string }>
 }
 const bookLines = ({
   group,
@@ -226,7 +226,7 @@ const bookLines = ({
     texts
   }: {
     readonly language: string
-    readonly texts: Readonly<Record<string, string>>
+    readonly texts: R.ReadonlyRecord<string, string>
   }) =>
     A.map(R.toEntries(texts), ([key, text]) => field(group) + field(name) + field(language) + field(key) + field(text))
   return [
@@ -239,7 +239,7 @@ const bookLines = ({
  *
  * @category converting
  */
-export const catalogEditionOf = (groups: Readonly<Record<string, Readonly<Record<string, TextBook>>>>): SourceHash => {
+export const catalogEditionOf = (groups: R.ReadonlyRecord<string, R.ReadonlyRecord<string, TextBook>>): SourceHash => {
   const entries = A.flatMap(R.toEntries(groups), ([group, books]) =>
     A.flatMap(R.toEntries(books), ([name, book]) => bookLines({ group, name, book }))
   )

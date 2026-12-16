@@ -44,6 +44,7 @@ import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -524,7 +525,7 @@ const globFor: {
 type Side = "Model" | "Proof"
 
 /** Where each task's walk starts: the whole model for Verify and the mutants, the blocks a proof runs for `prove`. */
-const startsOf: Readonly<Record<Side, (file: string) => boolean>> = {
+const startsOf: R.ReadonlyRecord<Side, (file: string) => boolean> = {
   Model: (file: string): boolean => O.isSome(Str.match(/\.(model|api)\.tsx?$/)(file)),
   Proof: (file: string): boolean => O.isSome(Str.match(/\.(aggregate|decision)\.tsx?$/)(file))
 }

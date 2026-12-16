@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 
 import {
@@ -436,7 +437,7 @@ export const givenFor = (input: {
   })
 }
 
-const givenNames: Readonly<Record<Target, ReadonlyArray<string>>> = {
+const givenNames: R.ReadonlyRecord<Target, ReadonlyArray<string>> = {
   TestStage: [],
   Repository: ["PRODUCTION_CLOUDFLARE_ACCOUNT_ID", "PREVIEW_CLOUDFLARE_ACCOUNT_ID", "PRODUCTION_APPROVER"],
   Production: []

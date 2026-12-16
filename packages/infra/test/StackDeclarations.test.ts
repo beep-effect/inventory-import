@@ -77,7 +77,7 @@ const workerProvider = Context.Service<Alchemy.Provider<Alchemy.ResourceLike>, P
   Cloudflare.Worker.Type
 )
 
-const declarationLayer = ({ stage, env }: { readonly stage: string; readonly env: Readonly<Record<string, string>> }) =>
+const declarationLayer = ({ stage, env }: { readonly stage: string; readonly env: R.ReadonlyRecord<string, string> }) =>
   Layer.mergeAll(
     Layer.succeed(Alchemy.Stage, stage),
     Layer.succeed(Alchemy.AlchemyContext, { dev: false, dotAlchemy: ".alchemy", adopt: false }),

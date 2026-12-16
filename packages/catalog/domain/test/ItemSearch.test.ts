@@ -10,6 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -125,7 +126,7 @@ type Slip = (slip: {
 }) => ReadonlyArray<Letter>
 
 /** The stored word as typed, by its slip: a letter left out, one too many, one wrong, or two side by side swapped. */
-const slips: Readonly<Record<"Missing" | "Extra" | "Wrong" | "Swapped", Slip>> = {
+const slips: R.ReadonlyRecord<"Missing" | "Extra" | "Wrong" | "Swapped", Slip> = {
   Missing: ({ stored, i }) => [...A.take(stored, i), ...A.drop(stored, i + 1)],
   Extra: ({ stored, i, letter }) => [...A.take(stored, i), letter, ...A.drop(stored, i)],
   Wrong: ({ stored, i, letter }) => [...A.take(stored, i), letter, ...A.drop(stored, i + 1)],

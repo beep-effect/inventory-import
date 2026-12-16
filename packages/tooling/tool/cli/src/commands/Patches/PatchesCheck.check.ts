@@ -734,7 +734,7 @@ class TurboTasks extends S.Class<TurboTasks, { readonly brand: unique symbol }>(
  * @category predicates
  */
 export const waits =
-  (root: Readonly<Record<string, ReadonlyArray<string>>>) =>
+  (root: R.ReadonlyRecord<string, ReadonlyArray<string>>) =>
   (dependsOn: ReadonlyArray<string>): boolean => {
     const reach: {
       (seen: ReadonlyArray<string>): (names: ReadonlyArray<string>) => boolean

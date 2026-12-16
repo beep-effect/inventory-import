@@ -275,7 +275,7 @@ declare namespace OrganizationLanguage {
 }
 
 /** The organization a request's session works in, when it names one. */
-const activeOrganization = (session: Readonly<Record<string, unknown>>): O.Option<string> =>
+const activeOrganization = (session: R.ReadonlyRecord<string, unknown>): O.Option<string> =>
   S.decodeUnknownOption(S.String)(session["activeOrganizationId"])
 
 /**

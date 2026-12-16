@@ -14,6 +14,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -157,7 +158,7 @@ class RecoveryActivityReply extends S.Opaque<RecoveryActivityReply, { readonly b
   }).pipe($I.annotate("RecoveryActivityReply", { description: "Private recovery activity response" }))
 ) {}
 
-const base32Values: Readonly<Record<string, number>> = {
+const base32Values: R.ReadonlyRecord<string, number> = {
   A: 0,
   B: 1,
   C: 2,

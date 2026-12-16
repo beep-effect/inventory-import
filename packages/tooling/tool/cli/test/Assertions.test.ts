@@ -98,7 +98,7 @@ const ignored = [
   ".claude/**"
 ]
 
-type ConfigOptions = { readonly change?: Readonly<Record<string, unknown>> }
+type ConfigOptions = { readonly change?: R.ReadonlyRecord<string, unknown> }
 
 /** The profile, its three lists naming `lists`, with `change` made to it. */
 const config: {

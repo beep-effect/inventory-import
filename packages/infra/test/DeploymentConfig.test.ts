@@ -11,6 +11,7 @@ import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
@@ -116,7 +117,7 @@ describe("staging Cloudflare authentication", () => {
       env,
       setting
     }: {
-      readonly env: Readonly<Record<string, string>>
+      readonly env: R.ReadonlyRecord<string, string>
       readonly setting: string
     }): Effect.fn.Return<void> {
       const config = yield* stagingCloudflareConfig.pipe(

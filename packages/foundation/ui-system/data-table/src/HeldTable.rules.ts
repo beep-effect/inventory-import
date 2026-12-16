@@ -57,7 +57,7 @@ export interface MenuBinding {
   readonly query: Atom.Writable<TableQuery>
   readonly facets: Atom.Atom<AsyncResult.AsyncResult<ReadonlyArray<Facet>, unknown>>
   /** A column the menu reads as another kind than its data type says. */
-  readonly filterKinds: Readonly<Record<string, ConditionKind>>
+  readonly filterKinds: R.ReadonlyRecord<string, ConditionKind>
   /** The columns with a slider or a calendar in the toolbar, after the quick filters. */
   readonly rangeFilters: ReadonlyArray<string>
   /** The table's own order when none is chosen; none for a table without one. */
@@ -142,7 +142,7 @@ export interface HeldTableBinding<Row> extends MenuBinding {
   readonly summary: Atom.Atom<AsyncResult.AsyncResult<TableSummary, unknown>>
   readonly quickFacets: ReadonlyArray<PropertyApiName>
   /** How each heading is drawn: a plain label, or the heading menu (at the end for a number). */
-  readonly headings: Readonly<Record<string, HeadingMode>>
+  readonly headings: R.ReadonlyRecord<string, HeadingMode>
   /** The columns the View list and a heading's Hide never offer. */
   readonly alwaysShown: ReadonlyArray<string>
   /** What the table cannot use of the page beside its columns. */
@@ -167,9 +167,9 @@ export interface HeldTableBinding<Row> extends MenuBinding {
  */
 export interface HeldOpening<Row> {
   readonly quickFacets: ReadonlyArray<PropertyApiName>
-  readonly headings: Readonly<Record<string, HeadingMode>>
+  readonly headings: R.ReadonlyRecord<string, HeadingMode>
   readonly alwaysShown: ReadonlyArray<string>
-  readonly filterKinds: Readonly<Record<string, ConditionKind>>
+  readonly filterKinds: R.ReadonlyRecord<string, ConditionKind>
   readonly rangeFilters: ReadonlyArray<string>
   readonly defaultOrder: ReadonlyArray<PropertyOrdering>
   readonly rowKey: (row: Row) => string

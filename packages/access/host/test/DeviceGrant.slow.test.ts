@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -337,7 +338,7 @@ const updateStored = Effect.fn("updateStored")(function* (change: {
   readonly auth: OpenedAuth
   readonly model: string
   readonly where: { readonly field: string; readonly value: string }
-  readonly update: Readonly<Record<string, unknown>>
+  readonly update: R.ReadonlyRecord<string, unknown>
 }): Effect.fn.Return<void, AuthCallFailed> {
   const context = yield* Effect.tryPromise({ try: () => change.auth.$context, catch: rejectedAuthCall })
   yield* Effect.tryPromise({

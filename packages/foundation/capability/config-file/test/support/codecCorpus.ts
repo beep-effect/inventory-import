@@ -9,7 +9,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-const corpusInlinedAtTransform: Readonly<Record<string, string>> = import.meta.glob<string>(
+const corpusInlinedAtTransform: R.ReadonlyRecord<string, string> = import.meta.glob<string>(
   "../fixtures/codec-corpus/*/*",
   {
     query: "?raw",

@@ -39,7 +39,7 @@ const paths = XdgPaths.make({
 
 interface Fixture {
   readonly present: ReadonlyArray<string>
-  readonly files: Readonly<Record<string, string>>
+  readonly files: R.ReadonlyRecord<string, string>
   readonly denied: ReadonlyArray<string>
   readonly platform: XdgPlatform
 }
