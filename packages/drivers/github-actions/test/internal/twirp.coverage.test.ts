@@ -15,10 +15,10 @@ import * as TestClock from "effect/testing/TestClock"
 
 import type { TwirpFailureKind } from "../../src/internal/twirp.ts"
 import {
+  TwirpFailure,
   field,
   isRetryable,
   stringField,
-  TwirpFailure,
   twirpCall,
   twirpFailureFields
 } from "../../src/internal/twirp.ts"

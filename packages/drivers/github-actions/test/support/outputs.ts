@@ -4,8 +4,10 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
 
 import type { ActionOutputsShape } from "@beep/github-actions/ActionOutputs"
 import { ActionOutputs } from "@beep/github-actions/ActionOutputs"
@@ -17,7 +19,7 @@ import { ActionOutputs } from "@beep/github-actions/ActionOutputs"
  * @category models
  */
 export interface RecordingOutputs {
-  readonly masked: Array<string>
+  readonly masked: ReadonlyArray<string>
   readonly service: ActionOutputsShape
   readonly layer: Layer.Layer<ActionOutputs>
 }
@@ -33,10 +35,16 @@ export interface RecordingOutputs {
  * @category constructors
  */
 export const recordingOutputs = (): RecordingOutputs => {
-  const masked: Array<string> = []
+  const masked = MutableRef.make<ReadonlyArray<string>>([])
   const setSecret: ActionOutputsShape["setSecret"] = (value) =>
     Effect.sync(() => {
-      masked.push(value)
+      MutableRef.update(masked, A.append(value))
     })
-  return { masked, service: ActionOutputs.makeTest({ setSecret }), layer: ActionOutputs.layerTest({ setSecret }) }
+  return {
+    get masked(): ReadonlyArray<string> {
+      return MutableRef.get(masked)
+    },
+    service: ActionOutputs.makeTest({ setSecret }),
+    layer: ActionOutputs.layerTest({ setSecret })
+  }
 }

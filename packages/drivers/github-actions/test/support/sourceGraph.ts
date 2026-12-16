@@ -18,7 +18,8 @@ const SOURCES = ImportGraph.fromGlob(
 )
 
 /**
- * Every `src` module by its `src`-relative path (`"ActionCache.service.ts"`, `"internal/twirp.ts"`), sorted.
+ * Every `src` module by its `src`-relative path, sorted: a service file by its name alone, an internal one with its
+ * folder in front.
  *
  * @category constants
  */

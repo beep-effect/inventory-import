@@ -9,6 +9,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertExitFailure, assertFailure, assertNone } from "@effect/vitest/utils"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
@@ -35,6 +36,8 @@ import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 import { UnstubbedMemberError } from "../src/internal/testDouble.ts"
 import { settle } from "./support/results.ts"
 
+const { Exited } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
+
 const refused = PlatformError.badArgument({ module: "FileSystem", method: "test", description: "refused" })
 const successHttp = HttpClient.make((request) =>
   Effect.succeed(HttpClientResponse.fromWeb(request, new Response("payload")))
@@ -44,10 +47,7 @@ const spawner = ChildProcessSpawner.make(() =>
     ChildProcessSpawner.makeHandle({
       pid: ChildProcessSpawner.ProcessId(42),
       exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
-      exitStatus: Effect.succeed<ChildProcessSpawner.ExitStatus>({
-        _tag: "Exited",
-        code: ChildProcessSpawner.ExitCode(0)
-      }),
+      exitStatus: Effect.succeed(Exited({ code: ChildProcessSpawner.ExitCode(0) })),
       isRunning: Effect.succeed(false),
       kill: () => Effect.void,
       stdin: Sink.drain,

@@ -14,7 +14,8 @@ import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as Headers from "effect/http/Headers"
+import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
@@ -42,17 +43,30 @@ class Meta extends S.Class<Meta, { readonly brand: unique symbol }>($I.id("BlobS
   { description: "The metadata the blob store tests store beside a body." }
 ) {}
 
-const fetchStub = (
-  handle: (
-    input: Parameters<typeof globalThis.fetch>[0],
-    init: Parameters<typeof globalThis.fetch>[1]
-  ) => Response | Promise<Response>
-): typeof globalThis.fetch =>
-  Object.assign(
-    (input: Parameters<typeof globalThis.fetch>[0], init: Parameters<typeof globalThis.fetch>[1]) =>
-      Promise.resolve(handle(input, init)),
-    { preconnect: () => {} }
+// One request as the stub sees it: the url it went to, its method, headers and body bytes.
+interface Sent {
+  readonly url: string
+  readonly method: string
+  readonly headers: Headers.Headers
+  readonly body: Uint8Array
+}
+
+// The bytes a request carries: the S3 backend sends a PUT's frame as bytes, and nothing else carries one.
+const bodyOf = (request: HttpClientRequest.HttpClientRequest): Uint8Array =>
+  request.body instanceof HttpBody.Uint8Array ? request.body.body : new Uint8Array(0)
+
+// A client that answers every request with what `handle` makes of it.
+const answering = (handle: (sent: Sent) => Response): HttpClient.HttpClient =>
+  HttpClient.make((request, url) =>
+    Effect.sync(() =>
+      HttpClientResponse.fromWeb(
+        request,
+        handle({ url: url.href, method: request.method, headers: request.headers, body: bodyOf(request) })
+      )
+    )
   )
+
+const authorizationHeader = (sent: Sent): string | null => sent.headers.pipe(Headers.get("authorization"), O.getOrNull)
 
 const CONFIG: S3Config.Encoded = {
   bucket: "cache",
@@ -70,30 +84,20 @@ const SIGNING = {
 }
 
 const s3With = (setup: {
-  readonly fake: typeof globalThis.fetch
+  readonly fake: HttpClient.HttpClient
   readonly config: S3Config.Encoded
   readonly outputs: RecordingOutputs
 }) =>
   BlobStore.layerS3(setup.config).pipe(
-    Layer.provide(
-      Layer.mergeAll(
-        setup.outputs.layer,
-        FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(setup.fake)))
-      )
-    )
+    Layer.provide(Layer.mergeAll(setup.outputs.layer, Layer.succeed(HttpClient.HttpClient)(setup.fake)))
   )
 
-const s3 = (fake: typeof globalThis.fetch) => s3With({ fake, config: CONFIG, outputs: recordingOutputs() })
+const s3 = (fake: HttpClient.HttpClient) => s3With({ fake, config: CONFIG, outputs: recordingOutputs() })
 
 const pathLine = (canonicalRequest: string): O.Option<string> => A.get(Str.split(canonicalRequest, "\n"), 1)
 
 const authorizationOf = (headers: Record<string, string>): string =>
   A.join(A.getSomes([R.get(headers, "authorization")]), "")
-
-const methodOf = (init: Parameters<typeof globalThis.fetch>[1]): string => {
-  const method = init?.method
-  return P.isString(method) ? method : "GET"
-}
 
 const hasSearchOrHash = P.or(Str.includes("?"), Str.includes("#"))
 
@@ -246,7 +250,7 @@ describe("BlobStore", () => {
             for (const entry of seen) {
               const expectedPath = `${encodedPathPrefix}/cache/ci%3F%23%25//a%252Fb//%3F%23`
               assert.strictEqual(entry.url, `https://example.test:9000${expectedPath}`)
-              const body = P.isTagged("Uint8Array")(entry.body) ? entry.body.body : new Uint8Array(0)
+              const body = bodyOf(entry)
               const signingRequest = {
                 method: entry.method,
                 host: "example.test:9000",
@@ -425,8 +429,8 @@ describe("BlobStore", () => {
 
     {
       const seen: Array<string> = []
-      const fake = fetchStub((input) => {
-        seen.push(String(input))
+      const fake = answering((sent) => {
+        seen.push(sent.url)
         return new Response(null, { status: 200 })
       })
       it.layer(s3(fake), { timeout: "10 seconds" })((it) => {
@@ -455,16 +459,10 @@ describe("BlobStore", () => {
     {
       const seen: Array<{ readonly url: string; readonly method: string; readonly authorization: string | null }> = []
 
-      const fake: typeof globalThis.fetch = fetchStub(
-        (input: Parameters<typeof globalThis.fetch>[0], init: Parameters<typeof globalThis.fetch>[1]) => {
-          seen.push({
-            url: String(input),
-            method: methodOf(init),
-            authorization: new Headers(init?.headers).get("authorization")
-          })
-          return new Response(null, { status: 200 })
-        }
-      )
+      const fake = answering((sent) => {
+        seen.push({ url: sent.url, method: sent.method, authorization: authorizationHeader(sent) })
+        return new Response(null, { status: 200 })
+      })
       it.layer(s3(fake), { timeout: "30 seconds" })((it) => {
         it.effect(
           "puts a framed blob at a path-style url",
@@ -490,8 +488,8 @@ describe("BlobStore", () => {
     {
       const seen: Array<string> = []
 
-      const fake: typeof globalThis.fetch = fetchStub((input: Parameters<typeof globalThis.fetch>[0]) => {
-        seen.push(String(input))
+      const fake = answering((sent) => {
+        seen.push(sent.url)
         return new Response(null, { status: 200 })
       })
       it.layer(s3With({ fake, config: { ...CONFIG, prefix: "ci" }, outputs: recordingOutputs() }), {
@@ -514,12 +512,10 @@ describe("BlobStore", () => {
 
       const seen: Array<{ readonly url: string; readonly authorization: string | null }> = []
 
-      const fake: typeof globalThis.fetch = fetchStub(
-        (input: Parameters<typeof globalThis.fetch>[0], init: Parameters<typeof globalThis.fetch>[1]) => {
-          seen.push({ url: String(input), authorization: new Headers(init?.headers).get("authorization") })
-          return new Response(null, { status: 200 })
-        }
-      )
+      const fake = answering((sent) => {
+        seen.push({ url: sent.url, authorization: authorizationHeader(sent) })
+        return new Response(null, { status: 200 })
+      })
       it.layer(s3With({ fake, config: { ...CONFIG, prefix: "ci?#%/" }, outputs: recordingOutputs() }), {
         timeout: "30 seconds"
       })((it) => {
@@ -559,24 +555,19 @@ describe("BlobStore", () => {
     {
       const stored = MutableHashMap.empty<string, Uint8Array>()
 
-      const fake: typeof globalThis.fetch = fetchStub(
-        (input: Parameters<typeof globalThis.fetch>[0], init: Parameters<typeof globalThis.fetch>[1]) => {
-          const url = String(input)
-          if (init?.method === "PUT") {
-            return new Response(init.body).arrayBuffer().then((buffer) => {
-              MutableHashMap.set(stored, url, new Uint8Array(buffer))
-              return new Response(null, { status: 200 })
-            })
-          }
-          return stored.pipe(
-            MutableHashMap.get(url),
-            O.match({
-              onNone: () => new Response(null, { status: 404 }),
-              onSome: (bytes) => new Response(bytes, { status: 200 })
-            })
-          )
+      const fake = answering((sent) => {
+        if (sent.method === "PUT") {
+          MutableHashMap.set(stored, sent.url, sent.body)
+          return new Response(null, { status: 200 })
         }
-      )
+        return stored.pipe(
+          MutableHashMap.get(sent.url),
+          O.match({
+            onNone: () => new Response(null, { status: 404 }),
+            onSome: (bytes) => new Response(bytes, { status: 200 })
+          })
+        )
+      })
 
       const keys = ["a/b", "a//b", "folder", "folder/", "a#b", "a?b", "a%2Fb"]
       it.layer(s3(fake), { timeout: "30 seconds" })((it) => {
@@ -612,13 +603,13 @@ describe("BlobStore", () => {
     {
       const seen: Array<{ readonly date: string | null; readonly authorization: string | null }> = []
 
-      const fake: typeof globalThis.fetch = fetchStub(
-        (_input: Parameters<typeof globalThis.fetch>[0], init: Parameters<typeof globalThis.fetch>[1]) => {
-          const headers = new Headers(init?.headers)
-          seen.push({ date: headers.get("x-amz-date"), authorization: headers.get("authorization") })
-          return new Response(null, { status: 200 })
-        }
-      )
+      const fake = answering((sent) => {
+        seen.push({
+          date: sent.headers.pipe(Headers.get("x-amz-date"), O.getOrNull),
+          authorization: authorizationHeader(sent)
+        })
+        return new Response(null, { status: 200 })
+      })
       it.layer(s3(fake), { timeout: "30 seconds" })((it) => {
         it.effect(
           "reads the signing instant from TestClock on every request",
@@ -657,7 +648,7 @@ describe("BlobStore", () => {
     }
 
     {
-      const fake: typeof globalThis.fetch = fetchStub(() => new Response("", { status: 404 }))
+      const fake = answering(() => new Response("", { status: 404 }))
       it.layer(s3(fake), { timeout: "30 seconds" })((it) => {
         it.effect(
           "reports a miss as nothing, not as a failure",
@@ -670,9 +661,9 @@ describe("BlobStore", () => {
     }
 
     {
-      const present: typeof globalThis.fetch = fetchStub(() => new Response(null, { status: 200 }))
+      const present = answering(() => new Response(null, { status: 200 }))
 
-      const absent: typeof globalThis.fetch = fetchStub(() => new Response(null, { status: 404 }))
+      const absent = answering(() => new Response(null, { status: 404 }))
       it.layer(
         Layer.mergeAll(
           s3(present),
@@ -693,12 +684,15 @@ describe("BlobStore", () => {
     }
 
     {
-      const fake: typeof globalThis.fetch = fetchStub(() => new Response("denied", { status: 403 }))
+      const fake = answering(() => new Response("denied", { status: 403 }))
       it.layer(s3(fake), { timeout: "30 seconds" })((it) => {
         it.effect(
           "fails typed, carrying the status, when the store refuses",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore> {
-            const error = yield* BlobStore.pipe(Effect.flatMap((store) => store.get("k", Meta)), Effect.flip)
+            const error = yield* BlobStore.pipe(
+              Effect.flatMap((store) => store.get("k", Meta)),
+              Effect.flip
+            )
             assert.instanceOf(error, BlobStoreError)
             if (BlobStoreError.is(error)) {
               assert.strictEqual(error.reason, "Refused")
@@ -712,24 +706,19 @@ describe("BlobStore", () => {
     {
       const stored = MutableHashMap.empty<string, Uint8Array>()
 
-      const fake: typeof globalThis.fetch = fetchStub(
-        (input: Parameters<typeof globalThis.fetch>[0], init: Parameters<typeof globalThis.fetch>[1]) => {
-          const key = String(input)
-          if (methodOf(init) === "PUT") {
-            return new Response(init?.body).arrayBuffer().then((buffer) => {
-              MutableHashMap.set(stored, key, new Uint8Array(buffer))
-              return new Response(null, { status: 200 })
-            })
-          }
-          return stored.pipe(
-            MutableHashMap.get(key),
-            O.match({
-              onNone: () => new Response(null, { status: 404 }),
-              onSome: (found) => new Response(found, { status: 200 })
-            })
-          )
+      const fake = answering((sent) => {
+        if (sent.method === "PUT") {
+          MutableHashMap.set(stored, sent.url, sent.body)
+          return new Response(null, { status: 200 })
         }
-      )
+        return stored.pipe(
+          MutableHashMap.get(sent.url),
+          O.match({
+            onNone: () => new Response(null, { status: 404 }),
+            onSome: (found) => new Response(found, { status: 200 })
+          })
+        )
+      })
 
       const layer = s3(fake)
       it.layer(layer, { timeout: "30 seconds" })((it) => {
@@ -760,14 +749,15 @@ describe("BlobStore", () => {
     }
 
     {
-      const fake: typeof globalThis.fetch = fetchStub(
-        () => new Response(new Uint8Array([1, 2, 3, 4, 5]), { status: 200 })
-      )
+      const fake = answering(() => new Response(new Uint8Array([1, 2, 3, 4, 5]), { status: 200 }))
       it.layer(s3(fake), { timeout: "30 seconds" })((it) => {
         it.effect(
           "reports an unframed legacy blob as a typed miss, not as garbage metadata",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore> {
-            const error = yield* BlobStore.pipe(Effect.flatMap((store) => store.get("legacy", Meta)), Effect.flip)
+            const error = yield* BlobStore.pipe(
+              Effect.flatMap((store) => store.get("legacy", Meta)),
+              Effect.flip
+            )
             assert.instanceOf(
               error,
               NotABlobEnvelopeError,
@@ -781,7 +771,7 @@ describe("BlobStore", () => {
     {
       const outputs = recordingOutputs()
 
-      const fake: typeof globalThis.fetch = fetchStub(() => new Response(null, { status: 200 }))
+      const fake = answering(() => new Response(null, { status: 200 }))
 
       const layer = s3With({ fake, config: { ...CONFIG, sessionToken: Redacted.make("session") }, outputs })
       it.layer(layer, { timeout: "30 seconds" })((it) => {
@@ -835,7 +825,10 @@ describe("BlobStore", () => {
 
   describe("test double", () => {
     const unstubbedHas = Effect.fnUntraced(function* (): Effect.fn.Return<void, never, BlobStore> {
-      const exit = yield* BlobStore.pipe(Effect.flatMap((store) => store.has("k")), Effect.exit)
+      const exit = yield* BlobStore.pipe(
+        Effect.flatMap((store) => store.has("k")),
+        Effect.exit
+      )
       assertExitFailure(
         exit,
         Cause.die(

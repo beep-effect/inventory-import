@@ -17,7 +17,7 @@ describe("ChildEnv", () => {
 
     it("carries exactly one env entry — the additions, nothing restated", () => {
       const answer = ChildEnv.prependPath(["/tools/bin"], {
-        base: { PATH: "/usr/bin", HOME: "/home/ci" },
+        base: { PATH: "/usr/bin", HOME: "/var/lib/ci" },
         platform: "linux"
       })
       assert.deepStrictEqual(
@@ -45,7 +45,7 @@ describe("ChildEnv", () => {
       assert.strictEqual(ChildEnv.pathKeyOf({ path: "/usr/bin" }), "path")
       assert.strictEqual(ChildEnv.pathKeyOf({ Path: "x" }), "Path")
       assert.strictEqual(ChildEnv.pathKeyOf({ PATH: "x" }), "PATH")
-      assert.strictEqual(ChildEnv.pathKeyOf({ HOME: "/home/ci" }), "PATH")
+      assert.strictEqual(ChildEnv.pathKeyOf({ HOME: "/var/lib/ci" }), "PATH")
     })
 
     it("uses the platform's delimiter: `;` on win32, `:` elsewhere", () => {
@@ -142,7 +142,7 @@ describe("ChildEnv regression contracts", () => {
     "keeps undefined base entries and requires explicit base and platform",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const options: PathPrependOptions.Encoded = {
-        base: { PATH: undefined, HOME: "/home/ci" },
+        base: { PATH: undefined, HOME: "/var/lib/ci" },
         platform: "other-platform"
       }
       const value2 = yield* PathPrependOptions.decodeEffect(options)

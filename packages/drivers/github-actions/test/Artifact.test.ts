@@ -3,6 +3,7 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -20,7 +21,7 @@ import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
 import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import type * as HttpClient from "effect/http/HttpClient"
 import type * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -62,34 +63,24 @@ const artifactLayer = (transfer: TransferFor) =>
   )
 
 interface Setup {
-  readonly fetch: typeof globalThis.fetch
+  readonly fetch: Layer.Layer<HttpClient.HttpClient>
   readonly transfer: TransferFor
   readonly env: Readonly<Record<string, string>>
 }
 
 const live = (setup: Setup) =>
   artifactLayer(setup.transfer).pipe(
-    Layer.provideMerge(
-      Layer.mergeAll(
-        resultsEnv(setup.env),
-        nativePlatform,
-        FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(setup.fetch)))
-      )
-    )
+    Layer.provideMerge(Layer.mergeAll(resultsEnv(setup.env), nativePlatform, setup.fetch))
   )
+
+const { Exited } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
 
 const noSpawner = Layer.mock(ChildProcessSpawner.ChildProcessSpawner, {})
 
 const protocol = (setup: Setup & { readonly spawner: Layer.Layer<ChildProcessSpawner.ChildProcessSpawner> }) =>
   artifactLayer(setup.transfer).pipe(
     Layer.provideMerge(
-      Layer.mergeAll(
-        resultsEnv(setup.env),
-        MemoryFileSystem.layer,
-        Path.layer,
-        setup.spawner,
-        FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(setup.fetch)))
-      )
+      Layer.mergeAll(resultsEnv(setup.env), MemoryFileSystem.layer, Path.layer, setup.spawner, setup.fetch)
     )
   )
 
@@ -108,10 +99,7 @@ const fakeZipSpawner = FileSystem.FileSystem.pipe(
         return ChildProcessSpawner.makeHandle({
           pid: ChildProcessSpawner.ProcessId(42),
           exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
-          exitStatus: Effect.succeed<ChildProcessSpawner.ExitStatus>({
-            _tag: "Exited",
-            code: ChildProcessSpawner.ExitCode(0)
-          }),
+          exitStatus: Effect.succeed<ChildProcessSpawner.ExitStatus>(Exited({ code: ChildProcessSpawner.ExitCode(0) })),
           isRunning: Effect.succeed(false),
           kill: () => Effect.void,
           stdin: Sink.drain,
@@ -236,15 +224,7 @@ describe("Artifact", () => {
     }
     const { calls, fetch } = twirpFetch(uploadable)
     const layer = Artifact.layerWith(transfer).pipe(
-      Layer.provideMerge(
-        Layer.mergeAll(
-          resultsEnv({}),
-          fsLayer,
-          Path.layer,
-          spawner,
-          FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(fetch)))
-        )
-      )
+      Layer.provideMerge(Layer.mergeAll(resultsEnv({}), fsLayer, Path.layer, spawner, fetch))
     )
     it.layer(layer, { timeout: "30 seconds" })((it) => {
       for (const [label, options] of [
@@ -682,10 +662,9 @@ describe("Artifact", () => {
             return ChildProcessSpawner.makeHandle({
               pid: ChildProcessSpawner.ProcessId(4321),
               exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(1)),
-              exitStatus: Effect.succeed<ChildProcessSpawner.ExitStatus>({
-                _tag: "Exited",
-                code: ChildProcessSpawner.ExitCode(1)
-              }),
+              exitStatus: Effect.succeed<ChildProcessSpawner.ExitStatus>(
+                Exited({ code: ChildProcessSpawner.ExitCode(1) })
+              ),
               isRunning: Effect.succeed(false),
               kill: () => Effect.void,
               stdin: Sink.drain,
@@ -703,13 +682,7 @@ describe("Artifact", () => {
     )
     const layer = artifactLayer(transfer).pipe(
       Layer.provide(spy),
-      Layer.provideMerge(
-        Layer.mergeAll(
-          resultsEnv({ RUNNER_OS: "Windows" }),
-          nativePlatform,
-          FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(fetch)))
-        )
-      )
+      Layer.provideMerge(Layer.mergeAll(resultsEnv({ RUNNER_OS: "Windows" }), nativePlatform, fetch))
     )
     it.layer(layer, { timeout: "30 seconds" })((it) => {
       it.effect(

@@ -24,8 +24,8 @@ it.effect.prop(
   "installer error preserves its diagnostic",
   [Arbitrary.schema(PackageManagerInstallerError)],
   Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-    const encoded = yield* S.encodeEffect(PackageManagerInstallerError)(value)
-    const decoded = yield* S.decodeEffect(PackageManagerInstallerError)(encoded)
+    const encoded = yield* PackageManagerInstallerError.encodeEffect(value)
+    const decoded = yield* PackageManagerInstallerError.decodeEffect(encoded)
     assert.strictEqual(decoded.message, value.message)
   }),
   runs

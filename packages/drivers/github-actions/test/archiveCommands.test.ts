@@ -9,10 +9,10 @@ import type * as ChildProcess from "effect/process/ChildProcess"
 
 import {
   TarExtractCommandOptions,
-  tarExtractCommand,
   UnzipCommandOptions,
-  unzipCommand,
   ZipCommandOptions,
+  tarExtractCommand,
+  unzipCommand,
   zipCommand,
   zipManifest
 } from "../src/internal/archiveCommands.ts"

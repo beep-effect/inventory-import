@@ -2,6 +2,7 @@ import { assert, describe, it, vi } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
@@ -14,7 +15,6 @@ import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -29,6 +29,8 @@ import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 import { UnstubbedMemberError } from "../src/internal/testDouble.ts"
 import { commandArgs } from "./support/commandArgs.ts"
 import { json, jsonStatus, resultsEnv, twirpFetch } from "./support/results.ts"
+
+const { Exited } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
 
 const fault = PlatformError.badArgument({ module: "FileSystem", method: "test", description: "injected failure" })
 
@@ -98,7 +100,7 @@ const fixture = (options: Options) => {
           return ChildProcessSpawner.makeHandle({
             pid: ChildProcessSpawner.ProcessId(42),
             exitCode: Effect.succeed(exitCode),
-            exitStatus: Effect.succeed<ChildProcessSpawner.ExitStatus>({ _tag: "Exited", code: exitCode }),
+            exitStatus: Effect.succeed<ChildProcessSpawner.ExitStatus>(Exited({ code: exitCode })),
             isRunning: Effect.succeed(false),
             kill: () => Effect.void,
             stdin: Sink.drain,
@@ -121,13 +123,7 @@ const fixture = (options: Options) => {
   }
   return (options.azure === true ? ActionCache.layer : ActionCache.layerWith(transfer)).pipe(
     Layer.provideMerge(
-      Layer.mergeAll(
-        fsLayer,
-        Path.layer,
-        spawner,
-        resultsEnv({ GITHUB_WORKSPACE: "/work", ...options.env }),
-        FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(rpc.fetch)))
-      )
+      Layer.mergeAll(fsLayer, Path.layer, spawner, resultsEnv({ GITHUB_WORKSPACE: "/work", ...options.env }), rpc.fetch)
     )
   )
 }
@@ -144,7 +140,7 @@ const failed = (call: FailingCall): void => {
   it.layer(fixture(call.options), { timeout: "30 seconds" })((it) => {
     it.effect(
       call.name,
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionCache> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, void | O.Option<string>, ActionCache> {
         const cache = yield* ActionCache
         const error = yield* call.operation(cache).pipe(Effect.flip)
         assert.strictEqual(error.reason, call.reason)
@@ -246,24 +242,25 @@ describe("cache supplemental failure paths", () => {
     it.effect(
       "USERPROFILE supplies the home fallback",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, ActionCacheError, ActionCache> {
-        yield* (yield* ActionCache).save(["~/a.txt"], "key")
+        const cache = yield* ActionCache
+        yield* cache.save(["~/a.txt"], "key")
       })
     )
   })
   it.layer(fixture({ azure: true }), { timeout: "30 seconds" })((it) => {
     it.effect(
       "Azure failures retain typed transfer errors",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionCache> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, void | O.Option<string>, ActionCache> {
         const upload = vi.spyOn(BlockBlobClient.prototype, "uploadFile").mockRejectedValue(new Error("upload refused"))
         const download = vi
           .spyOn(BlobClient.prototype, "downloadToFile")
           .mockRejectedValue(new Error("download refused"))
         yield* Effect.acquireUseRelease(
           Effect.void,
-          Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionCache> {
+          Effect.fnUntraced(function* (): Effect.fn.Return<void, void | O.Option<string>, ActionCache> {
             const cache = yield* ActionCache
             for (const operation of [save(cache), restore(cache)]) {
-              const error = yield* Effect.flip(operation)
+              const error = yield* operation.pipe(Effect.flip)
               assert.strictEqual(error.reason, "TransferFailed")
               assert.instanceOf(error.cause, BlobTransferError)
             }
@@ -313,7 +310,7 @@ it("error messages retain every reason and optional context", () => {
 
 it.effect(
   "unstubbed saves die and identify their missing override",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
     const cause = yield* ActionCache.makeTest().save([], "key").pipe(Effect.sandbox, Effect.flip)
     const defect = Cause.squash(cause)
     assert.instanceOf(defect, UnstubbedMemberError)
@@ -373,7 +370,8 @@ it.layer(fixture({ env: { RUNNER_OS: "Windows" }, expectedPath: "/work/a.txt" })
   it.effect(
     "Windows path normalization preserves the resolved manifest path",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, ActionCacheError, ActionCache> {
-      yield* (yield* ActionCache).save(["/work/a.txt"], "windows-key")
+      const cache = yield* ActionCache
+      yield* cache.save(["/work/a.txt"], "windows-key")
     })
   )
 })

@@ -9,7 +9,6 @@ import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
@@ -65,12 +64,16 @@ const eventually = (predicate: () => boolean): Effect.Effect<boolean> =>
 
 const alive = (pid: number): boolean => Result.isSuccess(Result.try(() => process.kill(pid, 0)))
 
-/** Whether the child's log file can be read yet and its text passes `test`. */
-const logSatisfies = (logFile: string, test: (text: string) => boolean): boolean =>
+/** Whether the child's log file (`self`) can be read yet and its text passes `test`. */
+const logSatisfies: {
+  (test: (text: string) => boolean): (self: string) => boolean
+  (self: string, test: (text: string) => boolean): boolean
+} = dual(2, (self: string, test: (text: string) => boolean): boolean =>
   Result.match(
-    Result.try(() => readFileSync(logFile, "utf8")),
+    Result.try(() => readFileSync(self, "utf8")),
     { onFailure: () => false, onSuccess: test }
   )
+)
 
 /** What a test reads of the `process.kill` spy its layer installed. */
 interface KillSpyShape {
@@ -230,14 +233,17 @@ describe("DetachedProcess", () => {
   })
 
   describe("ProcessId", () => {
-    it("refuses the zero a truncated state file decodes to", () => {
-      assertTrue(
-        S.decodeExit(ProcessId)(0).pipe(Exit.isFailure),
-        "the first of both defenses: the bad value never leaves ActionState, so it never reaches reap"
-      )
-      assertTrue(S.decodeExit(ProcessId)(-1).pipe(Exit.isFailure))
-      assertTrue(S.decodeExit(ProcessId)(1.5).pipe(Exit.isFailure))
-    })
+    it.effect(
+      "refuses the zero a truncated state file decodes to",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        const zero = yield* Effect.isFailure(S.decodeEffect(ProcessId)(0))
+        assertTrue(zero, "the first of both defenses: the bad value never leaves ActionState, so it never reaches reap")
+        const negative = yield* Effect.isFailure(S.decodeEffect(ProcessId)(-1))
+        assertTrue(negative)
+        const fractional = yield* Effect.isFailure(S.decodeEffect(ProcessId)(1.5))
+        assertTrue(fractional)
+      })
+    )
 
     it.effect(
       "accepts a real pid",
@@ -595,7 +601,7 @@ describe("DetachedProcess", () => {
             logFile: join(directory, "missing", "child.log")
           })
         )
-        assertTrue(P.isTagged(error, "DetachedLogUnavailableError"))
+        assertTrue(S.is(DetachedLogUnavailableError)(error))
         assert.instanceOf(error, DetachedLogUnavailableError)
         assert.include(error.path, "child.log")
       })
@@ -620,7 +626,7 @@ describe("DetachedSpawnOptions schema contract", () => {
         ...minimal,
         args: ["worker.js"],
         cwd: "/work",
-        base: { PATH: undefined, HOME: "/home/ci" },
+        base: { PATH: undefined, HOME: "/var/lib/ci" },
         env: { MODE: "worker" }
       }
       const decodedConfigured = yield* S.decodeEffect(DetachedSpawnOptions)(configured)

@@ -20,7 +20,7 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 import * as Hex from "effect/encoding/Hex"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import type * as HttpClient from "effect/http/HttpClient"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -49,18 +49,12 @@ type Env<F> =
 
 // The cache over the host's platform, a stubbed results backend and the given transfer.
 const live = (input: {
-  readonly fetch: typeof globalThis.fetch
+  readonly fetch: Layer.Layer<HttpClient.HttpClient>
   readonly transfer: FileBlobTransfer
   readonly env: Readonly<Record<string, string>>
 }) =>
   ActionCache.layerWith(input.transfer).pipe(
-    Layer.provide(
-      Layer.mergeAll(
-        resultsEnv(input.env),
-        nativePlatform,
-        FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(input.fetch)))
-      )
-    )
+    Layer.provide(Layer.mergeAll(resultsEnv(input.env), nativePlatform, input.fetch))
   )
 
 // The entry version `actions/cache` derives from a literal path list.
@@ -130,7 +124,7 @@ describe("ActionCache", () => {
           fsLayer,
           Path.layer,
           spawner,
-          FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(fetch)))
+          fetch
         )
       )
     )
@@ -1208,13 +1202,7 @@ describe("ActionCache", () => {
         const spying = spyingSpawner()
         const layer = ActionCache.layerWith(transfer).pipe(
           Layer.provide(spying.layer),
-          Layer.provide(
-            Layer.mergeAll(
-              resultsEnv({}),
-              nativePlatform,
-              FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(fetch)))
-            )
-          )
+          Layer.provide(Layer.mergeAll(resultsEnv({}), nativePlatform, fetch))
         )
         return { files, calls, spying, uploads: () => MutableRef.get(uploads), layer }
       })
@@ -1290,13 +1278,7 @@ describe("ActionCache", () => {
         const patterns = [deep, `${directory}/**`, other, directory, alias, `${alias}/**`]
         const layer = ActionCache.layerWith(transfer).pipe(
           Layer.provide(spying.layer),
-          Layer.provide(
-            Layer.mergeAll(
-              resultsEnv({}),
-              nativePlatform,
-              FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(fetch)))
-            )
-          )
+          Layer.provide(Layer.mergeAll(resultsEnv({}), nativePlatform, fetch))
         )
         return { directory, files, broken, other, alias, archived, patterns, calls, spying, layer }
       })
@@ -1391,13 +1373,7 @@ describe("ActionCache", () => {
         const spy = spyingSpawner()
         const scope = ActionCache.layerWith(transfer).pipe(
           Layer.provide(spy.layer),
-          Layer.provide(
-            Layer.mergeAll(
-              resultsEnv({}),
-              nativePlatform,
-              FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(fetch)))
-            )
-          )
+          Layer.provide(Layer.mergeAll(resultsEnv({}), nativePlatform, fetch))
         )
         const pattern = `${deep}/*`
         return { root, segment, deep, files, transfer, fetch, spy, scope, pattern, layer: scope }
@@ -1465,13 +1441,7 @@ describe("ActionCache", () => {
         const counting = countingFileSystem()
         const scope = ActionCache.layerWith(transfer).pipe(
           Layer.provide(counting.layer),
-          Layer.provide(
-            Layer.mergeAll(
-              resultsEnv({}),
-              nativePlatform,
-              FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(fetch)))
-            )
-          )
+          Layer.provide(Layer.mergeAll(resultsEnv({}), nativePlatform, fetch))
         )
         return { root, store, transfer, fetch, counting, scope, layer: scope }
       })

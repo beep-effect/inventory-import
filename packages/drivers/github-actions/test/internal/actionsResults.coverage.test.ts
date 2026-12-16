@@ -14,11 +14,11 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import {
   BackendIds,
+  RESULTS_URL,
+  RUNTIME_TOKEN,
+  ResultsBackend,
   backendIdsFrom,
   misconfiguredDetail,
-  RESULTS_URL,
-  ResultsBackend,
-  RUNTIME_TOKEN,
   resultsBackend
 } from "../../src/internal/actionsResults.ts"
 import { fcRuns } from "../support/fcRuns.ts"

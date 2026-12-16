@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Formatter from "effect/Formatter"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -206,7 +207,7 @@ describe("Secret", () => {
           Effect.provideService(ConfigProvider.ConfigProvider, configFrom({ HANDOFF_TOKEN: "from-parent" }))
         )
         assert.strictEqual(Redacted.value(adopted), "from-parent")
-        assert.notInclude(String(adopted), "from-parent", "a Redacted must not leak through coercion")
+        assert.notInclude(Formatter.format(adopted), "from-parent", "a Redacted must not leak when written as text")
       })
     )
 

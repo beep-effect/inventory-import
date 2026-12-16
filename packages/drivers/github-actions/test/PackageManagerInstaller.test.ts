@@ -18,7 +18,8 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -27,9 +28,9 @@ import {
   AmbientPackageManager,
   CachedPackageManager,
   InstalledPackageManager,
+  PackageManagerInstallOptions,
   PackageManagerInstaller,
-  PackageManagerInstallerError,
-  PackageManagerInstallOptions
+  PackageManagerInstallerError
 } from "@beep/github-actions/PackageManagerInstaller"
 import { ToolInstaller, ToolInstallerError } from "@beep/github-actions/ToolInstaller"
 import { providedBy } from "@beep/layer-tests/ProvidedBy"
@@ -57,31 +58,32 @@ const jsonText = (value: unknown): string => Result.getOrThrowWith(UnknownValue.
 
 const scratch = () => mkdtempSync(join(hostOs.tmpdir(), "effected-pminstall-"))
 
-const alwaysFails: typeof globalThis.fetch = Object.assign(() => Promise.resolve(new Response("no", { status: 500 })), {
-  preconnect: () => {}
-})
+const alwaysFails = HttpClient.make((request) =>
+  Effect.sync(() => HttpClientResponse.fromWeb(request, new Response("no", { status: 500 })))
+)
 
+/** A client that answers each scripted URL with its reply, any other with 404, and records every URL asked for. */
 const scriptedFetch = (replies: Readonly<Record<string, () => Response>>) => {
   const calls: Array<string> = []
-  const fetch: typeof globalThis.fetch = Object.assign(
-    (input: Parameters<typeof globalThis.fetch>[0]) => {
-      const url = String(input)
-      calls.push(url)
-      return Promise.resolve(
-        O.match(R.get(replies, url), {
+  const http = HttpClient.make((request, url) =>
+    Effect.sync(() => {
+      const asked = url.toString()
+      calls.push(asked)
+      const reply = R.get(replies, asked).pipe(
+        O.match({
           onNone: () => new Response("not scripted", { status: 404 }),
-          onSome: (reply) => reply()
+          onSome: (scripted) => scripted()
         })
       )
-    },
-    { preconnect: () => {} }
+      return HttpClientResponse.fromWeb(request, reply)
+    })
   )
-  return { calls, fetch }
+  return { calls, http }
 }
 
 interface LiveOptions {
   readonly root: string
-  readonly fetch: typeof globalThis.fetch
+  readonly http: HttpClient.HttpClient
   readonly env: Readonly<Record<string, string>>
 }
 
@@ -89,7 +91,7 @@ const live = (options: LiveOptions) => {
   const platform = Layer.mergeAll(
     ActionEnvironment.layerTest({ RUNNER_TOOL_CACHE: options.root, ...options.env }),
     nativePlatform,
-    FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(options.fetch)))
+    Layer.succeed(HttpClient.HttpClient, options.http)
   )
   return PackageManagerInstaller.layer.pipe(
     Layer.provideMerge(ToolInstaller.layer),
@@ -97,6 +99,9 @@ const live = (options: LiveOptions) => {
     Layer.provide(platform)
   )
 }
+
+/** What building a live installer can fail with. */
+type LiveError = Layer.Error<ReturnType<typeof live>>
 
 interface TestProgramShape {
   /** The test, run over the layer it was built for; any failure it meets is a defect that fails the test. */
@@ -149,7 +154,7 @@ const rootFixture = <A, E>(use: (root: string) => Effect.Effect<A, E, FixtureSer
   testLayer(
     scratchResource.pipe(
       Effect.map((root) => ({
-        layer: Layer.mergeAll(live({ root, fetch: alwaysFails, env: {} }), nativePlatform),
+        layer: Layer.mergeAll(live({ root, http: alwaysFails, env: {} }), nativePlatform),
         test: use(root)
       }))
     )
@@ -441,7 +446,7 @@ interface Containment {
 
 const assertContained = (expected: Containment) => {
   if (expected.kind === "internal") {
-    assert.strictEqual(expected.result._tag, "Success")
+    assertSuccess(expected.result.pipe(Result.map(() => "installed")), "installed")
     assert.isTrue(existsSync(join(expected.directory, ".bin", "pnpm")))
     assert.strictEqual(expected.publications, expected.cached ? 0 : 1)
     return
@@ -971,7 +976,7 @@ describe("PackageManagerInstaller", () => {
           })
           const script = scriptedFetch({ "https://registry.npmjs.org/npm/-/npm-1.0.0.tgz": tgzResponse(archive) })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: {} }),
+            layer: live({ root: root, http: script.http, env: {} }),
             test: Effect.gen(function* () {
               const pipe4 = yield* install("npm@1.0.0", {}).pipe(
                 Effect.ensuring(Effect.sync(() => rmSync(root, { recursive: true, force: true })))
@@ -1130,7 +1135,7 @@ describe("PackageManagerInstaller", () => {
           })
           const script = scriptedFetch({ "https://registry.npmjs.org/pnpm/-/pnpm-5.0.0.tgz": tgzResponse(archive) })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: {} }),
+            layer: live({ root: root, http: script.http, env: {} }),
             test: Effect.gen(function* () {
               const install8 = yield* install("pnpm@5.0.0", {})
               const installed = cachedOf(install8)
@@ -1186,7 +1191,7 @@ describe("PackageManagerInstaller", () => {
             )
           })
           return {
-            layer: Layer.mergeAll(live({ root: root, fetch: script.fetch, env: {} }), nativePlatform),
+            layer: Layer.mergeAll(live({ root: root, http: script.http, env: {} }), nativePlatform),
             test: program.pipe(Effect.ensuring(Effect.sync(() => rmSync(root, { recursive: true, force: true }))))
           }
         })
@@ -1209,7 +1214,7 @@ describe("PackageManagerInstaller", () => {
           })
           const script = scriptedFetch({ "https://registry.npmjs.org/pnpm/-/pnpm-5.0.2.tgz": tgzResponse(archive) })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: {} }),
+            layer: live({ root: root, http: script.http, env: {} }),
             test: Effect.gen(function* () {
               const error = yield* Effect.flip(install("pnpm@5.0.2", {}))
               assert.instanceOf(error, PackageManagerInstallerError)
@@ -1245,7 +1250,7 @@ describe("PackageManagerInstaller", () => {
           })
           const script = scriptedFetch({ "https://registry.npmjs.org/pnpm/-/pnpm-1.0.0.tgz": tgzResponse(archive) })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: {} }),
+            layer: live({ root: root, http: script.http, env: {} }),
             test: Effect.gen(function* () {
               const installed = yield* install(`pnpm@1.0.0+sha512.${sha512Hex(archive)}`, {}).pipe(
                 Effect.ensuring(Effect.sync(() => rmSync(root, { recursive: true, force: true })))
@@ -1273,7 +1278,7 @@ describe("PackageManagerInstaller", () => {
           const script = scriptedFetch({ "https://registry.npmjs.org/pnpm/-/pnpm-1.0.1.tgz": tgzResponse(archive) })
           const wrong = Str.repeat(128)("0")
           return {
-            layer: live({ root: root, fetch: script.fetch, env: {} }),
+            layer: live({ root: root, http: script.http, env: {} }),
             test: Effect.gen(function* () {
               const error = yield* Effect.flip(install(`pnpm@1.0.1+sha512.${wrong}`, {}))
               assert.instanceOf(error, PackageManagerInstallerError)
@@ -1320,14 +1325,14 @@ describe("PackageManagerInstaller", () => {
             binFiles: ["bin/pnpm.cjs"]
           })
           const script = scriptedFetch({ "https://registry.npmjs.org/pnpm/-/pnpm-1.0.2.tgz": tgzResponse(archive) })
-          const entries: Array<{ level: string; message: unknown }> = []
+          const entries: Array<{ readonly level: string; readonly message: unknown }> = []
           const recorder = Logger.layer([
             Logger.make((options) => {
               entries.push({ level: options.logLevel, message: options.message })
             })
           ])
           return {
-            layer: Layer.mergeAll(live({ root: root, fetch: script.fetch, env: {} }), recorder),
+            layer: Layer.mergeAll(live({ root: root, http: script.http, env: {} }), recorder),
             test: Effect.gen(function* () {
               const installed = yield* install("pnpm@1.0.2", {}).pipe(
                 Effect.ensuring(Effect.sync(() => rmSync(root, { recursive: true, force: true })))
@@ -1394,14 +1399,14 @@ describe("PackageManagerInstaller", () => {
         Effect.gen(function* () {
           const root = yield* scratchResource
           const { archive, script } = served(root, "1.1.0")
-          const entries: Array<{ level: string; message: unknown }> = []
+          const entries: Array<{ readonly level: string; readonly message: unknown }> = []
           const recorder = Logger.layer([
             Logger.make((options) => {
               entries.push({ level: options.logLevel, message: options.message })
             })
           ])
           return {
-            layer: Layer.mergeAll(live({ root: root, fetch: script.fetch, env: {} }), recorder),
+            layer: Layer.mergeAll(live({ root: root, http: script.http, env: {} }), recorder),
             test: Effect.gen(function* () {
               const installed = yield* install("pnpm@1.1.0", {
                 integrity: corepack(`sha512.${sha512Hex(archive)}`)
@@ -1426,7 +1431,7 @@ describe("PackageManagerInstaller", () => {
           const root = yield* scratchResource
           const { archive, script } = served(root, "1.1.1")
           return {
-            layer: live({ root: root, fetch: script.fetch, env: {} }),
+            layer: live({ root: root, http: script.http, env: {} }),
             test: Effect.gen(function* () {
               const error = yield* Effect.flip(install("pnpm@1.1.1", { integrity: wrong }))
               assert.instanceOf(error, PackageManagerInstallerError)
@@ -1457,7 +1462,7 @@ describe("PackageManagerInstaller", () => {
           const { archive, url, script } = served(root, "1.1.2")
           const hex = sha512Hex(archive)
           return {
-            layer: live({ root: root, fetch: script.fetch, env: {} }),
+            layer: live({ root: root, http: script.http, env: {} }),
             test: Effect.gen(function* () {
               const installed = yield* install(`pnpm@1.1.2+sha512.${hex}`, {
                 integrity: corepack(`sha512.${hex}`)
@@ -1485,14 +1490,14 @@ describe("PackageManagerInstaller", () => {
           }: {
             readonly version: string
             readonly side: "pin-right" | "option-right"
-          }): Effect.fn.Return<TestProgramShape, unknown, Scope.Scope> {
+          }): Effect.fn.Return<TestProgramShape, LiveError, Scope.Scope> {
             const root = yield* scratchResource
             const { archive, script } = served(root, version)
             const right = `sha512.${sha512Hex(archive)}`
             const pinned = side === "pin-right" ? right : wrong
             const option = corepack(side === "pin-right" ? wrong : right)
             return yield* prepareTest(
-              live({ root: root, fetch: script.fetch, env: {} }),
+              live({ root: root, http: script.http, env: {} }),
               Effect.gen(function* () {
                 const error = yield* Effect.flip(
                   install(`pnpm@${version}+${pinned}`, { integrity: option }).pipe(
@@ -1536,7 +1541,7 @@ describe("PackageManagerInstaller", () => {
             Result.getOrThrowWith((error) => error)
           )(sha512Sri(archive))
           return {
-            layer: live({ root: root, fetch: script.fetch, env: {} }),
+            layer: live({ root: root, http: script.http, env: {} }),
             test: Effect.gen(function* () {
               const error = yield* Effect.flip(
                 install("pnpm@1.1.5", { integrity: sri }).pipe(
@@ -1665,7 +1670,7 @@ describe("PackageManagerInstaller", () => {
           })
           const script = scriptedFetch({ "https://registry.npmjs.org/yarn/-/yarn-1.22.10.tgz": tgzResponse(archive) })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: {} }),
+            layer: live({ root: root, http: script.http, env: {} }),
             test: Effect.gen(function* () {
               const pipe12 = yield* install("yarn@1.22.10", {}).pipe(
                 Effect.ensuring(Effect.sync(() => rmSync(root, { recursive: true, force: true })))
@@ -1702,7 +1707,7 @@ describe("PackageManagerInstaller", () => {
           const url = "https://registry.npmjs.org/@yarnpkg/cli-dist/-/cli-dist-4.1.0.tgz"
           const script = scriptedFetch({ [url]: tgzResponse(archive) })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: {} }),
+            layer: live({ root: root, http: script.http, env: {} }),
             test: Effect.gen(function* () {
               const installed = yield* install(`yarn@4.1.0+sha512.${cliHash}`, {})
               assert.deepStrictEqual(script.calls, [url])
@@ -1741,7 +1746,7 @@ describe("PackageManagerInstaller", () => {
             [url]: () => new Response(new Uint8Array(readFileSync(archive)), { status: 200 })
           })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: { RUNNER_OS: "Linux", RUNNER_ARCH: "X64" } }),
+            layer: live({ root: root, http: script.http, env: { RUNNER_OS: "Linux", RUNNER_ARCH: "X64" } }),
             test: Effect.gen(function* () {
               const install13 = yield* install("bun@1.0.0", {})
               const installed = cachedOf(install13)
@@ -1778,7 +1783,7 @@ describe("PackageManagerInstaller", () => {
           const darwinRoot = yield* scratchResource
           const darwin = scriptedFetch({})
           const darwinProgram = yield* prepareTest(
-            live({ root: darwinRoot, fetch: darwin.fetch, env: { RUNNER_OS: "macOS", RUNNER_ARCH: "X64" } }),
+            live({ root: darwinRoot, http: darwin.http, env: { RUNNER_OS: "macOS", RUNNER_ARCH: "X64" } }),
             Effect.gen(function* () {
               yield* Effect.flip(
                 install("bun@1.0.0", {}).pipe(
@@ -1796,7 +1801,7 @@ describe("PackageManagerInstaller", () => {
           const armRoot = yield* scratchResource
           const arm = scriptedFetch({})
           const armProgram = yield* prepareTest(
-            live({ root: armRoot, fetch: arm.fetch, env: { RUNNER_OS: "Linux", RUNNER_ARCH: "ARM64" } }),
+            live({ root: armRoot, http: arm.http, env: { RUNNER_OS: "Linux", RUNNER_ARCH: "ARM64" } }),
             Effect.gen(function* () {
               yield* Effect.flip(
                 install("bun@1.0.0", {}).pipe(
@@ -1824,7 +1829,7 @@ describe("PackageManagerInstaller", () => {
           const root = yield* scratchResource
           const script = scriptedFetch({})
           return {
-            layer: live({ root: root, fetch: script.fetch, env: { RUNNER_OS: "Solaris" } }),
+            layer: live({ root: root, http: script.http, env: { RUNNER_OS: "Solaris" } }),
             test: Effect.gen(function* () {
               const error = yield* Effect.flip(
                 install("bun@1.0.0", {}).pipe(
@@ -1911,7 +1916,7 @@ describe("PackageManagerInstaller", () => {
             )
           })
           return {
-            layer: Layer.mergeAll(live({ root: root, fetch: script.fetch, env: darwinArm }), nativePlatform),
+            layer: Layer.mergeAll(live({ root: root, http: script.http, env: darwinArm }), nativePlatform),
             test: program.pipe(Effect.ensuring(Effect.sync(() => rmSync(root, { recursive: true, force: true }))))
           }
         })
@@ -1937,7 +1942,7 @@ describe("PackageManagerInstaller", () => {
           const url = "https://registry.npmjs.org/pnpm/-/pnpm-11.0.0.tgz"
           const script = scriptedFetch({ [url]: tgzResponse(archive) })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: darwinArm }),
+            layer: live({ root: root, http: script.http, env: darwinArm }),
             test: Effect.gen(function* () {
               const install15 = yield* install("pnpm@11.0.0", {})
               const installed = cachedOf(install15)
@@ -1972,7 +1977,7 @@ describe("PackageManagerInstaller", () => {
           })
           const script = scriptedFetch({ "https://registry.npmjs.org/pnpm/-/pnpm-11.0.1.tgz": tgzResponse(archive) })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: darwinArm }),
+            layer: live({ root: root, http: script.http, env: darwinArm }),
             test: Effect.gen(function* () {
               const install16 = yield* install("pnpm@11.0.1", {})
               const installed = cachedOf(install16)
@@ -2012,7 +2017,7 @@ describe("PackageManagerInstaller", () => {
             [pnpm12Urls({ version: version, target: "x", registry: NPM_REGISTRY }).wrapper]: tgzResponse(solarisWrapper)
           })
           const solarisProgram = yield* prepareTest(
-            live({ root: solarisRoot, fetch: solaris.fetch, env: { RUNNER_OS: "Solaris", RUNNER_ARCH: "X64" } }),
+            live({ root: solarisRoot, http: solaris.http, env: { RUNNER_OS: "Solaris", RUNNER_ARCH: "X64" } }),
             Effect.gen(function* () {
               const solarisError = yield* Effect.flip(
                 install(`pnpm@${version}`, {}).pipe(
@@ -2038,7 +2043,7 @@ describe("PackageManagerInstaller", () => {
             [pnpm12Urls({ version: version, target: "x", registry: NPM_REGISTRY }).wrapper]: tgzResponse(omittedWrapper)
           })
           const omittedProgram = yield* prepareTest(
-            live({ root: omittedRoot, fetch: omitted.fetch, env: darwinArm }),
+            live({ root: omittedRoot, http: omitted.http, env: darwinArm }),
             Effect.gen(function* () {
               const omittedError = yield* Effect.flip(
                 install(`pnpm@${version}`, {}).pipe(
@@ -2076,7 +2081,7 @@ describe("PackageManagerInstaller", () => {
             [pnpm12Urls({ version: version, target: "x", registry: NPM_REGISTRY }).wrapper]: tgzResponse(wrapper)
           })
           return {
-            layer: live({ root: root, fetch: scripted.fetch, env: darwinArm }),
+            layer: live({ root: root, http: scripted.http, env: darwinArm }),
             test: Effect.gen(function* () {
               const error = yield* Effect.flip(
                 install(`pnpm@${version}`, {}).pipe(
@@ -2122,7 +2127,7 @@ describe("PackageManagerInstaller", () => {
             [urls.exe]: tgzResponse(exe)
           })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: darwinArm }),
+            layer: live({ root: root, http: script.http, env: darwinArm }),
             test: Effect.gen(function* () {
               const error = yield* Effect.flip(install(`pnpm@${version}`, {}))
               assert.instanceOf(error, PackageManagerInstallerError)
@@ -2161,12 +2166,12 @@ describe("PackageManagerInstaller", () => {
           const urls = pnpm12Urls({ version: version, target: "darwin-arm64", registry: NPM_REGISTRY })
           const attempt = Effect.fn("attempt")(function* (
             packument: () => Response
-          ): Effect.fn.Return<TestProgramShape, unknown, Scope.Scope> {
+          ): Effect.fn.Return<TestProgramShape, LiveError, Scope.Scope> {
             const root = yield* scratchResource
             const wrapper = makePnpm12Wrapper({ directory: root, version: version })
             const script = scriptedFetch({ [urls.wrapper]: tgzResponse(wrapper), [urls.packument]: packument })
             return yield* prepareTest(
-              live({ root: root, fetch: script.fetch, env: darwinArm }),
+              live({ root: root, http: script.http, env: darwinArm }),
               Effect.gen(function* () {
                 const error = yield* Effect.flip(
                   install(`pnpm@${version}`, {}).pipe(
@@ -2218,7 +2223,7 @@ describe("PackageManagerInstaller", () => {
             const urls = pnpm12Urls({ version: version, target: "darwin-arm64", registry: mirror })
             const script = scriptedFetch({ [urls.wrapper]: tgzResponse(wrapper), [urls.exe]: tgzResponse(exe) })
             return {
-              layer: live({ root: root, fetch: script.fetch, env: darwinArm }),
+              layer: live({ root: root, http: script.http, env: darwinArm }),
               test: Effect.gen(function* () {
                 const install17 = yield* install(`pnpm@${version}`, {
                   registry: mirror,
@@ -2259,7 +2264,7 @@ describe("PackageManagerInstaller", () => {
               [urls.exe]: tgzResponse(exe)
             })
             return {
-              layer: live({ root: root, fetch: script.fetch, env: darwinArm }),
+              layer: live({ root: root, http: script.http, env: darwinArm }),
               test: Effect.gen(function* () {
                 const error = yield* Effect.flip(
                   install(`pnpm@${version}`, {
@@ -2307,12 +2312,12 @@ describe("PackageManagerInstaller", () => {
             const urls = pnpm12Urls({ version: version, target: "darwin-arm64", registry: NPM_REGISTRY })
             const attempt = Effect.fn("attempt")(function* (
               nativeIntegrity: Readonly<Record<string, string>>
-            ): Effect.fn.Return<TestProgramShape, unknown, Scope.Scope> {
+            ): Effect.fn.Return<TestProgramShape, LiveError, Scope.Scope> {
               const root = yield* scratchResource
               const wrapper = makePnpm12Wrapper({ directory: root, version: version })
               const script = scriptedFetch({ [urls.wrapper]: tgzResponse(wrapper) })
               return yield* prepareTest(
-                live({ root: root, fetch: script.fetch, env: darwinArm }),
+                live({ root: root, http: script.http, env: darwinArm }),
                 Effect.gen(function* () {
                   const error = yield* Effect.flip(
                     install(`pnpm@${version}`, { nativeIntegrity }).pipe(
@@ -2354,7 +2359,7 @@ describe("PackageManagerInstaller", () => {
             const wrapper = makePnpm12Wrapper({ directory: root, version: version })
             const script = scriptedFetch({ [urls.wrapper]: tgzResponse(wrapper) })
             return {
-              layer: live({ root: root, fetch: script.fetch, env: darwinArm }),
+              layer: live({ root: root, http: script.http, env: darwinArm }),
               test: Effect.gen(function* () {
                 const error = yield* Effect.flip(
                   install(`pnpm@${version}`, { nativeIntegrity: { "@pnpm/exe.darwin-arm64": "md5-AAAA" } }).pipe(
@@ -2389,7 +2394,7 @@ describe("PackageManagerInstaller", () => {
             const url = "https://registry.npmjs.org/pnpm/-/pnpm-11.2.0.tgz"
             const script = scriptedFetch({ [url]: tgzResponse(archive) })
             return {
-              layer: live({ root: root, fetch: script.fetch, env: darwinArm }),
+              layer: live({ root: root, http: script.http, env: darwinArm }),
               test: Effect.gen(function* () {
                 const pipe18 = yield* install("pnpm@11.2.0", { nativeIntegrity: {} }).pipe(
                   Effect.ensuring(Effect.sync(() => rmSync(root, { recursive: true, force: true })))
@@ -2426,7 +2431,7 @@ describe("PackageManagerInstaller", () => {
             [urls.exe]: tgzResponse(exe)
           })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: darwinArm }),
+            layer: live({ root: root, http: script.http, env: darwinArm }),
             test: Effect.gen(function* () {
               const error = yield* Effect.flip(
                 install(`pnpm@${version}`, {}).pipe(
@@ -2461,7 +2466,7 @@ describe("PackageManagerInstaller", () => {
             [urls.exe]: tgzResponse(exe)
           })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: darwinArm }),
+            layer: live({ root: root, http: script.http, env: darwinArm }),
             test: Effect.gen(function* () {
               const installed = yield* install(`pnpm@${version}`, { registry: `${registry}/` }).pipe(
                 Effect.ensuring(Effect.sync(() => rmSync(root, { recursive: true, force: true })))
@@ -2510,7 +2515,7 @@ describe("PackageManagerInstaller", () => {
             [urls.exe]: tgzResponse(exe)
           })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: darwinArm }),
+            layer: live({ root: root, http: script.http, env: darwinArm }),
             test: Effect.gen(function* () {
               const install19 = yield* install(`pnpm@${version}`, {})
               const installed = cachedOf(install19)
@@ -2576,7 +2581,7 @@ describe("PackageManagerInstaller", () => {
             writeFileSync(join(cached, "pnpm"), head)
             writeFileSync(join(cached, "pn"), pnpmAlias("pn"))
             const cacheHitProgram = yield* prepareTest(
-              live({ root: root, fetch: alwaysFails, env: darwinArm }),
+              live({ root: root, http: alwaysFails, env: darwinArm }),
               Effect.gen(function* () {
                 const install20 = yield* install(`pnpm@${version}`, {})
                 const installed = cachedOf(install20)
@@ -2633,7 +2638,7 @@ describe("PackageManagerInstaller", () => {
             [urls.exe]: tgzResponse(exe)
           })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: { RUNNER_OS: "Windows", RUNNER_ARCH: "X64" } }),
+            layer: live({ root: root, http: script.http, env: { RUNNER_OS: "Windows", RUNNER_ARCH: "X64" } }),
             test: Effect.gen(function* () {
               const install21 = yield* install(`pnpm@${version}`, {})
               const installed = cachedOf(install21)
@@ -2942,7 +2947,7 @@ describe("PackageManagerInstaller", () => {
           const root = yield* scratchResource
           const script = scriptedFetch({})
           return {
-            layer: live({ root: root, fetch: script.fetch, env: {} }),
+            layer: live({ root: root, http: script.http, env: {} }),
             test: Effect.gen(function* () {
               const error = yield* Effect.flip(
                 install("pnpm@2.0.0", {}).pipe(
@@ -2968,7 +2973,7 @@ describe("PackageManagerInstaller", () => {
             "https://registry.npmjs.org/pnpm/-/pnpm-2.0.1.tgz": () => new Response("not a tarball", { status: 200 })
           })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: {} }),
+            layer: live({ root: root, http: script.http, env: {} }),
             test: Effect.gen(function* () {
               const error = yield* Effect.flip(
                 install("pnpm@2.0.1", {}).pipe(
@@ -2996,7 +3001,7 @@ describe("PackageManagerInstaller", () => {
           execFileSync("tar", ["czf", archive, "-C", staging, "loose-file"])
           const script = scriptedFetch({ "https://registry.npmjs.org/pnpm/-/pnpm-2.0.2.tgz": tgzResponse(archive) })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: {} }),
+            layer: live({ root: root, http: script.http, env: {} }),
             test: Effect.gen(function* () {
               const error = yield* Effect.flip(install("pnpm@2.0.2", {}))
               assert.strictEqual(error.reason, "LayoutUnexpected")
@@ -3017,7 +3022,7 @@ describe("PackageManagerInstaller", () => {
           const archive = makeManagerTarball(root, { name: "pnpm", version: "2.0.3" })
           const script = scriptedFetch({ "https://registry.npmjs.org/pnpm/-/pnpm-2.0.3.tgz": tgzResponse(archive) })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: {} }),
+            layer: live({ root: root, http: script.http, env: {} }),
             test: Effect.gen(function* () {
               const error = yield* Effect.flip(install("pnpm@2.0.3", {}))
               assert.strictEqual(error.reason, "LayoutUnexpected")
@@ -3042,7 +3047,7 @@ describe("PackageManagerInstaller", () => {
           })
           const script = scriptedFetch({ "https://registry.npmjs.org/pnpm/-/pnpm-2.0.4.tgz": tgzResponse(archive) })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: {} }),
+            layer: live({ root: root, http: script.http, env: {} }),
             test: Effect.gen(function* () {
               const error = yield* Effect.flip(install("pnpm@2.0.4", {}))
               assert.strictEqual(error.reason, "LayoutUnexpected")
@@ -3153,7 +3158,7 @@ describe("PackageManagerInstaller", () => {
           const url = "https://mirror.example.test/pnpm/-/pnpm-3.0.0.tgz"
           const script = scriptedFetch({ [url]: tgzResponse(archive) })
           return {
-            layer: live({ root: root, fetch: script.fetch, env: {} }),
+            layer: live({ root: root, http: script.http, env: {} }),
             test: Effect.gen(function* () {
               const installed = yield* install("pnpm@3.0.0", { registry: "https://mirror.example.test/" }).pipe(
                 Effect.ensuring(Effect.sync(() => rmSync(root, { recursive: true, force: true })))

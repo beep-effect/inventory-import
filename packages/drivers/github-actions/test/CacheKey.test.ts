@@ -3,8 +3,8 @@ import { assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { pipe } from "effect/Function"
 import type * as FileSystem from "effect/FileSystem"
+import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -611,46 +611,40 @@ describe("CacheKey", () => {
 
   describe("JSON Schema export", () => {
     it("annotates every reusable cache-key check", () => {
-      for (const { schema, path, name, message, description } of [
+      for (const { schema, path, name, description } of [
         {
           schema: CacheKey.fields.segments,
           path: "ast.elements.0.checks.0.annotations",
           name: "SegmentPattern",
-          message: "Cache key segment pattern",
           description: "A nonempty cache-key segment without commas or newline delimiters."
         },
         {
           schema: CacheKey.fields.segments,
           path: "ast.checks.0.annotations",
           name: "SegmentsLength",
-          message: "a cache key of at most 512 characters",
           description: "The complete cache key, including segment separators, fits GitHub's 512-character limit."
         },
         {
           schema: CacheKey.fields.restoreDepths,
           path: "ast.rest.0.checks.1.annotations",
           name: "RestoreDepthInteger",
-          message: "Integer restore depth",
           description: "A restore-key rung keeps a whole number of leading segments."
         },
         {
           schema: CacheKey.fields.restoreDepths,
           path: "ast.rest.0.checks.2.annotations",
           name: "RestoreDepthRange",
-          message: "Positive safe restore depth",
           description: "A restore depth is between one and the maximum safe integer, inclusive."
         },
         {
           schema: CacheKey,
           path: "ast.typeParameters.0.checks.0.annotations",
           name: "RestoreDepthWithinSegments",
-          message:
-            "every restore depth must be between 1 and segments.length - 1 — a rung keeping every segment would just repeat the primary key",
           description: "Each explicit restore depth keeps fewer segments than the primary cache key."
         }
       ]) {
         assert.nestedPropertyVal(schema, `${path}.title`, name)
-        assert.nestedPropertyVal(schema, `${path}.message`, message)
+        assert.notNestedProperty(schema, `${path}.message`)
         assert.nestedPropertyVal(schema, `${path}.description`, description)
       }
     })

@@ -1,6 +1,6 @@
 /**
  * A scripted results backend for the suites that speak Twirp: a runtime token, an `ActionEnvironment` that names the
- * backend, a routing `fetch` that records every call, and a way to run a fiber whose retries sleep on a virtual clock.
+ * backend, a routing `HttpClient` that records every call, and a way to run a fiber whose retries sleep on a virtual clock.
  *
  * @packageDocumentation
  */
@@ -10,12 +10,18 @@ import * as Effect from "effect/Effect"
 import type * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import { dual, identity } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Headers from "effect/http/Headers"
+import * as HttpBody from "effect/http/HttpBody"
+import * as HttpClient from "effect/http/HttpClient"
+import type * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { ActionEnvironment } from "@beep/github-actions/ActionEnvironment"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
@@ -102,8 +108,13 @@ const methodOf = (url: string): string => O.getOrThrow(A.last(Str.split(url, "/"
 
 const bodyText = (text: string): string => (Str.isEmpty(text) ? "{}" : text)
 
+// The text of a request's body: a Twirp client sends its JSON as bytes, and anything else reads as empty.
+const requestText = (request: HttpClientRequest.HttpClientRequest): string =>
+  request.body instanceof HttpBody.Uint8Array ? new TextDecoder().decode(request.body.body) : ""
+
 /**
- * A `fetch` that routes on the Twirp method (the last path segment) and records every call.
+ * A results backend that routes on the Twirp method (the last path segment) and records every call: `fetch` is the
+ * `HttpClient` layer that answers like the backend.
  *
  * **Details**
  *
@@ -115,25 +126,28 @@ const bodyText = (text: string): string => (Str.isEmpty(text) ? "{}" : text)
  */
 export const twirpFetch = (
   handlers: Readonly<Record<string, (body: Record<string, unknown>, index: number) => Response>>
-): { readonly calls: Array<Rpc>; readonly fetch: typeof globalThis.fetch } => {
+): { readonly calls: ReadonlyArray<Rpc>; readonly fetch: Layer.Layer<HttpClient.HttpClient> } => {
   const calls: Array<Rpc> = []
-  const requestText = (init: Parameters<typeof globalThis.fetch>[1]) => new Response(init?.body).text()
-  const fetch: typeof globalThis.fetch = Object.assign(
-    (input: Parameters<typeof globalThis.fetch>[0], init: Parameters<typeof globalThis.fetch>[1]) =>
-      requestText(init).then((text) => {
-        const url = String(input)
-        const method = methodOf(url)
-        const body = Result.getOrThrowWith(RequestBodyJson.decodeResult(bodyText(text)), identity)
-        const index = A.filter(calls, (call) => call.method === method).length
-        calls.push({ url, method, body, authorization: new Headers(init?.headers).get("authorization") })
-        return O.match(R.get(handlers, method), {
-          onNone: () => new Response(null, { status: 501 }),
-          onSome: (handler) => handler(body, index)
-        })
-      }),
-    { preconnect: () => {} }
+  const client = HttpClient.make((request, target) =>
+    Effect.sync(() => {
+      const url = target.href
+      const method = methodOf(url)
+      const body = Result.getOrThrowWith(RequestBodyJson.decodeResult(bodyText(requestText(request))), identity)
+      const index = A.filter(calls, (call) => call.method === method).length
+      calls.push({
+        url,
+        method,
+        body,
+        authorization: request.headers.pipe(Headers.get("authorization"), O.getOrNull)
+      })
+      const response = O.match(R.get(handlers, method), {
+        onNone: () => new Response(null, { status: 501 }),
+        onSome: (handler) => handler(body, index)
+      })
+      return HttpClientResponse.fromWeb(request, response)
+    })
   )
-  return { calls, fetch }
+  return { calls, fetch: Layer.succeed(HttpClient.HttpClient)(client) }
 }
 
 // How many clock steps a settle takes before it gives up waiting and awaits the fiber.

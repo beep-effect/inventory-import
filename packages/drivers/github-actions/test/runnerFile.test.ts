@@ -10,7 +10,7 @@ interface RunnerBlock {
   readonly windows: boolean
 }
 
-// Adapted from actions/runner src/Runner.Worker/FileCommandManager.cs ReadLine and heredoc endIndex (MIT).
+// Adapted from the GitHub Actions runner's `FileCommandManager` (its `ReadLine` and heredoc `endIndex`), MIT.
 const parseRunnerBlock = ({ body, windows }: RunnerBlock): string => {
   let index = 0
   const indexFrom = (needle: string): number =>

@@ -41,11 +41,23 @@ const FILES = {
   GITHUB_STEP_SUMMARY: "/rf/summary"
 }
 
-const outputLayer = (files: ReturnType<typeof runnerFiles>, env: Record<string, string>) =>
+type RunnerFiles = ReturnType<typeof runnerFiles>
+
+/** The output layer over a set of recorded runner files and the environment that names them. */
+const outputLayer: {
+  (env: Readonly<Record<string, string>>): (files: RunnerFiles) => Layer.Layer<ActionOutputs>
+  (files: RunnerFiles, env: Readonly<Record<string, string>>): Layer.Layer<ActionOutputs>
+} = dual(2, (files: RunnerFiles, env: Readonly<Record<string, string>>): Layer.Layer<ActionOutputs> =>
   ActionOutputs.layer.pipe(Layer.provide(Layer.mergeAll(ActionEnvironment.layerTest(env), files.layer)))
+)
 
 /** The text a runner file holds, failing the test when nothing was written to it. */
-const writtenText = (files: ReturnType<typeof runnerFiles>, path: string) => Effect.fromOption(files.written.text(path))
+const writtenText: {
+  (path: string): (files: RunnerFiles) => Effect.Effect<string, Cause.NoSuchElementError>
+  (files: RunnerFiles, path: string): Effect.Effect<string, Cause.NoSuchElementError>
+} = dual(2, (files: RunnerFiles, path: string): Effect.Effect<string, Cause.NoSuchElementError> =>
+  Effect.fromOption(files.written.text(path))
+)
 
 describe("ActionOutputs", () => {
   describe("runner files", () => {
@@ -103,7 +115,7 @@ describe("ActionOutputs", () => {
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionOutputs> {
             yield* (yield* ActionOutputs).set("version", "1.2.3")
             const body = yield* writtenText(files, FILES.GITHUB_OUTPUT)
-            const lines = pipe(body, Str.trimEnd, Str.split("\n"))
+            const lines = A.fromIterable(Str.linesIterator(body))
             const head = yield* Effect.fromOption(A.head(lines))
             assert.isTrue(Str.startsWith("version<<")(head), `unexpected head: ${head}`)
             assertSome(A.get(lines, 1), "1.2.3")
@@ -121,7 +133,7 @@ describe("ActionOutputs", () => {
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionOutputs> {
             yield* (yield* ActionOutputs).set("notes", "line one\nline two\n\nline four")
             const body = yield* writtenText(files, FILES.GITHUB_OUTPUT)
-            const lines = pipe(body, Str.trimEnd, Str.split("\n"))
+            const lines = A.fromIterable(Str.linesIterator(body))
             const head = yield* Effect.fromOption(A.head(lines))
             const delimiter = Str.slice("notes<<".length)(head)
             assert.deepStrictEqual(pipe(lines, A.drop(1), A.dropRight(1)), ["line one", "line two", "", "line four"])
@@ -139,7 +151,7 @@ describe("ActionOutputs", () => {
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionOutputs> {
             yield* (yield* ActionOutputs).set("evil", "EFFECTED_EOF\nsmuggled=1")
             const body = yield* writtenText(files, FILES.GITHUB_OUTPUT)
-            const lines = pipe(body, Str.trimEnd, Str.split("\n"))
+            const lines = A.fromIterable(Str.linesIterator(body))
             const head = yield* Effect.fromOption(A.head(lines))
             const delimiter = Str.slice("evil<<".length)(head)
             assert.notStrictEqual(

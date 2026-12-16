@@ -4,6 +4,7 @@ import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -483,7 +484,7 @@ describe("ActionInput", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
         const secret = yield* readOk(ActionInput.redacted("token"), { INPUT_TOKEN: "ghs_abc" })
         assert.strictEqual(Redacted.value(secret), "ghs_abc")
-        assert.notInclude(String(secret), "ghs_abc")
+        assert.notInclude(Formatter.format(secret), "ghs_abc")
       })
     )
 
@@ -557,10 +558,8 @@ describe("ActionInput", () => {
       (env: Record<string, string>): <A>(config: Config.Config<A>) => Effect.Effect<A, Config.ConfigError>
       <A>(config: Config.Config<A>, env: Record<string, string>): Effect.Effect<A, Config.ConfigError>
     } = dual(2, <A>(config: Config.Config<A>, env: Record<string, string>): Effect.Effect<A, Config.ConfigError> =>
-      Effect.provideService(
-        config,
-        ConfigProvider.ConfigProvider,
-        ActionInput.providerOver(ConfigProvider.fromEnv({ env }))
+      config.pipe(
+        Effect.provideService(ConfigProvider.ConfigProvider, ActionInput.providerOver(ConfigProvider.fromEnv({ env })))
       )
     )
 

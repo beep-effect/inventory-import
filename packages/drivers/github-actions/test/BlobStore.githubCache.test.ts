@@ -9,7 +9,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import type * as HttpClient from "effect/http/HttpClient"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { BlobStoreShape } from "@beep/github-actions/BlobStore"
@@ -57,18 +57,10 @@ const memoryTransfer = (): MemoryTransfer => {
 }
 
 const store = (setup: {
-  readonly fetch: typeof globalThis.fetch
+  readonly fetch: Layer.Layer<HttpClient.HttpClient>
   readonly transfer: DataBlobTransfer
   readonly env: ReturnType<typeof resultsEnv>
-}) =>
-  GitHubCacheBlobStore.layerWith(setup.transfer).pipe(
-    Layer.provide(
-      Layer.mergeAll(
-        setup.env,
-        FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(setup.fetch)))
-      )
-    )
-  )
+}) => GitHubCacheBlobStore.layerWith(setup.transfer).pipe(Layer.provide(Layer.mergeAll(setup.env, setup.fetch)))
 
 describe("GitHubCacheBlobStore", () => {
   {
@@ -79,7 +71,10 @@ describe("GitHubCacheBlobStore", () => {
       it.effect(
         "names the missing variable rather than failing anonymously",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore> {
-          const error = yield* BlobStore.pipe(Effect.flatMap((blobs) => blobs.has("k")), Effect.flip)
+          const error = yield* BlobStore.pipe(
+            Effect.flatMap((blobs) => blobs.has("k")),
+            Effect.flip
+          )
           assert.instanceOf(error, BlobStoreError)
           assert.strictEqual(error.reason, "Misconfigured")
           assert.include(
@@ -137,7 +132,10 @@ describe("GitHubCacheBlobStore", () => {
       it.effect(
         "a missing runtime token is named too, and no request is made",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore> {
-          const error = yield* BlobStore.pipe(Effect.flatMap((blobs) => blobs.has("k")), Effect.flip)
+          const error = yield* BlobStore.pipe(
+            Effect.flatMap((blobs) => blobs.has("k")),
+            Effect.flip
+          )
           assert.include(error.message, "ACTIONS_RUNTIME_TOKEN")
           assert.lengthOf(calls, 0)
         })
@@ -269,7 +267,7 @@ describe("GitHubCacheBlobStore", () => {
               ),
               Effect.flip
             )
-            assert.strictEqual(error._tag, "BlobStoreError")
+            assert.instanceOf(error, BlobStoreError)
             assert.include(error.message, "CreateCacheEntry")
           })
         )
@@ -327,10 +325,13 @@ describe("GitHubCacheBlobStore", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore | AlternateBlobStore> {
           const flatMap2 = yield* Effect.flatMap(BlobStore, (blobStore) => blobStore.get("absent", Meta))
           assertNone(flatMap2)
-          const error = yield* AlternateBlobStore.pipe(Effect.flatMap((blobStore) => blobStore.get("k", Meta)), Effect.flip)
-          assert.strictEqual(
-            error._tag,
-            "BlobStoreError",
+          const error = yield* AlternateBlobStore.pipe(
+            Effect.flatMap((blobStore) => blobStore.get("k", Meta)),
+            Effect.flip
+          )
+          assert.instanceOf(
+            error,
+            BlobStoreError,
             "the url resolved but the bytes did not arrive; a miss would silently discard a cache the runner has"
           )
         })
@@ -366,7 +367,10 @@ describe("GitHubCacheBlobStore", () => {
           it.effect(
             "does not retry a 400",
             Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore> {
-              const error = yield* BlobStore.pipe(Effect.flatMap((blobStore) => blobStore.has("k")), Effect.flip)
+              const error = yield* BlobStore.pipe(
+                Effect.flatMap((blobStore) => blobStore.has("k")),
+                Effect.flip
+              )
               assert.lengthOf(
                 calls,
                 1,

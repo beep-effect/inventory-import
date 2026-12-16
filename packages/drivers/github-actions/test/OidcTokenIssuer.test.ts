@@ -9,8 +9,12 @@ import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Base64Url from "effect/encoding/Base64Url"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as Headers from "effect/http/Headers"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientError from "effect/http/HttpClientError"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { ActionEnvironment } from "@beep/github-actions/ActionEnvironment"
 import { OidcClaims, OidcTokenIssuer } from "@beep/github-actions/OidcTokenIssuer"
@@ -53,26 +57,30 @@ const payloadSegmentOf = (token: string): string => O.getOrThrow(A.get(Str.split
 const json = (body: unknown): Response =>
   new Response(jsonText(body), { status: 200, headers: { "content-type": "application/json" } })
 
-const live = (input: { readonly fake: typeof globalThis.fetch; readonly env: Readonly<Record<string, string>> }) =>
+const live = (input: { readonly fake: HttpClient.HttpClient; readonly env: Readonly<Record<string, string>> }) =>
   OidcTokenIssuer.layer.pipe(
     Layer.provide(
-      Layer.mergeAll(
-        ActionEnvironment.layerTest(input.env),
-        FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(input.fake)))
-      )
+      Layer.mergeAll(ActionEnvironment.layerTest(input.env), Layer.succeed(HttpClient.HttpClient, input.fake))
     )
   )
 
-const answering = (respond: () => Promise<Response>): typeof globalThis.fetch =>
-  Object.assign(respond, { preconnect: () => {} })
+/** A client that answers every request with a fresh response from `respond`. */
+const answering = (respond: () => Response): HttpClient.HttpClient =>
+  HttpClient.make((request) => Effect.sync(() => HttpClientResponse.fromWeb(request, respond())))
 
-const recording = (seen: Array<string>): typeof globalThis.fetch =>
-  Object.assign(
-    (input: Parameters<typeof globalThis.fetch>[0]) => {
-      seen.push(String(input))
-      return Promise.resolve(json({ value: jwtFor(CLAIMS) }))
-    },
-    { preconnect: () => {} }
+/** A client whose transport fails every request, as a reset connection does. */
+const unreachable = (cause: string): HttpClient.HttpClient =>
+  HttpClient.make((request) =>
+    Effect.fail(new HttpClientError.HttpClientError({ reason: new HttpClientError.TransportError({ request, cause }) }))
+  )
+
+/** A client that records each request's URL and answers with a token for {@link CLAIMS}. */
+const recording = (seen: Array<string>): HttpClient.HttpClient =>
+  HttpClient.make((request, url) =>
+    Effect.sync(() => {
+      seen.push(url.toString())
+      return HttpClientResponse.fromWeb(request, json({ value: jwtFor(CLAIMS) }))
+    })
   )
 
 describe("OidcTokenIssuer", () => {
@@ -102,12 +110,14 @@ describe("OidcTokenIssuer", () => {
 
     {
       const seen: Array<{ readonly url: string; readonly authorization: string | null }> = []
-      const fake: typeof globalThis.fetch = Object.assign(
-        (input: Parameters<typeof globalThis.fetch>[0], init: Parameters<typeof globalThis.fetch>[1]) => {
-          seen.push({ url: String(input), authorization: new Headers(init?.headers).get("authorization") })
-          return Promise.resolve(json({ value: jwtFor(CLAIMS) }))
-        },
-        { preconnect: () => {} }
+      const fake = HttpClient.make((request, url) =>
+        Effect.sync(() => {
+          seen.push({
+            url: url.toString(),
+            authorization: Headers.get(request.headers, "authorization").pipe(O.getOrNull)
+          })
+          return HttpClientResponse.fromWeb(request, json({ value: jwtFor(CLAIMS) }))
+        })
       )
 
       it.layer(live({ fake, env: TOKEN_ENV }), { timeout: "30 seconds" })((it) => {
@@ -194,7 +204,7 @@ describe("OidcTokenIssuer", () => {
       })
     }
 
-    it.layer(live({ fake: answering(() => Promise.resolve(json({ value: jwtFor(CLAIMS) }))), env: {} }), {
+    it.layer(live({ fake: answering(() => json({ value: jwtFor(CLAIMS) })), env: {} }), {
       timeout: "30 seconds"
     })((it) => {
       it.effect(
@@ -210,7 +220,7 @@ describe("OidcTokenIssuer", () => {
       )
     })
 
-    it.layer(live({ fake: answering(() => Promise.resolve(new Response("nope", { status: 403 }))), env: TOKEN_ENV }), {
+    it.layer(live({ fake: answering(() => new Response("nope", { status: 403 })), env: TOKEN_ENV }), {
       timeout: "30 seconds"
     })((it) => {
       it.effect(
@@ -226,7 +236,7 @@ describe("OidcTokenIssuer", () => {
       )
     })
 
-    it.layer(live({ fake: answering(() => Promise.reject("connection reset")), env: TOKEN_ENV }), {
+    it.layer(live({ fake: unreachable("connection reset"), env: TOKEN_ENV }), {
       timeout: "30 seconds"
     })((it) => {
       it.effect(
@@ -241,7 +251,7 @@ describe("OidcTokenIssuer", () => {
       )
     })
 
-    it.layer(live({ fake: answering(() => Promise.resolve(json({ token: "wrong-key" }))), env: TOKEN_ENV }), {
+    it.layer(live({ fake: answering(() => json({ token: "wrong-key" })), env: TOKEN_ENV }), {
       timeout: "30 seconds"
     })((it) => {
       it.effect(
@@ -256,7 +266,7 @@ describe("OidcTokenIssuer", () => {
       )
     })
 
-    it.layer(live({ fake: answering(() => Promise.resolve(json({ value: "not-a-jwt" }))), env: TOKEN_ENV }), {
+    it.layer(live({ fake: answering(() => json({ value: "not-a-jwt" })), env: TOKEN_ENV }), {
       timeout: "30 seconds"
     })((it) => {
       it.effect(
@@ -272,10 +282,9 @@ describe("OidcTokenIssuer", () => {
       )
     })
 
-    it.layer(
-      live({ fake: answering(() => Promise.resolve(json({ value: "aaa.!!!not-base64!!!.ccc" }))), env: TOKEN_ENV }),
-      { timeout: "30 seconds" }
-    )((it) => {
+    it.layer(live({ fake: answering(() => json({ value: "aaa.!!!not-base64!!!.ccc" })), env: TOKEN_ENV }), {
+      timeout: "30 seconds"
+    })((it) => {
       it.effect(
         "fails typed when the payload is not base64url JSON",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, OidcTokenIssuer> {
@@ -290,7 +299,7 @@ describe("OidcTokenIssuer", () => {
 
     it.layer(
       live({
-        fake: answering(() => Promise.resolve(json({ value: jwtFor({ iss: "https://x", ref: "main" }) }))),
+        fake: answering(() => json({ value: jwtFor({ iss: "https://x", ref: "main" }) })),
         env: TOKEN_ENV
       }),
       { timeout: "30 seconds" }
@@ -311,9 +320,7 @@ describe("OidcTokenIssuer", () => {
   describe("claims", () => {
     it.layer(
       live({
-        fake: answering(() =>
-          Promise.resolve(json({ value: signedJwt({ claims: CLAIMS, signature: "not-a-real-signature" }) }))
-        ),
+        fake: answering(() => json({ value: signedJwt({ claims: CLAIMS, signature: "not-a-real-signature" }) })),
         env: TOKEN_ENV
       }),
       { timeout: "30 seconds" }
@@ -328,10 +335,10 @@ describe("OidcTokenIssuer", () => {
     })
 
     {
-      const urlSafe = OidcClaims.make({ ...CLAIMS, ref: "refs/heads/~~~??>>>" })
+      const urlSafe = OidcClaims.make(Struct.assign(CLAIMS, { ref: "refs/heads/~~~??>>>" }))
       const token = jwtFor(urlSafe)
 
-      it.layer(live({ fake: answering(() => Promise.resolve(json({ value: token }))), env: TOKEN_ENV }), {
+      it.layer(live({ fake: answering(() => json({ value: token })), env: TOKEN_ENV }), {
         timeout: "30 seconds"
       })((it) => {
         it.effect(
@@ -350,9 +357,9 @@ describe("OidcTokenIssuer", () => {
     }
 
     {
-      const padded = OidcClaims.make({ ...CLAIMS, run_id: "31415926535" })
+      const padded = OidcClaims.make(Struct.assign(CLAIMS, { run_id: "31415926535" }))
 
-      it.layer(live({ fake: answering(() => Promise.resolve(json({ value: jwtFor(padded) }))), env: TOKEN_ENV }), {
+      it.layer(live({ fake: answering(() => json({ value: jwtFor(padded) })), env: TOKEN_ENV }), {
         timeout: "30 seconds"
       })((it) => {
         it.effect(

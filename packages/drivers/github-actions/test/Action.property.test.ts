@@ -4,6 +4,7 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { describeCause } from "@beep/github-actions/Action"
 
@@ -31,7 +32,7 @@ it.effect.prop(
         "Diagnostic formatting accepts a Cause and returns text, so it has no self-composition or inverse parser. Its fidelity law preserves both fields."
       )
       assert.strictEqual(describeCause(Cause.die(error)), `[defect] ${rendered}`)
-      assert.strictEqual(describeCause(Cause.fail({ ...error })), rendered)
+      assert.strictEqual(describeCause(Cause.fail(Struct.assign(error, {}))), rendered)
       assert.strictEqual(Str.slice(Str.isEmpty(message) ? 12 : 14)(rendered), message)
     }),
   runs

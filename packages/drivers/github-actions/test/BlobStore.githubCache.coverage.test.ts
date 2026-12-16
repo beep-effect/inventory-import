@@ -6,7 +6,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import { toCompatResponse } from "@azure/core-http-compat"
 import { createHttpHeaders, createPipelineRequest } from "@azure/core-rest-pipeline"
@@ -27,20 +26,13 @@ const { fetch, calls } = twirpFetch({
     json({ ok: true, signed_download_url: "https://blob.example/download", matched_key: "key" })
 })
 
-const layer = GitHubCacheBlobStore.layer.pipe(
-  Layer.provide(
-    Layer.mergeAll(
-      resultsEnv({}),
-      FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(fetch)))
-    )
-  )
-)
+const layer = GitHubCacheBlobStore.layer.pipe(Layer.provide(Layer.mergeAll(resultsEnv({}), fetch)))
 
 describe("Azure cache transport", () => {
   it.layer(layer, { timeout: "30 seconds" })((it) => {
     it.effect(
       "uploads the envelope and downloads only the returned buffer slice",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, BlobStoreError | BlobEnvelopeError, BlobStore> {
         const frame = Result.getOrThrow(BlobEnvelope.encodeResult("metadata", new Uint8Array([7, 8]), S.String))
         const padded = Buffer.alloc(frame.length + 2)
         padded.set([99], 0)
@@ -80,7 +72,7 @@ describe("Azure cache transport", () => {
     )
     it.effect(
       "maps both Azure rejections to keyed Unreachable errors",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, BlobStore> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, void | O.Option<StoredBlob<string>>, BlobStore> {
         const upload = vi.spyOn(BlockBlobClient.prototype, "uploadData").mockRejectedValue("upload unavailable")
         const download = vi.spyOn(BlobClient.prototype, "downloadToBuffer").mockRejectedValue("download unavailable")
         const exercise = Effect.fnUntraced(function* (): Effect.fn.Return<

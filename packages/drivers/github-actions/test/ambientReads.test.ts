@@ -7,7 +7,8 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
 
-import { computeLineStarts, createScanner, LanguageVariant, type Scanner, SyntaxKind } from "typescript/unstable/ast"
+import type { Scanner } from "typescript/unstable/ast"
+import { LanguageVariant, SyntaxKind, computeLineStarts, createScanner } from "typescript/unstable/ast"
 
 import { sourceModules, sourceOf } from "./support/sourceGraph.ts"
 
@@ -16,7 +17,7 @@ const RULE =
   "read it through ActionEnvironment, or take it as an argument (see ChildEnv's class doc). " +
   "A new sanctioned default must be added to the allowlist in test/ambientReads.test.ts WITH its reason."
 
-const AMBIENT_MEMBERS = HashSet.make("env", "arch", "platform")
+const AMBIENT_READS = HashSet.make("process.env", "process.arch", "process.platform")
 
 /** One code token of a source: its kind, where it starts, and an identifier's name. */
 interface Token {
@@ -27,8 +28,8 @@ interface Token {
 
 /** The brace depth of a scan, and the depths at which each open template substitution began. */
 interface Braces {
-  depth: number
-  readonly substitutionDepths: Array<number>
+  readonly depth: number
+  readonly substitutionDepths: ReadonlyArray<number>
 }
 
 /** One step of a scan: the scanner, its brace state, and the token it just read. */
@@ -38,31 +39,37 @@ interface Step {
   readonly kind: SyntaxKind
 }
 
-const steer = ({ braces, kind, scanner }: Step): SyntaxKind => {
-  if (kind === SyntaxKind.TemplateHead || kind === SyntaxKind.TemplateMiddle) {
-    braces.substitutionDepths.push(braces.depth)
-    return kind
-  }
-  if (kind === SyntaxKind.OpenBraceToken) {
-    braces.depth += 1
-    return kind
-  }
-  if (kind !== SyntaxKind.CloseBraceToken || !O.contains(A.last(braces.substitutionDepths), braces.depth)) {
-    braces.depth -= kind === SyntaxKind.CloseBraceToken ? 1 : 0
-    return kind
-  }
-  braces.substitutionDepths.pop()
+/** The token a step settles on, and the brace state after it. */
+interface Steered {
+  readonly kind: SyntaxKind
+  readonly braces: Braces
+}
+
+const OPENS_SUBSTITUTION = HashSet.make(SyntaxKind.TemplateHead, SyntaxKind.TemplateMiddle)
+
+const steer = ({ braces, kind, scanner }: Step): Steered => {
+  const { depth, substitutionDepths } = braces
+  if (HashSet.has(OPENS_SUBSTITUTION, kind))
+    return { kind, braces: { depth, substitutionDepths: A.append(substitutionDepths, depth) } }
+  if (kind === SyntaxKind.OpenBraceToken) return { kind, braces: { depth: depth + 1, substitutionDepths } }
+  if (kind !== SyntaxKind.CloseBraceToken) return { kind, braces }
+  if (!O.contains(A.last(substitutionDepths), depth)) return { kind, braces: { depth: depth - 1, substitutionDepths } }
+  const rest = A.dropRight(substitutionDepths, 1)
   const resumed = scanner.reScanTemplateToken(false)
-  if (resumed === SyntaxKind.TemplateMiddle) braces.substitutionDepths.push(braces.depth)
-  return resumed
+  return {
+    kind: resumed,
+    braces: { depth, substitutionDepths: resumed === SyntaxKind.TemplateMiddle ? A.append(rest, depth) : rest }
+  }
 }
 
 const codeTokensOf = (text: string): ReadonlyArray<Token> => {
   const scanner = createScanner(true, LanguageVariant.Standard, text)
-  const braces: Braces = { depth: 0, substitutionDepths: [] }
+  let braces: Braces = { depth: 0, substitutionDepths: [] }
   const tokens: Array<Token> = []
   for (let kind = scanner.scan(); kind !== SyntaxKind.EndOfFile; kind = scanner.scan()) {
-    const settled = steer({ scanner, braces, kind })
+    const step = steer({ scanner, braces, kind })
+    braces = step.braces
+    const settled = step.kind
     tokens.push({
       kind: settled,
       start: scanner.getTokenStart(),
@@ -78,17 +85,15 @@ interface TokenAt {
   readonly index: number
 }
 
-const endsAmbientRead = ({ index, tokens }: TokenAt): boolean => {
-  const [owner, dot, member] = A.take(A.drop(tokens, index - 2), 3)
-  return (
-    index >= 2 &&
-    member?.kind === SyntaxKind.Identifier &&
-    HashSet.has(AMBIENT_MEMBERS, member.value) &&
-    dot?.kind === SyntaxKind.DotToken &&
-    owner?.kind === SyntaxKind.Identifier &&
-    owner.value === "process"
-  )
-}
+/** A token's text for matching a read: an identifier's name, a dot, or nothing for any other token. */
+const matchTextOf = (token: Token): string => (token.kind === SyntaxKind.DotToken ? "." : token.value)
+
+/**
+ * Whether the token at `index` ends `process.<member>`: only identifiers carry a name and only a dot token gives
+ * ".", so the three tokens' texts joined name an ambient read exactly when they are owner, dot and member.
+ */
+const endsAmbientRead = ({ index, tokens }: TokenAt): boolean =>
+  index >= 2 && HashSet.has(AMBIENT_READS, A.join(A.map(A.take(A.drop(tokens, index - 2), 3), matchTextOf), ""))
 
 /**
  * The line of the read: its number, and its text from the line's first code token to its end, so indentation (trivia

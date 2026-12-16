@@ -1,5 +1,6 @@
-import { assert, describe, it } from "@effect/vitest"
+import { assert, describe, it, vi } from "@effect/vitest"
 import { assertExitFailure, fail } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -401,19 +402,14 @@ describe("GitHubToken", () => {
 
     {
       const harness = persisted("2026-07-25T13:00:00.000Z")
-      const seen: Array<string | null> = []
-      const fetch: typeof globalThis.fetch = Object.assign(
-        (_input: Parameters<typeof globalThis.fetch>[0], init: Parameters<typeof globalThis.fetch>[1]) => {
-          seen.push(new Headers(init?.headers).get("authorization"))
-          return Promise.resolve(
-            new Response(encodedText({ login: "acme" }), {
-              status: 200,
-              headers: { "content-type": "application/json" }
-            })
-          )
-        },
-        { preconnect: () => {} }
-      )
+      const fetch = vi
+        .fn<typeof globalThis.fetch>()
+        .mockResolvedValue(
+          new Response(encodedText({ login: "acme" }), { status: 200, headers: { "content-type": "application/json" } })
+        )
+      // The authorization header of each request the client sent, in order.
+      const seen = (): ReadonlyArray<string | null> =>
+        A.map(fetch.mock.calls, ([, init]) => new Headers(init?.headers).get("authorization"))
       const seeded = Layer.effectDiscard(
         Effect.gen(function* () {
           yield* TestClock.setTime(NOW)
@@ -428,7 +424,7 @@ describe("GitHubToken", () => {
             const github = yield* GitHubClient
             yield* github.request("GET /users/{username}", { username: "acme" })
             assert.deepStrictEqual(
-              seen,
+              seen(),
               ["token ghs_installation"],
               "the later phase builds from the persisted token, without linking an app JWT signer"
             )

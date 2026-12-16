@@ -1,6 +1,7 @@
 import { assert, describe, it, vi } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
@@ -12,7 +13,6 @@ import * as P from "effect/Predicate"
 import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
 import * as Struct from "effect/Struct"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -33,6 +33,8 @@ import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 
 import { commandArgs } from "./support/commandArgs.ts"
 import { json, jsonStatus, resultsEnv, runtimeToken, twirpFetch } from "./support/results.ts"
+
+const { Exited } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
 
 const fault = PlatformError.badArgument({ module: "FileSystem", method: "test", description: "injected failure" })
 
@@ -80,10 +82,9 @@ const fixture = (options: FixtureOptions) => {
           return ChildProcessSpawner.makeHandle({
             pid: ChildProcessSpawner.ProcessId(42),
             exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
-            exitStatus: Effect.succeed<ChildProcessSpawner.ExitStatus>({
-              _tag: "Exited",
-              code: ChildProcessSpawner.ExitCode(0)
-            }),
+            exitStatus: Effect.succeed<ChildProcessSpawner.ExitStatus>(
+              Exited({ code: ChildProcessSpawner.ExitCode(0) })
+            ),
             isRunning: Effect.succeed(false),
             kill: () => Effect.void,
             stdin: Sink.drain,
@@ -124,15 +125,7 @@ const fixture = (options: FixtureOptions) => {
           Layer.unwrap
         )
   return artifact.pipe(
-    Layer.provideMerge(
-      Layer.mergeAll(
-        fsLayer,
-        Path.layer,
-        spawner,
-        resultsEnv({ ...options.env }),
-        FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(rpc.fetch)))
-      )
-    )
+    Layer.provideMerge(Layer.mergeAll(fsLayer, Path.layer, spawner, resultsEnv({ ...options.env }), rpc.fetch))
   )
 }
 
