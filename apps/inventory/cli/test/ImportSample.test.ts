@@ -21,8 +21,8 @@ import {
   countsOf,
   differences,
   firstNumber,
-  reviewRefusal,
   readyForSample,
+  reviewRefusal,
   seenLines
 } from "../src/commands/Journey/ImportSample.rules.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"

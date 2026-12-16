@@ -36,8 +36,8 @@ import {
   differences,
   firstNumber,
   passedLine,
-  reviewRefusal,
   recordJson,
+  reviewRefusal,
   sampleFile,
   seenLines,
   spaced
