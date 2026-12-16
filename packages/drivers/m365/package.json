@@ -1,0 +1,52 @@
+{
+  "name": "@beep/m365",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Microsoft Graph v1.0 driver (delegated read lane; app-only lane with mailbox write verbs)",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./M365": "./src/M365.service.ts",
+    "./M365Auth": "./src/M365Auth.service.ts",
+    "./M365Config": "./src/M365.config.ts",
+    "./M365Env": "./src/M365Env.config.ts",
+    "./M365Error": "./src/M365.errors.ts",
+    "./M365Graph": "./src/M365Graph.schema.ts",
+    "./OutlookItemRef": "./src/OutlookItemRef.schema.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.test.json",
+    "doc-findings": "beep-cli laws doc-findings",
+    "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
+    "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs",
+    "encoded:write": "beep-cli laws encoded --write --package .",
+    "examples:write": "beep-cli docs examples --write --package .",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@azure/msal-node": "catalog:",
+    "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/utils": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@azure/msal-node-extensions": "^5.5.0"
+  },
+  "peerDependenciesMeta": {
+    "@azure/msal-node-extensions": {
+      "optional": true
+    }
+  },
+  "beep": {
+    "family": "drivers"
+  }
+}

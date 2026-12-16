@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8e0c27dcea29fd8eca070595e72eb8520b8f21cdfc0886700bf5b0d73010882c",
+  "review_key": "similar-code:review:v1:e4416804a036c655f6aa6afd862afd7514842d0d00b23170ece00ccde8fe570c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refusal builds the attachment error value; refuse fails an effect with it. refuse already reuses refusal; one is the error, the other the failed effect."
+}

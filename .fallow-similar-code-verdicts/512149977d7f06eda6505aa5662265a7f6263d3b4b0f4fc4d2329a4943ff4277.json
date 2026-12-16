@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:512149977d7f06eda6505aa5662265a7f6263d3b4b0f4fc4d2329a4943ff4277",
+  "review_key": "similar-code:review:v1:f9e4b5f9b84aa65fdded24fee1e04bef287832a3fc0a2d22ed4a4b56eb2b1aaf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "pdf-tools' and exiftool's handleWith both build a finished child that exits 0 over a given stdout stream. Test helpers of two independent driver packages; the shared ScriptedSpawner answers with text and has no export for a raw failing stream."
+}

@@ -46,3 +46,19 @@ it.effect(
     }
   })
 )
+
+it.effect(
+  "a ruling signed for p1 cannot settle p2 with the same claim",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const send = yield* openStory
+    const first = yield* send(submit)
+    const second = yield* send({ ...submit, id: "second", proposalId: "p2", agentName: "Another" })
+    expect(first.result).toBe("Committed")
+    expect(second.result).toBe("Committed")
+    for (const decision of [accept, reject]) {
+      const outcome = yield* send({ ...decision, proposalId: "p2", signature: "proposal" })
+      expect(outcome).toMatchObject({ result: "NotSigned", events: [], head: 0, ruled: [] })
+      expect(outcome.pending).toEqual(expect.arrayContaining(["p1", "p2"]))
+    }
+  })
+)

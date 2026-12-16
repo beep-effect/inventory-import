@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5f26503f0cd913ba2bde4bf8bd8c9c2f828893f7b676d0602045df52b0501686",
+  "review_key": "similar-code:review:v1:04a4dc9f7cbd0f7acedc16ca7fa9293833b640247b79def9a711b884950c8f1d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reply builds a JSON answer with a status, a JSON content type and extra headers; empty builds an answer with no body. Two kinds of Graph answer the double returns."
+}

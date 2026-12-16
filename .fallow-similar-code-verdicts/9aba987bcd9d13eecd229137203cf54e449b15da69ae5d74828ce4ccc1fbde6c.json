@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9aba987bcd9d13eecd229137203cf54e449b15da69ae5d74828ce4ccc1fbde6c",
+  "review_key": "similar-code:review:v1:6c25f179514acbf3e31a04af4828fb56109e335d184077ce848806069f066163",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "buildRefusal builds the attachment source layer and returns the error its policy refuses with; reasonWith resolves paths through a built source and returns the failure's reason. A refused policy versus a refused file."
+}

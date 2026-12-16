@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import * as HashMap from "effect/HashMap"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
@@ -23,8 +24,10 @@ import { nextHead, recorded, review } from "../Ruling.rules.ts"
 import * as Rejection from "../WorkItem.rejection.ts"
 import type { WorkItemState } from "../WorkItem.state.ts"
 import * as ProposalAccepted from "../events/ProposalAccepted.event.ts"
+import * as ProposalRejected from "../events/ProposalRejected.event.ts"
 import * as PublicationVersionPublished from "../events/PublicationVersionPublished.event.ts"
 import { Proposal } from "../values/Proposal.value.ts"
+import { RejectionOrigin } from "../values/RejectionOrigin.value.ts"
 import { Ruler } from "../values/Ruler.value.ts"
 import { Version } from "../values/Version.value.ts"
 
@@ -47,7 +50,7 @@ export class Command extends Domain.Command(
       digest: Proposal.fields.digest,
       probes: Proposal.fields.probes
     },
-    events: [ProposalAccepted.Event, PublicationVersionPublished.Event],
+    events: [ProposalAccepted.Event, PublicationVersionPublished.Event, ProposalRejected.Event],
     rejects: [
       Rejection.NotPermitted,
       Rejection.WorkItemWithdrawn,
@@ -63,6 +66,11 @@ export class Command extends Domain.Command(
   $I.named("AcceptProposal", { description: "Accept and publish a reviewed proposal." })
 ) {}
 
+const matchingClaims = (proposal: Proposal) => (candidate: Proposal) =>
+  candidate.proposalId !== proposal.proposalId &&
+  candidate.state === proposal.state &&
+  Eq.equals(candidate.reason, proposal.reason)
+
 /**
  * Publish the reviewed claim only when the fresh probes still hold.
  *
@@ -77,7 +85,7 @@ export const decide = Effect.fn("WorkItem.AcceptProposal")(function* ({
   readonly cmd: Command
   readonly ctx: { readonly commandId: string; readonly now: DateTime.Utc }
 }): Effect.fn.Return<
-  ReadonlyArray<ProposalAccepted.Event | PublicationVersionPublished.Event>,
+  ReadonlyArray<ProposalAccepted.Event | PublicationVersionPublished.Event | ProposalRejected.Event>,
   InstanceType<(typeof Command.rejects)[number]>,
   CurrentActor
 > {
@@ -98,8 +106,16 @@ export const decide = Effect.fn("WorkItem.AcceptProposal")(function* ({
     ruledBy: cmd.ruler.memberId,
     signedWith: keyId
   })
+  const duplicates = state.pending.pipe(HashMap.values, A.filter(matchingClaims(proposal)))
+  const closed = A.map(duplicates, (other) =>
+    ProposalRejected.Event.make({
+      proposalId: other.proposalId,
+      origin: RejectionOrigin.cases.AlreadyPublished.make({ acceptedProposalId: cmd.proposalId })
+    })
+  )
   return [
     ProposalAccepted.Event.make(Struct.pick(cmd, ["proposalId", "ruler", "openedAt"])),
-    PublicationVersionPublished.Event.make({ organizationId: cmd.organizationId, item: cmd.item, version })
+    PublicationVersionPublished.Event.make({ organizationId: cmd.organizationId, item: cmd.item, version }),
+    ...closed
   ]
 })

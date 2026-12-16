@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b5284a8d1e62dcbe9f85b298ebe809475f8fa356a528ff54dfe25b75071ce4c9",
+  "review_key": "similar-code:review:v1:be4a0dcd7b470f0c7f278cec4883d3a17ce8824da763be70251b31ea0df700aa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "runsWithArgsIn keeps the runs with an argument starting with a directory; runsNaming keeps the runs whose arguments contain it or whose environment names it. The svgToPdf tests use the first for staged inputs and the second to prove no run touched a directory."
+}

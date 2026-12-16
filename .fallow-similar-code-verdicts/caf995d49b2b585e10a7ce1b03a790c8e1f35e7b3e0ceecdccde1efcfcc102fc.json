@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:caf995d49b2b585e10a7ce1b03a790c8e1f35e7b3e0ceecdccde1efcfcc102fc",
+  "review_key": "similar-code:review:v1:51b50e34a1db2c8a99d35dee31275b82a31b6290c3a59f7cd81505e19d37dd1b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both build a child-process handle that exits 0 and streams the given stdout, one in pdf-tools' reason-map test and one in exiftool's. Two independent driver packages' tests; neither exports test support, and one importing the other's tests would tie unrelated drivers together."
+}

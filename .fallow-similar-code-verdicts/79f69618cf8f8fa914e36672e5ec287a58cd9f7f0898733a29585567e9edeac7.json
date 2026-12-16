@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:79f69618cf8f8fa914e36672e5ec287a58cd9f7f0898733a29585567e9edeac7",
+  "review_key": "similar-code:review:v1:2464e1e968d37574c7caf6a3e0d54ba75665fb335a8de7c2cde2bf34ed512f1b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isEmbedded settles one font, recursing into its descendants; anyDescendantEmbedded walks a composite font's descendants and stops at the first embedded one. Mutually recursive halves of one walk."
+}

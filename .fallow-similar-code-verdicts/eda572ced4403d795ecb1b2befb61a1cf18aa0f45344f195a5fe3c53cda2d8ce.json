@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eda572ced4403d795ecb1b2befb61a1cf18aa0f45344f195a5fe3c53cda2d8ce",
+  "review_key": "similar-code:review:v1:5f7f95d99608a1e0a8fbc5a44441194b7a46a2cbe7849ac120b6ae251d3d2a0e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "transport builds the error of a call Phoenix did not complete; unreadable builds the error of an answer the driver could not decode. Two failure reasons, each with its own wording."
+}

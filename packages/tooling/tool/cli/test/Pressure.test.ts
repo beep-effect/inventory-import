@@ -57,9 +57,53 @@ describe("a window's refusals", () => {
     "reads an edit line written before the harness and the peak",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const line = yield* EditRecord.FromJson.decodeEffect(oldLine)
+      expect(line.hookDigest).toEqual(O.none())
       expect(line.harness).toEqual(O.none())
       expect(line.peak).toEqual(O.none())
       expect(line.ms.total).toBe(10)
+    })
+  )
+
+  it.effect(
+    "separates hook costs by implementation and harness without dropping old calls from the total",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const old = yield* EditRecord.FromJson.decodeEffect(oldLine)
+      const digest = Str.repeat(64)("a")
+      const other = Str.repeat(64)("b")
+      const call = (input: { readonly version: string; readonly harness: PressureHarness; readonly total: number }) =>
+        EditRecord.make(
+          Struct.assign(old, {
+            hookDigest: O.some(input.version),
+            harness: O.some(input.harness),
+            ms: EditTimes.make({ fix: 0, total: input.total })
+          })
+        )
+      const report = reportOf({
+        records: [
+          old,
+          call({ version: digest, harness: "codex", total: 20 }),
+          call({ version: digest, harness: "codex", total: 50 }),
+          call({ version: digest, harness: "cursor", total: 70 }),
+          call({ version: other, harness: "codex", total: 200 })
+        ],
+        jobs: [],
+        told: [],
+        late: () => false
+      })
+      expect(report.editCalls).toBe(5)
+      expect(O.map(report.editP95, Duration.toMillis)).toEqual(O.some(200))
+      const rows = A.map(report.byHook, (row) => [
+        row.hookDigest,
+        row.harness,
+        row.editCalls,
+        O.map(row.editP95, Duration.toMillis),
+        row.editPeak
+      ])
+      expect(rows).toHaveLength(4)
+      expect(rows).toContainEqual([O.none(), O.none(), 1, O.some(10), O.none()])
+      expect(rows).toContainEqual([O.some(digest), O.some("codex"), 2, O.some(50), O.none()])
+      expect(rows).toContainEqual([O.some(digest), O.some("cursor"), 1, O.some(70), O.none()])
+      expect(rows).toContainEqual([O.some(other), O.some("codex"), 1, O.some(200), O.none()])
     })
   )
 

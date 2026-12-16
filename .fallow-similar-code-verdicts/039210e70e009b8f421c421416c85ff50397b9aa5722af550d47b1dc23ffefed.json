@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:039210e70e009b8f421c421416c85ff50397b9aa5722af550d47b1dc23ffefed",
+  "review_key": "similar-code:review:v1:d55593a57f3574585405864838683774f0a2ba512fcc2861cf84d4b5bf8a3eba",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "firstGroups returns the first captured group of each regex match in a text; edgeOf returns the import specifier a single import-statement match captured. They share only reading capture groups."
+}

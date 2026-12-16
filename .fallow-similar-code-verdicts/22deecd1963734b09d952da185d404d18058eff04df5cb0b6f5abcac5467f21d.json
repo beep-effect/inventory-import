@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:22deecd1963734b09d952da185d404d18058eff04df5cb0b6f5abcac5467f21d",
+  "review_key": "similar-code:review:v1:72063c32de65526cf3abe3108b881408944cb92d5b4aff26f34f3b8bfcc93875",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "exiftool's scriptFor answers -ver and -j runs with exiftool's version and JSON; ffmpeg's scriptFor answers ffprobe, signalstats and -progress runs with ffmpeg's own texts. Each tool's scripted answers, over the shared ScriptedSpawner."
+}
