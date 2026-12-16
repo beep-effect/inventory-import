@@ -391,6 +391,5 @@ Judged: the reviewer (`.claude/agents/reviewer.md`), and the documentation loop 
 
 The generated reference, its pages and its agent files are [goals/doc-site](../../goals/doc-site/SPEC.md). How the
 loop runs is [goals/doc-loop](../../goals/doc-loop/SPEC.md). Moving today's code to this standard, package by
-package, is [goals/doc-migration](../../goals/doc-migration/SPEC.md): its ledgers start at what each law finds
-today and only fall. The reasons behind each rule are the files of
+package, was [goals/doc-migration](../../goals/doc-migration/SPEC.md): the provenance and comment-paths ledgers have since been removed once worked to zero (`ts check` stays in `ledgers/unrun-examples-check.json`). The reasons behind each rule are the files of
 [the documentation exploration's decisions](../../explorations/documentation/decisions/).

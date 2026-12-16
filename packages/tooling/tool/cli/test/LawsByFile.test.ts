@@ -152,7 +152,7 @@ describe("a correction before the next push", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/tooling/tool/cli/src/commands/Check/Verification.schema.ts"
       yield* inGitTree(
-        { "ledgers/comment-paths.json": json({}), [file]: "" },
+        { [file]: "" },
         replayRefusal({
           file,
           spec: commentPathsSpec,
