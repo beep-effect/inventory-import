@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f4d26f8e79574df49b2314c57b8ec0f8ceda6ae178dcb1efee77d9b05e4615db",
+  "review_key": "similar-code:review:v1:adf4337c1d672d4640711de1e44cb5f078597325e46a87827abf8c114a1e9aa5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "FilterFieldSelector picks which column a filter row is about and starts a new draft; SelectFilterValue picks the values that row compares with, one or several by its operator. Two controls of one row."
+}
