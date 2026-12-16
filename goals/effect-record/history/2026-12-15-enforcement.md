@@ -64,3 +64,23 @@ parser's external optional data and the app map's token numbering before
 discarding absent tokens. Numbering after filtering would close gaps.
 The collections law passed again after removing a draft checker from
 the test overlay. The checker uses Effect collections for its caches.
+
+## Hosted failure on December 16
+
+The draft of [PR 1996](https://github.com/beep-effect/inventory-import/pull/1996)
+restored `A.length(R.keys(ledger))` at REC-3554 on d0cda1ab91.
+The [hosted laws job](https://github.com/beep-effect/inventory-import/actions/runs/49734780450/job/153209975471)
+selected the full laws-heavy partition against 0a9229dc97. Turbo missed
+the cache for b034d88f4eec3aa2 and ran `bun src/bin.main.ts laws record-counts`.
+The task exited 1 with this diagnostic.
+
+```text
+packages/tooling/tool/cli/src/commands/Laws/Comments.check.ts:501  Use R.size(ledger) from effect/Record to count keys directly.
+```
+
+Commit c8bf42cad9 restored the direct count. It also excluded nested
+worktrees and dependencies from the task hash, repaired the mutant that
+removes the edits guard, and split recognition of calls from checks on
+their bindings. The law now uses the existing folderOf helper. The other
+eleven similarity findings have separate verdicts for their different
+contracts. Merge 11a00c4d87 kept the import-sample test for both modes.
