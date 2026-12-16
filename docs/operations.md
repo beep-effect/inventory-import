@@ -162,6 +162,11 @@ bunx alchemy plan --adopt --stage prod --profile inventory-production packages/i
 bun run beep infra plan-check plan.txt
 ```
 
+The guard reads the saved plan, and a deploy does not apply that file: it plans again, and the records or the
+declarations may have changed since. So deploy straight after the check and without `--yes`, which makes Alchemy show
+the plan it is about to apply and wait. Approve it only if each resource named below stands there as it did in the
+checked file; otherwise cancel, save a new plan and check that.
+
 The guard refuses `replace`, `delete` or `orphaned` on `[Repository]`, `[Production]`, `[Preview]`, `[Staging]`,
 `[TurboCacheWrite]` and the trials' `[AuthIntegration]`. `bun run beep infra setup` shows the first stack's plan at the
 terminal and asks before deploying, without running the guard. Not seen: the guard on a saved plan of either real
