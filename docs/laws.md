@@ -600,10 +600,13 @@ copied tests included, with no override.
   authorization as the model Worker. Use the one stage trace sampling rate for the site Worker's OTLP traces and
   Cloudflare's head sampling. Keep exporter I/O in the request that owns it and schedule a bounded flush with
   `waitUntil`. The Worker telemetry tests exercise authorization, sampling and the deadline with a stand-in.
-- **The lint's own errors** (goals/type-aware-lint): four rules that read no types are errors in the root
+- **The lint's own errors** (goals/type-aware-lint): five rules that read no types are errors in the root
   `.oxlintrc.json`, `.oxlintrc.web.jsonc` and the four package configs that extend neither, so each package's
   `oxlint --quiet` in CI refuses them: `eslint/no-unused-vars` (a name starting `_` is allowed), `eslint/no-useless-escape`,
-  `eslint/no-loss-of-precision` and `eslint/no-extra-boolean-cast`. Three that read types run as one law,
+  `eslint/no-loss-of-precision`, `eslint/no-extra-boolean-cast` and `typescript/triple-slash-reference` (no
+  `/// <reference lib>`, no `/// <reference types>` for a module the file imports; `/// <reference path>` is allowed,
+  the way a package exporting its sources carries an untyped library's typings to its consumers:
+  [decision](../explorations/ideal-architecture/decisions/2026-12-15-triple-slash-reference-is-a-ci-law-with-path-allowed.md)). Three that read types run as one law,
   `bun run beep laws typed-lint` (`typed-lint:check`, in `bun run check` and CI's root laws), one type-aware oxlint run of
   `.oxlintrc.typed-lint.jsonc` over every code file git would commit outside `.agents/`:
   `typescript/no-base-to-string` (no value is written as `[object Object]`), `typescript/no-useless-default-assignment`
