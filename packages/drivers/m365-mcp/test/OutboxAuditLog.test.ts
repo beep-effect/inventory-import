@@ -335,10 +335,7 @@ describe("@beep/m365-mcp outbox audit log", () => {
           directory,
           use: Effect.fnUntraced(function* (
             log: OutboxAuditLogShape
-          ): Effect.fn.Return<
-            readonly [ReadonlyArray<OutboxOpenDraft>, ReadonlyArray<unknown>],
-            OutboxAuditError
-          > {
+          ): Effect.fn.Return<readonly [ReadonlyArray<OutboxOpenDraft>, ReadonlyArray<unknown>], OutboxAuditError> {
             yield* log.append(draftCreated({ at: january, attachments: [], draftId: DRAFT_ID }))
             const earlier = yield* log.openDrafts
             yield* log.append(

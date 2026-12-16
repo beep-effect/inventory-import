@@ -504,22 +504,23 @@ const StubM365Layer = Layer.effect(
       )
     })
 
-    return M365.of({
-      ...everyVerb(notScripted),
-      addMessageAttachment,
-      createDraftMessage,
-      createEvent,
-      deleteDraftMessage,
-      downloadMessageAttachment,
-      getEvent,
-      getMailFolder,
-      getMessage,
-      listMessageAttachments,
-      listMessages,
-      sendDraftMessage,
-      updateEvent,
-      updateMessageCategories
-    })
+    return M365.of(
+      Struct.assign(everyVerb(notScripted), {
+        addMessageAttachment,
+        createDraftMessage,
+        createEvent,
+        deleteDraftMessage,
+        downloadMessageAttachment,
+        getEvent,
+        getMailFolder,
+        getMessage,
+        listMessageAttachments,
+        listMessages,
+        sendDraftMessage,
+        updateEvent,
+        updateMessageCategories
+      })
+    )
   })
 )
 
@@ -534,14 +535,14 @@ const StubAuditLogLayer = Layer.effect(
       record: OutboxAuditRecord
     ): Effect.fn.Return<void, OutboxAuditError> {
       const current = yield* Ref.get(state)
-      if (A.contains(current.appendFailsOnce, record._tag)) {
+      if (OutboxAuditRecord.isAnyOf(current.appendFailsOnce)(record)) {
         yield* Ref.update(state, (latest) => ({
           ...latest,
-          appendFailsOnce: A.filter(latest.appendFailsOnce, (tag) => tag !== record._tag)
+          appendFailsOnce: A.filter(latest.appendFailsOnce, (tag) => !OutboxAuditRecord.isAnyOf([tag])(record))
         }))
         return yield* appendFailure
       }
-      if (A.contains(current.appendFailsFor, record._tag)) {
+      if (OutboxAuditRecord.isAnyOf(current.appendFailsFor)(record)) {
         return yield* appendFailure
       }
       yield* Ref.update(state, (latest) => ({ ...latest, records: A.append(latest.records, record) }))

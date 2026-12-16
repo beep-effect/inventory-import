@@ -217,7 +217,7 @@ const recording = Effect.fnUntraced(function* (): Effect.fn.Return<Layer.Layer<G
   const captures: GraphHttpShape["captures"] = Ref.get(seen)
   const respondWith: GraphHttpShape["respondWith"] = (respond) => Ref.set(answer, respond)
   const graphHttp = GraphHttp.of({ captures, respondWith })
-  return Layer.merge(Layer.succeed(HttpClient.HttpClient, client), Layer.succeed(GraphHttp, graphHttp))
+  return client.pipe(Layer.succeed(HttpClient.HttpClient), Layer.merge(Layer.succeed(GraphHttp, graphHttp)))
 })
 
 /**

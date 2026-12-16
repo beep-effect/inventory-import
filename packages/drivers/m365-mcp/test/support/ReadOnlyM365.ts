@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import type { M365Shape } from "@beep/m365/M365"
 import {
@@ -92,18 +93,19 @@ const listSites: M365Shape["listSites"] = () => Effect.succeed(M365SiteCollectio
  */
 export const ReadOnlyM365Layer: Layer.Layer<M365> = Layer.succeed(
   M365,
-  M365.of({
-    ...everyVerb(notExposedByMcp),
-    deltaDriveItems,
-    downloadDriveItemContent,
-    getEvent,
-    getListItem,
-    getMessage,
-    getSite,
-    listDriveItemVersions,
-    listDrives,
-    listEvents,
-    listMessages,
-    listSites
-  })
+  M365.of(
+    Struct.assign(everyVerb(notExposedByMcp), {
+      deltaDriveItems,
+      downloadDriveItemContent,
+      getEvent,
+      getListItem,
+      getMessage,
+      getSite,
+      listDriveItemVersions,
+      listDrives,
+      listEvents,
+      listMessages,
+      listSites
+    })
+  )
 )

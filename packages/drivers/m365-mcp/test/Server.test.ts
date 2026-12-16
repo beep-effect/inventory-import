@@ -55,20 +55,24 @@ describe("M365 MCP server", () => {
         toolName: "m365_get_site"
       })
 
-      assert.deepStrictEqual(yield* M365ToolError.encodeEffect(failure), {
+      const failureEncoded = yield* M365ToolError.encodeEffect(failure)
+      const failureWithoutReasonEncoded = yield* M365ToolError.encodeEffect(failureWithoutReason)
+      const configEncoded = yield* M365McpServerConfig.encodeEffect(testConfig)
+
+      assert.deepStrictEqual(failureEncoded, {
         message: "Microsoft 365 listDrives failed: Throttled",
         operation: "listDrives",
         reason: "Throttled",
         retryable: true,
         toolName: "m365_list_drives"
       })
-      assert.deepStrictEqual(yield* M365ToolError.encodeEffect(failureWithoutReason), {
+      assert.deepStrictEqual(failureWithoutReasonEncoded, {
         message: "Microsoft 365 getSite failed",
         operation: "getSite",
         retryable: false,
         toolName: "m365_get_site"
       })
-      assert.deepStrictEqual(yield* M365McpServerConfig.encodeEffect(testConfig), {
+      assert.deepStrictEqual(configEncoded, {
         name: "beep-m365-test",
         version: "0.0.0"
       })
@@ -80,9 +84,11 @@ describe("M365 MCP server", () => {
     [Arbitrary.schema(M365ToolError), Arbitrary.schema(M365McpServerConfig)],
     Effect.fnUntraced(function* ([failure, config]): Effect.fn.Return<void, S.SchemaError> {
       const failureEncoded = yield* M365ToolError.encodeEffect(failure)
-      assert.isTrue(M365ToolError.equivalence(yield* M365ToolError.decodeEffect(failureEncoded), failure))
+      const failureDecoded = yield* M365ToolError.decodeEffect(failureEncoded)
       const configEncoded = yield* M365McpServerConfig.encodeEffect(config)
-      assert.isTrue(M365McpServerConfig.equivalence(yield* M365McpServerConfig.decodeEffect(configEncoded), config))
+      const configDecoded = yield* M365McpServerConfig.decodeEffect(configEncoded)
+      assert.isTrue(M365ToolError.equivalence(failureDecoded, failure))
+      assert.isTrue(M365McpServerConfig.equivalence(configDecoded, config))
     }),
     { arbitrary: fcRuns(50) }
   )
@@ -109,7 +115,8 @@ describe("M365 MCP server", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Tool.HandlersFor<typeof M365Toolkit.tools>> {
         const toolkit = yield* M365Toolkit
         const stream = yield* toolkit.handle("m365_get_site", { siteId: SiteId })
-        const first = yield* Effect.fromOption(A.head(yield* Stream.runCollect(stream)))
+        const collected = yield* Stream.runCollect(stream)
+        const first = yield* Effect.fromOption(A.head(collected))
 
         assert.isFalse(first.isFailure)
         assert.deepStrictEqual(first.result, site)
@@ -119,7 +126,7 @@ describe("M365 MCP server", () => {
 
   it.effect("serves server/discover, tools/list and tools/call over stdio through the production layer", () =>
     withStdioServer(makeServerLayer(testConfig).pipe(Layer.provide(ReadOnlyM365Layer)))(
-      Effect.fnUntraced(function* (io: StdioHost): Effect.fn.Return<void, unknown, Scope.Scope> {
+      Effect.fnUntraced(function* (io: StdioHost): Effect.fn.Return<void, never, Scope.Scope> {
         yield* io.sendMessage(
           JsonRpcMessage.make({ id: 1, method: "server/discover", params: withRequestMetadata({}, io.metadata) })
         )

@@ -18,10 +18,12 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Struct from "effect/Struct"
+import type * as AiError from "effect/ai/AiError"
 import type * as Tool from "effect/ai/Tool"
+import type * as Digest from "effect/crypto/Digest"
 
 import { OutboxAuditRecord } from "@beep/m365-mcp/OutboxAuditLog"
-import type { OutboxBasisPinRef, OutboxBasisReport } from "@beep/m365-mcp/OutboxBasis"
+import type { OutboxBasisPinRef } from "@beep/m365-mcp/OutboxBasis"
 import { OutboxBasisStatus } from "@beep/m365-mcp/OutboxBasis"
 import { makeOutboxToolkitHandlers } from "@beep/m365-mcp/OutboxHandlers"
 import {
@@ -61,7 +63,10 @@ import {
 
 type OutboxTools = typeof OutboxToolkit.tools
 
-type HandlerWorld = OutboxWorld | Tool.HandlersFor<OutboxTools>
+type HandlerWorld = OutboxWorld | Digest.Digest | Tool.HandlersFor<OutboxTools>
+
+/** What a tool call in these tests can fail with: the toolkit's own error, or a call that streamed nothing. */
+type ToolFailure = AiError.AiError | Cause.NoSuchElementError
 
 type OutputOf<Name extends keyof OutboxTools> = Tool.HandlerResult<OutboxTools[Name]>
 
@@ -143,7 +148,7 @@ const requestMessage = conversationMessage({
   received: "2030-01-10T09:00:00Z"
 })
 
-const eventBasis: ReadonlyArray<OutboxBasisPinRef.Encoded> = [
+const eventBasis = [
   {
     id: EVENT_ID,
     kind: "Event",
@@ -155,14 +160,14 @@ const eventBasis: ReadonlyArray<OutboxBasisPinRef.Encoded> = [
       subject: "Hearing"
     }
   }
-]
-const messageBasis: ReadonlyArray<OutboxBasisPinRef.Encoded> = [
+] satisfies ReadonlyArray<OutboxBasisPinRef.Encoded>
+const messageBasis = [
   { id: "request", kind: "Message", view: { internetMessageId: "<request@example.test>" } }
-]
+] satisfies ReadonlyArray<OutboxBasisPinRef.Encoded>
 
 const createWithBasis = Effect.fnUntraced(function* (
-  basis: ReadonlyArray<OutboxBasisPinRef.Encoded>
-): Effect.fn.Return<OutputOf<"m365_outbox_create_draft">, unknown, Tool.HandlersFor<OutboxTools>> {
+  basis: S.JsonArray
+): Effect.fn.Return<OutputOf<"m365_outbox_create_draft">, ToolFailure, Tool.HandlersFor<OutboxTools>> {
   const toolkit = yield* OutboxToolkit
   const handle = yield* toolkit.handle("m365_outbox_create_draft", {
     basis,
@@ -174,7 +179,7 @@ const createWithBasis = Effect.fnUntraced(function* (
   return yield* head(handle)
 })
 
-const verdictAndPins = (report: OutboxBasisReport) => [
+const verdictAndPins = (report: OutboxDraftView["basis"]) => [
   report.verdict,
   A.map(report.pins, ({ status }) =>
     OutboxBasisStatus.match(status, {
@@ -188,7 +193,7 @@ const verdictAndPins = (report: OutboxBasisReport) => [
 
 const basisOfDraft = Effect.fnUntraced(function* (): Effect.fn.Return<
   ReadonlyArray<unknown>,
-  unknown,
+  ToolFailure,
   Tool.HandlersFor<OutboxTools>
 > {
   const toolkit = yield* OutboxToolkit
@@ -206,18 +211,19 @@ const sends = (calls: ReadonlyArray<string>): ReadonlyArray<string> =>
 
 const send = Effect.fnUntraced(function* (): Effect.fn.Return<
   OutputOf<"m365_outbox_send_draft">,
-  unknown,
-  Tool.HandlersFor<OutboxTools>
+  ToolFailure,
+  Tool.HandlersFor<OutboxTools> | Digest.Digest
 > {
   const toolkit = yield* OutboxToolkit
-  const handle = yield* toolkit.handle("m365_outbox_send_draft", yield* sendParams)
+  const params = yield* sendParams
+  const handle = yield* toolkit.handle("m365_outbox_send_draft", params)
   return yield* head(handle)
 })
 
 const refusedWith = Effect.fnUntraced(function* (): Effect.fn.Return<
   ReadonlyArray<unknown>,
-  unknown,
-  Tool.HandlersFor<OutboxTools>
+  ToolFailure,
+  Tool.HandlersFor<OutboxTools> | Digest.Digest
 > {
   const output = yield* send()
   assert.isFalse(output.isFailure)
@@ -240,14 +246,18 @@ describe("@beep/m365-mcp outbox handlers", () => {
         assert.isFalse(output.isFailure)
         const created = yield* resultAs(OutboxDraftCreated.is)(output)
         assert.strictEqual(created.draftId, DRAFT_ID)
+        const firstDigest = yield* sha256Of(sourceContent(0))
+        const secondDigest = yield* sha256Of(sourceContent(1))
+        const calls = yield* world.calls
+        const userIds = yield* world.userIds
         assert.deepStrictEqual(
           A.map(created.attachments, (attachment) => [attachment.name, attachment.size, attachment.sha256]),
           [
-            ["one.pdf", 16, yield* sha256Of(sourceContent(0))],
-            ["two.pdf", 16, yield* sha256Of(sourceContent(1))]
+            ["one.pdf", 16, firstDigest],
+            ["two.pdf", 16, secondDigest]
           ]
         )
-        assert.deepStrictEqual(yield* world.calls, [
+        assert.deepStrictEqual(calls, [
           "createDraftMessage",
           "addMessageAttachment",
           "addMessageAttachment",
@@ -256,7 +266,7 @@ describe("@beep/m365-mcp outbox handlers", () => {
           "downloadMessageAttachment"
         ])
         assert.deepStrictEqual(tags(records), ["DraftCreated"])
-        assert.deepStrictEqual(yield* world.userIds, A.replicate(O.some(MAILBOX), 6))
+        assert.deepStrictEqual(userIds, A.replicate(O.some(MAILBOX), 6))
       })
     )
   })
@@ -272,14 +282,17 @@ describe("@beep/m365-mcp outbox handlers", () => {
         const handle = yield* toolkit.handle("m365_outbox_create_draft", createDraftParams)
         const output = yield* head(handle)
 
+        const calls = yield* world.calls
+        const records = yield* world.records
+
         assert.isTrue(output.isFailure)
-        assert.deepStrictEqual(yield* world.calls, [
+        assert.deepStrictEqual(calls, [
           "createDraftMessage",
           "addMessageAttachment",
           "addMessageAttachment",
           "deleteDraftMessage"
         ])
-        assert.deepStrictEqual(yield* world.records, [])
+        assert.deepStrictEqual(records, [])
       })
     )
   })
@@ -295,10 +308,14 @@ describe("@beep/m365-mcp outbox handlers", () => {
         const handle = yield* toolkit.handle("m365_outbox_create_draft", createDraftParams)
         const output = yield* head(handle)
 
+        const failure = yield* failureOf(output)
+        const calls = yield* world.calls
+        const records = yield* world.records
+
         assert.isTrue(output.isFailure)
-        assertSome((yield* failureOf(output)).reason, "RoundTripMismatch")
-        assertSome(A.last(yield* world.calls), "deleteDraftMessage")
-        assert.deepStrictEqual(yield* world.records, [])
+        assertSome(failure.reason, "RoundTripMismatch")
+        assertSome(A.last(calls), "deleteDraftMessage")
+        assert.deepStrictEqual(records, [])
       })
     )
   })
@@ -314,8 +331,10 @@ describe("@beep/m365-mcp outbox handlers", () => {
         const handle = yield* toolkit.handle("m365_outbox_create_draft", createDraftParams)
         const output = yield* head(handle)
 
+        const calls = yield* world.calls
+
         assert.isTrue(output.isFailure)
-        assertSome(A.last(yield* world.calls), "deleteDraftMessage")
+        assertSome(A.last(calls), "deleteDraftMessage")
       })
     )
   })
@@ -341,13 +360,14 @@ describe("@beep/m365-mcp outbox handlers", () => {
         const unsupported = yield* getDraft
 
         const view = yield* resultAs(OutboxDraftView.is)(output)
+        const fixtureDigest = yield* sha256Of(FIXTURE_CONTENT)
         assert.isTrue(view.isDraft)
         assert.deepStrictEqual(view.to, ["first@example.test"])
         assert.deepStrictEqual(view.cc, ["copy@example.test"])
         assertSome(view.subject, "Fixture subject")
         assert.deepStrictEqual(
           A.map(view.attachments, (attachment) => [attachment.name, attachment.size, attachment.sha256]),
-          [["fixture.pdf", 16, yield* sha256Of(FIXTURE_CONTENT)]]
+          [["fixture.pdf", 16, fixtureDigest]]
         )
         assert.notProperty(output.encodedResult, "body")
         assert.isTrue(unsupported.isFailure)
@@ -464,7 +484,8 @@ describe("@beep/m365-mcp outbox handlers", () => {
           "the stored draft matches in every field; only the creation record is missing"
         )
         assert.isTrue(result.auditRecorded)
-        assert.deepStrictEqual(yield* world.calls, [])
+        const callsBeforeOwn = yield* world.calls
+        assert.deepStrictEqual(callsBeforeOwn, [])
         assert.deepStrictEqual(
           A.map(records, (record) =>
             OutboxAuditRecord.guards.SendOutcome(record) ? [record.outcome, record.mismatches] : []
@@ -474,7 +495,9 @@ describe("@beep/m365-mcp outbox handlers", () => {
         )
 
         yield* world.script({ records: [draftCreatedRecord([])] })
-        const own = yield* resultAs(OutboxSendResult.is)(yield* send())
+        const ownOutput = yield* send()
+        const own = yield* resultAs(OutboxSendResult.is)(ownOutput)
+        const callsAfterOwn = yield* world.calls
 
         assert.strictEqual(own.outcome, "Refused")
         assert.deepStrictEqual(
@@ -482,7 +505,7 @@ describe("@beep/m365-mcp outbox handlers", () => {
           ["VersionUnbound"],
           "a creation record permits checking but cannot authorize an unbound send"
         )
-        assert.deepStrictEqual(sends(yield* world.calls), [])
+        assert.deepStrictEqual(sends(callsAfterOwn), [])
       })
     )
   })
@@ -495,13 +518,14 @@ describe("@beep/m365-mcp outbox handlers", () => {
         yield* world.script({ appendFailsFor: ["SendOutcome"] })
 
         const output = yield* send()
+        const calls = yield* world.calls
 
         assert.isFalse(output.isFailure)
         const result = yield* resultAs(OutboxSendResult.is)(output)
         assert.strictEqual(result.outcome, "Refused")
         assert.deepStrictEqual(result.mismatches, ["VersionUnbound"])
         assert.isFalse(result.auditRecorded)
-        assert.deepStrictEqual(sends(yield* world.calls), [])
+        assert.deepStrictEqual(sends(calls), [])
       })
     )
   })
@@ -521,17 +545,22 @@ describe("@beep/m365-mcp outbox handlers", () => {
           records: [draftCreatedRecord([])]
         })
         const alreadySent = yield* deleteDraft
-        assert.notInclude(yield* world.calls, "deleteDraftMessage")
+        const callsBeforeOwn = yield* world.calls
         yield* world.script({ draft: storedDraft })
         const own = yield* deleteDraft
+        const unrecordedFailure = yield* failureOf(unrecorded)
+        const alreadySentFailure = yield* failureOf(alreadySent)
+        const calls = yield* world.calls
+        const records = yield* world.records
 
+        assert.notInclude(callsBeforeOwn, "deleteDraftMessage")
         assert.isTrue(unrecorded.isFailure)
-        assertSome((yield* failureOf(unrecorded)).reason, "NotCreatedHere")
+        assertSome(unrecordedFailure.reason, "NotCreatedHere")
         assert.isTrue(alreadySent.isFailure)
-        assertSome((yield* failureOf(alreadySent)).reason, "NotADraft")
+        assertSome(alreadySentFailure.reason, "NotADraft")
         assert.isFalse(own.isFailure)
-        assertSome(A.last(yield* world.calls), "deleteDraftMessage")
-        assertTrue(A.last(yield* world.records).pipe(O.exists(OutboxAuditRecord.guards.DraftDeleted)))
+        assertSome(A.last(calls), "deleteDraftMessage")
+        assertTrue(A.last(records).pipe(O.exists(OutboxAuditRecord.guards.DraftDeleted)))
       })
     )
   })
@@ -543,23 +572,26 @@ describe("@beep/m365-mcp outbox handlers", () => {
         const world = yield* OutboxWorld
         const toolkit = yield* OutboxToolkit
 
-        const created = yield* head(yield* toolkit.handle("m365_outbox_create_event", eventParams))
-        const updated = yield* head(
-          yield* toolkit.handle("m365_outbox_update_event", {
+        const created = yield* toolkit.handle("m365_outbox_create_event", eventParams).pipe(Effect.flatMap(head))
+        const updated = yield* toolkit
+          .handle("m365_outbox_update_event", {
             eventId: EVENT_ID,
             subject: "Fixture event (moved)"
           })
-        )
+          .pipe(Effect.flatMap(head))
+        const calls = yield* world.calls
+        const userIds = yield* world.userIds
+        const records = yield* world.records
 
         assert.isFalse(created.isFailure)
         assert.isFalse(updated.isFailure)
         assert.deepStrictEqual(
-          yield* world.calls,
+          calls,
           ["createEvent", "getEvent", "updateEvent"],
           "the update reads the event before it changes it"
         )
-        assert.deepStrictEqual(yield* world.userIds, A.replicate(O.some(MAILBOX), 3))
-        assert.deepStrictEqual(tags(yield* world.records), ["EventCreated", "EventUpdated"])
+        assert.deepStrictEqual(userIds, A.replicate(O.some(MAILBOX), 3))
+        assert.deepStrictEqual(tags(records), ["EventCreated", "EventUpdated"])
       })
     )
   })
@@ -590,19 +622,22 @@ describe("@beep/m365-mcp outbox handlers", () => {
         const refusedRecords = yield* world.records
         yield* world.script({ event: GraphEvent.make({ attendees: O.some([]), id: EVENT_ID }) })
         const own = yield* updateEvent
+        const uncreatedFailure = yield* failureOf(uncreatedAttendeelessEvent)
+        const attendeeFailure = yield* failureOf(gainedAttendee)
+        const calls = yield* world.calls
+        const records = yield* world.records
 
         assert.isTrue(uncreatedAttendeelessEvent.isFailure)
-        assertSome((yield* failureOf(uncreatedAttendeelessEvent)).reason, "NotCreatedHere")
+        assertSome(uncreatedFailure.reason, "NotCreatedHere")
         assert.isTrue(gainedAttendee.isFailure)
-        const attendeeFailure = yield* failureOf(gainedAttendee)
         assertSome(attendeeFailure.reason, "HasAttendees")
         assert.isFalse(attendeeFailure.retryable)
         assert.notInclude(attendeeFailure.message, "guest@example.test")
         assert.deepStrictEqual(refusedCalls, ["getEvent", "getEvent"])
         assert.deepStrictEqual(tags(refusedRecords), ["EventCreated"])
         assert.isFalse(own.isFailure)
-        assert.deepStrictEqual(yield* world.calls, ["getEvent", "getEvent", "getEvent", "updateEvent"])
-        assert.deepStrictEqual(tags(yield* world.records), ["EventCreated", "EventUpdated"])
+        assert.deepStrictEqual(calls, ["getEvent", "getEvent", "getEvent", "updateEvent"])
+        assert.deepStrictEqual(tags(records), ["EventCreated", "EventUpdated"])
       })
     )
   })
@@ -617,14 +652,15 @@ describe("@beep/m365-mcp outbox handlers", () => {
         const sendCalls = world.calls.pipe(Effect.map((calls) => A.length(sends(calls))))
         const failed = <A extends { readonly isFailure: boolean }, E, R>(
           invocation: Effect.Effect<Stream.Stream<A, E, R>, E, R>
-        ): Effect.Effect<boolean, unknown, R> =>
+        ): Effect.Effect<boolean, E | Cause.NoSuchElementError, R> =>
           invocation.pipe(
             Effect.flatMap(head),
             Effect.map((output) => output.isFailure)
           )
-        const invocationsDeleteLast: ReadonlyArray<readonly [string, Effect.Effect<boolean, unknown>]> = [
+        const params = yield* sendParams
+        const invocationsDeleteLast: ReadonlyArray<readonly [string, Effect.Effect<boolean, ToolFailure>]> = [
           ["m365_outbox_get_draft", failed(toolkit.handle("m365_outbox_get_draft", { draftId: DRAFT_ID }))],
-          ["m365_outbox_send_draft", failed(toolkit.handle("m365_outbox_send_draft", yield* sendParams))],
+          ["m365_outbox_send_draft", failed(toolkit.handle("m365_outbox_send_draft", params))],
           ["m365_outbox_create_event", failed(toolkit.handle("m365_outbox_create_event", eventParams))],
           ["m365_outbox_update_event", failed(toolkit.handle("m365_outbox_update_event", { eventId: EVENT_ID }))],
           ["m365_outbox_create_draft", failed(toolkit.handle("m365_outbox_create_draft", createDraftParams))],
@@ -633,11 +669,13 @@ describe("@beep/m365-mcp outbox handlers", () => {
         ]
         const observe = Effect.fnUntraced(function* ([name, invocation]: readonly [
           string,
-          Effect.Effect<boolean, unknown>
-        ]): Effect.fn.Return<readonly [string, number], unknown> {
+          Effect.Effect<boolean, ToolFailure>
+        ]): Effect.fn.Return<readonly [string, number], ToolFailure> {
           const before = yield* sendCalls
-          assert.isFalse(yield* invocation, name)
-          return [name, (yield* sendCalls) - before]
+          const invocationFailed = yield* invocation
+          const after = yield* sendCalls
+          assert.isFalse(invocationFailed, name)
+          return [name, after - before]
         })
 
         const observed = yield* Effect.forEach(invocationsDeleteLast, observe, { concurrency: 1 })
@@ -733,12 +771,17 @@ describe("@beep/m365-mcp outbox handlers", () => {
         })
         const seriesMaster = yield* createWithBasis(eventBasis)
 
+        const unreadableFailure = yield* failureOf(unreadable)
+        const seriesMasterFailure = yield* failureOf(seriesMaster)
+        const calls = yield* world.calls
+        const records = yield* world.records
+
         assert.isTrue(unreadable.isFailure)
         assert.isTrue(seriesMaster.isFailure)
-        assertSome((yield* failureOf(unreadable)).reason, "BasisUnreadable")
-        assertSome((yield* failureOf(seriesMaster)).reason, "BasisSeriesMaster")
-        assert.deepStrictEqual(yield* world.calls, ["getEvent", "getEvent"])
-        assert.deepStrictEqual(yield* world.records, [])
+        assertSome(unreadableFailure.reason, "BasisUnreadable")
+        assertSome(seriesMasterFailure.reason, "BasisSeriesMaster")
+        assert.deepStrictEqual(calls, ["getEvent", "getEvent"])
+        assert.deepStrictEqual(records, [])
       })
     )
   })
@@ -888,7 +931,8 @@ describe("@beep/m365-mcp outbox handlers", () => {
       expect: { attachments: [attachment], bcc: [], cc: [], subject: "Fixture subject", to: [] }
     })
 
-    assertTrue(O.isSome(decode(expectWith({ name: "fixture.pdf", sha256: digestOf(1), size: 16 }))))
+    const withDigest = expectWith({ name: "fixture.pdf", sha256: digestOf(1), size: 16 })
+    assertSome(decode(withDigest).pipe(O.map((params) => params.draftId)), DRAFT_ID)
     assertNone(decode(expectWith({ name: "fixture.pdf", size: 16 })))
   })
 })

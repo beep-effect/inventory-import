@@ -390,7 +390,10 @@ export const checkSendExpectation = (check: OutboxSendCheck): O.Option<OutboxSen
     [OutboxSendMismatchField.Enum.To, !sameAddressSet({ expected: expect.to, stored: draft.toRecipients })],
     [OutboxSendMismatchField.Enum.Cc, !sameAddressSet({ expected: expect.cc, stored: draft.ccRecipients })],
     [OutboxSendMismatchField.Enum.Bcc, !sameAddressSet({ expected: expect.bcc, stored: draft.bccRecipients })],
-    [OutboxSendMismatchField.Enum.Subject, draft.subject.pipe(textOrEmpty, trimmedText) !== trimmedText(expect.subject)],
+    [
+      OutboxSendMismatchField.Enum.Subject,
+      draft.subject.pipe(textOrEmpty, trimmedText) !== trimmedText(expect.subject)
+    ],
     [OutboxSendMismatchField.Enum.Attachments, !sameNamesAndSizes],
     [OutboxSendMismatchField.Enum.AttachmentDigest, sameNamesAndSizes && !sameAttachments(stored, expect.attachments)]
   ]

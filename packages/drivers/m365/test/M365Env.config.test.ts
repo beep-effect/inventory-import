@@ -51,7 +51,7 @@ describe("loadM365AppOnlyEnv", () => {
         tenantId: "CLOUD_M365_DOCKET_TENANT_ID",
         clientId: "CLOUD_M365_DOCKET_CLIENT_ID",
         certThumbprintSha256: "CLOUD_M365_DOCKET_CERT_THUMBPRINT_SHA256",
-        certPrivateKey: "CLOUD_M365_DOCKET_CERT_PRIVATE_KEY",
+        certPrivateKeyVariable: "CLOUD_M365_DOCKET_CERT_PRIVATE_KEY",
         mailbox: "CLOUD_M365_DOCKET_MAILBOX"
       })
     )
@@ -63,7 +63,7 @@ describe("loadM365AppOnlyEnv", () => {
       const settings = yield* loadWith({ env: complete, prefix: "LANE_TEST" })
       const credential = settings.appOnly.credential
       const privateKey = M365AppOnlyCredential.guards.M365CertificateCredential(credential)
-        ? O.some(Redacted.value(credential.privateKey))
+        ? credential.privateKey.pipe(Redacted.value, O.some)
         : O.none()
 
       strictEqual(settings.mailbox, "drawings@example.test")

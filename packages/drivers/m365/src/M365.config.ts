@@ -413,9 +413,10 @@ export const resolveM365Config = (input: M365ConfigInput): ResolvedM365Config =>
  */
 export class M365CertificateCredential extends S.Opaque<M365CertificateCredential, { readonly brand: unique symbol }>()(
   S.TaggedStruct("M365CertificateCredential", {
-    privateKey: S.NonEmptyString.pipe(S.RedactedFromValue).annotateKey({
-      description: "PEM private key of the registered certificate; redacted."
-    }),
+    privateKey: S.NonEmptyString.pipe(
+      S.RedactedFromValue,
+      S.annotateKey({ description: "PEM private key of the registered certificate; redacted." })
+    ),
     thumbprintSha256: S.NonEmptyString.annotateKey({
       description: "Hex SHA-256 thumbprint of the registered certificate."
     })
@@ -465,9 +466,10 @@ export class M365ClientSecretCredential extends S.Opaque<
   { readonly brand: unique symbol }
 >()(
   S.TaggedStruct("M365ClientSecretCredential", {
-    clientSecret: S.NonEmptyString.pipe(S.RedactedFromValue).annotateKey({
-      description: "Entra client secret; redacted. Dev/test fallback only."
-    })
+    clientSecret: S.NonEmptyString.pipe(
+      S.RedactedFromValue,
+      S.annotateKey({ description: "Entra client secret; redacted. Dev/test fallback only." })
+    )
   }).pipe(
     $I.annotate("M365ClientSecretCredential", {
       description: "Client-secret credential for the Microsoft 365 app-only lane (dev/test fallback)."

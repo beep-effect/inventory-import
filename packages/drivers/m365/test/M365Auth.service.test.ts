@@ -34,7 +34,7 @@ describe("M365Auth host token cache", () => {
       }
       const services = yield* Layer.build(M365Auth.makeLayer(config, { tokenCache }))
       // The empty cache sends MSAL straight to the absent interactive authorizer, so no network is reached.
-      const error = yield* Effect.flip(Context.get(services, M365Auth).acquireToken)
+      const error = yield* Context.get(services, M365Auth).acquireToken.pipe(Effect.flip, Effect.orDie)
       const loaded = yield* Ref.get(loads)
       const saved = yield* Ref.get(saves)
 

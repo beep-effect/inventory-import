@@ -717,20 +717,20 @@ export const makeOutboxToolkitHandlers = (
           const internetMessageId = yield* message.internetMessageId.pipe(
             nonEmpty,
             O.match({
-            onNone: () =>
-              m365
-                .getMessage(
-                  M365GetMessageRequest.make({
-                    messageId: message.id,
-                    select: O.some(INTERNET_MESSAGE_ID_SELECT),
-                    userId
-                  })
-                )
-                .pipe(
-                  Effect.map((read) => nonEmpty(read.internetMessageId)),
-                  Effect.orElseSucceed(O.none<string>)
-                ),
-            onSome: Effect.succeedSome
+              onNone: () =>
+                m365
+                  .getMessage(
+                    M365GetMessageRequest.make({
+                      messageId: message.id,
+                      select: O.some(INTERNET_MESSAGE_ID_SELECT),
+                      userId
+                    })
+                  )
+                  .pipe(
+                    Effect.map((read) => nonEmpty(read.internetMessageId)),
+                    Effect.orElseSucceed(O.none<string>)
+                  ),
+              onSome: Effect.succeedSome
             })
           )
           const digests = A.map(attachments, (attachment) => attachment.digest)

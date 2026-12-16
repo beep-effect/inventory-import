@@ -8,12 +8,13 @@
 
 import { describe, it } from "@effect/vitest"
 import { assertNone, assertSome, strictEqual } from "@effect/vitest/utils"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
-import * as PlatformError from "effect/PlatformError"
+import type * as PlatformError from "effect/PlatformError"
 import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -21,17 +22,19 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { DEFAULT_MAX_OUTPUT_BYTES } from "@beep/commands/Run"
 import { ScriptedSpawner } from "@beep/commands/ScriptedSpawner"
+import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 import { PdfTools } from "@beep/pdf-tools/PdfTools"
 import type { PdfToolsError } from "@beep/pdf-tools/PdfToolsError"
 import { PageTextRequest, PdfToolsConfig } from "@beep/pdf-tools/PdfToolsModels"
 
 const PAGE_TEXT = "extracting the text of page 1"
 
+const ExitStatus = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
+
 /** The read failure a broken stdout pipe reports. */
-const readFailure = PlatformError.systemError({
-  _tag: "Unknown",
-  module: "ChildProcess",
+const readFailure = MemoryFileSystem.failure("Unknown", {
   method: "fromReadable(stdout)",
+  path: "stdout",
   description: "stdout pipe broke"
 })
 
@@ -40,10 +43,7 @@ const handleWith = (stdout: Stream.Stream<Uint8Array, PlatformError.PlatformErro
   ChildProcessSpawner.makeHandle({
     all: Stream.empty,
     exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
-    exitStatus: Effect.succeed<ChildProcessSpawner.ExitStatus>({
-      _tag: "Exited",
-      code: ChildProcessSpawner.ExitCode(0)
-    }),
+    exitStatus: Effect.succeed(ExitStatus.Exited({ code: ChildProcessSpawner.ExitCode(0) })),
     getInputFd: () => Sink.drain,
     getOutputFd: () => Stream.empty,
     isRunning: Effect.succeed(false),

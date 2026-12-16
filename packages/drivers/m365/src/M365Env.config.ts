@@ -96,7 +96,7 @@ export class M365AppOnlyEnvNames extends S.Opaque<M365AppOnlyEnvNames, { readonl
     certThumbprintSha256: S.NonEmptyString.annotateKey({
       description: "Variable holding the hex SHA-256 thumbprint of the registered certificate."
     }),
-    certPrivateKey: S.NonEmptyString.annotateKey({
+    certPrivateKeyVariable: S.NonEmptyString.annotateKey({
       description: "Variable holding the PEM private key of the registered certificate."
     }),
     mailbox: S.NonEmptyString.annotateKey({ description: "Variable holding the mailbox address or user id." })
@@ -118,7 +118,7 @@ export declare namespace M365AppOnlyEnvNames {
     readonly tenantId: string
     readonly clientId: string
     readonly certThumbprintSha256: string
-    readonly certPrivateKey: string
+    readonly certPrivateKeyVariable: string
     readonly mailbox: string
   }
 }
@@ -141,7 +141,7 @@ export const m365AppOnlyEnvNames = (prefix: M365EnvPrefix): M365AppOnlyEnvNames 
     tenantId: `${prefix}_TENANT_ID`,
     clientId: `${prefix}_CLIENT_ID`,
     certThumbprintSha256: `${prefix}_CERT_THUMBPRINT_SHA256`,
-    certPrivateKey: `${prefix}_CERT_PRIVATE_KEY`,
+    certPrivateKeyVariable: `${prefix}_CERT_PRIVATE_KEY`,
     mailbox: `${prefix}_MAILBOX`
   })
 
@@ -260,7 +260,7 @@ export const loadM365AppOnlyEnv = Effect.fn("M365.loadAppOnlyEnv")(function* (
   if (!CertThumbprintSha256.is(thumbprintSha256)) {
     return yield* M365EnvError.of(names.certThumbprintSha256, "Invalid")
   }
-  const privateKey = yield* requiredText(names.certPrivateKey)
+  const privateKey = yield* requiredText(names.certPrivateKeyVariable)
   const mailbox = yield* requiredText(names.mailbox)
   if (!GraphPathSegment.is(mailbox)) {
     return yield* M365EnvError.of(names.mailbox, "Invalid")

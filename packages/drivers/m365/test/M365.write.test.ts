@@ -276,7 +276,7 @@ describe("@beep/m365 app-only lane and write verbs", () => {
           O.flatMap(A.get(captures, 0), (captured) => captured.json),
           { categories: ["Docket - verified"], showAs: "free" }
         )
-        assertNone(O.flatMap(A.get(captures, 1), (captured) => captured.bytes))
+        assertNone(A.get(captures, 1).pipe(O.flatMap((captured) => captured.bytes)))
         assertSome(O.flatMap(A.get(captures, 1), headerOf("if-match")), 'W/"ck-1"')
       })
     )

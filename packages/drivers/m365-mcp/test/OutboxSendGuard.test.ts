@@ -60,7 +60,7 @@ const upper = (text: string): string => A.join(A.getSomes([SendGuardUpper.decode
 const address = (local: string): string => `${local}@example.test`
 const addresses = A.map(address)
 
-const fileName = (index: number): string => A.join(O.toArray(A.get(FILE_NAMES, index)), "")
+const fileName = (index: number): string => A.get(FILE_NAMES, index).pipe(O.toArray, A.join(""))
 
 const worldOf = (input: SendGuardCase): OutboxSendCheck => {
   const stored = A.map(input.files, (file) =>
@@ -98,24 +98,22 @@ const withDraft: {
   OutboxSendCheck.make(Struct.assign(world, { draft }))
 )
 
-// The parts of an expectation a test changes.
-type ExpectationPatch = Partial<{
-  readonly attachments: ReadonlyArray<OutboxAttachmentDigest>
-  readonly bcc: ReadonlyArray<string>
-  readonly cc: ReadonlyArray<string>
-  readonly subject: string
-  readonly to: ReadonlyArray<string>
-}>
+// How a test changes an expectation: the stored one in, the changed one out.
+type ExpectationPatch = (expect: OutboxSendCheck["expect"]) => OutboxSendCheck["expect"]
 
 const withExpect: {
   (patch: ExpectationPatch): (world: OutboxSendCheck) => OutboxSendCheck
   (world: OutboxSendCheck, patch: ExpectationPatch): OutboxSendCheck
 } = dual(2, (world: OutboxSendCheck, patch: ExpectationPatch): OutboxSendCheck =>
-  OutboxSendCheck.make(Struct.assign(world, { expect: OutboxSendExpectation.make(Struct.assign(world.expect, patch)) }))
+  OutboxSendCheck.make(Struct.assign(world, { expect: OutboxSendExpectation.make(patch(world.expect)) }))
 )
 
 const fieldsOf = (mismatch: O.Option<OutboxSendMismatch>): ReadonlyArray<OutboxSendMismatchField> =>
-  A.flatten(O.toArray(O.map(mismatch, (found): ReadonlyArray<OutboxSendMismatchField> => found.fields)))
+  mismatch.pipe(
+    O.map((found): ReadonlyArray<OutboxSendMismatchField> => found.fields),
+    O.toArray,
+    A.flatten
+  )
 
 const otherDigest = (attachment: OutboxAttachmentDigest): OutboxAttachmentDigest =>
   OutboxAttachmentDigest.make({
@@ -150,19 +148,19 @@ describe("@beep/m365-mcp outbox send guard", () => {
       const extraFile = OutboxAttachmentDigest.make({ name: "extra.pdf", sha256: digestOf(4), size: 64 })
 
       assert.deepStrictEqual(
-        fieldsOf(checkSendExpectation(withExpect(world, { to: A.append(world.expect.to, extra) }))),
+        fieldsOf(checkSendExpectation(withExpect(world, Struct.assign({ to: A.append(world.expect.to, extra) })))),
         ["To"]
       )
       assert.deepStrictEqual(
-        fieldsOf(checkSendExpectation(withExpect(world, { cc: A.append(world.expect.cc, extra) }))),
+        fieldsOf(checkSendExpectation(withExpect(world, Struct.assign({ cc: A.append(world.expect.cc, extra) })))),
         ["Cc"]
       )
       assert.deepStrictEqual(
-        fieldsOf(checkSendExpectation(withExpect(world, { bcc: A.append(world.expect.bcc, extra) }))),
+        fieldsOf(checkSendExpectation(withExpect(world, Struct.assign({ bcc: A.append(world.expect.bcc, extra) })))),
         ["Bcc"]
       )
       assert.deepStrictEqual(
-        fieldsOf(checkSendExpectation(withExpect(world, { subject: `${world.expect.subject}!` }))),
+        fieldsOf(checkSendExpectation(withExpect(world, Struct.assign({ subject: `${world.expect.subject}!` })))),
         ["Subject"]
       )
       assert.deepStrictEqual(
@@ -172,7 +170,9 @@ describe("@beep/m365-mcp outbox send guard", () => {
       )
       assert.deepStrictEqual(
         fieldsOf(
-          checkSendExpectation(withExpect(world, { attachments: A.append(world.expect.attachments, extraFile) }))
+          checkSendExpectation(
+            withExpect(world, Struct.assign({ attachments: A.append(world.expect.attachments, extraFile) }))
+          )
         ),
         ["Attachments"],
         "a restated attachment the draft does not hold"
@@ -237,15 +237,18 @@ describe("@beep/m365-mcp outbox send guard", () => {
 
     assertNone(checkSendExpectation(world))
     assert.deepStrictEqual(
-      fieldsOf(checkSendExpectation(withExpect(world, { attachments: A.take(world.stored, 1) }))),
+      fieldsOf(checkSendExpectation(withExpect(world, Struct.assign({ attachments: A.take(world.stored, 1) })))),
       ["Attachments"]
     )
     assert.deepStrictEqual(
       fieldsOf(
         checkSendExpectation(
-          withExpect(world, {
-            attachments: A.appendAll(A.take(world.stored, 1), A.map(A.take(world.stored, 1), otherDigest))
-          })
+          withExpect(
+            world,
+            Struct.assign({
+              attachments: A.appendAll(A.take(world.stored, 1), A.map(A.take(world.stored, 1), otherDigest))
+            })
+          )
         )
       ),
       ["AttachmentDigest"],
@@ -273,12 +276,15 @@ describe("@beep/m365-mcp outbox send guard", () => {
       fieldsOf(
         checkSendExpectation(
           withDraft(
-            withExpect(world, {
-              bcc: ["dee@example.test"],
-              cc: ["ben@example.test"],
-              subject: "Fixture subject",
-              to: ["ada@example.test"]
-            }),
+            withExpect(
+              world,
+              Struct.assign({
+                bcc: ["dee@example.test"],
+                cc: ["ben@example.test"],
+                subject: "Fixture subject",
+                to: ["ada@example.test"]
+              })
+            ),
             bare
           )
         )
@@ -306,7 +312,9 @@ describe("@beep/m365-mcp outbox send guard", () => {
     )
 
     assert.deepStrictEqual(
-      fieldsOf(checkSendExpectation(withExpect(world, { cc: [], subject: "Other", to: ["cy@example.test"] }))),
+      fieldsOf(
+        checkSendExpectation(withExpect(world, Struct.assign({ cc: [], subject: "Other", to: ["cy@example.test"] })))
+      ),
       ["To", "Cc", "Subject"]
     )
   })

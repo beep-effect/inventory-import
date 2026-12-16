@@ -28,6 +28,9 @@ const element = (parts: ElementParts): Xml.Element => ({
 
 const familyString = (name: string): Xml.Element => element({ name: "string", attributes: {}, children: [name] })
 
+/** The XML declaration and the fontconfig DOCTYPE, each on its own line, written before the root element. */
+const FONTCONFIG_PROLOG = '<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">\n'
+
 /**
  * The fontconfig file a pinned conversion runs under.
  *
@@ -87,17 +90,10 @@ export const pinnedFontconfig = (request: PinnedFontconfigRequest): Effect.Effec
       "\n"
     ]
   })
-  const events: ReadonlyArray<Xml.Event> = [
-    { _tag: "Declaration", version: "1.0" },
-    { _tag: "Text", text: "\n" },
-    { _tag: "Doctype", name: "fontconfig", systemId: "urn:fontconfig:fonts.dtd" },
-    { _tag: "Text", text: "\n" },
-    ...Xml.toEvents(root),
-    { _tag: "Text", text: "\n" }
-  ]
-  return Stream.fromIterable(events).pipe(
+  return Stream.fromIterable(Xml.toEvents(root)).pipe(
     Stream.pipeThroughChannel(Xml.encodeString()),
     Stream.mkString,
+    Effect.map((body) => `${FONTCONFIG_PROLOG}${body}\n`),
     Effect.mapError((cause) =>
       PdfToolsError.fromUnknown({
         reason: "InvalidRequest",

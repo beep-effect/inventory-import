@@ -433,8 +433,8 @@ describe("@beep/m365 mail outbound verbs", () => {
 
         deepStrictEqual(routes(captures), [`POST ${MESSAGE_URL}/send`, `DELETE ${MESSAGE_URL}`])
         deepStrictEqual(A.map(captures, headerOf("authorization")), A.replicate(O.some(`Bearer ${TOKEN}`), 2))
-        assertNone(O.flatMap(A.get(captures, 0), (request) => request.bytes))
-        assertNone(O.flatMap(A.get(captures, 1), (request) => request.bytes))
+        assertNone(A.get(captures, 0).pipe(O.flatMap((request) => request.bytes)))
+        assertNone(A.get(captures, 1).pipe(O.flatMap((request) => request.bytes)))
       })
     )
 
