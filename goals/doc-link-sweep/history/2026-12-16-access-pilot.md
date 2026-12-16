@@ -140,3 +140,12 @@ receive fresh pairs. Historical counts cannot establish coverage of the final re
 [PR #2064](https://github.com/beep-effect/inventory-import/pull/2064) follows up on the merged pilot.
 Before starting step 3, reconcile the final inventory with both readers' verdicts on every item,
 including decisions to leave documentation unchanged.
+
+## Reread on 4e00415b54
+
+Both readers requested the same target after three unresolved rounds for each of these blocks.
+
+| Block | Verified purpose |
+| --- | --- |
+| emptyTable | Link AccessMemoryState because its four tables use this constructor and decoding default. |
+| AccessMemoryRef | Link AccessMemoryState because the service shares one reference to that state across the in-memory implementations. |
