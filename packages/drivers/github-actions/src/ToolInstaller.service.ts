@@ -1297,16 +1297,8 @@ export class ToolInstaller extends Context.Service<ToolInstaller, ToolInstallerS
    * @category layers
    */
   static readonly layerTest = (overrides?: Partial<ToolInstallerShape>): Layer.Layer<ToolInstaller> =>
-    Layer.sync(ToolInstaller, () => {
-      const shape = ToolInstaller.makeTest(overrides)
-      const cacheDir: ToolInstallerShape["cacheDir"] = shape.cacheDir
-      const cacheFile: ToolInstallerShape["cacheFile"] = shape.cacheFile
-      const cachePath: ToolInstallerShape["cachePath"] = shape.cachePath
-      const download: ToolInstallerShape["download"] = shape.download
-      const extractTar: ToolInstallerShape["extractTar"] = shape.extractTar
-      const extractZip: ToolInstallerShape["extractZip"] = shape.extractZip
-      const find: ToolInstallerShape["find"] = shape.find
-      const provisionFile: ToolInstallerShape["provisionFile"] = shape.provisionFile
-      return ToolInstaller.of({ cacheDir, cacheFile, cachePath, download, extractTar, extractZip, find, provisionFile })
-    })
+    Layer.effect(
+      ToolInstaller,
+      Effect.sync(() => ToolInstaller.makeTest(overrides))
+    )
 }
