@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d362b9569891a9c3fc880e1d39d3ca8ab077d479bc8ac82533093a9d2e9190cd",
+  "review_key": "similar-code:review:v1:1fca858796f17c94742b6b1d698239f3911fbc5ee0424c26dd0004134317d2d5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both encode an AddPersonOutcome into a JSON response, in two test files of two workspaces. opened takes a decoded result of either case and mounts the form's registry over the answer; success decodes one encoded person and returns only the response for the seed's scripted site. A test helper shared across the access web package and the app's CLI would join two workspaces for four lines."
+}
