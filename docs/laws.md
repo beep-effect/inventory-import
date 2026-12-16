@@ -716,8 +716,8 @@ copied tests included, with no override.
 - **UTF-8 text measurement uses the shared text module.** Call `Utf8.byteLength(text)` for numeric offsets and wire
   APIs or `Utf8.size(text)` for a `ByteSize` budget. Import `Utf8` from `@beep/text/Utf8` and pass the actual serialized
   text, including any delimiters. `bun run beep laws utf8-byte-size` runs in `bun run check` and CI as
-  `utf8-byte-size:check`. It resolves the platform declarations for direct `TextEncoder.encode` length reads, block-local
-  constant buffers used only for their length, and Node `Buffer.byteLength` calls with a definite string and UTF-8
+  `utf8-byte-size:check`. It resolves the platform declarations for direct `TextEncoder.encode` length reads, private
+  block and module constants used only for their length, and Node `Buffer.byteLength` calls with a definite string and UTF-8
   encoding. It reads Git-visible code, with the shared implementation and test and fixture files exempt. Byte
   arrays retained for binary use and calls with unresolved types pass. The rule follows simple aliases in the file.
   Review calculated method names, wrappers, the serialized text and the budget's units at the caller.

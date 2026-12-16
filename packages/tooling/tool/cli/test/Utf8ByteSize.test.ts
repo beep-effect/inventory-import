@@ -77,6 +77,20 @@ export const mixedSize = mixedEncoder.encode(text).byteLength
 const mixedBuffer = choose ? Bytes : { byteLength: (value: string) => value.length }
 export const mixedCount = mixedBuffer.byteLength(text)
 `,
+        "src/Module.ts": `const bytes = new TextEncoder().encode("é")
+export const size = bytes.length
+export const nested = () => bytes.byteLength
+export const published = new TextEncoder().encode("data")
+export const publishedSize = published.length
+const renamed = new TextEncoder().encode("data")
+export { renamed as payload }
+export const renamedSize = renamed.length
+const forwarded = new TextEncoder().encode("data")
+export { forwarded }
+export const forwardedSize = forwarded.length
+const binary = new TextEncoder().encode("data")
+export const prefix = binary.subarray(0, binary.byteLength)
+`,
         "src/Temps.ts": `export const measured = (text: string) => {
   const bytes = new TextEncoder().encode(text)
   const copied = () => {
@@ -113,6 +127,8 @@ export const sliced = (text: string) => {
         "src/Measurements.ts:11:26",
         "src/Measurements.ts:13:24",
         "src/Measurements.ts:14:56",
+        "src/Module.ts:2:21",
+        "src/Module.ts:3:29",
         "src/New.ts:1:22",
         "src/Plain.js:1:22",
         "src/Temps.ts:7:11",

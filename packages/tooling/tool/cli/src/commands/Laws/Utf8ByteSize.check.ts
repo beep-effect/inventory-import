@@ -157,11 +157,15 @@ const isLengthUse = (node: ts.Identifier): boolean => {
   return lengthRead(expression.parent)?.object === expression
 }
 
-const constantBlock = (declaration: ts.VariableDeclaration): ts.Block | undefined => {
+const constantScope = (declaration: ts.VariableDeclaration): ts.Block | ts.SourceFile | undefined => {
   const list = declaration.parent
   if (!ts.isVariableDeclarationList(list) || (list.flags & ts.NodeFlags.Const) === 0) return undefined
   const statement = list.parent
-  return ts.isVariableStatement(statement) && ts.isBlock(statement.parent) ? statement.parent : undefined
+  if (!ts.isVariableStatement(statement)) return undefined
+  if (ts.isBlock(statement.parent)) return statement.parent
+  if (!ts.isSourceFile(statement.parent) || (ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Export) !== 0)
+    return undefined
+  return statement.parent
 }
 
 const inspect =
@@ -224,12 +228,12 @@ const inspect =
       return /(?:^|\/)@types\/node\/buffer\.d\.ts$/.test(declaration.getSourceFile().fileName) && takesUtf8(call)
     }
 
-    // Follow a block-scoped const through all its uses, including nested functions. Any use of the bytes
+    // Follow a private const through all its uses, including nested functions. Any use of the bytes
     // themselves (including a shorthand object property or an alias) makes the encode a binary operation.
     const localLengthUses = (declaration: ts.VariableDeclaration): ReadonlyArray<ts.Node> => {
       const { name } = declaration
-      const block = constantBlock(declaration)
-      if (!ts.isIdentifier(name) || block === undefined) return []
+      const scope = constantScope(declaration)
+      if (!ts.isIdentifier(name) || scope === undefined) return []
       const symbol = checker.getSymbolAtLocation(name)
       if (symbol === undefined) return []
 
@@ -237,6 +241,10 @@ const inspect =
       let usesBytes = false
       const use = (node: ts.Identifier): void => {
         if (node.text !== name.text || node === name || ts.isPartOfTypeNode(node)) return
+        if (ts.isExportSpecifier(node.parent)) {
+          if (checker.getExportSpecifierLocalTargetSymbol(node.parent) === symbol) usesBytes = true
+          return
+        }
         const used = ts.isShorthandPropertyAssignment(node.parent)
           ? checker.getShorthandAssignmentValueSymbol(node.parent)
           : checker.getSymbolAtLocation(node)
@@ -249,7 +257,7 @@ const inspect =
         if (ts.isIdentifier(node)) use(node)
         ts.forEachChild(node, visit)
       }
-      visit(block)
+      visit(scope)
       return usesBytes ? [] : lengths
     }
 
