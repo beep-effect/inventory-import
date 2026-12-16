@@ -15,6 +15,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { hasGitHook } from "../../internal/gitHooks.ts"
 import type { HostBudget } from "../Check/HostBudget.service.ts"
 import { preflight } from "../Ci/PrePush.task.ts"
 import type { PrePushLeases } from "../Ci/PrePushLeases.service.ts"
@@ -120,8 +121,7 @@ export const publishDraft = Effect.fn("Pr.publishDraft")(function* (request: {
   const existing = yield* github.openFor(branch)
   if (O.isSome(existing)) yield* requireDraft(existing.value.number)
   const head = yield* report({ command: "git", args: ["rev-parse", "--verify", "HEAD"] })
-  const hook = yield* report({ command: "git", args: ["hook", "list", "pre-push"] })
-  if (!Str.isNonEmpty(hook))
+  if (!(yield* hasGitHook("pre-push")))
     return yield* RepoError.make({ path: "pre-push", message: "Install the publication hook with bun install first." })
   const body = yield* repo.text(repo.resolve(request.bodyFile))
   return yield* Effect.scoped(
