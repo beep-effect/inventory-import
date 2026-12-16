@@ -1,0 +1,101 @@
+/**
+ * The People page below its header: the list as a table, a skeleton of it while it loads, or the sentence for a read
+ * that failed with a way to ask again. The one thing a reader must not break: a table that cannot be drawn is said,
+ * never guessed at.
+ *
+ * @packageDocumentation
+ */
+
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Result from "effect/Result"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
+
+import { ColumnPin } from "@beep/table-schema/TableView"
+
+import type { PeopleRow } from "@inventory/access-contract/People/values/PeopleRow.value"
+import { sayError } from "@inventory/client/SayError.rules"
+import { HeldTable } from "@inventory/data-table/HeldTable.component"
+import type { DisplayColumn } from "@inventory/data-table/HeldTable.rules"
+import { ReadFailed } from "@inventory/ui/ReadFailed.component"
+import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
+
+import { people } from "./People.atoms.ts"
+import { readFailure } from "./People.rules.ts"
+import { adminPeopleBinding, peopleBinding } from "./PeopleTable.atoms.ts"
+import { peopleTable } from "./PeopleTable.data.ts"
+
+/**
+ * The columns the skeleton draws while the list loads, in the places the table draws them: the name, the columns held
+ * at the start (the email), the rest of the row's, then those held at the end (Remove). None when the table cannot be
+ * read.
+ */
+const skeletonColumns = (binding: typeof peopleBinding) =>
+  Result.all({ table: peopleTable, bound: binding }).pipe(
+    Result.match({
+      onFailure: () => [],
+      onSuccess: ({ table, bound }) => {
+        const labelled = (display: DisplayColumn<PeopleRow>) => ({
+          label: O.some(display.label),
+          width: display.width
+        })
+        const own = A.map(A.zip(table.columns, table.definition.columns), ([column, { opening }]) => ({
+          label: O.some(column.label),
+          ...R.getSomes({ width: opening.width })
+        }))
+        return A.flatten([
+          A.take(own, 1),
+          A.map(
+            A.filter(bound.display, (display) => ColumnPin.is.Start(display.pin)),
+            labelled
+          ),
+          A.drop(own, 1),
+          A.map(
+            A.filter(bound.display, (display) => !ColumnPin.is.Start(display.pin)),
+            labelled
+          )
+        ])
+      }
+    })
+  )
+
+/** The people of the organization, drawn for an admin with Remove and for anyone else without it.
+ *
+ * @category constructors
+ */
+export function PeopleList({ admin }: { readonly admin: boolean }) {
+  const list = useAtomValue(people)
+  const askAgain = useAtomRefresh(people)
+  const binding = admin ? adminPeopleBinding : peopleBinding
+  return O.match(readFailure(list), {
+    onSome: (error) => (
+      <ReadFailed
+        title="The people could not be loaded"
+        sentence={sayError(error, { fields: {} }).sentence}
+        reference={sayError(error, { fields: {} }).reference}
+        onRetry={askAgain}
+      />
+    ),
+    onNone: () =>
+      O.match(AsyncResult.value(list), {
+        onNone: () => <TableSkeleton caption="People in the organization" columns={skeletonColumns(binding)} />,
+        onSome: () =>
+          Result.match(binding, {
+            // The table could not be read from People's row: said, never a guess at a table.
+            onFailure: () => <p role="alert">The people table could not be drawn. Reload the page.</p>,
+            onSuccess: (bound) => (
+              // The gutters are the page's; the table fills what is left and scrolls inside its own frame.
+              <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-9">
+                <HeldTable
+                  key={bound.id}
+                  binding={bound}
+                  failed={<p role="alert">The people could not be shown. Reload the page.</p>}
+                />
+              </div>
+            )
+          })
+      })
+  })
+}
