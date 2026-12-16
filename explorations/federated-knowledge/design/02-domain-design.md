@@ -250,7 +250,7 @@ Input: `proposalId`, `digest`, `head`, `probes` (answered again by the route), `
 | Order | Check | Rejection |
 | --- | --- | --- |
 | 1 | `CurrentActor.organizationId === cmd.organizationId`, `cmd.ruler` matches `CurrentActor`, and `mayRule(CurrentActor)` holds (admin person, no `agent`) | `NotPermitted` |
-| 2 | `ruler.signed` is present and `signed.digest` equals `rulingDigest` recomputed over `{ organizationId, proposalDigest, head, ruling: "Accept", commandId: ctx.commandId }` | `NotSigned` |
+| 2 | `ruler.signed` is present and `signed.digest` equals `rulingDigest` recomputed over `{ organizationId, proposalId, proposalDigest, head, ruling: "Accept", commandId: ctx.commandId }` | `NotSigned` |
 | 3 | the item is not withdrawn | `WorkItemWithdrawn` |
 | 4 | the proposal is on this item | `ProposalNotFound` |
 | 5 | it is still pending | `NotPending` |
@@ -327,7 +327,8 @@ than dropping the rule.
   and whether a Refuted's target exists and is not already refuted.
 - **`Digest.rules.ts`.** `proposalDigest` over the JCS form of `item`, `state`, `reason`, `validFrom`, `correction`,
   `support` pointers and digests (sorted, authorship excluded) and `probes` without their answers (sorted);
-  `rulingDigest` over `organizationId`, the proposal digest or `item`, `head`, `ruling` and `commandId`. JCS keeps
+  `rulingDigest` covers `organizationId`, `head`, `ruling` and `commandId`. Accept and reject also cover
+  `proposalId` and `proposalDigest`. Withdrawal covers `item` instead. JCS keeps
   Unicode as it is and has no sets ([astra-30]), so the profile sorts and does not normalise: NFC and NFD give two
   digests.
 - **`Separation.rules.ts`.** `mayPropose(actor)` (member role and any `AgentRun.maxRole` are at least `editor`),
@@ -384,7 +385,7 @@ Each port is a `Context.Service` in a `.port.ts` with its twin in a `.memory.ts`
 | `Exports.test.ts` | unit | export map matches `Kinds.schema.ts`; no `./*.query` or `./*.projection`; internal `null` |
 | `Values.property.test.ts` | property | `TestSchema.Asserts` generation and round trips; `validUntil` and empty `support` fail; code-point spans |
 | `packages/knowledge/contract/test/Catalogs.test.ts` | unit | every case of every `@beep/locale` catalog has words; `NotChecked` renders `"Could not check"` |
-| `Digest.test.ts` | unit | `rulingDigest` changes on `organizationId`, `proposalDigest`, `head`, `ruling` or `commandId` |
+| `Digest.test.ts` | unit | `rulingDigest` changes on `organizationId`, `proposalId`, `proposalDigest`, `head`, `ruling` or `commandId` |
 | `Digest.property.test.ts` | property | reordered support/probes give one digest; NFC and NFD give two |
 | `AsOf.property.test.ts` | property | the fold, T-17 at its 10:00 edge both sides, wrong-start, correction of a correction |
 | `WorkItem.story.test.ts` | story | submit, accept, reject, withdraw, probes, corrections, resend, `recordedAt`, recheck |

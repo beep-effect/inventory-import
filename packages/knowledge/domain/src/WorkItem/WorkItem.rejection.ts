@@ -231,3 +231,29 @@ export class NothingPublished extends Domain.Rejection(
 ) {
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
 }
+
+/**
+ * A proposal cannot start after its submission.
+ *
+ * @category errors
+ */
+export class StartsInTheFuture extends Domain.Rejection(
+  "StartsInTheFuture",
+  {},
+  $I.named("StartsInTheFuture", { description: "A proposal cannot start after its submission." })
+) {
+  override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+}
+
+/**
+ * The cited evidence could not be read.
+ *
+ * @category errors
+ */
+export class EvidenceNotFound extends Domain.Rejection(
+  "EvidenceNotFound",
+  {},
+  $I.named("EvidenceNotFound", { description: "The cited evidence could not be read." })
+) {
+  override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+}

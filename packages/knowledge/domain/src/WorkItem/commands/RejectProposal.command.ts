@@ -23,6 +23,7 @@ import * as Rejection from "../WorkItem.rejection.ts"
 import type { WorkItemState } from "../WorkItem.state.ts"
 import * as ProposalRejected from "../events/ProposalRejected.event.ts"
 import { Proposal } from "../values/Proposal.value.ts"
+import { RejectionOrigin } from "../values/RejectionOrigin.value.ts"
 import { Ruler } from "../values/Ruler.value.ts"
 
 /**
@@ -78,5 +79,10 @@ export const decide = Effect.fn("WorkItem.RejectProposal")(function* ({
   CurrentActor
 > {
   yield* review({ state, cmd, commandId: ctx.commandId })
-  return [ProposalRejected.Event.make(Struct.pick(cmd, ["proposalId", "ruler", "openedAt", "returnReason"]))]
+  return [
+    ProposalRejected.Event.make({
+      proposalId: cmd.proposalId,
+      origin: RejectionOrigin.cases.Reviewed.make(Struct.pick(cmd, ["ruler", "openedAt", "returnReason"]))
+    })
+  ]
 })
