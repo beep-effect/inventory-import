@@ -602,6 +602,14 @@ copied tests included, with no override.
   authorization as the model Worker. Use the one stage trace sampling rate for the site Worker's OTLP traces and
   Cloudflare's head sampling. Keep exporter I/O in the request that owns it and schedule a bounded flush with
   `waitUntil`. The Worker telemetry tests exercise authorization, sampling and the deadline with a stand-in.
+- **The Effect returned by a sync thunk can be lost.** The cached law `discarded-nested-effect:check` runs in
+  `bun run check` and CI. Run it alone with `bun run beep laws discarded-nested-effect`.
+  In `Effect.sync(() => Atom.set(counter, 1)).pipe(Effect.asVoid)` the thunk builds a write that never runs.
+  When the write is intended, compose `Atom.set(counter, 1).pipe(Effect.asVoid)` directly. If construction must be
+  deferred, use `Effect.suspend` with the thunk. If the work was never intended, remove the unused construction.
+  Check the operation's errors and required services before changing it. The law also checks `Effect.as` and
+  both pipe and data-first calls. Ordinary synchronous registry updates, stored values and explicit flattening pass.
+  A checker failure stops the command. It makes no edits.
 - **The lint's own errors** (goals/type-aware-lint): five rules that read no types are errors in the root
   `.oxlintrc.json`, `.oxlintrc.web.jsonc` and the four package configs that extend neither, so each package's
   `oxlint --quiet` in CI refuses them: `eslint/no-unused-vars` (a name starting `_` is allowed), `eslint/no-useless-escape`,

@@ -481,6 +481,25 @@
       ],
       "outputs": []
     },
+    // A thunk's return type can change in a different package from the call that discards it.
+    "discarded-nested-effect:check": {
+      "dependsOn": ["@inventory/patches#patches:installed"],
+      "inputs": [
+        "$TURBO_ROOT$/**/.gitignore",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json",
+        "$TURBO_ROOT$/**/tsconfig*.json",
+        "$TURBO_ROOT$/{apps,packages}/**/package.json",
+        "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**"
+      ],
+      "outputs": []
+    },
     "docs:check": {
       // Decisions and plans are read against those of main, and main is no file turbo can hash: never replayed from the
       // cache.
