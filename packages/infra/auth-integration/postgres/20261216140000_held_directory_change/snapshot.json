@@ -8637,6 +8637,19 @@
     {
       "schema": "public",
       "table": "heldDirectoryChange",
+      "name": "confirmingBy",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "heldDirectoryChange",
       "name": "heldDirectoryChange_pkey",
       "columns": ["organizationId", "linkId", "revision"],
       "nameExplicit": true,

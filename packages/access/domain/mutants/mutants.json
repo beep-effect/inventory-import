@@ -306,7 +306,7 @@
       "anchors": ["const changeStored"],
       "until": "return yield* RoleWrite.match",
       "old": "  const write = yield* store.setRole(SetRoleWrite.make({ member: before.memberId, role: to, lines }))\n",
-      "new": "  const write = RoleWrite.cases.changed.make({ person: before })\n",
+      "new": "  const write = RoleWrite.cases.Changed.make({ person: before })\n",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [

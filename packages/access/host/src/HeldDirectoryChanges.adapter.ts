@@ -37,6 +37,7 @@ import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { requireRole } from "@inventory/kernel/Actor"
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import { MemberId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -63,7 +64,9 @@ export const heldDirectoryChange = pgTable(
     linkId: text("linkId").notNull(),
     revision: integer("revision").notNull(),
     payload: text("payload").notNull(),
-    state: text("state", { enum: HeldDirectoryState.literals }).notNull().default(HeldDirectoryState.Enum.Held)
+    state: text("state", { enum: HeldDirectoryState.literals }).notNull().default(HeldDirectoryState.Enum.Held),
+    /** The admin whose confirmation began, committed before the change is applied so a retry sends the same command. */
+    confirmingBy: text("confirmingBy")
   },
   (row) => [primaryKey({ name: "heldDirectoryChange_pkey", columns: [row.organizationId, row.linkId, row.revision] })]
 )
@@ -193,14 +196,17 @@ const grantRequired = () => refused("The directory has not granted a role for th
 const send = Effect.fn("HeldDirectoryChanges.send")(function* ({
   change,
   actor,
+  by,
   model
 }: {
   readonly change: HeldDirectoryChange
   readonly actor: Member
+  readonly by: MemberId
   readonly model: MemberCommandsShape
 }): Effect.fn.Return<AtLeast, DirectoryChangeRefused | StorageUnavailable> {
   const commandId = `directory/${change.key.linkId}/${change.key.revision}`
-  const actorInput = { organizationId: actor.organizationId, by: actor.id }
+  // The admin who began the confirmation, not whoever retries it: the model answers a reused id only for the same input.
+  const actorInput = { organizationId: actor.organizationId, by }
   const act = HeldDirectoryChange.match(change, {
     Deactivation: ({ memberId, userId }) =>
       model.remove(RemoveMember.Command.make({ ...actorInput, memberId, userId }), commandId),
@@ -249,6 +255,7 @@ const writeStored = (change: HeldDirectoryChange) =>
 const apply = Effect.fn("HeldDirectoryChanges.apply")(function* (input: {
   readonly change: HeldDirectoryChange
   readonly actor: Member
+  readonly by: MemberId
 }): Effect.fn.Return<
   O.Option<AtLeast>,
   DirectoryChangeRefused | Forbidden | StorageUnavailable,
@@ -265,6 +272,12 @@ const apply = Effect.fn("HeldDirectoryChanges.apply")(function* (input: {
 
 const replaced = () => refused("A newer directory change replaced this one.")
 
+/** A held change as stored, and the admin whose confirmation of it began, if one did. */
+interface Pending {
+  readonly payload: string
+  readonly confirmingBy: O.Option<MemberId>
+}
+
 const pending = Effect.fn("HeldDirectoryChanges.pending")(function* ({
   client,
   link,
@@ -275,11 +288,15 @@ const pending = Effect.fn("HeldDirectoryChanges.pending")(function* ({
   readonly link: Link
   readonly organizationId: OrganizationId
   readonly key: HeldDirectoryKey
-}): Effect.fn.Return<O.Option<string>, DirectoryChangeRefused | StorageUnavailable> {
+}): Effect.fn.Return<O.Option<Pending>, DirectoryChangeRefused | StorageUnavailable> {
   const found = yield* Effect.tryPromise({
     try: () =>
-      client.query<{ readonly payload: string; readonly state: typeof HeldDirectoryState.Type }>(
-        'SELECT payload, state FROM "heldDirectoryChange" WHERE "organizationId"=$1 AND "linkId"=$2 AND revision=$3',
+      client.query<{
+        readonly payload: string
+        readonly state: typeof HeldDirectoryState.Type
+        readonly confirmingBy: string | null
+      }>(
+        'SELECT payload, state, "confirmingBy" FROM "heldDirectoryChange" WHERE "organizationId"=$1 AND "linkId"=$2 AND revision=$3',
         [organizationId, key.linkId, key.revision]
       ),
     catch: readFailed
@@ -289,13 +306,15 @@ const pending = Effect.fn("HeldDirectoryChanges.pending")(function* ({
   if (row.value.state === HeldDirectoryState.Enum.Superseded) return yield* replaced()
   if (row.value.state !== HeldDirectoryState.Enum.Held) return O.none()
   if (link.revision !== key.revision) return yield* replaced()
-  return O.some(row.value.payload)
+  return O.some({
+    payload: row.value.payload,
+    confirmingBy: O.fromNullishOr(row.value.confirmingBy).pipe(O.map(MemberId.make))
+  })
 })
 
 /** A held change an admin acts on: who acts, the change as stored, and the locked link and key it is under. */
-interface HeldReview {
+interface HeldReview extends Pending {
   readonly actor: Member
-  readonly payload: string
   readonly scope: {
     readonly client: PoolClient
     readonly link: Link
@@ -318,9 +337,9 @@ const reviewHeld = Effect.fn("HeldDirectoryChanges.review")(function* <A, E, R>(
   const pool = yield* input.connection
   const underLock = Effect.fnUntraced(function* ({ client, link }: LockedLink) {
     const scope = { client, link, organizationId: actor.organizationId, key: input.key }
-    const payload = yield* pending(scope)
-    if (O.isNone(payload)) return O.none<A>()
-    const done = yield* input.act({ actor, payload: payload.value, scope })
+    const held = yield* pending(scope)
+    if (O.isNone(held)) return O.none<A>()
+    const done = yield* input.act({ ...held.value, actor, scope })
     return O.some(done)
   })
   return yield* lockedDirectoryLink({
@@ -331,17 +350,56 @@ const reviewHeld = Effect.fn("HeldDirectoryChanges.review")(function* <A, E, R>(
   })
 })
 
-/** Confirm one held change as the acting admin and mark it confirmed; the model's commits, when it holds the organization. */
-const confirmHeld = Effect.fnUntraced(function* ({ actor, payload, scope }: HeldReview) {
+/** Set or clear who began confirming one held change, under its link's lock. */
+const confirming = ({ scope, by }: { readonly scope: HeldReview["scope"]; readonly by: O.Option<MemberId> }) =>
+  Effect.tryPromise({
+    try: () =>
+      scope.client.query(
+        'UPDATE "heldDirectoryChange" SET "confirmingBy"=$4 WHERE "organizationId"=$1 AND "linkId"=$2 AND revision=$3 AND state=$5',
+        [scope.organizationId, scope.key.linkId, scope.key.revision, O.getOrNull(by), HeldDirectoryState.Enum.Held]
+      ),
+    catch: writeFailed
+  }).pipe(Effect.asVoid)
+
+/** Record the acting admin as the one confirming, in its own transaction, unless a confirmation already began. */
+const beginConfirming = ({ actor, confirmingBy, scope }: HeldReview) =>
+  O.isSome(confirmingBy) ? Effect.void : confirming({ scope, by: O.some(actor.id) })
+
+/**
+ * Confirm one held change as the admin who began confirming it and mark it confirmed; the model's commits, when it
+ * holds the organization. A refusal applied nothing, so it clears who was confirming and the change can be dismissed;
+ * any other failure keeps it, since the change may have applied.
+ */
+const confirmHeld = Effect.fnUntraced(function* ({ actor, payload, confirmingBy, scope }: HeldReview) {
   const change = yield* decodeChange(payload)
-  const commits = yield* apply({ change, actor })
-  yield* moveHeld({ ...scope, state: HeldDirectoryState.Enum.Confirmed, older: false })
-  return commits
+  const by = O.getOrElse(confirmingBy, () => actor.id)
+  const applied = yield* Effect.result(apply({ change, actor, by }))
+  if (Result.isSuccess(applied)) {
+    yield* moveHeld({ ...scope, state: HeldDirectoryState.Enum.Confirmed, older: false })
+    return applied
+  }
+  if (!DirectoryChangeRefused.is(applied.failure)) return yield* Effect.fail(applied.failure)
+  yield* confirming({ scope, by: O.none() })
+  return Result.fail(applied.failure)
 })
 
-/** Dismiss one held change without changing membership. */
-const dismissHeld = ({ scope }: HeldReview) =>
-  moveHeld({ ...scope, state: HeldDirectoryState.Enum.Dismissed, older: false })
+const begunAlready = () =>
+  refused("A confirmation of this change began and may have changed access. Confirm it again to finish.")
+
+/** Dismiss one held change without changing membership; refused once a confirmation of it began. */
+const dismissHeld = ({ confirmingBy, scope }: HeldReview) =>
+  O.isSome(confirmingBy)
+    ? Effect.fail(begunAlready())
+    : moveHeld({ ...scope, state: HeldDirectoryState.Enum.Dismissed, older: false })
+
+/** What a confirmation settled: the model's commits to wait for, if any, or the refusal it met. */
+const settled = (
+  receipt: O.Option<O.Option<Result.Result<O.Option<AtLeast>, DirectoryChangeRefused>>>
+): Effect.Effect<O.Option<AtLeast>, DirectoryChangeRefused> =>
+  O.match(O.flatten(receipt), {
+    onNone: () => Effect.succeed(O.none()),
+    onSome: (result) => (Result.isFailure(result) ? Effect.fail(result.failure) : Effect.succeed(result.success))
+  })
 
 /** Hold and review directory assertions in the trial PostgreSQL database.
  *
@@ -384,11 +442,14 @@ export const heldDirectoryChanges = (connection: Effect.Effect<Pool, never, Scop
     const confirm: HeldDirectoryChangesShape["confirm"] = (key) =>
       Effect.scoped(
         Effect.gen(function* () {
+          // Who confirms is committed first, so a failure after the change applied leaves a retry that finishes it.
+          yield* reviewHeld({ connection, key, act: beginConfirming })
           const receipt = yield* reviewHeld({ connection, key, act: confirmHeld })
+          const commits = yield* settled(receipt)
           // Wait outside the link lock so other reviews can proceed. A committed command still settles if the
           // roster read is behind or the admin removed their own membership.
           const model = yield* MemberCommands
-          yield* O.match(receipt.pipe(O.flatten, O.flatten), {
+          yield* O.match(commits, {
             onNone: () => Effect.void,
             onSome: (commits) =>
               model

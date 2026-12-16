@@ -397,13 +397,30 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         )
         expect(previous.rows).toEqual([{ state: "Superseded" }])
         expect((yield* decide({ action: "confirm", cookie: northlineCookie, key: removal.value.key })).status).toBe(403)
+        // A confirmation that began and failed before it was recorded may have changed access, so it is not dismissed.
+        const markBegun = (by: string | null) =>
+          Effect.promise(() =>
+            pool.query(
+              'UPDATE "heldDirectoryChange" SET "confirmingBy"=$4 WHERE "organizationId"=$1 AND "linkId"=$2 AND revision=$3',
+              ["org_prairie", removal.value.key.linkId, removal.value.key.revision, by]
+            )
+          )
+        yield* markBegun("mem_marcus")
+        const begun = yield* decide({ action: "dismiss", cookie: prairieCookie, key: removal.value.key })
+        expect(begun.status).toBe(409)
+        const begunReason = yield* Effect.promise(() => begun.json()).pipe(
+          Effect.flatMap(S.decodeUnknownEffect(DirectoryChangeRefused))
+        )
+        expect(begunReason.reason).toBe(
+          "A confirmation of this change began and may have changed access. Confirm it again to finish."
+        )
+        yield* markBegun(null)
         // Marcus is an admin of Prairie here too, so confirming would remove Dana: the admin dismisses it instead.
         expect((yield* decide({ action: "dismiss", cookie: prairieCookie, key: removal.value.key })).status).toBe(204)
         const afterDismiss = yield* listHeld(prairieCookie)
-        const leftAfterDismiss = yield* Effect.promise(() => afterDismiss.json())
-        expect(leftAfterDismiss).not.toEqual(
-          expect.arrayContaining([expect.objectContaining({ kind: "Deactivation" })])
-        )
+        expect(afterDismiss.status).toBe(200)
+        const leftAfterDismiss = yield* readHeld(afterDismiss)
+        expect(leftAfterDismiss).toEqual([])
         const membershipKept = yield* prairieMembership()
         expect(membershipKept).toEqual(membership1)
         const reactivated = yield* send({
