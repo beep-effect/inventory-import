@@ -2,7 +2,7 @@
 type: Goal
 title: UTF-8 byte sizes
 description: Measure encoded text consistently across the repository and prevent duplicate measurements from returning.
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
