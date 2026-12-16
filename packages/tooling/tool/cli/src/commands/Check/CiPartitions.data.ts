@@ -304,7 +304,17 @@ export const partitions: ReadonlyArray<Partition> = [
       law("deprecated"),
       law("literal-case")
     ]),
-    runner: laws({ concurrency: 2, times: "turbo-runs-laws-heavy" }),
+    runner: RunnerSettings.make({
+      timeoutMinutes: 45,
+      concurrency: O.some(2),
+      vitestWorkers: O.some(1),
+      forced: true,
+      sharedCache: true,
+      continueOnFailure: false,
+      propertyRuns: "Full",
+      readsRuns: true,
+      times: O.some("turbo-runs-laws-heavy")
+    }),
     reach: profiled("rest"),
     weight: 320,
     alone: O.none()
@@ -324,7 +334,17 @@ export const partitions: ReadonlyArray<Partition> = [
     name: "The documentation laws",
     required: "Check",
     work: PartitionWork.cases.Laws.make({ shard: "Documentation", laws: LawSelection.cases.Rest.make({}) }),
-    runner: laws({ concurrency: 1, times: "turbo-runs-documentation" }),
+    runner: RunnerSettings.make({
+      timeoutMinutes: 60,
+      concurrency: O.some(1),
+      vitestWorkers: O.some(1),
+      forced: true,
+      sharedCache: true,
+      continueOnFailure: false,
+      propertyRuns: "Full",
+      readsRuns: true,
+      times: O.some("turbo-runs-documentation")
+    }),
     reach: profiled("rest"),
     weight: 459,
     alone: O.some("its compilers would compete with the root laws for the runner's cores")
