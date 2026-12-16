@@ -13,6 +13,11 @@ on:
         description: Expected minor release tag with a reviewed summary, such as v0.8.0
         required: true
         type: string
+      reuse_cache:
+        description: Reuse matching results from the shared Turbo cache (read only)
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -68,6 +73,14 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config --replace-all remote.origin.fetch '+refs/heads/main:refs/remotes/origin/main'
           git config --add remote.origin.fetch '+refs/heads/release/*:refs/remotes/origin/release/*'
+      - name: The shared cache
+        if: ${{ inputs.reuse_cache }}
+        env:
+          API: ${{ vars.TURBO_CACHE_API }}
+          TEAM: ${{ vars.TURBO_CACHE_TEAM }}
+          TOKEN: ${{ secrets.TURBO_CACHE_READ_TOKEN }}
+          MODE: local:rw,remote:r
+        run: bun run beep ci shared-cache
       - name: Run check:full and cut the minor release locally
         env:
           # Keep another build or test task off the runner during the timed CLI checks.
