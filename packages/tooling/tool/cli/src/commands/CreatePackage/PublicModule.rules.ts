@@ -45,7 +45,10 @@ type ExportEntry = readonly [string, string | null]
 const readJson = UnknownValue.FromJson.decodeOption
 const encodeValue = S.encodeOption(S.fromJsonString(S.Union([S.String, S.Null])))
 
-const relativePath = (path: string): boolean =>
+/** Check the segments shared by workspace directories, source paths and concrete export keys.
+ * @category predicates
+ */
+export const relativePath = (path: string): boolean =>
   isWorkspacePath(path) &&
   !/[%*?#\s\p{Cc}]/u.test(path) &&
   !A.contains(Str.split("/")(Str.toLowerCase(path)), "node_modules")

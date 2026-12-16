@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f3bb7dd0b9133e84ebcd4ecea4b61058abb529f71e9e1174ac9ea6af191b28b1",
+  "review_key": "similar-code:review:v1:3f6c4fb99d8ee6c56deedf0e03b86c8a3a27010cb5188cffc7cdb8855602ac87",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "permittedDependency combines the standard dependency matrix with two specific stack exceptions. stackTestEntry is only the app test exception for a single infra entry and cannot authorize ordinary dependency edges."
+}

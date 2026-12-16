@@ -31,6 +31,57 @@ interface VerificationInput {
 
 const app = WorkspaceKind.cases.App.make({})
 
+const consumerOptions = (root: string): ts.CompilerOptions => ({
+  module: ts.ModuleKind.NodeNext,
+  moduleResolution: ts.ModuleResolutionKind.NodeNext,
+  target: ts.ScriptTarget.ESNext,
+  jsx: ts.JsxEmit.ReactJSX,
+  strict: true,
+  exactOptionalPropertyTypes: true,
+  skipLibCheck: true,
+  noEmit: true,
+  allowImportingTsExtensions: true,
+  types: ts.sys.fileExists(`${root}/node_modules/@types/node/package.json`) ? ["node"] : []
+})
+
+const linkedPath =
+  (input: { readonly link: string; readonly packageDir: string }) =>
+  (file: string): string =>
+    file === input.link
+      ? input.packageDir
+      : Str.startsWith(`${input.link}/`)(file)
+        ? `${input.packageDir}${Str.slice(input.link.length)(file)}`
+        : file
+
+/**
+ * Resolve ESM specifiers from a virtual consumer linked to the current workspace.
+ * This only reads the compiler's filesystem and package metadata.
+ *
+ * @category getters
+ */
+export const consumerResolver = (input: {
+  readonly root: string
+  readonly packageDir: string
+  readonly packageName: string
+}): ((specifier: string) => string | undefined) => {
+  const appDir = `${input.root}/apps/.beep-public-module-consumer`
+  const consumer = `${appDir}/src/server/consumer.mts`
+  const link = `${appDir}/node_modules/${input.packageName}`
+  const physical = linkedPath({ link, packageDir: input.packageDir })
+  const options = consumerOptions(input.root)
+  const host: ts.ModuleResolutionHost = {
+    fileExists: (file) => ts.sys.fileExists(physical(file)),
+    readFile: (file) => ts.sys.readFile(physical(file)),
+    directoryExists: (dir) =>
+      Str.startsWith(`${dir}/`)(link) || Str.startsWith(`${dir}/`)(consumer) || ts.sys.directoryExists(physical(dir)),
+    realpath: (file) => ts.sys.realpath?.(physical(file)) ?? physical(file)
+  }
+  const cache = ts.createModuleResolutionCache(input.root, (file) => file, options)
+  return (specifier) =>
+    ts.resolveModuleName(specifier, consumer, options, host, cache, undefined, ts.ModuleKind.ESNext).resolvedModule
+      ?.resolvedFileName
+}
+
 const checkConsumer = (input: {
   readonly root: string
   readonly packageDir: string
@@ -53,24 +104,8 @@ const checkConsumer = (input: {
     [consumer]: `import * as PublicModule from ${input.specifierText}\nexport const usage: typeof PublicModule = PublicModule\n`,
     [privateFile]: "export const privateProbe = true\n"
   }
-  const physicalPath = (file: string): string =>
-    file === installed
-      ? input.packageDir
-      : Str.startsWith(`${installed}/`)(file)
-        ? `${input.packageDir}${Str.slice(Str.length(installed))(file)}`
-        : file
-  const options: ts.CompilerOptions = {
-    module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    target: ts.ScriptTarget.ESNext,
-    jsx: ts.JsxEmit.ReactJSX,
-    strict: true,
-    exactOptionalPropertyTypes: true,
-    skipLibCheck: true,
-    noEmit: true,
-    allowImportingTsExtensions: true,
-    types: ts.sys.fileExists(`${input.root}/node_modules/@types/node/package.json`) ? ["node"] : []
-  }
+  const physicalPath = linkedPath({ link: installed, packageDir: input.packageDir })
+  const options = consumerOptions(input.root)
   const host = ts.createCompilerHost(options, true)
   const originalSourceFile = host.getSourceFile
   // The TS API in ts-morph ships its standard libraries in the in-memory project.

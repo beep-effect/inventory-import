@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:289717317b53d7c448edbfb8862659cf1bbc989871a1f7cdf0a3043104b68947",
+  "review_key": "similar-code:review:v1:f53241989b2fdba36051538ef5bdc26b15ca314869efee196748193f1db11500",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both list the calls a seed test expects for one organization. openPrairie is the sign-in and first read for a given roster; seedNorthline is the fixed whole exchange for Northline with its two adds and the read-back. They share only the opening calls, which already come from the one open helper."
+}

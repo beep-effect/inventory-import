@@ -278,6 +278,7 @@ layer(here)("the deploy workflow", (it) => {
           "secrets.PREVIEW_ACCESS",
           "secrets.PREVIEW_AGENT_TOKEN_ID",
           "secrets.PREVIEW_TEST_ACCOUNT_PASSWORD",
+          "secrets.SEED_OPERATOR_EMAIL",
           "vars.CLOUDFLARE_ACCOUNT_ID"
         ],
         cleanup: ["secrets.CLOUDFLARE_API_TOKEN", "vars.CLOUDFLARE_ACCOUNT_ID"],
@@ -648,6 +649,7 @@ layer(here)("the deploy workflow", (it) => {
           ...password,
           PREVIEW_ACCESS: "${{ secrets.PREVIEW_ACCESS }}",
           PREVIEW_AGENT_TOKEN_ID: "${{ secrets.PREVIEW_AGENT_TOKEN_ID }}",
+          SEED_OPERATOR_EMAIL: "${{ secrets.SEED_OPERATOR_EMAIL }}",
           ...stage
         },
         cleanup: { ...account, ...stage },
