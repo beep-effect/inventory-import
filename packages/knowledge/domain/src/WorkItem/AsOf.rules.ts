@@ -14,18 +14,19 @@ import { englishWorkItemAnswer } from "@inventory/knowledge-contract/WorkItemAns
 import { Correction } from "@inventory/knowledge-contract/values/Correction.value"
 import { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
 
-import { WorkItemState } from "./WorkItem.state.ts"
-import type { Version } from "./values/Version.value.ts"
+import { type Published, WorkItemState } from "./WorkItem.state.ts"
+
+type PublishedVersion = Published["versions"][number]
 
 const byStart = Order.combine(
-  Order.mapInput(DateTime.Order, (version: Version) => version.validFrom),
-  Order.mapInput(Order.Number, (version: Version) => version.revision)
+  Order.mapInput(DateTime.Order, (version: PublishedVersion) => version.validFrom),
+  Order.mapInput(Order.Number, (version: PublishedVersion) => version.revision)
 )
 
 const notKnown = WorkItemAnswer.cases.NotKnown.make({ sentence: englishWorkItemAnswer("NotKnown") })
 const withdrawn = WorkItemAnswer.cases.Withdrawn.make({ sentence: englishWorkItemAnswer("Withdrawn") })
 
-const answered = (version: Version) =>
+const answered = (version: PublishedVersion) =>
   WorkItemAnswer.cases.Answered.make({
     state: version.state,
     reason: version.reason,
