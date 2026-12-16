@@ -250,7 +250,7 @@ const addMarcus = add({
 
 const listBehind = Person.decodeEffect(tom).pipe(
   Effect.map((person) => ListBehind.make({ person, reason: "Tom was added. The list will catch up." })),
-  Effect.flatMap(ListBehind.encodeEffect),
+  Effect.flatMap(ListBehind.JsonValue.encodeEffect),
   Effect.map((body) => Response.json(body, { status: 202 })),
   Effect.orDie
 )
