@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b13bd3c1248dd3fdb64ea0b9af56f2e62e6d7038bf8adf0e663c75ee9d73b216",
+  "review_key": "similar-code:review:v1:d7edb98e208b0fb0031f8adedd697b8ffa18b45679645cd25ee6ebba421eb7d0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fromOxigraphObject reads nodes and literals in the object position and refuses a quad or variable as an object; fromOxigraphSubject reads only nodes and refuses the rest as a subject."
+}

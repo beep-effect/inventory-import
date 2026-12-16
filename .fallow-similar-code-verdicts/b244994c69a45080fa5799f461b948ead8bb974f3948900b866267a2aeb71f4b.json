@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b244994c69a45080fa5799f461b948ead8bb974f3948900b866267a2aeb71f4b",
+  "review_key": "similar-code:review:v1:53288f2a43f8f69621dcd088b0671744a8e31c9d5eab6f8d3212475ad53f9f9a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "handleOf (git tests) builds a process from chosen exit code, streams and kill; handleWith (exiftool tests) is a fixed exit-0 process over one stdout stream. Two packages' test doubles with different inputs."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d3c7e4011e73585448cd05a0d768be26b9fb1f914281d9b518fb2ad534c34d6f",
+  "review_key": "similar-code:review:v1:960b50c38df9688f778b9f84f12a8142e9ad0b593042b127e2487f5219ae2695",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeOpenAiLanguageModelLayer builds a language-model layer from a model id; makeOpenAiEmbeddingModelLayer builds an embedding-model layer with its vector size. Two provider layers with different services."
+}

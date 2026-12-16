@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:21aefd6c11ff5259b3ee31cd6704216e357742263860e8a113ec0e79e5f130a7",
+  "review_key": "similar-code:review:v1:62cf7a178cca6f79cd9974bf4591277df6486eca10d44aae968a2d4cb4d2e267",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "classify sorts a run's outcome into spawn failure, truncated output, success or a non-zero exit; classifyExit handles only the non-zero exit, picking the first matching failure row, and classify calls it."
+}

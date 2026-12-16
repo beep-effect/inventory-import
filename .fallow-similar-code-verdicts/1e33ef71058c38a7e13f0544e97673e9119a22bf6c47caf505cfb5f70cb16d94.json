@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e33ef71058c38a7e13f0544e97673e9119a22bf6c47caf505cfb5f70cb16d94",
+  "review_key": "similar-code:review:v1:590b59d9a43de803047d184d203f502e9374a03cafa61fa03bf916434ca734c3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "optionalFieldTexts lists a submodule's optional fields in order with the text git reads back; renderEntryLines writes the whole section, header, path and url first, and calls optionalFieldTexts for the rest."
+}

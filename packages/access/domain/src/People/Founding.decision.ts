@@ -18,7 +18,8 @@ import {
   TheFounderHoldsTheirAccountsClaim,
   TheFounderIsNotTheOperator,
   TheFounderIsTheAccountNamed,
-  TheFounderIsTheOneAdmin
+  TheFounderIsTheOneAdmin,
+  TheFoundingNamesItsFounder
 } from "./Founding.transition.ts"
 import * as FoundOrganization from "./commands/FoundOrganization.command.ts"
 
@@ -49,7 +50,8 @@ export class Founding extends Domain.Decision(
       AnOrganizationIsFoundedOnce,
       TheFounderIsTheOneAdmin,
       TheFounderIsTheAccountNamed,
-      TheFounderHoldsTheirAccountsClaim
+      TheFounderHoldsTheirAccountsClaim,
+      TheFoundingNamesItsFounder
     }
   },
   $I.named("Founding", {

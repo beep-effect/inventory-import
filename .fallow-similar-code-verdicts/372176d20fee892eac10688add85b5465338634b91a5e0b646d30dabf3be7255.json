@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:372176d20fee892eac10688add85b5465338634b91a5e0b646d30dabf3be7255",
+  "review_key": "similar-code:review:v1:ca7823696ad3787cf5a963aa50f1b639a4e1b28af6909857be54cbc2af1cd9f0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fromOxigraphGraph reads a graph term (nodes or the default graph); fromOxigraphObject reads an object term (nodes or a literal) and also refuses a quad. Each matches its own Oxigraph position type and names its own refusal."
+}

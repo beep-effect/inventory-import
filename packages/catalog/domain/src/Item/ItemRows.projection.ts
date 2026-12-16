@@ -21,10 +21,11 @@ import * as O from "effect/Option"
 import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
 
+import { WritePlace } from "@inventory/kernel/EventPlace"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { storageInBackground } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
-import { storageInBackground } from "../internal/storageInBackground.ts"
 import { Item } from "./Item.aggregate.ts"
 import { ItemRowStore } from "./ItemRowStore.port.ts"
 import { OrganizationKey } from "./ItemText.schema.ts"
@@ -39,7 +40,6 @@ import { organizationOfItem } from "./values/ItemInstance.value.ts"
 import { ItemRow } from "./values/ItemRow.value.ts"
 import { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
 import { ReplacedCopy } from "./values/ReplacedCopy.value.ts"
-import { WritePlace } from "./values/WritePlace.value.ts"
 
 /**
  * Every item's stored row and the copies its replaces put aside, written from the item's events

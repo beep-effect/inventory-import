@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3eb9e23d4142c95f8eea95c2989f6bf3b5c9001e208e74210292a7348be57b9d",
+  "review_key": "similar-code:review:v1:7d38864b86891857333540b36a58c09f71bff3c44e5c03a54feb5fc5ffcb5881",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "scanDocx walks the archive and repacks the parts Mammoth reads, answering a Result; boundedDocx wraps it in an Effect that turns a library throw into an extraction failure."
+}

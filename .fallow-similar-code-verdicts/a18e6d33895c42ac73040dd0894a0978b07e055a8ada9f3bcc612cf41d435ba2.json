@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a18e6d33895c42ac73040dd0894a0978b07e055a8ada9f3bcc612cf41d435ba2",
+  "review_key": "similar-code:review:v1:419201a051a4d78ddd3793c99e823bf6ea877bfd11616aab849efd23645db0bd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readPart is the front door: it answers from the relationship cache or returns nothing for a missing part or failed scan; loadPart inflates and decodes a part the first time and records its relationships, and readPart calls it."
+}

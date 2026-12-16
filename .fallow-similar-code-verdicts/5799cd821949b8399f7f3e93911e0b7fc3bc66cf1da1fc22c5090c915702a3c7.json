@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5799cd821949b8399f7f3e93911e0b7fc3bc66cf1da1fc22c5090c915702a3c7",
+  "review_key": "similar-code:review:v1:731801fef41f758de7cfc9054036a600e7887e1dc399ed52b90612bda0e8102b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unset removes the last occurrence of a variable and unsetAll removes every occurrence; both already delegate to the one removeEntries and differ only in the pick and the op named in errors. Each stays a member of GitConfig's public API."
+}
