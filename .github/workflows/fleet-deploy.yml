@@ -31,7 +31,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' && github.event.action == 'closed' &&
       github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: preview
     # The same group as the preview's deploy in ci.yml: its removal waits for a deploy of it that is still running.
@@ -71,7 +71,7 @@ jobs:
       github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     # Each of the three deploy jobs gets 45 minutes (Benjamin, 2026-11-26, "Deploy jobs to 45 minutes"): this one, the
     # production job below and the preview's in ci.yml. A deploy waits up to 30 for the model's new views to be filled
     # (the model Worker's `backfillTimeout`, stated in apps/model/src/BackfillWait.data.ts), so a job cut off at 20 would
@@ -177,7 +177,7 @@ jobs:
       github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'release/') &&
       github.event.workflow_run.head_repository.full_name == github.repository
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       # The tag that may deploy; empty when the branch's head carries none, and then production is skipped.
@@ -210,7 +210,7 @@ jobs:
     needs: release-tag
     # Only when the guard named a tag: a release branch's head with no tag deploys nothing and asks nobody.
     if: needs.release-tag.outputs.tag != ''
-    runs-on: beep-fleet-overflow
+    runs-on: ubuntu-latest
     # 45 minutes, as staging's, for the same wait.
     timeout-minutes: 45
     # Waits for the approval the environment asks for. Only a run whose ref is main may use it, which a run started

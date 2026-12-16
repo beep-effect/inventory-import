@@ -1,6 +1,6 @@
 /**
  * The rules of every step `ChangingRole` takes. Each is written with its type on its name: the lock keeps a rule's
- * text, and this is that text. The rules both member decisions keep are written once, in `Acting.transition.ts`.
+ * text, and this is that text. The rules every member decision keeps are written once, in `Acting.transition.ts`.
  *
  * @packageDocumentation
  */

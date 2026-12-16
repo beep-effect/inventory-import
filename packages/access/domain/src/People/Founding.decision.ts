@@ -1,6 +1,6 @@
 /**
- * The founding of an organization, decided across the organization and its first admin's member record, and recorded
- * on both or on neither. The one thing not to break: every check in `FoundOrganization.decide`
+ * The founding of an organization, decided across the organization, its first admin's member record and the claim of
+ * their account, and recorded on all three or on none. The one thing not to break: every check in `FoundOrganization.decide`
  * (`FoundOrganization.command.ts`) that refuses a founding has its rule in `Founding.transition.ts`, so a check that is
  * removed breaks a named rule under Verify.
  *
@@ -10,10 +10,12 @@
 import * as Domain from "@alchemy.run/domain"
 
 import { Member } from "../Member/Member.aggregate.ts"
+import { MemberAccount } from "../MemberAccount/MemberAccount.aggregate.ts"
 import { Organization } from "../Organization/Organization.aggregate.ts"
 import { $I } from "../internal/identity.ts"
 import {
   AnOrganizationIsFoundedOnce,
+  TheFounderHoldsTheirAccountsClaim,
   TheFounderIsNotTheOperator,
   TheFounderIsTheAccountNamed,
   TheFounderIsTheOneAdmin
@@ -21,33 +23,37 @@ import {
 import * as FoundOrganization from "./commands/FoundOrganization.command.ts"
 
 /**
- * An organization founded with its first admin, recorded on the organization and on the member, or on neither
+ * An organization founded with its first admin, recorded on the organization, the member and the account's claim, or
+ * on none
  *
  * **Details**
  *
- * It reads the organization the command names and the member record of its first admin, keyed
- * `<organizationId>/<memberId>`. The first admin is never the operator who founds.
+ * It reads the organization the command names, the member record of its first admin, keyed
+ * `<organizationId>/<memberId>`, and the claim of their account, keyed `<organizationId>/<userId>`. The first admin is
+ * never the operator who founds.
  *
  * @category models
  */
 export class Founding extends Domain.Decision(
   FoundOrganization.Command,
   {
-    reads: { organization: Organization, founder: Member },
+    reads: { organization: Organization, founder: Member, claim: MemberAccount },
     keyOf: (cmd: FoundOrganization.Command) => ({
       organization: cmd.organizationId,
-      founder: `${cmd.organizationId}/${cmd.memberId}`
+      founder: `${cmd.organizationId}/${cmd.memberId}`,
+      claim: `${cmd.organizationId}/${cmd.userId}`
     }),
     decide: FoundOrganization.decide,
     transitions: {
       TheFounderIsNotTheOperator,
       AnOrganizationIsFoundedOnce,
       TheFounderIsTheOneAdmin,
-      TheFounderIsTheAccountNamed
+      TheFounderIsTheAccountNamed,
+      TheFounderHoldsTheirAccountsClaim
     }
   },
   $I.named("Founding", {
     description:
-      "An organization founded with its first admin, recorded on the organization and on the member, or on neither"
+      "An organization founded with its first admin, recorded on the organization, the member and the account's claim, or on none"
   })
 ) {}

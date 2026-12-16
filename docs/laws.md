@@ -602,6 +602,14 @@ copied tests included, with no override.
   authorization as the model Worker. Use the one stage trace sampling rate for the site Worker's OTLP traces and
   Cloudflare's head sampling. Keep exporter I/O in the request that owns it and schedule a bounded flush with
   `waitUntil`. The Worker telemetry tests exercise authorization, sampling and the deadline with a stand-in.
+- **The Effect returned by a sync thunk can be lost.** The cached law `discarded-nested-effect:check` runs in
+  `bun run check` and CI. Run it alone with `bun run beep laws discarded-nested-effect`.
+  In `Effect.sync(() => Atom.set(counter, 1)).pipe(Effect.asVoid)` the thunk builds a write that never runs.
+  When the write is intended, compose `Atom.set(counter, 1).pipe(Effect.asVoid)` directly. If construction must be
+  deferred, use `Effect.suspend` with the thunk. If the work was never intended, remove the unused construction.
+  Check the operation's errors and required services before changing it. The law also checks `Effect.as` and
+  both pipe and data-first calls. Ordinary synchronous registry updates, stored values and explicit flattening pass.
+  A checker failure stops the command. It makes no edits.
 - **The lint's own errors** (goals/type-aware-lint): five rules that read no types are errors in the root
   `.oxlintrc.json`, `.oxlintrc.web.jsonc` and the four package configs that extend neither, so each package's
   `oxlint --quiet` in CI refuses them: `eslint/no-unused-vars` (a name starting `_` is allowed), `eslint/no-useless-escape`,
@@ -718,6 +726,14 @@ copied tests included, with no override.
   re-export or namespace use of it outside the hashed kit. The old `assertions.json` stays as a migration receipt; an
   own file removed from the old override must hold zero assertions. The vendored kit and registry lists retain their
   existing accounting.
+- **UTF-8 text measurement uses the shared text module.** Call `Utf8.byteLength(text)` for numeric offsets and wire
+  APIs or `Utf8.size(text)` for a `ByteSize` budget. Import `Utf8` from `@beep/text/Utf8` and pass the actual serialized
+  text, including any delimiters. `bun run beep laws utf8-byte-size` runs in `bun run check` and CI as
+  `utf8-byte-size:check`. It resolves the platform declarations for direct `TextEncoder.encode` length reads, private
+  block and module constants used only for their length, and Node `Buffer.byteLength` calls with a definite string and UTF-8
+  encoding. It reads Git-visible code, with the shared implementation and test and fixture files exempt. Byte
+  arrays retained for binary use and calls with unresolved types pass. The rule follows simple aliases in the file.
+  Review calculated method names, wrappers, the serialized text and the budget's units at the caller.
 - **Workflow files keep the fingerprint the pre-push plan was reviewed against** (`workflow-fingerprints:check`,
   `bun run beep laws workflow-fingerprints`; [publication](publication.md)): the law reads every `.yml` and `.yaml`
   file of `.github/workflows` and compares the SHA-256 of its bytes with the fingerprint the plan holds

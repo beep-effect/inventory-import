@@ -109,6 +109,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `diagnostics` | No @effect-diagnostics directive turns a rule off, in any code file git would commit | offered to beep-effect |
 | `die` | No Effect.die of a string or a template: a defect is Invariant or a named tagged error | offered to beep-effect |
 | `direction-classes` | Screen layout uses logical directions | own |
+| `discarded-nested-effect` | Find Effect.sync calls whose inner Effect is immediately discarded | offered to beep-effect |
 | `doc-annotation-leads` | Each annotated schema or block leads with its description | offered to beep-effect |
 | `doc-blocks` | Every export record has a doc block with a lead | offered to beep-effect |
 | `doc-categories` | Each export has one category and agrees with its generated role | offered to beep-effect |
@@ -190,6 +191,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `unchecked` | No disableChecks outside a schema's decode in source: a value typed as a schema's class is decoded or proved | offered to beep-effect |
 | `unions` | No discriminator compared by hand and no S.Union of structs without S.toTaggedUnion in source (SF-6) | offered to beep-effect |
 | `unrun-examples` | Every ts fence of a doc block runs as a test: one opened ts check only where its ledger lists it, none ts broken | offered to beep-effect |
+| `utf8-byte-size` | Production UTF-8 text measurement uses @beep/text/Utf8: check TypeScript-resolved TextEncoder length reads and Node Buffer.byteLength calls on text | own |
 | `waits` | No Effect.sleep or setTimeout in a test and no DateTime.nowUnsafe in source: time in a test is TestClock's | offered to beep-effect |
 | `words` | Every ...Words value is a table of constants in a .data.ts, and every ...Sentence function is in a .rules.ts | own |
 | `workflow-fingerprints` | Every workflow file in .github/workflows has the fingerprint the pre-push plan was reviewed against (PrePushWorkflows.data.ts), and the plan names no other | own |
