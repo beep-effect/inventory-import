@@ -32,6 +32,7 @@ import * as AccountReleased from "./events/AccountReleased.event.ts"
  *
  * **Details**
  *
+ * The {@link MemberAccountState.State} tracks whether a member holds the account claim.
  * It has no command of its own, so the rules of who may claim or release it are rules of the decisions that record on
  * it.
  *

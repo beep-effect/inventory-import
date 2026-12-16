@@ -1,10 +1,10 @@
 /**
- * Whether the access model holds an organization as founded, kept per organization and read by the site's server: the
- * switch that sends an organization's people writes to the model once it is founded and keeps every other
- * organization on today's path. It is the organization's own state, folded by each event's own `evolve`, so the view
- * and the aggregate cannot come to read an event differently; an Api never serves an aggregate, and this is the one
- * read of it the site has. The one thing not to break: it is served on the server's Api only, which no browser
- * reaches, so it needs no session and tells a page nothing.
+ * Whether the access model holds an organization as founded, kept per organization and read by the site's
+ * server: the switch that sends an organization's people writes to the model once it is founded and keeps every
+ * other organization on today's path. It is the organization's own state, folded by each event's own `evolve`,
+ * so the view and the {@link Organization} aggregate cannot come to read an event differently; an Api never
+ * serves an aggregate, and this is the one read of it the site has. The one thing not to break: it is served on
+ * the server's Api only, which no browser reaches, so it needs no session and tells a page nothing.
  *
  * **Details**
  *
@@ -28,9 +28,9 @@ import * as RoleChangeCounted from "./events/RoleChangeCounted.event.ts"
  *
  * **Details**
  *
- * One organization's state, as the site's server reads it before an add, a change of role or a removal: `Unfounded`
- * keeps the organization on today's path, `Founded` sends the act to the model. A key no founding was recorded for
- * reads its initial state, `Unfounded`.
+ * One organization's state, as the site's server reads it before an add, a change of role or a removal.
+ * {@link OrganizationState.Unfounded} keeps the organization on today's path. {@link OrganizationState.Founded}
+ * sends the act to the model. A key with no founding event reads the initial state, `Unfounded`.
  *
  * **Gotchas**
  *

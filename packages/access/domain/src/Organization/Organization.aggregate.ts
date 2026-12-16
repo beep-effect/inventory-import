@@ -32,6 +32,7 @@ import * as RoleChangeCounted from "./events/RoleChangeCounted.event.ts"
  *
  * **Details**
  *
+ * The {@link OrganizationState.State} records whether the organization was founded and tracks its admin count.
  * It has no command of its own, so the rules of who may change it are rules of the decisions that record on it.
  *
  * @category models

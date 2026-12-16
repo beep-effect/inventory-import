@@ -26,6 +26,7 @@ export {
   /**
    * The access tables in memory, initially empty
    *
+   * @see {@link AccessMemoryRef} for the shared reference to these tables
    * @category models
    */
   AccessMemoryState
@@ -34,6 +35,7 @@ export {
   /**
    * How a membership row stands to a sign-in account
    *
+   * @see {@link MemoryMembership} for the row that carries the link
    * @category models
    */
   MembershipLink
@@ -42,6 +44,7 @@ export {
   /**
    * A sign-in account and its normalized lookup key
    *
+   * @see {@link SeedAccount} for how the email lookup key is derived
    * @category models
    */
   MemoryAccount
@@ -50,6 +53,7 @@ export {
   /**
    * A membership row in the access twin
    *
+   * @see {@link MembershipLink} for the possible links to a sign-in account
    * @category models
    */
   MemoryMembership

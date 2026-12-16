@@ -83,3 +83,29 @@ requests to Benjamin. Each correction still needs two fresh readings.
 | Access.model header | Both readers requested MemberRows. The link identifies the projection that writes the rows the two queries read. |
 | AccessHandlers | Both readers requested MemberRows, People and AuditTrail. The layer combines their three live implementations. Keep AccessModelPorts for the stores they require. |
 | isAdminIn | Both readers requested In. The predicate checks that state before testing for the admin role. |
+
+## Merge and pending reread
+
+[PR #2024](https://github.com/beep-effect/inventory-import/pull/2024) merged as `79abad4a64`.
+All 36 hosted checks passed on `cbb0253b49`, including the documentation laws. The Access
+domain tree is identical at both commits.
+
+The previous reread on `0a2ee2abae` stopped after 6 minutes 14 seconds because reader two
+did not return one verdict per item for `AccessAdmin.api.ts`. The five saved readings from
+that revision remain available for reuse where the evidence matches. The pilot remains open
+until both readers cover the final inventory and all findings are resolved.
+
+## Follow-up edits awaiting both readers
+
+The last saved pair for each batch identified 28 potential edits in 15 modules whose source
+still matched the reading. Those readings are leads for the next pass. A destination may
+have changed even when the source stayed the same.
+
+The edits connect the memory stores to their readers, the membership commands to their inputs,
+and the organization checks to the state they inspect. The removal handler now explains that
+either a missing team or a missing person can produce `GroupNotFound`.
+
+The people query links to the returned `Person` record. Keep `ConsistencyTimeout` in code
+format here. The port imports it from the model library. The similarly named
+[client schema](../../../packages/client/src/ConsistencyTimeout.schema.ts) recognizes the
+error across package boundaries and is a separate declaration.

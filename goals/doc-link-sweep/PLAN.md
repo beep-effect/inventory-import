@@ -15,6 +15,8 @@ The [specification](SPEC.md) gives the proof for each step in order.
 | 3 | Review all package and root batches | 2 | todo |
 | 4 | Retire the transition | 3 | todo |
 
-## Current blocker
+## Access verification
 
-Wait for [doc-link-law](../doc-link-law/SPEC.md) to meet its acceptance criteria.
+[The companion law](../doc-link-law/SPEC.md) is complete. [The Access edits](https://github.com/beep-effect/inventory-import/pull/2024)
+merged with all hosted checks passing. Before starting step 3, reconcile the [pilot](history/2026-12-16-access-pilot.md)
+with the final inventory. Every item needs two current verdicts, including decisions to leave it unchanged.

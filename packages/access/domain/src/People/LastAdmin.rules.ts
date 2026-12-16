@@ -48,7 +48,8 @@ export declare namespace AdminCandidate {
 
 /**
  * True when the organization still has an admin who can sign in after `member` takes the role `next` (none: after
- * they are removed). A member who is not an admin now can always change or go.
+ * they are removed). Each {@link AdminCandidate} supplies a role and sign-in eligibility. A member who is not an
+ * admin now can always change or go.
  *
  * **Example** (The only admin cannot step down)
  *
@@ -63,6 +64,7 @@ export declare namespace AdminCandidate {
  * keepsAnAdmin({ members: [candidate], member: dana, next: O.some("editor") }) // false
  * ```
  *
+ * @see {@link lastAdminSentence} for the refusal shown when the change would leave no admin
  * @category predicates
  */
 export const keepsAnAdmin = (change: {

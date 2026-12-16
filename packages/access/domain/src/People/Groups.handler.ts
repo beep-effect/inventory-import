@@ -217,7 +217,7 @@ export const addTeamMember = Effect.fnUntraced(function* (input: {
 /**
  * Removes a member from a team. Needs the admin role.
  *
- * @see {@link GroupNotFound} for the response when the team no longer exists
+ * @see {@link GroupNotFound} for a team or person missing from this organization
  * @category programs
  */
 export const removeTeamMember = Effect.fnUntraced(function* (input: {

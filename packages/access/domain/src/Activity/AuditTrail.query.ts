@@ -56,7 +56,7 @@ export class AuditTrail extends Domain.Query(
 ) {}
 
 /**
- * The handler of `AuditTrail`: the organization of whoever is signed in, then its newest lines.
+ * The handler of {@link AuditTrail}: the organization of whoever is signed in, then its newest lines.
  *
  * @see {@link AuditTrailStore} for the read required from the host
  * @category layers

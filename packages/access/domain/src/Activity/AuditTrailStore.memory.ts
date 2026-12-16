@@ -1,13 +1,13 @@
 /**
- * `AuditTrailStore` in memory over the people lines `MemberRows` writes to its twin (`MemberRowStore.memory.ts`): the
- * audit trail the `AuditTrail` query reads in a story and an Api test of the access model, worded as the D1 store
- * words a recorded fact. The one thing not to break: a read names one organization, and its lines are the newest 500,
- * newest first.
+ * {@link AuditTrailStore} in memory over the people lines `MemberRows` writes to its twin
+ * (`MemberRowStore.memory.ts`): the audit trail the `AuditTrail` query reads in a story and an Api test of the
+ * access model, worded as the D1 store words a recorded fact. The one thing not to break: a read names one
+ * organization, and its lines are the newest 500, newest first.
  *
  * **Details**
  *
- * The people store's own twin (`AuditTrailStore.memory` on `AccessMemoryRef`) reads the lines today's People handlers
- * write; this one reads only the lines the model's projection writes, so the two never mix.
+ * The people store's own twin ({@link AuditTrailStore.memory} on `AccessMemoryRef`) reads the lines today's
+ * People handlers write; this one reads only the lines the model's projection writes, so the two never mix.
  *
  * @packageDocumentation
  */
@@ -57,8 +57,8 @@ const activityOf: {
 })
 
 /**
- * `AuditTrailStore` over the lines `MemberRowsMemory` holds: an organization's newest 500 people lines, newest first,
- * and how many it has.
+ * {@link AuditTrailStore} over the lines `MemberRowsMemory` holds: an organization's newest 500 people lines,
+ * newest first, and how many it has.
  *
  * @see {@link MemberRowsMemory} for the projected audit lines used by this store
  * @category layers

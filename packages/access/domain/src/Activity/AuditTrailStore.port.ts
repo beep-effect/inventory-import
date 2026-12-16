@@ -24,7 +24,7 @@ import { AccessMemoryRef } from "../AccessState.memory.ts"
 import { $I } from "../internal/identity.ts"
 
 /**
- * What the audit trail's read side does: an organization's recent lines, and how many it has.
+ * The reads provided by {@link AuditTrailStore}: an organization's recent lines and how many it has.
  *
  * @category services
  */
