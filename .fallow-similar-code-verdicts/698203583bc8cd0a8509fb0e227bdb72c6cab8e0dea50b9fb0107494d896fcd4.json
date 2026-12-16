@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:698203583bc8cd0a8509fb0e227bdb72c6cab8e0dea50b9fb0107494d896fcd4",
+  "review_key": "similar-code:review:v1:080d7a30ff3f6668751d206b63c17a29ae66459b3a20d3c854062630bb8205f1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "wrongPattern checks the original winning key against the family and rejects index paths before editing. checkPrivacy requires the proposed map and tests resolution and nested internal denials across the file inventory. A valid original pattern can still expose an internal file."
+}
