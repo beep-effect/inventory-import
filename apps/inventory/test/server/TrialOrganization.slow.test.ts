@@ -123,6 +123,59 @@ const renameOrganization = Effect.fn("TrialOrganizationTest.renameOrganization")
   })
 })
 
+layer(Layer.fresh(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer)))(
+  "integration trial Stripe routes",
+  (it) => {
+    it.effect(
+      "routes Stripe trial requests to the membership and webhook signature checks",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        PlatformError.PlatformError | S.SchemaError | Effect.Error<typeof temporaryPostgres>,
+        D1Binding | FileSystem.FileSystem | Scope.Scope
+      > {
+        const site = yield* openTrialApp({
+          pluginRoutes: true,
+          settings: {
+            STRIPE_SECRET_KEY: "sk_test_configured",
+            STRIPE_WEBHOOK_SECRET: "whsec_configured",
+            AUTH_INTEGRATION_STRIPE_PRICE: "price_trial"
+          }
+        })
+        const jar = yield* loginWithOrg({ site, email: "mcp-member@example-works.test", organizationId: "org_prairie" })
+        const cookie = Cookies.toCookieHeader(jar)
+        const upgrade = yield* callSite({
+          site,
+          method: "POST",
+          path: "/api/auth/subscription/upgrade",
+          cookie,
+          jsonBody: {
+            plan: "integration-trial",
+            customerType: "organization",
+            referenceId: "org_prairie",
+            successUrl: "/",
+            cancelUrl: "/"
+          }
+        })
+        expect(upgrade.status).toBe(401)
+        const list = yield* callSite({
+          site,
+          method: "GET",
+          path: "/api/auth/subscription/list?customerType=organization&referenceId=org_prairie",
+          cookie
+        })
+        expect(list.status).toBe(401)
+        const unsigned = yield* callSite({
+          site,
+          method: "POST",
+          path: "/api/auth/stripe/webhook",
+          jsonBody: { type: "checkout.session.completed" }
+        })
+        expect(unsigned.status).toBe(400)
+      })
+    )
+  }
+)
+
 layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
   "integration trial organization routes",
   (it) => {
@@ -454,6 +507,9 @@ const closedStagingRequests: ReadonlyArray<{
     path: "/api/auth/sign-up/email",
     jsonBody: { name: "Blocked", email: "blocked@example.test", password: "ValidPassword123!" }
   },
+  { method: "POST", path: "/api/auth/subscription/upgrade", jsonBody: {} },
+  { method: "GET", path: "/api/auth/subscription/list" },
+  { method: "POST", path: "/api/auth/stripe/webhook", jsonBody: {} },
   { method: "GET", path: "/api/auth/open-api/generate-schema" }
 ]
 

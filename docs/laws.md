@@ -308,7 +308,7 @@ copied tests included, with no override.
     (`<date>-<slug>.md`) is refused in backticks too. One place a line.
   - No repository path (`comment-paths:check`, `bun run beep laws comment-paths`): a token with a slash that ends in a
     file's extension, starts with `./` or `../`, or starts at a top folder (`apps/`, `packages/`, `docs/`, `goals/`,
-    `src/`, `test/` and their kin). Code is named in backticks or linked with `@see {@link X}`. A web address, a
+    `src/`, `test/` and their kin). Code is named in backticks or linked with `{@link X}` inline or in a purposeful `@see`. A web address, a
     package's name (`@beep/schema`), a module's path (`effect/Array`) and a package's key pattern (`./internal/*`)
     pass. A path into code that is not ours counts as one of ours does (`node_modules/alchemy/src/TelemetryRelay.ts`,
     `effect/reactivity/Atom.ts:2532`): an upstream file moves between versions too, so it becomes the module and the
@@ -342,7 +342,9 @@ copied tests included, with no override.
   has a block. The layout law (`doc-layout`) checks section order and titled examples with a `ts` or
   `ts check` fence. Only `@category`, `@see`, `@default` and `@deprecated` are declaration tags
   (`doc-tags`). A link resolves to a workspace record and
-  each `@see` says why to follow it (`doc-links`). A dual has a shared lead and each overload names and
+  each `@see` says why to follow it (`doc-links`). The workspace check also compares missing
+  [schema and Encoded links](standards/documentation.md) against the merge base. Each new missing
+  direction fails independently. Inline links help readers but cannot satisfy that requirement. A dual has a shared lead and each overload names and
   demonstrates its form (`doc-overloads`), including public static and interface members. Run
   `bun run beep laws doc-blocks`, `doc-layout`, `doc-tags`, `doc-links` or `doc-overloads` under the same
   command. Each package's `doc-findings` task extracts the findings of all seven documentation laws in one start of
@@ -608,10 +610,13 @@ copied tests included, with no override.
   Check the operation's errors and required services before changing it. The law also checks `Effect.as` and
   both pipe and data-first calls. Ordinary synchronous registry updates, stored values and explicit flattening pass.
   A checker failure stops the command. It makes no edits.
-- **The lint's own errors** (goals/type-aware-lint): four rules that read no types are errors in the root
+- **The lint's own errors** (goals/type-aware-lint): five rules that read no types are errors in the root
   `.oxlintrc.json`, `.oxlintrc.web.jsonc` and the four package configs that extend neither, so each package's
   `oxlint --quiet` in CI refuses them: `eslint/no-unused-vars` (a name starting `_` is allowed), `eslint/no-useless-escape`,
-  `eslint/no-loss-of-precision` and `eslint/no-extra-boolean-cast`. Three that read types run as one law,
+  `eslint/no-loss-of-precision`, `eslint/no-extra-boolean-cast` and `typescript/triple-slash-reference` (no
+  `/// <reference lib>`, no `/// <reference types>` for a module the file imports; `/// <reference path>` is allowed,
+  the way a package exporting its sources carries an untyped library's typings to its consumers:
+  [decision](../explorations/ideal-architecture/decisions/2026-12-15-triple-slash-reference-is-a-ci-law-with-path-allowed.md)). Three that read types run as one law,
   `bun run beep laws typed-lint` (`typed-lint:check`, in `bun run check` and CI's root laws), one type-aware oxlint run of
   `.oxlintrc.typed-lint.jsonc` over every code file git would commit outside `.agents/`:
   `typescript/no-base-to-string` (no value is written as `[object Object]`), `typescript/no-useless-default-assignment`

@@ -31,6 +31,41 @@ const root = fileURLToPath(new URL("..", import.meta.url))
 const dist = fileURLToPath(new URL("../dist", import.meta.url))
 const modelFile = fileURLToPath(new URL("../../../.data/docs/model.json", import.meta.url))
 
+const accountPath = "/reference/@inventory/access-domain/modules/AccessState.memory/"
+const seed = {
+  name: "SeedAccount",
+  anchor: `api-${Buffer.from("RootDeclaration:Value:@inventory/access-domain/AccessState.memory.SeedAccount").toString("base64url")}`
+}
+const encoded = {
+  name: "SeedAccount.Encoded",
+  anchor: `api-${Buffer.from("NamespaceDeclaration:Type:@inventory/access-domain/AccessState.memory.SeedAccount.Encoded").toString("base64url")}`
+}
+const directions = [
+  { from: seed, to: encoded, purpose: "the fields to supply when seeding an account" },
+  { from: encoded, to: seed, purpose: "the schema that derives the email lookup key" }
+]
+
+const expectAccountLinks = ({
+  graph,
+  markdown,
+  url
+}: {
+  readonly graph: Store
+  readonly markdown: string
+  readonly url: string
+}): void => {
+  const sections = Str.split(/\n## /)(markdown)
+  for (const { from, to, purpose } of directions) {
+    const matches = A.filter(sections, Str.startsWith(`${from.name}\n`))
+    expect(matches).toHaveLength(1)
+    const [section] = matches
+    expect(section).toContain(`### See also\n\n- [${to.name}](<${accountPath}#${to.anchor}>) for ${purpose}`)
+    const source = namedNode(`${url}#${from.anchor}`)
+    const target = namedNode(`${url}#${to.anchor}`)
+    expect(graph.match(source, namedNode("https://schema.org/relatedLink"), target)).toHaveLength(1)
+  }
+}
+
 layer(NodeFileSystem.layer)("Built reference", (it) => {
   it.effect(
     "loads the JSON-LD of every generated page as a connected graph with no blank nodes",
@@ -64,6 +99,12 @@ layer(NodeFileSystem.layer)("Built reference", (it) => {
       const type = namedNode("http://www.w3.org/1999/02/22-rdf-syntax-ns#type")
       const canonicalPages = graph.match(null, type, namedNode("https://schema.org/APIReference"))
       expect(canonicalPages).toHaveLength(publicModules.length)
+      const accounts = A.filter(canonicalPages, ({ subject }) => Str.endsWith(accountPath)(subject.value))
+      expect(accounts).toHaveLength(1)
+      const [account] = accounts
+      assertDefined(account)
+      const markdown = yield* fs.readFileString(`${dist}${accountPath}index.md`)
+      expectAccountLinks({ graph, markdown, url: account.subject.value })
       for (const { subject, object, graph: graphName } of graph.match()) {
         expect(subject.termType).toBe("NamedNode")
         expect(object.termType).not.toBe("BlankNode")
@@ -76,7 +117,7 @@ layer(NodeFileSystem.layer)("Built reference", (it) => {
   )
 
   it.effect(
-    "reads the Role module with JavaScript disabled in light, dark, and at 390 pixels",
+    "follows both SeedAccount links and reads the Role module with JavaScript disabled in light, dark, and at 390 pixels",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Cause.NoSuchElementError | PlatformError.PlatformError,
@@ -107,6 +148,16 @@ layer(NodeFileSystem.layer)("Built reference", (it) => {
         Effect.fromOption
       )
       const origin = `http://127.0.0.1:${address.port}`
+      const account = yield* Effect.promise(() => browser.newPage({ javaScriptEnabled: false }))
+      yield* Effect.promise(() => account.goto(origin + accountPath))
+      for (const { from, to } of directions) {
+        const link = account.locator(`#${from.anchor} .prose`).getByRole("link", { name: to.name, exact: true })
+        yield* Effect.promise(() => link.click({ timeout: 5000 }))
+        expect(account.url()).toBe(`${origin}${accountPath}#${to.anchor}`)
+        const heading = yield* Effect.promise(() => account.locator(":target h2").textContent())
+        expect(heading).toBe(to.name)
+      }
+      yield* Effect.promise(() => account.close())
       const path = "/reference/@inventory/kernel/modules/Role/"
       const artifacts = `${dist}/../.scratch`
       yield* fs.makeDirectory(artifacts, { recursive: true })
