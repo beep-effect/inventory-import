@@ -158,27 +158,11 @@ type Replaceable = Pick<FileSystem.FileSystem, "makeTempDirectory" | "readDirect
 
 // The memory file system with the given members replaced.
 const withMember =
-  (
-    replace: (fs: FileSystem.FileSystem) => Partial<Replaceable>
+  <K extends keyof Replaceable>(
+    replace: (fs: FileSystem.FileSystem) => Pick<Replaceable, K>
   ): ((fs: FileSystem.FileSystem) => FileSystem.FileSystem) =>
-  (fs) => {
-    const replaced = replace(fs)
-    return Struct.assign(fs, {
-      makeTempDirectory: O.match(O.fromUndefinedOr(replaced.makeTempDirectory), {
-        onNone: () => fs.makeTempDirectory,
-        onSome: (member) => member
-      }),
-      readDirectory: O.match(O.fromUndefinedOr(replaced.readDirectory), {
-        onNone: () => fs.readDirectory,
-        onSome: (member) => member
-      }),
-      stat: O.match(O.fromUndefinedOr(replaced.stat), { onNone: () => fs.stat, onSome: (member) => member }),
-      writeFileString: O.match(O.fromUndefinedOr(replaced.writeFileString), {
-        onNone: () => fs.writeFileString,
-        onSome: (member) => member
-      })
-    })
-  }
+  (fs) =>
+    Struct.assign(fs, replace(fs))
 
 describe("cache supplemental failure paths", () => {
   failed({
