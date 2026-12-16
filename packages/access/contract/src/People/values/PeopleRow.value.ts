@@ -42,7 +42,7 @@ export class PeopleRow extends S.Opaque<PeopleRow, { readonly brand: unique symb
         description: "The name people read; the signed-in person's own row says so",
         dataTableColumn: ColumnAnnotation.make({
           drawing: drawnBy("PersonName"),
-          opening: ColumnOpening.make({ width: O.some(280), pin: "Start" })
+          opening: ColumnOpening.make({ width: O.some(250), pin: "Start" })
         })
       })
     ),
@@ -50,7 +50,7 @@ export class PeopleRow extends S.Opaque<PeopleRow, { readonly brand: unique symb
       S.annotateKey({
         description: "The email of the person's account, redacted on the row; none for a member with no account",
         dataTableColumn: ColumnAnnotation.make({
-          opening: ColumnOpening.make({ width: O.some(280), pin: "Start" })
+          opening: ColumnOpening.make({ width: O.some(250), pin: "Start" })
         })
       })
     ),
