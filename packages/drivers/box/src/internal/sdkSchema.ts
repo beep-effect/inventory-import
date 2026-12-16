@@ -298,20 +298,24 @@ const hoistedKit = (reading: {
   readonly state: GenerationState
 }): Rendered => {
   const key = A.join(A.map(reading.values, literalText), ",")
-  const kit = reading.state.kits.pipe(
-    MutableHashMap.get(key),
-    O.getOrElse(() => {
-      const owner = MutableRef.get(reading.state.owner)
-      const made: HoistedKit = {
-        name: freshName({ base: `${owner}Values`, state: reading.state, attempt: 1 }),
-        owner,
-        values: reading.values
-      }
-      MutableHashMap.set(reading.state.kits, key, made)
-      return made
-    })
+  return referenceTo(
+    reading.state.kits.pipe(
+      MutableHashMap.get(key),
+      O.match({
+        onNone: () => {
+          const owner = MutableRef.get(reading.state.owner)
+          const made: HoistedKit = {
+            name: freshName({ base: `${owner}Values`, state: reading.state, attempt: 1 }),
+            owner,
+            values: reading.values
+          }
+          MutableHashMap.set(reading.state.kits, key, made)
+          return made.name
+        },
+        onSome: (kit) => kit.name
+      })
+    )
   )
-  return referenceTo(kit.name)
 }
 
 const schemaForLiteral = (node: ts.LiteralTypeNode): Rendered =>

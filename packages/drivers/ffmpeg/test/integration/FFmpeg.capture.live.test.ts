@@ -10,9 +10,11 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, it } from "@effect/vitest"
 import { assertSome, assertTrue, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
@@ -53,7 +55,7 @@ type LiveRequirements =
   | ChildProcessSpawner.ChildProcessSpawner
   | Scope.Scope
 
-type LiveFailure = FFmpegError | PlatformError.PlatformError | S.SchemaError
+type LiveFailure = FFmpegError | PlatformError.PlatformError | S.SchemaError | Cause.NoSuchElementError
 
 /** The format tags ffprobe prints as JSON for `-show_entries format_tags`, the whitespace around them allowed as JSON allows it. */
 const FormatTagsJson = S.fromJsonString(S.Struct({ format: S.Struct({ tags: S.Record(S.String, S.String) }) })).pipe(
@@ -297,7 +299,7 @@ describe("@beep/ffmpeg live capture", () => {
           const { tmpDir, videoPath } = yield* testClip()
           const sourceProbe = yield* ffmpeg.probeVideo(ProbeVideoRequest.make({ videoPath }))
           assertSome(sourceProbe.rFrameRate, 30)
-          assertTrue(O.isSome(sourceProbe.startTimeSeconds))
+          yield* Effect.fromOption(sourceProbe.startTimeSeconds)
           const clipPath = path.join(tmpDir, "clips", "cut.webm")
           const clip = yield* ffmpeg.extractClip(
             ExtractClipRequest.make({
@@ -310,7 +312,7 @@ describe("@beep/ffmpeg live capture", () => {
           )
           assertTrue(clip.fileSizeBytes > 0)
           const clipProbe = yield* ffmpeg.probeVideo(ProbeVideoRequest.make({ videoPath: clipPath }))
-          assertTrue(O.exists(clipProbe.durationSeconds, (seconds) => seconds >= 0.8 && seconds <= 1.2))
+          assertTrue(clipProbe.durationSeconds.pipe(O.exists(Num.between({ minimum: 0.8, maximum: 1.2 }))))
           const metadata = [MetadataPair.make({ key: "BEEP_QA_SESSION_ID", value: "beep-qa-live-session" })]
           const tagged = yield* Effect.forEach(
             [

@@ -7,8 +7,6 @@
  * @packageDocumentation
  */
 
-import type { Readable } from "node:stream"
-
 import * as NodeStream from "@effect/platform-node-shared/NodeStream"
 import { describe, it } from "@effect/vitest"
 import { assertFalse, assertSome, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
@@ -28,6 +26,7 @@ import { Box } from "@beep/box/Box"
 import type { BoxError } from "@beep/box/BoxError"
 import { Files } from "@beep/box/BoxModels"
 
+import type { StandInReadable } from "./support/boxFakes.ts"
 import {
   bytesOf,
   endingReadable,
@@ -45,13 +44,17 @@ import {
 const futureEvent = { eventId: "event-id", eventType: "FUTURE_BOX_EVENT", type: "event" }
 
 /** The service over a client whose event stream answers `readable`. */
-const eventsFrom = (readable: Readable): Layer.Layer<Box> =>
+const eventsFrom = (readable: StandInReadable): Layer.Layer<Box> =>
   Box.makeLayerFromClient({ events: { getEventStream: () => readable } })
 
 /** Reading every event the stream gives. */
 const readEvents = Box.use((box) => Stream.runCollect(box.events.getEventStream({})))
 
-/** No listener left on a readable the driver let go of. */
+/**
+ * No listener left on a readable the driver let go of. The platform's reader keeps one `error` listener on a readable
+ * it destroys until `close`, so a late teardown error is still handled; the stand-in emits `close` as it is destroyed,
+ * so that guard is gone too once `whenClosed` returns.
+ */
 const noListeners = { end: 0, error: 0, readable: 0 }
 
 describe("Box byte downloads", () => {

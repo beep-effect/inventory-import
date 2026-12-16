@@ -6,15 +6,13 @@
  * @packageDocumentation
  */
 
-import { Readable } from "node:stream"
-
 import { it } from "@effect/vitest"
 import { assertTrue, deepStrictEqual } from "@effect/vitest/utils"
 import type * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import type * as Latch from "effect/Latch"
+import * as Latch from "effect/Latch"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -118,12 +116,131 @@ export const callerProbe = (): {
  */
 export const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text)
 
+/** One listener a stand-in readable holds, and whether it is called once only. */
+type HeldListener = {
+  readonly event: string
+  readonly listener: (...args: ReadonlyArray<unknown>) => unknown
+  readonly once: boolean
+}
+
+/**
+ * A stand-in for the Node readable box-node-sdk answers with, built without Node's stream module: it gives `items`
+ * in order and then ends, or stays open when `keepOpen` holds; `asked` opens each time it is read; `destroy` emits
+ * `close` at once; and it keeps its listeners where a test can count them. It holds what the driver and the platform's
+ * readable reader touch: `read`, `pipe`, `on`, `once`, `off`, `removeListener`, `emit`, `listenerCount`, `destroy`,
+ * `readableEnded`, `destroyed` and `closed`.
+ *
+ * @category models
+ */
+export class StandInReadable {
+  private readonly items: MutableRef.MutableRef<ReadonlyArray<unknown>>
+  private readonly keepOpen: boolean
+  private readonly asked: Latch.Latch
+  private readonly held = MutableRef.make<ReadonlyArray<HeldListener>>([])
+  private readonly ended = MutableRef.make(false)
+  private readonly wasDestroyed = MutableRef.make(false)
+
+  constructor(source: {
+    readonly items: ReadonlyArray<unknown>
+    readonly keepOpen: boolean
+    readonly asked: Latch.Latch
+  }) {
+    this.items = MutableRef.make(source.items)
+    this.keepOpen = source.keepOpen
+    this.asked = source.asked
+  }
+
+  get readableEnded(): boolean {
+    return MutableRef.get(this.ended)
+  }
+
+  get destroyed(): boolean {
+    return MutableRef.get(this.wasDestroyed)
+  }
+
+  get closed(): boolean {
+    return MutableRef.get(this.wasDestroyed)
+  }
+
+  /** The next item, or `null` when there is none yet; an ending readable emits `end` the first time it runs out. */
+  read(): unknown {
+    this.asked.openUnsafe()
+    const items = MutableRef.get(this.items)
+    return A.head(items).pipe(
+      O.match({
+        onNone: () => {
+          if (!this.keepOpen && !MutableRef.get(this.ended)) {
+            MutableRef.set(this.ended, true)
+            this.emit("end")
+          }
+          return null
+        },
+        onSome: (item) => {
+          MutableRef.set(this.items, A.drop(items, 1))
+          return item
+        }
+      })
+    )
+  }
+
+  pipe(): this {
+    return this
+  }
+
+  on(event: string, listener: (...args: ReadonlyArray<unknown>) => unknown): this {
+    MutableRef.set(this.held, A.append(MutableRef.get(this.held), { event, listener, once: false }))
+    return this
+  }
+
+  once(event: string, listener: (...args: ReadonlyArray<unknown>) => unknown): this {
+    MutableRef.set(this.held, A.append(MutableRef.get(this.held), { event, listener, once: true }))
+    return this
+  }
+
+  off(event: string, listener: (...args: ReadonlyArray<unknown>) => unknown): this {
+    const held = MutableRef.get(this.held)
+    MutableRef.set(
+      this.held,
+      A.findFirstIndex(held, (entry) => entry.event === event && entry.listener === listener).pipe(
+        O.match({ onNone: () => held, onSome: (index) => A.remove(held, index) })
+      )
+    )
+    return this
+  }
+
+  removeListener(event: string, listener: (...args: ReadonlyArray<unknown>) => unknown): this {
+    return this.off(event, listener)
+  }
+
+  emit(event: string, ...args: ReadonlyArray<unknown>): boolean {
+    const held = MutableRef.get(this.held)
+    const called = A.filter(held, (entry) => entry.event === event)
+    MutableRef.set(
+      this.held,
+      A.filter(held, (entry) => entry.event !== event || !entry.once)
+    )
+    for (const entry of called) entry.listener(...args)
+    return A.isReadonlyArrayNonEmpty(called)
+  }
+
+  listenerCount(event: string): number {
+    return A.filter(MutableRef.get(this.held), (entry) => entry.event === event).length
+  }
+
+  destroy(): this {
+    MutableRef.set(this.wasDestroyed, true)
+    this.emit("close")
+    return this
+  }
+}
+
 /**
  * A readable that gives `items` and ends, as box-node-sdk answers a download or an event stream.
  *
  * @category constructors
  */
-export const endingReadable = (items: ReadonlyArray<unknown>): Readable => Readable.from(items)
+export const endingReadable = (items: ReadonlyArray<unknown>): StandInReadable =>
+  new StandInReadable({ items, keepOpen: false, asked: Latch.makeUnsafe(false) })
 
 /**
  * A readable that gives `items` and then stays open; `asked` opens each time the readable is asked for more.
@@ -133,24 +250,14 @@ export const endingReadable = (items: ReadonlyArray<unknown>): Readable => Reada
 export const openReadable = (open: {
   readonly items: ReadonlyArray<unknown>
   readonly asked: Latch.Latch
-}): Readable => {
-  const pending = open.items.values()
-  return new Readable({
-    objectMode: true,
-    read(this: Readable) {
-      open.asked.openUnsafe()
-      const next = pending.next()
-      if (next.done !== true) this.push(next.value)
-    }
-  })
-}
+}): StandInReadable => new StandInReadable({ items: open.items, keepOpen: true, asked: open.asked })
 
 /**
  * Waits until `readable` has emitted `close`, at once when it already has.
  *
  * @category programs
  */
-export const whenClosed = (readable: Readable): Effect.Effect<void> =>
+export const whenClosed = (readable: StandInReadable): Effect.Effect<void> =>
   Effect.callback<void>((resume) => {
     if (readable.closed) {
       resume(Effect.void)
@@ -165,14 +272,16 @@ export const whenClosed = (readable: Readable): Effect.Effect<void> =>
  * @category getters
  */
 export const listenersOf = (
-  readable: Readable
+  readable: StandInReadable
 ): { readonly end: number; readonly error: number; readonly readable: number } => ({
   end: readable.listenerCount("end"),
   error: readable.listenerCount("error"),
   readable: readable.listenerCount("readable")
 })
 
-const encodeUnknownJson = S.encodeUnknownEffect(S.UnknownFromJsonString)
+const encodeUnknownJson: (input: unknown) => Effect.Effect<string, S.SchemaError> = S.encodeUnknownEffect(
+  S.fromJsonString(S.Unknown)
+)
 
 /**
  * Every form a Box error is rendered in: its encoded JSON, the JSON a serializer writes, its text, its message and
@@ -212,21 +321,21 @@ export const fcRuns = (runs: number): Arbitrary.CheckOptions & { readonly runs: 
  *
  * @category programs
  */
-export const roundTrips = <T, E>(round: {
+export const roundTrips: <T, E>(round: {
   readonly schema: S.Codec<T, E>
   readonly value: T
-}): Effect.Effect<void, S.SchemaError> => {
+}) => Effect.Effect<void, S.SchemaError> = Effect.fnUntraced(function* <T, E>(round: {
+  readonly schema: S.Codec<T, E>
+  readonly value: T
+}): Effect.fn.Return<void, S.SchemaError> {
   const encode = S.encodeEffect(round.schema)
-  return Effect.Do.pipe(
-    Effect.bind("encoded", () => encode(round.value)),
-    Effect.bind("decoded", ({ encoded }) => S.decodeEffect(round.schema)(encoded)),
-    Effect.bind("again", ({ decoded }) => encode(decoded)),
-    Effect.map(({ again, decoded, encoded }) => {
-      deepStrictEqual(again, encoded)
-      assertTrue(S.toEquivalence(round.schema)(decoded, round.value))
-    })
-  )
-}
+  const encoded = yield* encode(round.value)
+  const decoded = yield* S.decodeEffect(round.schema)(encoded)
+  const again = yield* encode(decoded)
+
+  deepStrictEqual(again, encoded)
+  assertTrue(S.toEquivalence(round.schema)(decoded, round.value))
+})
 
 /**
  * A property test that every value `arbitrary` makes round-trips through `schema` without its encoded shape drifting.

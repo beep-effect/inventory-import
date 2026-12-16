@@ -61,8 +61,8 @@ const numericProbeJson =
 const raggedLuminanceText =
   "lavfi.signalstats.YAVG=99.0\nframe:abc  pts:0       pts_time:0\nlavfi.signalstats.YAVG=88.0\nframe:0    pts:0       pts_time:0\nlavfi.signalstats.YAVG=300\nframe:1    pts:512     pts_time:-0.5\nlavfi.signalstats.YAVG=120\nnot a frame header and not a luma line\nframe:2    pts:1024    pts_time:0.5\nlavfi.signalstats.YAVG=.\nframe:3    pts:2048    pts_time:1\nlavfi.signalstats.YAVG=-12\n"
 
-/** The failure a run ends with; its success is a defect. */
-const failureOf = <A>(run: Effect.Effect<A, FFmpegError>): Effect.Effect<FFmpegError> =>
+/** The failure a run ends with, needing what the run needs; its success is a defect. */
+const failureOf = <A, R>(run: Effect.Effect<A, FFmpegError, R>): Effect.Effect<FFmpegError, never, R> =>
   run.pipe(Effect.flip, Effect.orDie)
 
 /** Asserts a failure names the operation and carries the message. */

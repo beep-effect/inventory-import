@@ -222,7 +222,7 @@ describe("BoxError conflict detail", () => {
       const shed = yield* S.decodeEffect(BoxApiFailureConflict)(Struct.assign(encoded, { etag, name: itemName }))
       const reencoded = yield* encodeConflict(shed)
 
-      deepStrictEqual(decoded, conflict)
+      assertTrue(S.toEquivalence(BoxApiFailureConflict)(decoded, conflict))
       deepStrictEqual(reencoded, encoded)
     }),
     { arbitrary: fcRuns(25) }

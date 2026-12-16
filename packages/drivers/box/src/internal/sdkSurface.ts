@@ -200,8 +200,9 @@ const basesOf = (reading: {
   readonly state: GenerationState
 }): ReadonlyArray<string> =>
   O.fromUndefinedOr(reading.node.heritageClauses).pipe(
-    O.map(A.flatMap((clause) => clause.types)),
-    O.getOrElse(() => A.empty<ts.ExpressionWithTypeArguments>()),
+    O.toArray,
+    A.flatten,
+    A.flatMap((clause) => clause.types),
     A.map((heritage) => heritage.expression.getText(reading.node.getSourceFile())),
     A.filter((candidate) => HashSet.has(reading.state.declarationNames, candidate))
   )
