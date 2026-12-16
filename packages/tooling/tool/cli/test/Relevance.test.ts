@@ -196,15 +196,21 @@ describe("what a job is to a change", () => {
 
   it("leaves the planning job out and counts a gate as reached", () => {
     expect(jobVerdict({ name: "The plan of this run", allocated, table: partitions })).toBe("Planning")
+    expect(jobVerdict({ name: "Fleet / The plan of this run", allocated, table: partitions })).toBe("Planning")
     expect(jobVerdict({ name: "Check, test and build", allocated, table: partitions })).toBe("Gate")
+    expect(jobVerdict({ name: "Fleet / Check, test and build", allocated, table: partitions })).toBe("Gate")
   })
 
   it("is reached when the plan allocates a partition its name holds, and not otherwise", () => {
     expect(jobVerdict({ name: "The root laws", allocated, table: partitions })).toBe("Reached")
+    expect(jobVerdict({ name: "Fleet / The root laws", allocated, table: partitions })).toBe("Reached")
     expect(jobVerdict({ name: "The search of the model", allocated, table: partitions })).toBe("NotReached")
     expect(
       jobVerdict({ name: "The root laws + The search of the model", allocated: ["verify"], table: partitions })
     ).toBe("Reached")
+    expect(jobVerdict({ name: "Fleet / The root laws + The documentation laws", allocated, table: partitions })).toBe(
+      "Reached"
+    )
   })
 
   it("names a job the table does not hold", () => {

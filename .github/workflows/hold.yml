@@ -16,22 +16,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  not-held:
-    name: Not held
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .tool-versions
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-      - run: bun install --frozen-lockfile
-      - name: Check current labels
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bun run beep ci not-held
+  fleet:
+    name: Fleet
+    if: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: beep-effect/inventory-import/.github/workflows/fleet-hold.yml@main

@@ -32,6 +32,7 @@ import { alignedRows, groupedCount } from "../../internal/reportFormatting.ts"
 import type { ProfilePackage, TaskRead } from "../Check/CheckProfile.schema.ts"
 import { ChangeRead, unmappedRootFiles } from "../Check/CheckProfile.schema.ts"
 import type { Partition, PartitionId } from "../Check/CiPartition.schema.ts"
+import { bareJobName } from "../Check/CiPartition.schema.ts"
 import { planFor } from "../Check/CiPlan.rules.ts"
 import type { TaskSpec } from "../Check/TaskInputs.schema.ts"
 import { WholeTreeLaw } from "../Check/WholeTreeLaws.schema.ts"
@@ -184,7 +185,9 @@ export const runsOfPull = (input: {
 
 /** The partitions a job's name holds: a matrix row names its partitions joined by " + ". */
 const partitionsNamed = (input: { readonly name: string; readonly table: ReadonlyArray<Partition> }) =>
-  A.map(Str.split(" + ")(input.name), (part) => A.findFirst(input.table, (partition) => partition.name === part))
+  A.map(Str.split(" + ")(bareJobName(input.name)), (part) =>
+    A.findFirst(input.table, (partition) => partition.name === part)
+  )
 
 /**
  * What a job is to a change: the planning job, a required gate, or by the partitions its name holds, reached when the
@@ -197,8 +200,9 @@ export const jobVerdict = (input: {
   readonly allocated: ReadonlyArray<PartitionId>
   readonly table: ReadonlyArray<Partition>
 }): JobVerdict => {
-  if (input.name === planningJob) return JobVerdict.Enum.Planning
-  if (A.contains(requiredNames, input.name)) return JobVerdict.Enum.Gate
+  const bare = bareJobName(input.name)
+  if (bare === planningJob) return JobVerdict.Enum.Planning
+  if (A.contains(requiredNames, bare)) return JobVerdict.Enum.Gate
   const named = partitionsNamed(input)
   if (!A.every(named, O.isSome)) return JobVerdict.Enum.Unmapped
   return A.some(A.getSomes(named), (partition) => A.contains(input.allocated, partition.id))
@@ -557,8 +561,9 @@ export const jobPart = (input: {
   readonly forced: boolean
 }): JobPart => {
   const billed = billedMinutes(input.job)
+  const bare = bareJobName(input.job.name)
   const part = (fields: Partial<JobPart>): JobPart => ({
-    jobName: input.job.name,
+    jobName: bare,
     billed,
     planning: 0,
     wholeTree: 0,
@@ -571,7 +576,7 @@ export const jobPart = (input: {
   return JobVerdict.match(input.verdict, {
     Planning: () => part({ planning: billed }),
     Gate: () => part({}),
-    Unmapped: () => part({ unmapped: O.some(input.job.name) }),
+    Unmapped: () => part({ unmapped: O.some(bare) }),
     NotReached: () => part({ causes: Causes.make(Struct.assign(Causes.none, { jobNotReached: billed })) }),
     Reached: () =>
       O.match(input.times, {

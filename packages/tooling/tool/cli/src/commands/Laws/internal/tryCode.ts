@@ -585,7 +585,7 @@ export declare namespace TryForm {
 /**
  * The scanner's form field carried into rule findings.
  *
- * @category getters
+ * @category constants
  */
 export const formField = {
   form: TryForm.pipe(

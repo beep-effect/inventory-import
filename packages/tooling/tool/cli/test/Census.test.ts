@@ -278,6 +278,58 @@ describe("the census", () => {
     })
     expect(censusLines(green)).toContain("Push runs to main: 0 of 1 failed (0%): main was green in this window.")
   })
+
+  it("combines Fleet-prefixed and unprefixed job names into one answer and job tally", () => {
+    const unprefixed = runOf({ id: 10, made: "2026-12-01T10:00:00Z" })
+    const fleet = runOf({ id: 11, made: "2026-12-01T11:00:00Z" })
+    const mixed = censusOf({
+      span,
+      listed: [unprefixed, fleet],
+      reads: [
+        RunRead.make({
+          run: unprefixed,
+          jobs: [
+            jobOf({
+              name: "The root laws",
+              made: "2026-12-01T10:00:00Z",
+              started: "2026-12-01T10:01:00Z",
+              completed: "2026-12-01T10:05:00Z"
+            }),
+            jobOf({
+              name: "Check, test and build",
+              made: "2026-12-01T10:05:00Z",
+              started: "2026-12-01T10:05:00Z",
+              completed: "2026-12-01T10:06:00Z"
+            })
+          ]
+        }),
+        RunRead.make({
+          run: fleet,
+          jobs: [
+            jobOf({
+              name: "Fleet / The root laws",
+              made: "2026-12-01T11:00:00Z",
+              started: "2026-12-01T11:01:00Z",
+              completed: "2026-12-01T11:07:00Z"
+            }),
+            jobOf({
+              name: "Fleet / Check, test and build",
+              made: "2026-12-01T11:07:00Z",
+              started: "2026-12-01T11:07:00Z",
+              completed: "2026-12-01T11:08:00Z"
+            })
+          ]
+        })
+      ]
+    })
+    const gate = A.findFirst(
+      mixed.answers,
+      (tally) => tally.event === "pull_request" && tally.name === "Check, test and build"
+    )
+    expect(O.map(gate, (tally) => tally.answered)).toEqual(O.some(2))
+    const laws = A.findFirst(mixed.jobs, (tally) => tally.event === "pull_request" && tally.name === "The root laws")
+    expect(O.map(laws, (tally) => tally.runs)).toEqual(O.some(2))
+  })
 })
 
 describe("the census program, against a stand-in GitHub", () => {
