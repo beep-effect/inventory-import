@@ -5,7 +5,6 @@ import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
@@ -67,7 +66,7 @@ const answering = (handle: (sent: Sent) => Response): HttpClient.HttpClient =>
     )
   )
 
-const authorizationHeader = (sent: Sent): string | null => pipe(sent.headers, Headers.get("authorization"), O.getOrNull)
+const authorizationHeader = (sent: Sent): O.Option<string> => Headers.get(sent.headers, "authorization")
 
 const CONFIG: S3Config.Encoded = {
   bucket: "cache",
@@ -458,7 +457,8 @@ describe("BlobStore", () => {
     }
 
     {
-      const seen: Array<{ readonly url: string; readonly method: string; readonly authorization: string | null }> = []
+      const seen: Array<{ readonly url: string; readonly method: string; readonly authorization: O.Option<string> }> =
+        []
 
       const fake = answering((sent) => {
         seen.push({ url: sent.url, method: sent.method, authorization: authorizationHeader(sent) })
@@ -480,7 +480,12 @@ describe("BlobStore", () => {
               "path-style, not virtual-host, so one signer-agnostic layer serves R2, MinIO and Spaces as well as AWS"
             )
             assert.strictEqual(seen[0]?.method, "PUT")
-            assert.include(String(seen[0]?.authorization), "AWS4-HMAC-SHA256 Credential=AKIAEXAMPLE/")
+            assert.isTrue(
+              O.exists(
+                O.flatMap(A.head(seen), (entry) => entry.authorization),
+                Str.includes("AWS4-HMAC-SHA256 Credential=AKIAEXAMPLE/")
+              )
+            )
           })
         )
       })
@@ -511,7 +516,7 @@ describe("BlobStore", () => {
 
       const paths = ["a%23b", "a%3Fb", "a%252Fb", "a//b", "folder/", "/leading//"]
 
-      const seen: Array<{ readonly url: string; readonly authorization: string | null }> = []
+      const seen: Array<{ readonly url: string; readonly authorization: O.Option<string> }> = []
 
       const fake = answering((sent) => {
         seen.push({ url: sent.url, authorization: authorizationHeader(sent) })
@@ -546,7 +551,7 @@ describe("BlobStore", () => {
                 },
                 SIGNING
               )
-              assert.strictEqual(seen[index]?.authorization, expected.authorization)
+              assert.deepStrictEqual(seen[index]?.authorization, O.some(expected.authorization))
             }
           })
         )
@@ -602,11 +607,11 @@ describe("BlobStore", () => {
     }
 
     {
-      const seen: Array<{ readonly date: string | null; readonly authorization: string | null }> = []
+      const seen: Array<{ readonly date: O.Option<string>; readonly authorization: O.Option<string> }> = []
 
       const fake = answering((sent) => {
         seen.push({
-          date: pipe(sent.headers, Headers.get("x-amz-date"), O.getOrNull),
+          date: Headers.get(sent.headers, "x-amz-date"),
           authorization: authorizationHeader(sent)
         })
         return new Response(null, { status: 200 })
@@ -626,7 +631,7 @@ describe("BlobStore", () => {
             yield* store.has("key")
             assert.deepStrictEqual(
               A.map(seen, (entry) => entry.date),
-              ["20240101T000000Z", "20240102T000000Z"]
+              [O.some("20240101T000000Z"), O.some("20240102T000000Z")]
             )
             const instants = ["2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z"]
             for (const { index, instant } of A.map(instants, (instant, index) => ({ index, instant }))) {
@@ -641,7 +646,7 @@ describe("BlobStore", () => {
                 },
                 SIGNING
               )
-              assert.strictEqual(seen[index]?.authorization, expected.authorization)
+              assert.deepStrictEqual(seen[index]?.authorization, O.some(expected.authorization))
             }
           })
         )

@@ -160,7 +160,7 @@ describe("GitHubCacheBlobStore", () => {
             )
             assert.isTrue(
               A.get(calls, 0).pipe(
-                O.flatMap((call) => O.fromNullishOr(call.authorization)),
+                O.flatMap((call) => call.authorization),
                 O.exists(Str.includes("Bearer "))
               )
             )

@@ -164,10 +164,19 @@ const withMember =
   (fs) => {
     const replaced = replace(fs)
     return Struct.assign(fs, {
-      makeTempDirectory: O.fromUndefinedOr(replaced.makeTempDirectory).pipe(O.getOrElse(() => fs.makeTempDirectory)),
-      readDirectory: O.fromUndefinedOr(replaced.readDirectory).pipe(O.getOrElse(() => fs.readDirectory)),
-      stat: O.fromUndefinedOr(replaced.stat).pipe(O.getOrElse(() => fs.stat)),
-      writeFileString: O.fromUndefinedOr(replaced.writeFileString).pipe(O.getOrElse(() => fs.writeFileString))
+      makeTempDirectory: O.match(O.fromUndefinedOr(replaced.makeTempDirectory), {
+        onNone: () => fs.makeTempDirectory,
+        onSome: (member) => member
+      }),
+      readDirectory: O.match(O.fromUndefinedOr(replaced.readDirectory), {
+        onNone: () => fs.readDirectory,
+        onSome: (member) => member
+      }),
+      stat: O.match(O.fromUndefinedOr(replaced.stat), { onNone: () => fs.stat, onSome: (member) => member }),
+      writeFileString: O.match(O.fromUndefinedOr(replaced.writeFileString), {
+        onNone: () => fs.writeFileString,
+        onSome: (member) => member
+      })
     })
   }
 

@@ -647,11 +647,15 @@ describe("ActionOutputs", () => {
 
     {
       // Sets one output through the services a layer builds, closing them when the write is done.
-      const setThrough = (
-        layer: Layer.Layer<ActionOutputs>,
-        name: string,
-        value: string
-      ): Effect.Effect<void, ActionOutputError> =>
+      const setThrough = ({
+        layer,
+        name,
+        value
+      }: {
+        readonly layer: Layer.Layer<ActionOutputs>
+        readonly name: string
+        readonly value: string
+      }): Effect.Effect<void, ActionOutputError> =>
         Layer.build(layer).pipe(
           Effect.flatMap((services) =>
             ActionOutputs.pipe(
@@ -666,8 +670,8 @@ describe("ActionOutputs", () => {
       it.effect(
         "two recording() calls are independent journals",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-          yield* setThrough(first.layer, "a", "1")
-          yield* setThrough(second.layer, "b", "2")
+          yield* setThrough({ layer: first.layer, name: "a", value: "1" })
+          yield* setThrough({ layer: second.layer, name: "b", value: "2" })
           assert.deepStrictEqual(
             A.map(first.entries(), (entry) => entry.name),
             ["a"]

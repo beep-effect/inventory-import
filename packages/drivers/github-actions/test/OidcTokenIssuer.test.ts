@@ -109,12 +109,12 @@ describe("OidcTokenIssuer", () => {
     }
 
     {
-      const seen: Array<{ readonly url: string; readonly authorization: string | null }> = []
+      const seen: Array<{ readonly url: string; readonly authorization: O.Option<string> }> = []
       const fake = HttpClient.make((request, url) =>
         Effect.sync(() => {
           seen.push({
             url: url.toString(),
-            authorization: Headers.get(request.headers, "authorization").pipe(O.getOrNull)
+            authorization: Headers.get(request.headers, "authorization")
           })
           return HttpClientResponse.fromWeb(request, json({ value: jwtFor(CLAIMS) }))
         })
@@ -126,7 +126,7 @@ describe("OidcTokenIssuer", () => {
           Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, OidcTokenIssuer> {
             const token = yield* (yield* OidcTokenIssuer).token()
 
-            assert.strictEqual(seen[0]?.authorization, "Bearer runner-bearer")
+            assert.deepStrictEqual(seen[0]?.authorization, O.some("Bearer runner-bearer"))
             assert.strictEqual(seen[0]?.url, TOKEN_ENV.ACTIONS_ID_TOKEN_REQUEST_URL)
             assert.include(Redacted.value(token), ".")
           })

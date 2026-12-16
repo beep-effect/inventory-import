@@ -217,7 +217,7 @@ const Segment = S.String.check(
 const Segments = S.NonEmptyArray(Segment).check(
   S.makeFilter(
     (values) =>
-      A.join(values, SEPARATOR).length <= MAX_KEY_LENGTH || `a cache key of at most ${MAX_KEY_LENGTH} characters`,
+      A.join(values, SEPARATOR).length <= MAX_KEY_LENGTH ? true : `a cache key of at most ${MAX_KEY_LENGTH} characters`,
     {
       title: "SegmentsLength",
       description: "The complete cache key, including segment separators, fits GitHub's 512-character limit."
@@ -326,9 +326,13 @@ export class CacheKey extends S.Class<CacheKey, { readonly brand: unique symbol 
     // The predicate words its own issue: a refused ladder names the bound it broke.
     S.makeFilter(
       (key) =>
-        P.isUndefined(key.restoreDepths) ||
-        A.every(key.restoreDepths, (depth) => depth <= key.segments.length - 1) ||
-        "every restore depth must be between 1 and segments.length - 1 — a rung keeping every segment would just repeat the primary key",
+        O.match(O.fromUndefinedOr(key.restoreDepths), {
+          onNone: () => true,
+          onSome: (depths) =>
+            A.every(depths, (depth) => depth <= key.segments.length - 1)
+              ? true
+              : "every restore depth must be between 1 and segments.length - 1 — a rung keeping every segment would just repeat the primary key"
+        }),
       {
         title: "RestoreDepthWithinSegments",
         description: "Each explicit restore depth keeps fewer segments than the primary cache key."

@@ -895,8 +895,7 @@ export class ActionInput {
     Effect.context<never>().pipe(
       Effect.map((context) =>
         context.pipe(
-          Context.getOrUndefined(ConfigProvider.ConfigProvider),
-          O.fromUndefinedOr,
+          Context.getOption(ConfigProvider.ConfigProvider),
           O.match({
             onNone: () => ActionInput.providerOver(ConfigProvider.fromEnv()),
             onSome: (installed) => ActionInput.providerOver(installed)

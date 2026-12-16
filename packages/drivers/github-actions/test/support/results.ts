@@ -9,7 +9,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
-import { dual, identity, pipe } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -75,7 +75,7 @@ export const resultsEnv = (overrides: Readonly<Record<string, string>>) =>
  * @category models
  */
 export interface Rpc {
-  readonly authorization: string | null
+  readonly authorization: O.Option<string>
   readonly body: Record<string, unknown>
   readonly method: string
   readonly url: string
@@ -138,7 +138,7 @@ export const twirpFetch = (
         url,
         method,
         body,
-        authorization: pipe(request.headers, Headers.get("authorization"), O.getOrNull)
+        authorization: Headers.get(request.headers, "authorization")
       })
       const response = O.match(R.get(handlers, method), {
         onNone: () => new Response(null, { status: 501 }),
