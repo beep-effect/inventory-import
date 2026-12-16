@@ -31,8 +31,8 @@ type Ruling = {
 )
 
 const claimFields = ["item", "state", "reason", "validFrom", "correction", "support", "probes"] as const
-const Claim = Proposal.mapFields(Struct.pick(claimFields))
-const encodeClaim = S.encodeResult(Claim)
+type Claim = Pick<Proposal, (typeof claimFields)[number]>
+const encodeClaim = S.encodeResult(Proposal.mapFields(Struct.pick(claimFields)))
 
 const fingerprint = (value: unknown) =>
   Result.map(JsoncFingerprint.hashResult(value, sha256), (hex) => Digest.make(hex))
@@ -55,7 +55,7 @@ const ordered = <T>(entries: ReadonlyArray<T>) =>
  *
  * @category converting
  */
-export const proposalDigest = (proposal: typeof Claim.Type) =>
+export const proposalDigest = (proposal: Claim) =>
   Result.gen(function* () {
     const { support, probes, ...claim } = yield* encodeClaim(Struct.pick(proposal, claimFields))
     const sources = yield* ordered(A.map(support, (source) => Struct.omit(source, ["authorship"])))
