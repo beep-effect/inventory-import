@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b46ac75a33f70c34a6e39ccb4d16c4a429ec37639fbbd13ddd4e37d0d6ce5cfc",
+  "review_key": "similar-code:review:v1:f2355d30f75483ab1c800fedce423cde0f31723db218913b653f6b8295021446",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SignUpFormFields draws the sign-up form (name, the organization field where the stage lets an account create one, the password hint, the words for an operator-led stage); SignInFormFields draws email and password with the sign-in button. Two forms with their own fields and words that share the card's layout and the switch button."
+}

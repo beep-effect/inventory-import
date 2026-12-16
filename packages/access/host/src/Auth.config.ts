@@ -17,6 +17,7 @@ import { PublicUrl } from "@beep/better-auth/BetterAuthConfig"
 import { SignUpInvited, SignUpOpen } from "@inventory/access-domain/Session/values/SignUpRule.value"
 import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
 
+import { organizationCreation } from "./AccountRecovery.config.ts"
 import { DubTokenSetting } from "./DubLead.config.ts"
 import { StripeSecretSetting, WebhookSecretSetting } from "./OrganizationBilling.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
@@ -142,6 +143,8 @@ export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalSta
  *   here. Unset on a developer's machine and in production.
  * - `SIGN_UP`: who may make an account. `open`, `closed`, or the emails that may, separated by commas. Default:
  *   closed in a production build, open in development. A value that is not `open` never opens it.
+ * - `AUTH_OPERATOR_EMAILS`: the named operators. A nonempty list closes self-service organization creation on D1.
+ *   The PostgreSQL host already closes that route.
  * - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: the Google web client's id and secret. Both set, Google sign-in
  *   and One Tap are on. Either missing, both stay off. The secret is redacted. The id is public.
  * - `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`: the Entra application's id and secret. Both set, Microsoft
@@ -156,8 +159,9 @@ export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalSta
  *
  * @category constructors
  */
-export const authSettings = (build: { readonly production: boolean }) =>
+export const authSettings = (build: { readonly production: boolean; readonly postgresAuth?: boolean }) =>
   Config.all({
+    organizationCreation: organizationCreation(build),
     secret: Config.schema(SigningSecret, "BETTER_AUTH_SECRET").pipe(Config.withDefault(O.none())),
     publicUrl: Config.schema(OptionalPublicUrl, "BETTER_AUTH_URL").pipe(Config.withDefault(O.none())),
     pwnedPasswordCheck: Config.Boolean("PWNED_PASSWORD_CHECK").pipe(Config.withDefault(build.production)),
