@@ -79,3 +79,4 @@ requests to Benjamin. Each correction still needs two fresh readings.
 | roleHeld | Both readers requested the In case. The getter reads the role in that state and returns "none" otherwise. |
 | MemberEvent | Both readers requested links to the role change and removal cases. Verified all three event schemas against the union and preserved MemberEvent.Encoded. |
 | Founding | Both readers requested links to the three records read by the decision. The organization, first admin and account claim use distinct keys. |
+| AddingMember | The readers split. Benjamin chose links to Organization, Member and MemberAccount. Distinguish the member and sender keys, explain when both read the same state, and keep AddMember.decide for the checks and events. |

@@ -35,9 +35,10 @@ import * as AddMember from "./commands/AddMember.command.ts"
  *
  * **Details**
  *
- * It reads the organization, the member added and the sender, both members keyed `<organizationId>/<memberId>`, and
- * the claim of the account added, keyed `<organizationId>/<userId>`. An admin adding themselves names one member
- * instance twice, and both names read its one state.
+ * The decision reads the {@link Organization} and looks up two {@link Member} records within it. The new member
+ * is keyed by `<organizationId>/<memberId>` and the sender by `<organizationId>/<by>`. If an admin adds
+ * themselves, both lookups read the same state. The {@link MemberAccount} claim is keyed by
+ * `<organizationId>/<userId>`.
  *
  * @see {@link AddMember.decide} for the checks and events for this decision
  * @category models
