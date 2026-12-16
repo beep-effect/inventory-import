@@ -430,7 +430,7 @@ it.effect(
       probe("/api/auth/ok", 404),
       probe("/api/auth/ok", 200),
       probe(found, 404),
-      ...A.drop(foundings(conflict), 1),
+      ...conflict.pipe(foundings, A.drop(1)),
       ...openPrairie(prairieRoster),
       { ...addMarcus, response: alreadyMember },
       get({ actor: prairieAdmin.actor, roster: prairieRoster }),
@@ -457,7 +457,9 @@ it.effect(
       conflict.pipe(
         foundings,
         A.take(4),
-        A.flatMap((call) => (call.path === found ? A.replicate({ ...call, response: notFoundYet }, 30) : [call]))
+        A.flatMap((call) =>
+          call.path === found && O.isSome(call.body) ? A.replicate({ ...call, response: notFoundYet }, 30) : [call]
+        )
       )
     ).pipe(withRosterRetries, Effect.result)
     assertFailure(refused, CommandFailed.make({ message: "Founding Prairie was refused (HTTP 404)." }))
