@@ -9,7 +9,8 @@
 import { describe, it } from "@effect/vitest"
 import { assertFalse, assertNone, assertSome, strictEqual } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
-import type * as S from "effect/Schema"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { BoxApiFailureConflict, BoxApiFailureContext, BoxError, boxSdkVersion } from "@beep/box/BoxError"
@@ -20,6 +21,10 @@ import { mentionsAny, renderedForms, roundTrips } from "./support/boxFakes.ts"
 /** The context of one conflict with `id` and `type`, as the error keeps it. */
 const oneConflict = (conflict: { readonly id: string; readonly type: "file" | "folder" }): BoxApiFailureContext =>
   BoxApiFailureContext.make({ conflictCount: 1, conflicts: [BoxApiFailureConflict.make(conflict)] })
+
+/** A real schema failure, whose issue text quotes `text` as the value it refused. */
+const schemaErrorQuoting = (text: string): S.SchemaError =>
+  S.decodeUnknownResult(S.Literal("expected"))(text).pipe(Result.flip, Result.getOrThrow)
 
 describe("BoxError sanitization", () => {
   it.effect(
@@ -49,7 +54,7 @@ describe("BoxError sanitization", () => {
   it("retains only the schema error class without issue text", () => {
     const error = BoxError.fromUnknown({
       method: "folders.getFolderItems",
-      cause: { _tag: "SchemaError", message: 'Expected string, got undefined\n  at ["entries"][0]["nextMarker"]' }
+      cause: schemaErrorQuoting('["entries"][0]["nextMarker"]')
     })
 
     assertSome(error.cause, "SchemaError")
@@ -92,7 +97,7 @@ describe("BoxError sanitization", () => {
       })
       const schemaFailure = BoxError.fromUnknown({
         method: "folders.getFolderItems",
-        cause: { _tag: "SchemaError", message: `Rejected ${resourceName}; ${login}; ${callbackUrl}; ${bearerToken}` }
+        cause: schemaErrorQuoting(`Rejected ${resourceName}; ${login}; ${callbackUrl}; ${bearerToken}`)
       })
       const texts = yield* renderedForms([sdkFailure, schemaFailure])
 
