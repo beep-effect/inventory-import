@@ -19,6 +19,7 @@ import { $I } from "../../internal/identity.ts"
  * The changes a model proposes, held to `ViewCommand`, and which provider and model gave them, and whether a
  * fallback did. It is not checked against the table's catalog yet: the assistant does that before the screen sees it.
  *
+ * @see {@link ViewReading.Encoded} for the fields an adapter supplies from a model's answer.
  * @category models
  */
 export class ViewReading extends S.Opaque<ViewReading, { readonly brand: unique symbol }>()(
@@ -37,6 +38,7 @@ export declare namespace ViewReading {
   /**
    * The `ViewReading` shape as it is encoded.
    *
+   * @see {@link ViewReading} for the schema that decodes these fields and holds the changes to `ViewCommand`.
    * @category models
    */
   export interface Encoded {
