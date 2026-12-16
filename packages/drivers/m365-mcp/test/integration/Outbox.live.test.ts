@@ -10,6 +10,7 @@ import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 import * as NodePath from "@effect/platform-node/NodePath"
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
@@ -18,17 +19,23 @@ import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import type * as AiError from "effect/ai/AiError"
 
 import type { TestContext } from "vitest"
 
+import type { OutboxAttachmentError } from "@beep/m365-mcp/OutboxAttachmentSource"
+import type { OutboxAuditError } from "@beep/m365-mcp/OutboxAuditLog"
+import type { OutboxConfigError } from "@beep/m365-mcp/OutboxConfig"
 import { loadOutboxConfig } from "@beep/m365-mcp/OutboxConfig"
 import { makeOutboxToolkitHandlers } from "@beep/m365-mcp/OutboxHandlers"
 import { makeOutboxLiveServices, outboxHandlerSettings } from "@beep/m365-mcp/OutboxServer"
 import { OutboxDraftCreated, OutboxSendResult, OutboxToolkit } from "@beep/m365-mcp/OutboxTools"
 import { M365, M365ListMessagesRequest } from "@beep/m365/M365"
+import type { M365Error } from "@beep/m365/M365Error"
 
 const SKIP_MESSAGE = "The live outbox smoke needs the M365_OUTBOX_* settings and, for writes, its opt-in."
 
@@ -40,13 +47,16 @@ const resolvedSetting = (name: string) =>
   )
 
 const liveMailbox = Effect.map(
-  Effect.all({
-    clientId: resolvedSetting("M365_OUTBOX_CLIENT_ID"),
-    mailbox: resolvedSetting("M365_OUTBOX_MAILBOX"),
-    privateKey: resolvedSetting("M365_OUTBOX_CERT_PRIVATE_KEY"),
-    tenantId: resolvedSetting("M365_OUTBOX_TENANT_ID"),
-    thumbprintSha256: resolvedSetting("M365_OUTBOX_CERT_THUMBPRINT_SHA256")
-  }),
+  Effect.all(
+    {
+      clientId: resolvedSetting("M365_OUTBOX_CLIENT_ID"),
+      mailbox: resolvedSetting("M365_OUTBOX_MAILBOX"),
+      privateKey: resolvedSetting("M365_OUTBOX_CERT_PRIVATE_KEY"),
+      tenantId: resolvedSetting("M365_OUTBOX_TENANT_ID"),
+      thumbprintSha256: resolvedSetting("M365_OUTBOX_CERT_THUMBPRINT_SHA256")
+    },
+    { concurrency: 1 }
+  ),
   (settings) => O.map(O.all(settings), ({ mailbox }) => mailbox)
 )
 
@@ -68,21 +78,35 @@ const LiveLayer = Layer.unwrap(
 
 type LiveServices = Layer.Success<typeof LiveLayer> | Scope.Scope
 
+/** Everything a live case can fail with: its settings, the outbox services, the files, the toolkit and an empty answer. */
+type LiveFailure =
+  | AiError.AiError
+  | Cause.NoSuchElementError
+  | Config.ConfigError
+  | M365Error
+  | OutboxAttachmentError
+  | OutboxAuditError
+  | OutboxConfigError
+  | PlatformError.PlatformError
+
 /** Runs a live case against the configured mailbox when every setting and one of the opt-ins is present. */
 const whenLive = Effect.fnUntraced(function* (live: {
-  readonly body: (mailbox: string) => Effect.Effect<void, unknown, LiveServices>
+  readonly body: (mailbox: string) => Effect.Effect<void, LiveFailure, LiveServices>
   readonly context: TestContext
   readonly optIns: ReadonlyArray<string>
-}): Effect.fn.Return<void, unknown, Scope.Scope> {
+}): Effect.fn.Return<void, LiveFailure, Scope.Scope> {
   const mailbox = yield* liveMailbox
-  const flags = yield* Effect.forEach(live.optIns, optedIn)
+  const flags = yield* Effect.forEach(live.optIns, optedIn, { concurrency: 1 })
   const allowed = A.isReadonlyArrayEmpty(live.optIns) || A.contains(flags, true)
-  return yield* O.match(
-    O.filter(mailbox, () => allowed),
-    {
+  return yield* mailbox.pipe(
+    O.filter(() => allowed),
+    O.match({
       onNone: () => Effect.sync(() => live.context.skip(SKIP_MESSAGE)),
-      onSome: (found) => live.body(found).pipe(Effect.provide(LiveLayer))
-    }
+      onSome: (found) =>
+        Layer.build(LiveLayer).pipe(
+          Effect.flatMap((services) => live.body(found).pipe(Effect.provideContext(services)))
+        )
+    })
   )
 })
 
@@ -90,7 +114,7 @@ const head = <A, E, R>(stream: Stream.Stream<A, E, R>) => Stream.runHead(stream)
 
 const stagedAttachment = Effect.fnUntraced(function* (): Effect.fn.Return<
   { readonly auditDirectory: string; readonly file: string },
-  unknown,
+  LiveFailure,
   LiveServices
 > {
   const fs = yield* FileSystem.FileSystem
@@ -115,20 +139,20 @@ const prepare = Effect.fnUntraced(function* (draft: {
   readonly subject: string
 }): Effect.fn.Return<
   { readonly auditDirectory: string; readonly created: OutboxDraftCreated; readonly file: string },
-  unknown,
+  LiveFailure,
   LiveServices
 > {
   const toolkit = yield* OutboxToolkit
   const staged = yield* stagedAttachment()
-  const output = yield* head(
-    yield* toolkit.handle("m365_outbox_create_draft", {
+  const output = yield* toolkit
+    .handle("m365_outbox_create_draft", {
       attachmentPaths: [staged.file],
       body: "Synthetic message written by the beep-m365-outbox live smoke. Safe to delete.",
       bodyType: "text",
       subject: draft.subject,
       to: [draft.mailbox]
     })
-  )
+    .pipe(Effect.flatMap(head))
   assert.isFalse(output.isFailure)
   const created = yield* Effect.fromOption(O.liftPredicate(output.result, OutboxDraftCreated.is))
   return { auditDirectory: staged.auditDirectory, created, file: staged.file }
@@ -137,9 +161,9 @@ const prepare = Effect.fnUntraced(function* (draft: {
 describe("@beep/m365-mcp outbox live smoke (M365_OUTBOX_*)", () => {
   it.live(
     "acquires a token and reads one page of messages, writing nothing",
-    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, unknown, Scope.Scope> {
+    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, LiveFailure, Scope.Scope> {
       yield* whenLive({
-        body: Effect.fnUntraced(function* (mailbox: string): Effect.fn.Return<void, unknown, LiveServices> {
+        body: Effect.fnUntraced(function* (mailbox: string): Effect.fn.Return<void, LiveFailure, LiveServices> {
           const m365 = yield* M365
           const messages = yield* m365.listMessages(
             M365ListMessagesRequest.make({ filter: O.some("isDraft eq true"), userId: O.some(mailbox) })
@@ -157,9 +181,9 @@ describe("@beep/m365-mcp outbox live smoke (M365_OUTBOX_*)", () => {
 
   it.live(
     "prepares a draft with one synthetic attachment, reads it back and deletes it (M365_OUTBOX_LIVE_WRITE=1)",
-    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, unknown, Scope.Scope> {
+    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, LiveFailure, Scope.Scope> {
       yield* whenLive({
-        body: Effect.fnUntraced(function* (mailbox: string): Effect.fn.Return<void, unknown, LiveServices> {
+        body: Effect.fnUntraced(function* (mailbox: string): Effect.fn.Return<void, LiveFailure, LiveServices> {
           const toolkit = yield* OutboxToolkit
           const prepared = yield* prepare({
             mailbox,
@@ -175,7 +199,7 @@ describe("@beep/m365-mcp outbox live smoke (M365_OUTBOX_*)", () => {
                 .pipe(Effect.ignore({ log: "Warn", message: "The live smoke's draft could not be deleted" }))
             )
           )
-          const deleted = yield* head(yield* toolkit.handle("m365_outbox_delete_draft", { draftId }))
+          const deleted = yield* toolkit.handle("m365_outbox_delete_draft", { draftId }).pipe(Effect.flatMap(head))
 
           yield* Effect.logInfo("M365 outbox live: draft prepared and deleted", {
             attachmentCount: A.length(prepared.created.attachments)
@@ -193,9 +217,9 @@ describe("@beep/m365-mcp outbox live smoke (M365_OUTBOX_*)", () => {
 
   it.live(
     "refuses to send a matching draft, audits the refusal once and deletes the draft (M365_OUTBOX_LIVE_SEND=1)",
-    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, unknown, Scope.Scope> {
+    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, LiveFailure, Scope.Scope> {
       yield* whenLive({
-        body: Effect.fnUntraced(function* (mailbox: string): Effect.fn.Return<void, unknown, LiveServices> {
+        body: Effect.fnUntraced(function* (mailbox: string): Effect.fn.Return<void, LiveFailure, LiveServices> {
           const fs = yield* FileSystem.FileSystem
           const path = yield* Path.Path
           const toolkit = yield* OutboxToolkit
@@ -203,8 +227,8 @@ describe("@beep/m365-mcp outbox live smoke (M365_OUTBOX_*)", () => {
           const prepared = yield* prepare({ mailbox, subject })
           const draftId = prepared.created.draftId
 
-          const sent = yield* head(
-            yield* toolkit.handle("m365_outbox_send_draft", {
+          const sent = yield* toolkit
+            .handle("m365_outbox_send_draft", {
               draftId,
               expect: {
                 attachments: A.map(prepared.created.attachments, (attachment) => ({
@@ -218,8 +242,8 @@ describe("@beep/m365-mcp outbox live smoke (M365_OUTBOX_*)", () => {
                 to: [mailbox]
               }
             })
-          )
-          const deleted = yield* head(yield* toolkit.handle("m365_outbox_delete_draft", { draftId }))
+            .pipe(Effect.flatMap(head))
+          const deleted = yield* toolkit.handle("m365_outbox_delete_draft", { draftId }).pipe(Effect.flatMap(head))
           assert.isFalse(sent.isFailure)
           const result = yield* Effect.fromOption(O.liftPredicate(sent.result, OutboxSendResult.is))
           const names = yield* fs.readDirectory(prepared.auditDirectory)

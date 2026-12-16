@@ -60,7 +60,12 @@ class FfprobeFormat extends S.Opaque<FfprobeFormat, { readonly brand: unique sym
   }).pipe($I.annotate("FfprobeFormat", { description: "The container section of ffprobe's JSON output." }))
 ) {}
 
-/** The ffprobe JSON payload the probe asks for. */
+/**
+ * The ffprobe JSON payload the probe asks for.
+ *
+ * @see {@link FfprobeOutput.Encoded} for the encoded shape ffprobe writes.
+ * @category models
+ */
 export class FfprobeOutput extends S.Opaque<FfprobeOutput, { readonly brand: unique symbol }>()(
   S.Struct({
     format: S.OptionFromOptionalKey(FfprobeFormat).pipe(S.withConstructorDefault(Effect.succeedNone)),
@@ -78,6 +83,7 @@ export declare namespace FfprobeOutput {
    * {@link FfprobeOutput} as ffprobe writes it: each field omitted when ffprobe printed none.
    *
    * @see {@link FfprobeOutput} for the schema that decodes and checks this encoded input.
+   * @category models
    */
   export interface Encoded {
     readonly format?: {
@@ -122,7 +128,11 @@ const quotientOf = (text: string): O.Option<number> => {
 const rationalOf = (value: string | number): O.Option<number> =>
   isRationalText(value) ? quotientOf(value) : finiteOf(value)
 
-/** The probe a ffprobe payload describes for one video: the first video stream, the container as a fallback. */
+/**
+ * The probe a ffprobe payload describes for one video: the first video stream, the container as a fallback.
+ *
+ * @category converting
+ */
 export const probeFromOutput = (reading: {
   readonly videoPath: string
   readonly output: FfprobeOutput
@@ -153,14 +163,22 @@ export const probeFromOutput = (reading: {
   })
 }
 
-/** The key-value lines of one ffmpeg `-progress` block read so far, the unfinished tail of the stream, and its text. */
+/**
+ * The key-value lines of one ffmpeg `-progress` block read so far, the unfinished tail of the stream, and its text.
+ *
+ * @category models
+ */
 export interface ProgressState {
   readonly block: Readonly<Record<string, string>>
   readonly buffer: string
   readonly stdout: string
 }
 
-/** The progress state before any output arrived. */
+/**
+ * The progress state before any output arrived.
+ *
+ * @category constants
+ */
 export const emptyProgress: ProgressState = { block: {}, buffer: "", stdout: "" }
 
 /** The progress event one finished `-progress` block reports, when it names a frame count. */
@@ -222,7 +240,11 @@ const consumeProgressLine = (step: {
     })
   )
 
-/** The state after one chunk of ffmpeg's progress output, and the events its finished blocks report, in order. */
+/**
+ * The state after one chunk of ffmpeg's progress output, and the events its finished blocks report, in order.
+ *
+ * @category converting
+ */
 export const consumeProgressChunk = (step: {
   readonly state: ProgressState
   readonly chunk: string
@@ -244,13 +266,17 @@ export const consumeProgressChunk = (step: {
   })
 }
 
-/** A `frame:N pts:… pts_time:T` header the metadata filter prints before a frame's values. */
 /** Leading and trailing whitespace of a tool's captured output. */
 const OUTPUT_EDGES = /^\s+|\s+$/g
 
-/** A tool's captured output without the whitespace at its two ends. */
+/**
+ * A tool's captured output without the whitespace at its two ends.
+ *
+ * @category formatting
+ */
 export const outputText = (captured: string): string => pipe(captured, Str.replace(OUTPUT_EDGES, ""))
 
+/** A `frame:N pts:… pts_time:T` header the metadata filter prints before a frame's values. */
 const frameLinePattern = /^frame:(\d+)\s+pts:\S+\s+pts_time:([-+.\dEe]+)/
 
 /** The `lavfi.signalstats.YAVG=V` line the metadata filter prints for a frame. */
@@ -317,7 +343,11 @@ const scanLuminanceLine = (step: { readonly scan: LuminanceScan; readonly line: 
     })
   )
 
-/** The per-frame luminance samples the signalstats metadata printout holds, in decode order. */
+/**
+ * The per-frame luminance samples the signalstats metadata printout holds, in decode order.
+ *
+ * @category converting
+ */
 export const luminanceSamplesOf = (stdout: string): ReadonlyArray<LuminanceSample> => {
   const initial: LuminanceScan = { pending: O.none(), samples: A.empty() }
   return A.reduce(Str.split(stdout, /\r?\n/), initial, (scan, line) => scanLuminanceLine({ scan, line })).samples

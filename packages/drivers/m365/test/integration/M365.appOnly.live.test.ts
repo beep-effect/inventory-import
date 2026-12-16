@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 
-import { describe, it } from "@effect/vitest"
+import { describe, layer } from "@effect/vitest"
 import { assertTrue, deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
@@ -43,6 +43,7 @@ import type { GraphContact } from "@beep/m365/M365Graph"
 import { GraphContactProperty } from "@beep/m365/M365Graph"
 import { addDays, todayEffect } from "@beep/schema/LocalDate"
 
+import { LiveLane, liveLaneLayer } from "../support/liveLane.ts"
 import { optedIn, setting } from "../support/liveSettings.ts"
 
 const SKIP_MESSAGE =
@@ -66,13 +67,16 @@ type LiveCase = (input: {
 }) => Effect.Effect<void, M365Error | Config.ConfigError>
 
 /** Every setting the cases need, or none when one is missing. */
-const liveEnv = Effect.all({
-  clientId: setting("M365_APP_ONLY_CLIENT_ID"),
-  mailbox: setting("M365_APP_ONLY_MAILBOX"),
-  privateKey: setting("M365_APP_ONLY_CERT_PRIVATE_KEY"),
-  tenantId: setting("M365_APP_ONLY_TENANT_ID"),
-  thumbprintSha256: setting("M365_APP_ONLY_CERT_THUMBPRINT_SHA256")
-}).pipe(Effect.map(O.all))
+const liveEnv = Effect.all(
+  {
+    clientId: setting("M365_APP_ONLY_CLIENT_ID"),
+    mailbox: setting("M365_APP_ONLY_MAILBOX"),
+    privateKey: setting("M365_APP_ONLY_CERT_PRIVATE_KEY"),
+    tenantId: setting("M365_APP_ONLY_TENANT_ID"),
+    thumbprintSha256: setting("M365_APP_ONLY_CERT_THUMBPRINT_SHA256")
+  },
+  { concurrency: 1 }
+).pipe(Effect.map(O.all))
 
 /** The live app-only lane for the settings, with no retries. */
 const liveLayer = (env: LiveEnv): Layer.Layer<M365, M365Error> =>
@@ -88,19 +92,25 @@ const liveLayer = (env: LiveEnv): Layer.Layer<M365, M365Error> =>
     })
   )
 
+/** The app-only lane of the suite, scoped to the configured mailbox. */
+const liveLane = liveLaneLayer({
+  env: liveEnv,
+  layer: liveLayer,
+  userId: (env) => O.some(env.mailbox)
+})
+
 /** Runs a live case over the scoped mailbox, skipping it when a setting is missing or its opt-in is not set. */
 const whenConfigured = Effect.fnUntraced(function* (live: {
   readonly context: TestContext
   readonly optIn: O.Option<string>
   readonly body: LiveCase
-}): Effect.fn.Return<void, M365Error | Config.ConfigError> {
-  const env = yield* liveEnv
+}): Effect.fn.Return<void, M365Error | Config.ConfigError, LiveLane> {
+  const lane = yield* LiveLane
   const allowed = yield* O.match(live.optIn, { onNone: () => Effect.succeed(true), onSome: optedIn })
-  const ready = allowed ? env : O.none()
+  const ready = allowed ? lane.found : O.none()
   return yield* O.match(ready, {
     onNone: () => Effect.sync(() => live.context.skip(SKIP_MESSAGE)),
-    onSome: (found) =>
-      M365.use((m365) => live.body({ m365, userId: O.some(found.mailbox) })).pipe(Effect.provide(liveLayer(found)))
+    onSome: live.body
   })
 })
 
@@ -134,22 +144,22 @@ const findMarked = Effect.fnUntraced(function* (input: {
 })
 
 describe("@beep/m365 app-only live integration (M365_APP_ONLY_*)", () => {
-  it.live(
+  layer(liveLane, { excludeTestServices: true, timeout: "60 seconds" })("the scoped mailbox", (it) => {
+  it.effect(
     "contacts smoke: lists the contact folders of the scoped mailbox",
-    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, M365Error | Config.ConfigError> {
+    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, M365Error | Config.ConfigError, LiveLane> {
       yield* whenConfigured({
         context,
         optIn: O.none(),
         body: ({ m365, userId }) =>
           m365.listContactFolders(M365ListContactFoldersRequest.make({ userId })).pipe(Effect.asVoid)
       })
-    }),
-    60_000
+    })
   )
 
-  it.live(
+  it.effect(
     "contacts smoke: creates one marked synthetic contact, reads it back, and deletes it (M365_LIVE_CONTACTS_WRITE=1)",
-    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, M365Error | Config.ConfigError> {
+    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, M365Error | Config.ConfigError, LiveLane> {
       yield* whenConfigured({
         context,
         optIn: O.some("M365_LIVE_CONTACTS_WRITE"),
@@ -179,13 +189,12 @@ describe("@beep/m365 app-only live integration (M365_APP_ONLY_*)", () => {
           assertTrue(found)
         })
       })
-    }),
-    60_000
+    })
   )
 
-  it.live(
+  it.effect(
     "reads one page of messages and the master categories of the scoped mailbox",
-    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, M365Error | Config.ConfigError> {
+    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, M365Error | Config.ConfigError, LiveLane> {
       yield* whenConfigured({
         context,
         optIn: O.none(),
@@ -194,13 +203,12 @@ describe("@beep/m365 app-only live integration (M365_APP_ONLY_*)", () => {
           yield* m365.listMasterCategories(M365ListMasterCategoriesRequest.make({ userId }))
         })
       })
-    }),
-    60_000
+    })
   )
 
-  it.live(
+  it.effect(
     "creates one uniquely keyed test event, finds it by key, and deletes it (M365_LIVE_WRITE=1)",
-    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, M365Error | Config.ConfigError> {
+    Effect.fnUntraced(function* (context: TestContext): Effect.fn.Return<void, M365Error | Config.ConfigError, LiveLane> {
       yield* whenConfigured({
         context,
         optIn: O.some("M365_LIVE_WRITE"),
@@ -236,7 +244,7 @@ describe("@beep/m365 app-only live integration (M365_APP_ONLY_*)", () => {
           )
         })
       })
-    }),
-    60_000
+    })
   )
+  })
 })
