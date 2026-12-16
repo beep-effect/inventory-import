@@ -1,0 +1,71 @@
+{
+  "stories": ["test/Separation.story.test.ts", "test/WorkItem.story.test.ts"],
+  "sample": [
+    {
+      "key": "propose-delegated-viewer",
+      "why": "An administrator cannot submit through a run capped at viewer."
+    },
+    {
+      "key": "review-digest",
+      "why": "A review must refer to the pending evidence digest."
+    },
+    {
+      "key": "review-head",
+      "why": "A competing review must reject a stale publication head."
+    },
+    {
+      "key": "recorded-clock",
+      "why": "A clock that moves backward must not backdate the next publication."
+    }
+  ],
+  "mutants": [
+    {
+      "key": "propose-delegated-viewer",
+      "target": "mayPropose",
+      "kind": "Check",
+      "file": "src/WorkItem/Separation.rules.ts",
+      "anchors": ["export const mayPropose"],
+      "old": " && !O.exists(actor.agent, (run) => run.maxRole === \"viewer\")",
+      "new": "",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Separation.story: 42. role caps, organization and the acting member constrain each command"]
+    },
+    {
+      "key": "review-digest",
+      "target": "review",
+      "kind": "Check",
+      "file": "src/WorkItem/Ruling.rules.ts",
+      "anchors": ["export const review ="],
+      "old": "  if (found.value.digest !== cmd.digest) return yield* Refusal.DigestChanged.make({})\n",
+      "new": "",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["WorkItem.story: 33. missing, changed and ruled proposals have distinct refusals"]
+    },
+    {
+      "key": "review-head",
+      "target": "review",
+      "kind": "Check",
+      "file": "src/WorkItem/Ruling.rules.ts",
+      "anchors": ["export const review ="],
+      "old": "  if (state.head !== cmd.head) return yield* Refusal.HeadMoved.make({})\n",
+      "new": "",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["WorkItem.story: 32. every command rejects a stale head, including a competing review"]
+    },
+    {
+      "key": "recorded-clock",
+      "target": "recorded",
+      "kind": "Field",
+      "file": "src/WorkItem/Ruling.rules.ts",
+      "anchors": ["export const recorded ="],
+      "old": "DateTime.max(last, at)",
+      "new": "at",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["WorkItem.story: 40. moving the clock back cannot backdate the recorded publication"]
+    }
+  ]
+}

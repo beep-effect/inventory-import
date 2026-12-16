@@ -1,0 +1,48 @@
+{
+  "$schema": "../../../node_modules/turbo/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "mutants:sample": {
+      "dependsOn": [
+        "@inventory/patches#patches:installed",
+        "@beep/repo-cli#transit",
+        "@beep/identity#transit",
+        "@beep/locale#transit",
+        "@beep/schema#transit"
+      ],
+      "inputs": [
+        "package.json",
+        "turbo.json",
+        "tsconfig.json",
+        "vitest.config.ts",
+        "src/**",
+        "mutants/**",
+        "test/Catalogs.test.ts",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/vitest.shared.ts"
+      ],
+      "outputs": []
+    },
+    "mutants": {
+      "dependsOn": [
+        "@inventory/patches#patches:installed",
+        "@beep/repo-cli#transit",
+        "@beep/identity#transit",
+        "@beep/locale#transit",
+        "@beep/schema#transit"
+      ],
+      "inputs": [
+        "package.json",
+        "turbo.json",
+        "tsconfig.json",
+        "vitest.config.ts",
+        "src/**",
+        "mutants/**",
+        "test/Catalogs.test.ts",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/vitest.shared.ts"
+      ],
+      "outputs": []
+    }
+  }
+}
