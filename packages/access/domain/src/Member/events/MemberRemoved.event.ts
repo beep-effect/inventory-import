@@ -31,11 +31,11 @@ export class Event extends Domain.Event(
 }
 
 /**
- * What a member is after `MemberRemoved`: removed, keeping the ids they were in under.
+ * What a member is after `MemberRemoved`: {@link MemberState.Removed}, keeping the ids they were in under.
  *
  * **Details**
  *
- * Only a member who is in takes it.
+ * Only a member in {@link MemberState.In} can be removed.
  *
  * **Example** (Remove an editor)
  *

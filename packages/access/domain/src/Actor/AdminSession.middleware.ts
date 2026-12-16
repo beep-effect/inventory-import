@@ -18,9 +18,8 @@ import { CurrentOperator } from "./Operator.context.ts"
 import { NotAnOperator } from "./Operator.rejection.ts"
 
 /**
- * The middleware every operator command of the access model names: it provides {@link CurrentOperator}, or fails
- * with {@link NotSignedIn} when nobody is signed in and {@link NotAnOperator} when the account is not one of the
- * stage's operators.
+ * Provides {@link CurrentOperator} to operator commands. A missing session yields {@link NotSignedIn}, an account
+ * outside the stage's operator list yields {@link NotAnOperator}, and a failed lookup yields {@link StorageUnavailable}.
  *
  * @category services
  */

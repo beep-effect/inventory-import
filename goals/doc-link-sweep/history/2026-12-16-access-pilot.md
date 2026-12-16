@@ -43,3 +43,22 @@ Two items had three consecutive unresolved pairs. Benjamin chose to link the Acc
 re-export to AccessMemoryState and explain how SeedAccount derives MemoryAccount's lookup key.
 The existing link to MemoryAccount.Encoded stays in place. These edits and the six other
 open items in this checkpoint need fresh readings.
+
+## Escalations on 008b409aef
+
+Both readers accepted the AccessMemoryRef and MemoryAccount corrections. For the rest of this pilot,
+Benjamin authorized accepting a unanimous request after three unresolved rounds when the target is
+verified and the link explains a distinct relationship. Record each case and refer splits or ambiguous
+requests to Benjamin. Each correction still needs two fresh readings.
+
+| Block | Decision and evidence |
+| --- | --- |
+| newestTrail | Both readers requested trailPage. It caps the merged result at 500 lines, while ownLinesToRead sets the input size. Link the limit back to the merge as well. |
+| Actor | Link the agent field to AgentRun and the operator field to OperatorPresence, the two schemas used by the constructor. |
+| AdminSession | Link StorageUnavailable, the third error in the operator middleware's union. |
+| Operator | Link UserId and clarify that Operator.Encoded describes the account identifier before decoding. |
+| Session | Link StorageUnavailable to distinguish a failed lookup from a missing session. |
+| Member | Link MemberState.State, the three cases used by the aggregate. |
+| HeldRole | The readers split. Benjamin chose to link roleHeld in Details for the derivation and retain HeldRole.Encoded for representation. |
+| MemberJoined.evolve | Link the Absent guard and the In state the event constructs. |
+| MemberRemoved.evolve | Link the In guard and the Removed state that retains the identifiers. |

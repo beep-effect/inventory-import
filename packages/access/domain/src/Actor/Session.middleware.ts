@@ -16,8 +16,8 @@ import { $I } from "../internal/identity.ts"
 import { CurrentActor } from "./Actor.context.ts"
 
 /**
- * The middleware every member command of the access model names: it provides {@link CurrentActor}, or fails with
- * the kernel's {@link NotSignedIn} when nobody is signed in, so no member command is taken.
+ * Provides {@link CurrentActor} to member commands. The command cannot run if nobody is signed in
+ * ({@link NotSignedIn}) or the session records cannot be reached ({@link StorageUnavailable}).
  *
  * @category services
  */

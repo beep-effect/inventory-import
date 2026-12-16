@@ -39,11 +39,11 @@ export class Event extends Domain.Event(
 ) {}
 
 /**
- * What a member is after `MemberJoined`: in, with the event's ids and role.
+ * What a member is after `MemberJoined`: {@link MemberState.In}, with the event's ids and role.
  *
  * **Details**
  *
- * Only a member never joined takes it; one in or removed is left as it is.
+ * Only {@link MemberState.Absent} can transition on a join. Current and removed members stay unchanged.
  *
  * **Example** (Join as an admin)
  *

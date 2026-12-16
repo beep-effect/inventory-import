@@ -21,9 +21,9 @@ import { $I } from "../internal/identity.ts"
  *
  * **Details**
  *
- * Only the operator's account id: the model compares it and never reads inside it, and no name or email is recorded.
+ * The model compares only the operator's {@link UserId}. It records no name or email.
  *
- * @see {@link Operator.Encoded} for the operator context supplied to a privileged decision
+ * @see {@link Operator.Encoded} for the account identifier before decoding
  * @category models
  */
 export class Operator extends S.Opaque<Operator, { readonly brand: unique symbol }>()(

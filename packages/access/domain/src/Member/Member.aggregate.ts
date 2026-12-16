@@ -32,7 +32,8 @@ import * as RoleChanged from "./events/RoleChanged.event.ts"
  *
  * **Details**
  *
- * It has no command of its own, so the rules of who may change a member are rules of the decisions that record on it.
+ * The three cases of {@link MemberState.State} track membership. The member has no command of its own, so the
+ * decisions that record events determine who may change it.
  *
  * @category models
  */

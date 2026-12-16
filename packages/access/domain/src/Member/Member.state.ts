@@ -25,8 +25,8 @@ const Status = LiteralKit(["Absent", "In", "Removed"]).annotate({
  *
  * **Details**
  *
- * A refusal names it, so the words can say what the record holds now: a member who is in holds their role, a member
- * never joined or removed holds none.
+ * A refusal reports the role that {@link roleHeld} reads from the membership record. It returns the current
+ * member's role or `"none"` if the member never joined or was removed.
  *
  * @see {@link HeldRole.Encoded} for the stored words for a role or its absence
  * @category models

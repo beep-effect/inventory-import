@@ -53,9 +53,10 @@ export declare namespace OperatorPresence {
  *
  * **Details**
  *
- * The ids are the kernel's: the model compares them and never reads inside them. `agent` is the run of an agent acting
- * for the person, left out on the wire and read as `O.none()` for a person's own press. `operator` says whether an
- * operator is at the keyboard. No name and no email: what the model records holds ids only.
+ * The ids are the kernel's: the model compares them and never reads inside them.
+ * `agent` identifies the {@link AgentRun} acting for the person. A person's own action omits it on the wire and
+ * decodes it as `O.none()`. The `operator` field uses {@link OperatorPresence} to distinguish a named operator
+ * from one acting as someone else. No name and no email: what the model records holds ids only.
  *
  * @see {@link Actor.Encoded} for the session fields supplied to a people decision
  * @category models
