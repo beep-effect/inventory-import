@@ -189,12 +189,12 @@ it.effect(
       )
     const founded = yield* accessRegistry({
       network: server(PeopleWritePath.cases.Model.make({})),
-      model: O.some(Layer.succeedContext(access)),
+      model: access.pipe(Layer.succeedContext, O.some),
       initialValues: [provideMember(Atom.make<O.Option<Member>>(O.some(admin)))]
     })
     const stored = yield* accessRegistry({
       network: server(PeopleWritePath.cases.Stored.make({})),
-      model: O.some(Layer.succeedContext(access)),
+      model: access.pipe(Layer.succeedContext, O.some),
       initialValues: [
         provideMember(
           Atom.make<O.Option<Member>>(
