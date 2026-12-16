@@ -15,7 +15,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -36,7 +36,10 @@ import { AuditTrailStore } from "./AuditTrailStore.port.ts"
 const newestFirst = Order.flip(Order.mapInput(DateTime.Order, (line: Activity) => line.createdAt))
 
 /** A people line as the reader reads it, in the reader's words. */
-const activityOf = (words: WordsShape, line: PeopleLine): Activity => {
+const activityOf: {
+  (words: WordsShape): (line: PeopleLine) => Activity
+  (line: PeopleLine, words: WordsShape): Activity
+} = dual(2, (line: PeopleLine, words: WordsShape): Activity => {
   const { action: actionLabel, detail } = sayActivity(words)(line.fact)
   return Activity.make({
     id: line.id,
@@ -51,7 +54,7 @@ const activityOf = (words: WordsShape, line: PeopleLine): Activity => {
     reference: O.none(),
     createdAt: line.at
   })
-}
+})
 
 /**
  * `AuditTrailStore` over the lines `MemberRowsMemory` holds: an organization's newest 500 people lines, newest first,
@@ -76,13 +79,7 @@ export const AuditTrailStoreOverMemberRows: Layer.Layer<AuditTrailStore, never, 
       const { organization, words } = typeof query === "string" ? { organization: query, words: English.words } : query
       const lines = yield* linesOf(organization)
       // Newest first by the line's own time; a tie puts the later-written line first, as the people twin does.
-      return pipe(
-        lines,
-        A.reverse,
-        A.map((line) => activityOf(words, line)),
-        A.sort(newestFirst),
-        A.take(500)
-      )
+      return pipe(lines, A.reverse, A.map(activityOf(words)), A.sort(newestFirst), A.take(500))
     })
     const count: AuditTrailStoreShape["count"] = Effect.fn("AuditTrail.count")(function* (
       organization: OrganizationId
