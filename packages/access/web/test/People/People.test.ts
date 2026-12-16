@@ -721,10 +721,13 @@ it.effect(
   "holds the first admin's Remove as soon as the second is made an editor, before the server answers",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, RosterFailure, Scope.Scope> {
     const sent = yield* Deferred.make<void>()
+    const neverAnswers: ModelClient["ChangeRole"] = () =>
+      Deferred.succeed(sent, undefined).pipe(Effect.andThen(Effect.never))
+    const twoAdmins: ModelClient["People"] = () => Effect.succeed([dana, samAsAdmin])
     const model = AccessMemberApi.Client.of({
-      ChangeRole: () => Deferred.succeed(sent, undefined).pipe(Effect.andThen(Effect.never)),
+      ChangeRole: neverAnswers,
       RemoveMember: acceptWrite,
-      People: () => Effect.succeed([dana, samAsAdmin]),
+      People: twoAdmins,
       AuditTrail: emptyAuditTrail
     })
     const registry = yield* onModel({ model, seen: () => undefined, who: asAdmin() })
