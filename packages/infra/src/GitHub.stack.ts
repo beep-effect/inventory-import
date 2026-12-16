@@ -111,10 +111,10 @@ const repositorySecrets: ReadonlyArray<string> = [
  * ruleset matches these names exactly. Renaming a job requires updating the deployed ruleset as well.
  */
 const requiredChecks = [
-  "Check, test and build",
-  "Proofs and search of the model",
-  "Not held",
-  "Fallow similar code review"
+  "Fleet / Check, test and build",
+  "Fleet / Proofs and search of the model",
+  "Fleet / Not held",
+  "Fleet / Fallow similar code review"
 ] as const
 
 /** GitHub's id of the repository role "admin", the one actor that may bypass the release rules. */
