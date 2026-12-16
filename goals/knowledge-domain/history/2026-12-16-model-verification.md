@@ -66,3 +66,10 @@ collections. The event formats are unchanged by this decision.
 finished on the same revision. The interpreter could not translate `Struct.pick` on three command
 classes or a whole-state schema guard on withdrawal. Commands now name the fields copied into events.
 The handlers and two affected lock entries use the schema's tag predicates on decoded states.
+
+On `77942e1d98`, [test 53](https://github.com/beep-effect/inventory-import/actions/runs/49857921286/job/153636373153)
+hit ten minutes while the solver checked a transition or state schema. The stack did not identify which
+condition it was checking. The submission handler and shared agent rule now inspect the decoded
+proposer's tag without validating the entire variant again. Test 53 uses the longer catalog proofs'
+50-minute budget within the existing hour-long job. The eight locked expressions and the list of
+assumed pure functions are unchanged. Hosted confirmation is pending.

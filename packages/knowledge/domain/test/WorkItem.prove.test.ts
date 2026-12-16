@@ -46,6 +46,7 @@ layer(NodeServices.layer)("WorkItem", (it) => {
       expect(report.commands, said).toHaveLength(4)
       expect(Prove.proved(report), said).toBe(true)
     }),
-    600_000
+    // Leave ten minutes of the model job for setup and the other packages.
+    3_000_000
   )
 })

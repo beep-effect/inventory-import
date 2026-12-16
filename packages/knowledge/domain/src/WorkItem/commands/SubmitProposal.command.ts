@@ -79,10 +79,12 @@ type CurrentClaim = O.Option<Published["versions"][number]>
 type SubmissionFailure = InstanceType<(typeof Command.rejects)[number]>
 
 const represents = (actor: Actor) => (who: Proposer) =>
-  Proposer.guards.Recheck(who)
+  Proposer.isAnyOf(["Recheck"])(who)
     ? actor.memberId === "system" && O.exists(actor.agent, (run) => run.agent === "Recheck" && run.maxRole === "editor")
     : actor.memberId === who.memberId &&
-      (Proposer.guards.Agent(who) ? O.exists(actor.agent, (run) => run.agent === who.agent) : O.isNone(actor.agent))
+      (Proposer.isAnyOf(["Agent"])(who)
+        ? O.exists(actor.agent, (run) => run.agent === who.agent)
+        : O.isNone(actor.agent))
 
 const canSubmit = (actor: Actor) => (cmd: Command) =>
   actor.organizationId === cmd.organizationId && mayPropose(actor) && represents(actor)(cmd.proposer)
@@ -127,7 +129,7 @@ const checkCorrection = Effect.fn("WorkItem.checkCorrection")(function* ({
 })
 
 const requiresProbe = (cmd: Command) =>
-  !Proposer.guards.Person(cmd.proposer) &&
+  !Proposer.isAnyOf(["Person"])(cmd.proposer) &&
   (cmd.state === BlockerState.Enum.Cleared || O.exists(cmd.correction, Correction.guards.Refuted))
 
 const checkProbes = Effect.fn("WorkItem.checkProbes")(function* ({
@@ -219,7 +221,7 @@ export const decide = Effect.fn("WorkItem.SubmitProposal")(function* ({
   const current = yield* checkCorrection({ state, cmd })
   yield* checkProbes({ cmd, current })
   const who = cmd.proposer
-  if (Proposer.guards.Recheck(who)) {
+  if (Proposer.isAnyOf(["Recheck"])(who)) {
     if (alreadyChallenged({ challenges: state.challenges, who })) return yield* Rejection.AlreadyChallenged.make({})
     if (!challengesCurrent({ current, cmd, who })) return yield* Rejection.ProbeNotForThisBlocker.make({})
   }

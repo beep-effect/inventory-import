@@ -115,7 +115,7 @@ const forAgentSubmissions =
     A.every(events, (event) => {
       if (!("proposal" in event)) return true
       const claim = event.proposal
-      return !Proposer.guards.Agent(claim.proposer) || check(claim, before)
+      return !Proposer.isAnyOf(["Agent"])(claim.proposer) || check(claim, before)
     })
 
 /**
