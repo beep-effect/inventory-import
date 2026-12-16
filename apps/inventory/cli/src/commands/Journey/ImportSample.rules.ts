@@ -53,6 +53,13 @@ export interface Count {
  * @category models
  */
 export interface Seen {
+  /** A repeatable upload must increase inventory by the number of new items. */
+  readonly inventory?: {
+    readonly fileName: string
+    readonly baseline: number
+    readonly expected: number
+    readonly after: string
+  }
   /** The Review's line that starts "N rows read". */
   readonly readLine: string
   /** The rows read from the file, from that line. */
@@ -119,6 +126,15 @@ const namedOrNone =
   (counts: ReadonlyArray<Count>): number =>
     O.getOrElse(named(label)(counts), () => 0)
 
+/**
+ * Refuse a generated sample that overlaps existing inventory before confirmation.
+ *
+ * @category predicates
+ */
+export const readyForSample = (input: { readonly review: ReadonlyArray<Count>; readonly expected: number }): boolean =>
+  namedOrNone(countLabels.ready)(input.review) === input.expected &&
+  namedOrNone(countLabels.already)(input.review) === 0
+
 /** The sum of every count but All. */
 const partsOf = (counts: ReadonlyArray<Count>): number =>
   A.reduce(
@@ -173,6 +189,21 @@ const confirmAgrees = (seen: Seen): ReadonlyArray<string> =>
       ready === confirmed ? [] : [`Confirm: it said "${seen.confirmWords}", but the Review counted Ready ${ready}`]
   })
 
+/** Check persisted inventory independently of the Result screen's totals. */
+const inventoryDifferences = (seen: Seen): ReadonlyArray<string> => {
+  const inventory = seen.inventory
+  if (inventory === undefined) return []
+  const total = inventory.baseline + inventory.expected
+  return [
+    ...(namedOrNone(countLabels.imported)(seen.result) === inventory.expected
+      ? []
+      : [`Result: expected ${inventory.expected} new items from ${inventory.fileName}`]),
+    ...(O.contains(firstNumber(inventory.after), total)
+      ? []
+      : [`Items: expected ${total} after importing ${inventory.fileName}, read "${inventory.after}"`])
+  ]
+}
+
 /**
  * Every way what was read disagrees with itself, each a sentence naming the step, the count and both numbers. None
  * means the import's counts agree from the Review to the Result step.
@@ -181,6 +212,7 @@ const confirmAgrees = (seen: Seen): ReadonlyArray<string> =>
  */
 export const differences = (seen: Seen): ReadonlyArray<string> => [
   ...seen.problems,
+  ...inventoryDifferences(seen),
   ...(O.isNone(seen.rowsRead) ? [`Review: its line "${seen.readLine}" gives no number of rows read`] : []),
   ...addsUp({ step: "Review", counts: seen.review, rowsRead: seen.rowsRead }),
   ...confirmAgrees(seen),
@@ -189,17 +221,27 @@ export const differences = (seen: Seen): ReadonlyArray<string> => [
 ]
 
 /**
- * Why there is nothing to confirm: the Review counted no row Ready, as on a Dev stack that has imported the sample
- * before. `O.none()` when there is something to import.
+ * Stop before confirmation when a generated upload overlaps inventory or the built-in sample has no ready rows.
  *
  * @category rules
  */
-export const nothingToImport = (review: ReadonlyArray<Count>): O.Option<string> =>
-  namedOrNone(countLabels.ready)(review) > 0
+export const reviewRefusal = ({
+  review,
+  expected
+}: {
+  readonly review: ReadonlyArray<Count>
+  readonly expected: number | undefined
+}): O.Option<string> => {
+  if (expected !== undefined)
+    return readyForSample({ review, expected })
+      ? O.none()
+      : O.some(`Expected ${expected} ready rows with fresh SKUs. No items were confirmed. Retry with another sample.`)
+  return namedOrNone(countLabels.ready)(review) > 0
     ? O.none()
     : O.some(
         `the Review counts no row Ready (Already there ${namedOrNone(countLabels.already)(review)}): this app has imported ${sampleFile.name} before. Launch a fresh Dev stack and run the journey again`
       )
+}
 
 /** A step's counts on one line, "Needs a decision 24 · Cannot import 21 · Ready 155 · All 200". */
 const countsLine = (counts: ReadonlyArray<Count>): string =>
@@ -218,7 +260,14 @@ export const seenLines = (seen: Seen): ReadonlyArray<string> => [
   `Review, Show: ${countsLine(seen.review)}`,
   `Confirm: ${seen.confirmWords}`,
   `Result: ${seen.resultLine}`,
-  `Result, Rows to show: ${countsLine(seen.result)}`
+  `Result, Rows to show: ${countsLine(seen.result)}`,
+  ...(seen.inventory === undefined
+    ? []
+    : [
+        `File: ${seen.inventory.fileName}`,
+        `Items, before: ${seen.inventory.baseline}`,
+        `Items, after: ${seen.inventory.after}`
+      ])
 ]
 
 /**
