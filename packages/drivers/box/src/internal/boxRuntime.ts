@@ -13,6 +13,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -65,7 +66,10 @@ export const invokeSdk = (call: {
       Effect.try({ try: (): unknown => Reflect.apply(run, receiver, call.args), catch: failure })
     ),
     Effect.flatMap((answer) =>
-      P.isPromiseLike(answer) ? Effect.tryPromise({ try: () => answer, catch: failure }) : Effect.succeed(answer)
+      Match.value(answer).pipe(
+        Match.when(P.isPromiseLike, (pending) => Effect.tryPromise({ try: () => pending, catch: failure })),
+        Match.orElse((ready) => Effect.succeed(ready))
+      )
     )
   )
 }

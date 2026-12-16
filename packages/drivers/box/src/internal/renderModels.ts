@@ -176,7 +176,7 @@ const headerText = (reading: { readonly index: number; readonly count: number })
 /**
  * The module every generated model is declared in, by the model's name.
  *
- * @category reading
+ * @category getters
  */
 export const modulesByName = (files: ReadonlyArray<ModelFile>): HashMap.HashMap<string, string> =>
   HashMap.fromIterable(A.flatMap(files, (file) => A.map(file.entries, (entry) => [entry.name, file.name] as const)))

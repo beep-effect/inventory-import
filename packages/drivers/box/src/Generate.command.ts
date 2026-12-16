@@ -280,8 +280,10 @@ export const generate = Effect.fn("BoxGenerate.generate")(function* (): Effect.f
   )
   const declarations = A.appendAll(
     declared,
-    A.map(A.fromIterable(MutableHashMap.values(state.kits)), (kit) =>
-      GeneratedDeclaration.Kit({ name: kit.name, values: kit.values, owner: O.some(kit.owner) })
+    state.kits.pipe(
+      MutableHashMap.values,
+      A.fromIterable,
+      A.map((kit) => GeneratedDeclaration.Kit({ name: kit.name, values: kit.values, owner: O.some(kit.owner) }))
     )
   )
 

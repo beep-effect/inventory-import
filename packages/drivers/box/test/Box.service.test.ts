@@ -199,7 +199,7 @@ describe("BoxConfig", () => {
   it.effect(
     "fails as Config when CLOUD_BOX_TOKEN is missing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const error = yield* failureOf(Effect.scoped(Layer.build(configOver({}))))
+      const error = yield* configOver({}).pipe(Layer.build, Effect.scoped, failureOf)
 
       strictEqual(error.reason, "Config")
     })

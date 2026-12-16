@@ -23,7 +23,6 @@ import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Struct from "effect/Struct"
 
-import * as Span from "@beep/observability/Span"
 import { BlockedHostError, assertAllowedRemoteUrl } from "@beep/schema/SafeRemoteHost"
 import { HttpsUrl } from "@beep/schema/URL"
 

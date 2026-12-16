@@ -139,7 +139,7 @@ const isExported = (node: ts.Node): boolean =>
 /**
  * The name of an exported class, interface or type alias.
  *
- * @category reading
+ * @category getters
  */
 export const exportedName = (statement: ts.Statement): O.Option<string> =>
   Match.value(statement).pipe(
@@ -155,7 +155,7 @@ export const exportedName = (statement: ts.Statement): O.Option<string> =>
 /**
  * A source file of the SDK, parsed.
  *
- * @category reading
+ * @category getters
  */
 export const sourceFileOf = Effect.fn("BoxGenerate.sourceFileOf")(function* (
   file: string
@@ -168,7 +168,7 @@ export const sourceFileOf = Effect.fn("BoxGenerate.sourceFileOf")(function* (
 /**
  * Every declaration file under a folder of the SDK, sorted.
  *
- * @category reading
+ * @category getters
  */
 export const declarationFiles = Effect.fn("BoxGenerate.declarationFiles")(function* (
   folder: string
@@ -250,7 +250,7 @@ const intersectionStruct = (reading: {
  * A type alias written only of literals is a list of values; a long literal list met inside another declaration is
  * declared on its own and named for the declaration it is first read in.
  *
- * @category reading
+ * @category getters
  */
 export const declarationOf = (reading: {
   readonly node: ts.Statement
@@ -337,7 +337,7 @@ const flattenedFields = (reading: {
 /**
  * Every struct with its bases' fields written in, so no generated struct needs a base.
  *
- * @category transformations
+ * @category converting
  */
 export const flattened = (declarations: ReadonlyArray<GeneratedDeclaration>): ReadonlyArray<GeneratedDeclaration> => {
   const byName = HashMap.fromIterable(A.map(declarations, (declaration) => [declaration.name, declaration] as const))
@@ -359,7 +359,7 @@ export const flattened = (declarations: ReadonlyArray<GeneratedDeclaration>): Re
 /**
  * The declarations a declaration refers to.
  *
- * @category reading
+ * @category getters
  */
 export const referencesOf = (declaration: GeneratedDeclaration): ReadonlyArray<string> =>
   GeneratedDeclaration.$match(declaration, {
@@ -371,7 +371,7 @@ export const referencesOf = (declaration: GeneratedDeclaration): ReadonlyArray<s
 /**
  * The names reached from the roots, each name leading on to the names a reading gives it.
  *
- * @category reading
+ * @category getters
  */
 export const reachedThrough = (reading: {
   readonly roots: ReadonlyArray<string>
@@ -389,7 +389,7 @@ export const reachedThrough = (reading: {
 /**
  * The names reached from the roots, following each declaration's references.
  *
- * @category reading
+ * @category getters
  */
 export const reachedFrom = (reading: {
   readonly declarations: ReadonlyArray<GeneratedDeclaration>
@@ -424,7 +424,7 @@ const managerOf = (member: ts.ClassElement): O.Option<ManagerProperty> =>
 /**
  * The managers `BoxClient` declares, sorted by property.
  *
- * @category reading
+ * @category getters
  */
 export const managersOf = (client: ts.SourceFile): ReadonlyArray<ManagerProperty> =>
   pipe(
@@ -474,7 +474,7 @@ const signatureNamesStream = (reading: {
 /**
  * What the generator does with one method of a manager.
  *
- * @category reading
+ * @category getters
  */
 export const dispositionOf = (reading: {
   readonly manager: ManagerProperty
@@ -513,7 +513,7 @@ export const dispositionOf = (reading: {
 /**
  * Each method of a manager's class, and what the generator does with it.
  *
- * @category reading
+ * @category getters
  */
 export const methodsOf = (reading: {
   readonly manager: ManagerProperty
@@ -588,7 +588,7 @@ const importRead = (reading: {
 /**
  * The names a hand-written module reads from the generated models modules, through a namespace or by name.
  *
- * @category reading
+ * @category getters
  */
 export const modelsRead = (file: ts.SourceFile): ReadonlyArray<string> =>
   pipe(

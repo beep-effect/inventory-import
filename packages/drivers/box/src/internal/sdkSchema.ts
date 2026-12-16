@@ -255,7 +255,7 @@ const isNullLiteral = (node: ts.LiteralTypeNode): boolean => node.literal.kind =
 /**
  * The values of a union written only of two or more literals, none of them `null`.
  *
- * @category reading
+ * @category getters
  */
 export const literalValuesOf = (node: ts.TypeNode): O.Option<A.NonEmptyReadonlyArray<LiteralValue>> =>
   pipe(
@@ -298,16 +298,19 @@ const hoistedKit = (reading: {
   readonly state: GenerationState
 }): Rendered => {
   const key = A.join(A.map(reading.values, literalText), ",")
-  const kit = O.getOrElse(MutableHashMap.get(reading.state.kits, key), () => {
-    const owner = MutableRef.get(reading.state.owner)
-    const made: HoistedKit = {
-      name: freshName({ base: `${owner}Values`, state: reading.state, attempt: 1 }),
-      owner,
-      values: reading.values
-    }
-    MutableHashMap.set(reading.state.kits, key, made)
-    return made
-  })
+  const kit = reading.state.kits.pipe(
+    MutableHashMap.get(key),
+    O.getOrElse(() => {
+      const owner = MutableRef.get(reading.state.owner)
+      const made: HoistedKit = {
+        name: freshName({ base: `${owner}Values`, state: reading.state, attempt: 1 }),
+        owner,
+        values: reading.values
+      }
+      MutableHashMap.set(reading.state.kits, key, made)
+      return made
+    })
+  )
   return referenceTo(kit.name)
 }
 
@@ -322,7 +325,7 @@ const schemaForLiteral = (node: ts.LiteralTypeNode): Rendered =>
 /**
  * The SDK's doc comment for a node, on one line, when it has one.
  *
- * @category reading
+ * @category getters
  */
 export const docOf = (node: ts.Node): O.Option<string> =>
   pipe(
@@ -339,7 +342,7 @@ export const docOf = (node: ts.Node): O.Option<string> =>
 /**
  * A property of a type literal or a class as a field, unless it has no type or is the SDK's raw payload.
  *
- * @category reading
+ * @category getters
  */
 export const fieldOf = (reading: Reading<ts.PropertySignature | ts.PropertyDeclaration>): O.Option<GeneratedField> =>
   pipe(
@@ -550,7 +553,7 @@ const schemaForKeyword = (reading: Reading<ts.TypeNode>): Rendered =>
 /**
  * A type of the SDK as a schema and the type it encodes to.
  *
- * @category reading
+ * @category getters
  */
 export const schemaForType = (reading: Reading<ts.TypeNode>): Rendered =>
   Match.value(reading.node).pipe(

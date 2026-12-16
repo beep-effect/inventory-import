@@ -19,6 +19,7 @@ import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -219,11 +220,7 @@ const commonLength = (reading: {
 
 /** The weight of a run of a sequence. */
 const runWeight = (reading: { readonly sequence: Sequence; readonly start: number; readonly length: number }): number =>
-  A.reduce(
-    A.take(A.drop(reading.sequence.weights, reading.start), reading.length),
-    0,
-    (total, weight) => total + weight
-  )
+  pipe(reading.sequence.weights, A.drop(reading.start), A.take(reading.length), Num.sumAll)
 
 /** Every start of an item, grouped by the key a reading gives it; a start it gives none is left out. */
 const occurrencesBy = (reading: {
@@ -245,7 +242,7 @@ const occurrencesBy = (reading: {
       })
     )
   )
-  return A.fromIterable(MutableHashMap.values(index))
+  return index.pipe(MutableHashMap.values, A.fromIterable)
 }
 
 const byScore: Order.Order<Candidate> = Order.combine(
@@ -541,15 +538,15 @@ const identicalOne = (reading: Sharing): O.Option<Sharing> =>
   )
 
 const shareAll = (reading: Sharing): ReadonlyArray<Sequence> =>
-  O.match(
-    O.orElse(identicalOne(reading), () => shareOne(reading)),
-    { onNone: () => reading.sequences, onSome: shareAll }
+  identicalOne(reading).pipe(
+    O.orElse(() => shareOne(reading)),
+    O.match({ onNone: () => reading.sequences, onSome: shareAll })
   )
 
 /**
  * The entries with every run of fields that several structs write alike declared once and spread into each.
  *
- * @category transformations
+ * @category converting
  */
 export const sharedRuns = (entries: ReadonlyArray<ModelEntry>): ReadonlyArray<ModelEntry> => {
   const structs = A.getSomes(
@@ -568,7 +565,7 @@ export const sharedRuns = (entries: ReadonlyArray<ModelEntry>): ReadonlyArray<Mo
 /**
  * The names an entry refers to: those its schemas suspend, and the structs it spreads.
  *
- * @category reading
+ * @category getters
  */
 export const dependenciesOf = (entry: ModelEntry): ReadonlyArray<string> =>
   ModelEntry.$match(entry, {
@@ -635,7 +632,7 @@ const levelsOf = (reading: {
  * The entries split into files: first everything the roots reach, then the rest, each part ordered so an entry comes
  * after what it refers to, and a new file started when the next entry would pass the budget.
  *
- * @category transformations
+ * @category converting
  */
 export const modelFiles = (plan: {
   readonly entries: ReadonlyArray<ModelEntry>
@@ -650,7 +647,7 @@ export const modelFiles = (plan: {
   const leveled = levelsOf({
     pending: plan.entries,
     placed: HashSet.empty(),
-    names: HashSet.fromIterable(HashMap.keys(byName)),
+    names: byName.pipe(HashMap.keys, HashSet.fromIterable),
     level: 0
   })
   const ordered = A.map(
