@@ -172,7 +172,7 @@ export declare namespace State {
 export const guards = State.guards
 
 /**
- * Whether the record holds the member as an admin who is in.
+ * Whether the member is in the {@link In} state with the `"admin"` role.
  *
  * @category predicates
  */

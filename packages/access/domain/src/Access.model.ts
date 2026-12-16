@@ -9,8 +9,8 @@
  * The model is a listing: its relation, invariants and `sometimes` rules are named here and written in
  * `Access.rules.ts`, where the lock reads their text. The relation is proved; the invariants over every instance at
  * once are only searched over short sequences, and each `sometimes` rule says only that one sequence gets there. Its
- * two queries read what `MemberRows` writes, its view {@link OrganizationRecord} tells the site's server whether an
- * organization was founded, and {@link AccessHandlers} holds the handlers a host gives the model's Layer.
+ * two queries read what {@link MemberRows} writes. The {@link OrganizationRecord} view tells the site's server
+ * whether an organization was founded. {@link AccessHandlers} holds the handlers a host gives the model's Layer.
  *
  * @packageDocumentation
  */
@@ -121,8 +121,11 @@ export type AccessHosted =
   typeof Access extends Model.ModelClass<string, infer Provided, infer _Handled, infer _Parts> ? Provided : never
 
 /**
- * What the model's blocks need to be hosted, merged: the writer of `MemberRows` and the handlers of `People` and
- * `AuditTrail`. Its type is the check: `Access.layer` leaves what its handlers require free, so a handler that yields
+ * Combines the {@link MemberRows} projection writer with the handlers for {@link People} and {@link AuditTrail}.
+ *
+ * **Details**
+ *
+ * Its type is the check: `Access.layer` leaves what its handlers require free, so a handler that yields
  * a service outside `AccessModelPorts` and the model's own blocks (a driver, SQL, another context's service) does not
  * type-check here.
  *

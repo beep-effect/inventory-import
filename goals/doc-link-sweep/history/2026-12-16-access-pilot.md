@@ -80,3 +80,6 @@ requests to Benjamin. Each correction still needs two fresh readings.
 | MemberEvent | Both readers requested links to the role change and removal cases. Verified all three event schemas against the union and preserved MemberEvent.Encoded. |
 | Founding | Both readers requested links to the three records read by the decision. The organization, first admin and account claim use distinct keys. |
 | AddingMember | The readers split. Benjamin chose links to Organization, Member and MemberAccount. Distinguish the member and sender keys, explain when both read the same state, and keep AddMember.decide for the checks and events. |
+| Access.model header | Both readers requested MemberRows. The link identifies the projection that writes the rows the two queries read. |
+| AccessHandlers | Both readers requested MemberRows, People and AuditTrail. The layer combines their three live implementations. Keep AccessModelPorts for the stores they require. |
+| isAdminIn | Both readers requested In. The predicate checks that state before testing for the admin role. |
