@@ -148,16 +148,16 @@ export const catalogShapes = Effect.gen(function* () {
   const variants = yield* SchemaObject.Collection.decodeUnknownEffect(dimensions["anyOf"])
   const dimension = yield* Effect.fromOption(A.findFirst(variants, (x) => x["type"] === "object"))
   const axes = yield* SchemaObject.decodeUnknownEffect(dimension["properties"])
-  const sizes = A.filter(R.keys(axes), (key) => key !== "unit")
   const bounds = yield* Effect.forEach(
-    sizes,
-    (key) =>
-      SchemaObject.decodeUnknownEffect(axes[key]).pipe(
+    A.filter(R.toEntries(axes), ([key]) => key !== "unit"),
+    ([key, value]) =>
+      SchemaObject.decodeUnknownEffect(value).pipe(
         Effect.flatMap((axis) => requiredNumber(axis["exclusiveMinimum"])),
         Effect.map((bound) => ({ key, bound }))
       ),
     { concurrency: 1 }
   )
+  const sizes = A.map(bounds, ({ key }) => key)
   const uom = item.uom
   const unit = yield* SchemaObject.decodeUnknownEffect(axes["unit"])
   const baseCodes = yield* codes(uom["enum"])

@@ -471,7 +471,7 @@ it.effect(
         suggestions: [],
         itemsOf: itemsOfRow,
         choices: input.read.choices,
-        decisions: R.fromEntries(A.map(input.read.decisions, (row) => [row.row, row.decision] as const))
+        decisions: R.fromIterableWith(input.read.decisions, (row) => [row.row, row.decision])
       })
       const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems: input.storedItems })).pipe(
         Effect.orDie

@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -201,13 +202,10 @@ const makeOpenRecordWireCodec = (
         ManifestWireObject
       >({
         decode: (raw: ManifestWireObject) => {
-          const known: Record<string, unknown> = {}
-          const rest: Array<readonly [string, unknown]> = []
-          for (const [key, value] of R.toEntries(raw)) {
-            if (HashSet.has(DEPENDENCY_FIELDS_PARTITIONED_OUT_OF_REST, key)) known[key] = value
-            else rest.push([key, value])
-          }
-          return { ...known, rest: R.fromEntries(rest) }
+          const [known, rest] = R.partition(raw, (value, key) =>
+            HashSet.has(DEPENDENCY_FIELDS_PARTITIONED_OUT_OF_REST, key) ? Result.succeed(value) : Result.fail(value)
+          )
+          return { ...known, rest }
         },
         encode: (encoded: Record<string, unknown> & { readonly rest?: Record<string, unknown> }) => {
           const { rest, ...known } = encoded
@@ -356,8 +354,8 @@ export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol 
   get needsResolution(): boolean {
     return A.some(DependencyField.literals, (field) =>
       O.exists(O.fromUndefinedOr(this[field]), (section) =>
-        A.some(
-          R.values(section),
+        R.some(
+          section,
           (specifier) => DependencySpecifier.isCatalog(specifier) || DependencySpecifier.isWorkspace(specifier)
         )
       )
@@ -402,7 +400,7 @@ export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol 
     const out: Record<string, unknown> = P.isUndefined(this.rest) ? R.empty<string, unknown>() : { ...this.rest }
     for (const field of DependencyField.literals) {
       const section = this[field]
-      if (!P.isUndefined(section)) out[field] = section
+      if (!P.isUndefined(section)) R.assignProperty(out, field, section)
     }
     return out
   }

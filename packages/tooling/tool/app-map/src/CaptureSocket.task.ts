@@ -82,19 +82,7 @@ const listedRead = ({ text, reads }: { readonly text: string | null; readonly re
 const payloadShape = (payload: S.Json): O.Option<string> => {
   if (isScalar(payload)) return O.some("scalar")
   if (!isObject(payload)) return O.none()
-  const entries = R.toEntries(payload)
-  return A.every(entries, ([, value]) => isScalar(value))
-    ? O.some(
-        "object:" +
-          A.join(
-            A.sort(
-              A.map(entries, ([key]) => key),
-              Str.Order
-            ),
-            "\0"
-          )
-      )
-    : O.none()
+  return R.every(payload, isScalar) ? O.some("object:" + A.join(A.sort(R.keys(payload), Str.Order), "\0")) : O.none()
 }
 
 /**
@@ -141,7 +129,8 @@ const readFrame = (message: string | Buffer) =>
   P.isString(message) && message.length <= maximumFrameLength ? decode(message) : O.none()
 
 const emptyControl = (frame: GraphqlFrame): boolean =>
-  frame.id === undefined && (frame.payload == null || (isObject(frame.payload) && R.isEmptyRecord(frame.payload)))
+  frame.id === undefined &&
+  (frame.payload == null || (isObject(frame.payload) && R.isEmptyReadonlyRecord(frame.payload)))
 
 const unsupportedEndpoint = ({
   parsed,

@@ -112,7 +112,7 @@ declare namespace LoggedInfo {
   export interface Encoded {
     readonly level: "INFO"
     readonly message: unknown
-    readonly annotations: { readonly [key: string]: unknown }
+    readonly annotations: R.ReadonlyRecord<string, unknown>
   }
 }
 

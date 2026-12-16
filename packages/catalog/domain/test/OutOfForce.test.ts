@@ -763,7 +763,7 @@ describe("what one match took back, as the view names it", () => {
     const rows = A.reverse(A.makeBy(205, (index) => `row-${index + 2}`))
     const found = read({
       columnsAt: matchings(reviewed, [[to("uom", "Net cost")]]),
-      own: R.fromEntries(A.map(rows, (row) => [row, own(0, { accepted: ["uom"] })] as const))
+      own: R.fromIterableWith(rows, (row) => [row, own(0, { accepted: ["uom"] })] as const)
     })
     const [only] = takenBackOfMatch({
       revision: 10,
@@ -978,7 +978,7 @@ describe("what a match took back, read from the columns at each matching", () =>
                   today: {
                     choices: planned.choices,
                     moves: planned.moves,
-                    decisions: { ...today.decisions, ...planned.rewrites },
+                    decisions: R.union(today.decisions, planned.rewrites, (_, next) => next),
                     revision: planned.at,
                     takenBack: [
                       ...today.takenBack,

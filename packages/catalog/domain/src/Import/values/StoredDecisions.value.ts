@@ -109,7 +109,7 @@ export class StoredDecisions extends S.Opaque<StoredDecisions, { readonly brand:
     readonly saves: O.Option<number>
   }): StoredDecisions => {
     const byRow = <B>(value: (row: SavedDecisionRow) => B): Record<string, B> =>
-      R.fromEntries(A.map(stored.rows, (row) => [row.rowId, value(row)] as const))
+      R.fromIterableWith(stored.rows, (row) => [row.rowId, value(row)] as const)
     return StoredDecisions.make({
       decisions: byRow((row) => row.decision),
       authors: byRow((row) => row.author),

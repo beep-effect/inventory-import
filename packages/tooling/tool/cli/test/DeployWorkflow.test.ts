@@ -128,12 +128,6 @@ const deploy = Effect.gen(function* () {
   return { on: caller.on, permissions: caller.permissions, jobs: R.set(callee.jobs, "preview", preview) }
 })
 
-/** One fact about each job, by the job's name. */
-const each: {
-  <T>(read: (job: Job) => T): (jobs: R.ReadonlyRecord<string, Job>) => Record<string, T>
-  <T>(jobs: R.ReadonlyRecord<string, Job>, read: (job: Job) => T): Record<string, T>
-} = dual(2, <T>(jobs: R.ReadonlyRecord<string, Job>, read: (job: Job) => T): Record<string, T> => R.map(jobs, read))
-
 /** The three jobs that deploy, each of which waits for the model's new views to be filled. */
 // literal-case: job names of the deploy workflow
 const deploys = ["preview", "staging", "production"] as const
@@ -212,7 +206,7 @@ layer(here)("the deploy workflow", (it) => {
       })
       expect(workflow.permissions).toEqual({ contents: "read" })
       // Staging's guard asks GitHub for main's last passing run, so that job alone may also read the runs.
-      expect(each(workflow.jobs, (job) => job.permissions ?? {})).toEqual({
+      expect(R.map(workflow.jobs, (job) => job.permissions ?? {})).toEqual({
         preview: {},
         cleanup: {},
         staging: { contents: "read", actions: "read" },
@@ -226,7 +220,7 @@ layer(here)("the deploy workflow", (it) => {
     "has five jobs, each on its own event, the preview only when CI's plan starts it, and production only after the release's guard named a tag",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const { jobs } = yield* deploy
-      expect(each(jobs, (job) => flat(job.if))).toEqual({
+      expect(R.map(jobs, (job) => flat(job.if))).toEqual({
         preview: `github.event_name == 'pull_request' && github.event.action != 'closed' && ${ownPullRequest} && contains(fromJSON(needs.plan.outputs.started || '[]'), 'preview')`,
         cleanup: `github.event_name == 'pull_request' && github.event.action == 'closed' && ${ownPullRequest}`,
         staging: greenMain,
@@ -234,14 +228,14 @@ layer(here)("the deploy workflow", (it) => {
         production: "needs.release-tag.outputs.tag != ''"
       })
       // The tag the guard names is the one its verify step wrote, and nothing else.
-      expect(each(jobs, (job) => job.outputs ?? {})).toEqual({
+      expect(R.map(jobs, (job) => job.outputs ?? {})).toEqual({
         preview: {},
         cleanup: {},
         staging: {},
         "release-tag": { tag: "${{ steps.verify.outputs.tag }}" },
         production: {}
       })
-      expect(each(jobs, (job) => O.getOrElse(O.fromUndefinedOr(job.needs), () => "nothing"))).toEqual({
+      expect(R.map(jobs, (job) => O.getOrElse(O.fromUndefinedOr(job.needs), () => "nothing"))).toEqual({
         preview: "plan",
         cleanup: "nothing",
         staging: "nothing",
@@ -255,7 +249,7 @@ layer(here)("the deploy workflow", (it) => {
     "gives each job its environment and only that environment's secrets: the model key to production alone, and none to the tag's guard",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const { jobs } = yield* deploy
-      expect(each(jobs, (job) => O.getOrElse(O.fromUndefinedOr(job.environment), () => "none"))).toEqual({
+      expect(R.map(jobs, (job) => O.getOrElse(O.fromUndefinedOr(job.environment), () => "none"))).toEqual({
         preview: "preview",
         cleanup: "preview",
         staging: "staging",
@@ -278,7 +272,7 @@ layer(here)("the deploy workflow", (it) => {
             )
           )
         )
-      expect(each(jobs, read)).toEqual({
+      expect(R.map(jobs, read)).toEqual({
         preview: [
           "secrets.CLOUDFLARE_API_TOKEN",
           "secrets.PREVIEW_ACCESS",
@@ -317,7 +311,7 @@ layer(here)("the deploy workflow", (it) => {
       // No secret is read anywhere else in fleet-deploy.yml: not in a command, not in a step's `with`.
       const source = yield* text("fleet-deploy.yml")
       expect(A.length(Str.split("secrets.")(source)) - 1).toBe(
-        A.length(A.flatMap(R.values(each(R.remove(jobs, "preview"), read)), A.filter(Str.startsWith("secrets."))))
+        A.length(A.flatMap(R.values(R.map(R.remove(jobs, "preview"), read)), A.filter(Str.startsWith("secrets."))))
       )
     })
   )
@@ -331,7 +325,7 @@ layer(here)("the deploy workflow", (it) => {
         A.flatMap(job.steps, (step) =>
           step.run === undefined ? [] : [step.name === undefined ? step.run : `(${step.name})`]
         )
-      expect(each(jobs, commands)).toEqual({
+      expect(R.map(jobs, commands)).toEqual({
         preview: [
           install,
           maskEmails,
@@ -395,7 +389,7 @@ layer(here)("the deploy workflow", (it) => {
           [job.env ?? {}, ...A.map(job.steps, (step) => step.env ?? {})],
           Filter.fromPredicateOption((settings) => R.get(settings, "STAGE"))
         )
-      expect(each(jobs, stages)).toEqual({
+      expect(R.map(jobs, stages)).toEqual({
         preview: ["pr-${{ github.event.pull_request.number }}"],
         cleanup: ["pr-${{ github.event.pull_request.number }}"],
         staging: [],
@@ -411,7 +405,7 @@ layer(here)("the deploy workflow", (it) => {
       const { jobs } = yield* deploy
       const checkout = (job: Job) =>
         A.flatMap(job.steps, (step) => (step.uses === "actions/checkout@v7" ? [step.with ?? {}] : []))
-      expect(each(jobs, checkout)).toEqual({
+      expect(R.map(jobs, checkout)).toEqual({
         // The whole history: the plan the preview derives again compares the pull request with its base.
         preview: [{ "fetch-depth": 0 }],
         cleanup: [{}],
@@ -554,7 +548,7 @@ layer(here)("the deploy workflow", (it) => {
       const ciSha = "${{ github.event.workflow_run.head_sha }}"
       const onHead = "steps.head.outputs.deploy == 'true'"
       const ciCommit = { ref: "${{ github.event.workflow_run.head_sha }}" }
-      expect(each(jobs, steps)).toEqual({
+      expect(R.map(jobs, steps)).toEqual({
         preview: [
           checkout({ "fetch-depth": 0 }),
           node(),
@@ -648,7 +642,7 @@ layer(here)("the deploy workflow", (it) => {
         TELEMETRY_COLLECTOR_URL: "${{ vars.TELEMETRY_COLLECTOR_URL }}",
         TELEMETRY_COLLECTOR_AUTHORIZATION: "${{ secrets.TELEMETRY_COLLECTOR_AUTHORIZATION }}"
       }
-      expect(each(jobs, (job) => job.env ?? {})).toEqual({
+      expect(R.map(jobs, (job) => job.env ?? {})).toEqual({
         preview: {
           ...account,
           ...password,
@@ -690,7 +684,7 @@ layer(here)("the deploy workflow", (it) => {
         job.concurrency === undefined
           ? "none"
           : `${flat(job.concurrency.group)}${job.concurrency["cancel-in-progress"] ? ", cancelling" : ""}`
-      expect(each(jobs, group)).toEqual({
+      expect(R.map(jobs, group)).toEqual({
         preview: "deploy-pr-${{ github.event.pull_request.number }}",
         cleanup: "deploy-pr-${{ github.event.pull_request.number }}",
         staging: `\${{ (${greenMain}) && 'deploy-staging' || format('deploy-nothing-{0}', github.run_id) }}`,
@@ -705,7 +699,7 @@ layer(here)("the deploy workflow", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const { jobs } = yield* deploy
       // Deploy jobs time out at 45 minutes.
-      expect(each(jobs, (job) => job["timeout-minutes"])).toEqual({
+      expect(R.map(jobs, (job) => job["timeout-minutes"])).toEqual({
         preview: 45,
         cleanup: 20,
         staging: 45,

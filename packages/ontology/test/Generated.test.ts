@@ -1067,7 +1067,7 @@ describe("the projector, for the party slice's constructs", () => {
           )
         )
       )
-      const tags = A.dedupe(A.map(R.values(vocabulary.classes), (entry) => entry.tag))
+      const tags = A.dedupe(R.collect(vocabulary.classes, (_key, entry) => entry.tag))
       const values = A.map(
         [
           ...Projection.triplesOf(owlProjection(context, source)),

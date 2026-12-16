@@ -341,7 +341,7 @@ export const indexAuthRowsById = <A extends { readonly id: string }>(options: {
     spec: options.spec,
     field: "id",
     ids: options.ids
-  }).pipe(Effect.map((rows) => R.fromEntries(A.map(rows, (row) => [row.id, row] as const))))
+  }).pipe(Effect.map((rows) => R.fromIterableBy(rows, (row) => row.id)))
 
 /**
  * Loads and indexes every linked `user` record referenced by `rows`.

@@ -114,7 +114,11 @@ const isWellFormedSoRfc8785CanonicalizationIsTotal = (value: unknown): boolean =
     : A.every(members(value), ([key, item]) => key.isWellFormed() && isWellFormedSoRfc8785CanonicalizationIsTotal(item))
 
 const leaves = (value: unknown): number =>
-  A.isArray(value) || P.isObject(value) ? A.reduce(members(value), 0, (count, [, item]) => count + leaves(item)) : 1
+  A.isArray(value)
+    ? A.reduce(members(value), 0, (count, [, item]) => count + leaves(item))
+    : P.isObject(value)
+      ? R.reduce(value, 0, (count, item) => count + leaves(item))
+      : 1
 
 const at: {
   (path: JsoncPath): (value: unknown) => O.Option<unknown>

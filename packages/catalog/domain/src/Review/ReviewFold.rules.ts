@@ -377,7 +377,7 @@ export const coveredIn: {
  * @category getters
  */
 export const fold = (instances: Instances): SavedDecisions => {
-  const own = A.map(R.toEntries(instances.own), ([row, own]) => [row, own.decision] as const)
+  const own = R.collect(instances.own, (row, own) => [row, own.decision] as const)
   const patches = Iterable.flatMap(A.sort(instances.groups, byChange), (group) =>
     group.undoneAt === 0
       ? Iterable.flatMap(group.parts, ({ rows, patch }) =>

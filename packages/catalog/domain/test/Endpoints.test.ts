@@ -1077,7 +1077,7 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
         }
       })
       const takenBackBySku = Effect.map(lists.changes(marcus.organizationId), (changes) =>
-        R.fromEntries(A.map(changes, ({ sku, takenBack }) => [sku, takenBack]))
+        R.fromIterableWith(changes, ({ sku, takenBack }) => [sku, takenBack])
       )
       const before = yield* takenBackBySku
       expect(before).toEqual({ "AAA-0001": false, "AAA-0002": false })

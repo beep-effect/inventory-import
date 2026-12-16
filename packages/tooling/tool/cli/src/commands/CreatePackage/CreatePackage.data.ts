@@ -63,7 +63,7 @@ const license = lines([
 ])
 
 const catalog = (names: ReadonlyArray<string>): R.ReadonlyRecord<string, string> =>
-  R.fromEntries(A.map(names, (name) => [name, "catalog:"] as const))
+  R.fromIterableWith(names, (name) => [name, "catalog:"])
 
 /**
  * A new package’s manifest exports only itself. It includes its family’s metadata, the scripts

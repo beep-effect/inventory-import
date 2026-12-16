@@ -36,7 +36,7 @@ export const restOf: {
    * restOf({ name: "Ann", twitter: "@ann" }, HashSet.make("name", "email", "url")) // => { twitter: "@ann" }
    * ```
    */
-  (wire: { readonly [k: string]: unknown }, known: HashSet.HashSet<string>): R.ReadonlyRecord<string, unknown>
+  (wire: R.ReadonlyRecord<string, unknown>, known: HashSet.HashSet<string>): R.ReadonlyRecord<string, unknown>
   /**
    * Data-last: fix the documented key set and extract unknown keys from a wire object.
    *
@@ -50,11 +50,11 @@ export const restOf: {
    * pipe({ name: "Ann", twitter: "@ann" }, restOf(HashSet.make("name", "email", "url"))) // => { twitter: "@ann" }
    * ```
    */
-  (known: HashSet.HashSet<string>): (wire: { readonly [k: string]: unknown }) => R.ReadonlyRecord<string, unknown>
+  (known: HashSet.HashSet<string>): (wire: R.ReadonlyRecord<string, unknown>) => R.ReadonlyRecord<string, unknown>
 } = dual(
   2,
-  (wire: { readonly [k: string]: unknown }, known: HashSet.HashSet<string>): R.ReadonlyRecord<string, unknown> =>
-    R.fromEntries(A.filter(R.toEntries(wire), ([key]) => !HashSet.has(known, key)))
+  (wire: R.ReadonlyRecord<string, unknown>, known: HashSet.HashSet<string>): R.ReadonlyRecord<string, unknown> =>
+    R.filter(wire, (_, key) => !HashSet.has(known, key))
 )
 
 /**
@@ -89,13 +89,13 @@ export const makeWire = <Self, RD = never, RE = never>(
   return RawJson.pipe(
     S.decode(
       SchemaTransformation.transform({
-        decode: (raw: { readonly [k: string]: unknown }): R.ReadonlyRecord<string, unknown> => {
-          const known = R.fromEntries(A.filter(R.toEntries(raw), ([key]) => HashSet.has(knownKeys, key)))
+        decode: (raw: R.ReadonlyRecord<string, unknown>): R.ReadonlyRecord<string, unknown> => {
+          const known = R.filter(raw, (_, key) => HashSet.has(knownKeys, key))
           const rest = restOf(raw, knownKeys)
           return { ...known, rest }
         },
         encode: (
-          encoded: Readonly<Record<string, unknown>> & { readonly rest?: Readonly<Record<string, unknown>> }
+          encoded: R.ReadonlyRecord<string, unknown> & { readonly rest?: R.ReadonlyRecord<string, unknown> }
         ): R.ReadonlyRecord<string, unknown> => {
           const { rest, ...known } = encoded
           return { ...rest, ...known }

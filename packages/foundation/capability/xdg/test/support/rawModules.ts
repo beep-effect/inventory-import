@@ -4,7 +4,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
@@ -26,9 +25,7 @@ const fixtures: R.ReadonlyRecord<string, string> = import.meta.glob<string>("../
  *
  * @category constants
  */
-export const sourceModules: R.ReadonlyRecord<string, string> = R.fromEntries(
-  A.map(R.toEntries(sources), ([key, text]) => [Str.replace("../../src/", "")(key), text] as const)
-)
+export const sourceModules: R.ReadonlyRecord<string, string> = R.mapKeys(sources, Str.replace("../../src/", ""))
 
 /**
  * The text of one fixture file, read by its name, when it exists.

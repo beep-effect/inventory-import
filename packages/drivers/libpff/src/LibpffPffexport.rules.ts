@@ -476,12 +476,10 @@ const isItemHeadersEntry = (entry: ExportedEntry): boolean => {
 }
 
 const collectItemSeeds = (entries: ReadonlyArray<ExportedEntry>): R.ReadonlyRecord<string, ItemSeed> =>
-  R.fromEntries(
-    A.map(A.filter(entries, isItemHeadersEntry), (entry): readonly [string, ItemSeed] => {
-      const directoryPath = posixDirname(entry.ref.relativePath)
-      return [directoryPath, { directoryPath, outlookHeaders: entry }]
-    })
-  )
+  R.fromIterableWith(A.filter(entries, isItemHeadersEntry), (entry) => {
+    const directoryPath = posixDirname(entry.ref.relativePath)
+    return [directoryPath, { directoryPath, outlookHeaders: entry }]
+  })
 
 const findOwnerItemDirectory = (search: {
   readonly directory: string

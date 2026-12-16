@@ -708,6 +708,8 @@ export const renderOperationsSchemaTs = (inventory: OperationInventory): string 
       " * @packageDocumentation",
       " */",
       "",
+      'import type * as R from "effect/Record"',
+      "",
       'import type { QuickBooksAttachableUploadPart, QuickBooksBatchItemRequest, QuickBooksJsonRecord, QuickBooksRequestOptions } from "./QuickBooksModel.schema.ts"',
       'import type { QuickBooksQueryPagination } from "./QuickBooksPagination.rules.ts"',
       'import type { OperationWireSpec } from "./QuickBooksProtocol.service.ts"',
@@ -819,7 +821,7 @@ export const renderOperationsSchemaTs = (inventory: OperationInventory): string 
       " */",
       "export interface ReportQueryInput {",
       "  /** Query parameters such as start_date, end_date, date_macro, accounting_method or summarize_column_by. */",
-      "  readonly params?: Readonly<Record<string, string>>",
+      "  readonly params?: R.ReadonlyRecord<string, string>",
       "  /** Optional per-call request options. */",
       "  readonly options?: QuickBooksRequestOptions",
       "}",
@@ -907,7 +909,7 @@ export const renderOperationsSchemaTs = (inventory: OperationInventory): string 
       " */",
       "export const QuickBooksOperationSpecs = {",
       A.join(specEntries, ",\n"),
-      "} as const satisfies Readonly<Record<string, OperationWireSpec>>",
+      "} as const satisfies R.ReadonlyRecord<string, OperationWireSpec>",
       "",
       "/**",
       " * Union of all pinned QuickBooks Online Accounting API operation identifiers.",
@@ -1359,6 +1361,7 @@ export const renderContractManifestTs = (inventory: OperationInventory): string 
       "",
       'import type * as Effect from "effect/Effect"',
       'import * as O from "effect/Option"',
+      'import type * as R from "effect/Record"',
       'import * as Stream from "effect/Stream"',
       "",
       'import type { QuickBooksApiError } from "@beep/quickbooks-online/Errors"',
@@ -1378,7 +1381,7 @@ export const renderContractManifestTs = (inventory: OperationInventory): string 
       "  readonly group: string",
       '  readonly method: "GET" | "POST"',
       "  readonly path: string",
-      "  readonly staticQuery: Readonly<Record<string, string>>",
+      "  readonly staticQuery: R.ReadonlyRecord<string, string>",
       "  readonly requestEncoding: string",
       "  readonly responseEncoding: string",
       "  readonly envelopeKey: string",
@@ -1510,8 +1513,8 @@ export const diffInventories = (input: {
   readonly expected: OperationInventory
   readonly actual: OperationInventory
 }): ReadonlyArray<QuickBooksCheckFinding> => {
-  const expectedMap = R.fromEntries(A.map(input.expected.operations, (op) => [op.operationId, op] as const))
-  const actualMap = R.fromEntries(A.map(input.actual.operations, (op) => [op.operationId, op] as const))
+  const expectedMap = R.fromIterableBy(input.expected.operations, (op) => op.operationId)
+  const actualMap = R.fromIterableBy(input.actual.operations, (op) => op.operationId)
 
   const addedOrChanged = A.getSomes(
     A.map(input.expected.operations, (op) => {
@@ -1551,46 +1554,43 @@ export const diffInventories = (input: {
   return A.appendAll(addedOrChanged, removed)
 }
 
+// Capture sibling values before parsing nested fields, since the public input may have getters.
 const parseRawEntityOperations = (rawQbo: R.ReadonlyRecord<string, unknown>): UpstreamBundle["entities"] =>
-  R.fromEntries(
-    A.getSomes(
-      A.map(R.toEntries(rawQbo), ([resource, def]) => {
-        if (!P.isObject(def)) return O.none()
-        const ops = R.get(def, "operations").pipe(O.filter(P.isObject))
-        if (O.isNone(ops)) return O.none()
-        const parsedGroups = R.fromEntries(
-          A.getSomes(
-            A.map(R.toEntries(ops.value), ([groupKey, list]) => {
-              if (!A.isArray(list)) return O.none()
-              const entries = A.getSomes(
-                A.map(list, (item) => {
-                  if (!P.isObject(item)) return O.none()
-                  const definition = R.get(item, "definition").pipe(O.filter(P.isObject))
-                  return O.some<RawUpstreamOperation>({
-                    name: R.get(item, "name").pipe(
-                      O.filter(P.isString),
-                      O.getOrElse(() => "")
-                    ),
-                    operation: definition.pipe(
-                      O.flatMap((d) => R.get(d, "Operation")),
-                      O.filter(P.isString),
-                      O.getOrElse(() => "")
-                    ),
-                    contentType: definition.pipe(
-                      O.flatMap((d) => R.get(d, "Content type")),
-                      O.filter(P.isString),
-                      O.getOrElse(() => "")
-                    )
-                  })
-                })
-              )
-              return O.some([groupKey, entries] as const)
+  R.getSomes(
+    R.fromIterableWith(R.toEntries(rawQbo), ([resource, def]) => {
+      if (!P.isObject(def)) return [resource, O.none()]
+      const ops = R.get(def, "operations").pipe(O.filter(P.isObject))
+      if (O.isNone(ops)) return [resource, O.none()]
+      const parsedGroups = R.getSomes(
+        R.fromIterableWith(R.toEntries(ops.value), ([groupKey, list]) => {
+          if (!A.isArray(list)) return [groupKey, O.none()]
+          const entries = A.getSomes(
+            A.map(list, (item) => {
+              if (!P.isObject(item)) return O.none()
+              const definition = R.get(item, "definition").pipe(O.filter(P.isObject))
+              return O.some<RawUpstreamOperation>({
+                name: R.get(item, "name").pipe(
+                  O.filter(P.isString),
+                  O.getOrElse(() => "")
+                ),
+                operation: definition.pipe(
+                  O.flatMap((d) => R.get(d, "Operation")),
+                  O.filter(P.isString),
+                  O.getOrElse(() => "")
+                ),
+                contentType: definition.pipe(
+                  O.flatMap((d) => R.get(d, "Content type")),
+                  O.filter(P.isString),
+                  O.getOrElse(() => "")
+                )
+              })
             })
           )
-        )
-        return O.some([resource, parsedGroups] as const)
-      })
-    )
+          return [groupKey, O.some(entries)]
+        })
+      )
+      return [resource, O.some(parsedGroups)]
+    })
   )
 
 const childAttributesOf = (input: {
@@ -1620,9 +1620,7 @@ const parseTocMetadata = (
           onSome: (children) =>
             R.fromEntries(
               A.getSomes(
-                A.map(R.toEntries(children), ([slug, name]) =>
-                  P.isString(name) ? O.some([name, slug] as const) : O.none()
-                )
+                R.collect(children, (slug, name) => (P.isString(name) ? O.some([name, slug] as const) : O.none()))
               )
             )
         }),

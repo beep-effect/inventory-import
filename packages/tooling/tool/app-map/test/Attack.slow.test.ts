@@ -1287,7 +1287,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
             "]))); worker.onmessage = (event) => resolve(event.data) })"
         )
       )
-      expect(A.every(R.values(inWorker), (said) => said === "refused" || said === "absent")).toBe(true)
+      expect(R.every(inWorker, (said) => said === "refused" || said === "absent")).toBe(true)
       expect(writesIn(server.arrivals)).toEqual([])
     }, Effect.scoped),
     { timeout: 30_000 }

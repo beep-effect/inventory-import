@@ -1335,7 +1335,11 @@ export const scratchDependencies = Effect.fn("Scratch.scratchDependencies")(func
   const { dir, manifest } = yield* readScratchManifest()
   const lockfile = `${scratchpad}/bun.lock`
   if (!(yield* repo.exists(repo.join(dir, "bun.lock")))) {
-    const declared = { ...manifest.dependencies, ...manifest.devDependencies }
+    const declared = R.union(
+      manifest.dependencies ?? R.empty<string, string>(),
+      manifest.devDependencies ?? R.empty<string, string>(),
+      (_, next) => next
+    )
     if (R.isEmptyReadonlyRecord(declared)) return
     return yield* refuse(`${scratchpad}/package.json`, missingLockfile)
   }
@@ -1788,7 +1792,12 @@ export const scratchCheck: {
         onSome: (note) => A.map(note.libraries, (library) => ({ library, slug: experiment.slug }))
       })
     )
-    const declared = R.toEntries({ ...state.manifest.dependencies, ...state.manifest.devDependencies })
+    const dependencies = R.union(
+      state.manifest.dependencies ?? R.empty<string, string>(),
+      state.manifest.devDependencies ?? R.empty<string, string>(),
+      (_, next) => next
+    )
+    const declared = R.toEntries(dependencies)
     const shared = yield* Effect.filter(
       A.map(declared, ([dependency]) => dependency),
       (dependency) => Effect.map(fromRoot(dependency), (installed) => installed || RootOwnedName.is(dependency)),
@@ -1861,7 +1870,7 @@ export const scratchCheck: {
           ]
     })
     const undeclared = A.map(
-      A.filter(named, (one) => !A.some(declared, ([dependency]) => dependency === one.library)),
+      A.filter(named, (one) => !R.has(dependencies, one.library)),
       (one) =>
         problem(
           `${scratchpad}/experiments/${one.slug}/NOTE.md`,

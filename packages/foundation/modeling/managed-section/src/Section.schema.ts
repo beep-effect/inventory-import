@@ -197,7 +197,7 @@ export declare namespace SectionId {
  * import { Section } from "@beep/managed-section/Section"
  *
  * const section = Section.make({ key: "tool", commentStyle: CommentStyle.hash, content: "echo hello" })
- * R.isEmptyRecord(section.attributes) // => true
+ * R.isEmptyReadonlyRecord(section.attributes) // => true
  * ```
  *
  * @category models

@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -461,14 +462,14 @@ const isIndicatorNode: {
 
 type LeafEventTag = (CstCommentEvent | CstDirectiveEvent | CstErrorEvent | CstAliasEvent)["_tag"]
 
-const siblingLeafTags: Readonly<Partial<Record<CstNode["type"], LeafEventTag>>> = {
+const siblingLeafTags: Partial<R.ReadonlyRecord<CstNode["type"], LeafEventTag>> = {
   Comment: "CstCommentEvent",
   Directive: "CstDirectiveEvent",
   Error: "CstErrorEvent",
   Alias: "CstAliasEvent"
 }
 
-const blockMapLeafTags: Readonly<Partial<Record<CstNode["type"], LeafEventTag>>> = {
+const blockMapLeafTags: Partial<R.ReadonlyRecord<CstNode["type"], LeafEventTag>> = {
   Directive: "CstDirectiveEvent",
   Error: "CstErrorEvent"
 }

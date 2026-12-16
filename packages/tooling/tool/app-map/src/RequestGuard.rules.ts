@@ -47,7 +47,7 @@ const envelopeFromUrl = (url: URL): unknown => {
   const args: Record<string, unknown> = R.empty<string, unknown>()
   for (const [key, value] of url.searchParams) {
     if (!A.contains(["query", "variables", "operationName", "extensions"], key) || R.has(args, key)) return undefined
-    args[key] = key === "variables" || key === "extensions" ? readJson(value) : value
+    R.assignProperty(args, key, key === "variables" || key === "extensions" ? readJson(value) : value)
     if (args[key] === undefined) return undefined
   }
   return args
@@ -77,7 +77,7 @@ const bindSegment = ({
   if (!/^:[a-zA-Z_]\w*$/.test(segment)) return segment === value
   const key = Str.slice(segment, 1)
   if (unsafeParameter({ params, key, value })) return false
-  params[key] = value
+  R.assignProperty(params, key, value)
   return true
 }
 
@@ -360,10 +360,8 @@ const judgeHttp = ({ ctx, type }: { readonly ctx: RequestContext; readonly type:
 }
 
 const requestMediaType = ({ req, url }: RequestContext): string | undefined => {
-  const headers = R.fromEntries(A.map(R.toEntries(req.headers), ([k, v]) => [Str.toLowerCase(k), v] as const))
-  const override = A.some(R.keys(headers), (name) =>
-    /(?:method-override|http-method|original-url|rewrite-url)/.test(name)
-  )
+  const headers = R.mapKeys(req.headers, Str.toLowerCase)
+  const override = R.some(headers, (_, name) => /(?:method-override|http-method|original-url|rewrite-url)/.test(name))
   if (override || url.searchParams.has("_method")) return undefined
   return Str.toLowerCase(Str.trim(Str.split(headers["content-type"] ?? "", ";")[0]))
 }

@@ -1152,15 +1152,9 @@ const accessTokenBody = (request: TokenRequest.Encoded) =>
     repository_ids: O.fromUndefinedOr(request.repositoryIds)
   })
 
-const grantedEntries = (raw: unknown): ReadonlyArray<readonly [string, unknown]> => {
-  if (P.isObject(raw)) {
-    return R.toEntries(raw)
-  }
-  return A.isArray(raw) ? A.map(raw, (value, index): readonly [string, unknown] => [`${index}`, value]) : []
-}
-
 const normalizePermissions = (raw: unknown): Record<string, string> => {
-  const entries = grantedEntries(raw)
+  if (P.isObject(raw)) return R.filter(raw, P.isString)
+  const entries = A.isArray(raw) ? A.map(raw, (value, index): readonly [string, unknown] => [`${index}`, value]) : []
   const granted = A.filter(entries, (entry): entry is readonly [string, string] => P.isString(entry[1]))
   return R.fromEntries(granted)
 }

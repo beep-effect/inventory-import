@@ -31,11 +31,9 @@ import { $I } from "./internal/identity.ts"
 /** A book as `say` reads it, whatever its cases: a parameter's words take any value its case holds. */
 type SayingBook = {
   readonly cases: Sayable
-  readonly en: { readonly [Case in string]: string }
-  readonly parameters?: {
-    readonly [Name in string]?: (given: ParameterGiven<unknown>) => string
-  }
-} & { readonly [Language in Translated]: { readonly [Case in string]?: { readonly text: string } } }
+  readonly en: R.ReadonlyRecord<string, string>
+  readonly parameters?: Partial<R.ReadonlyRecord<string, (given: ParameterGiven<unknown>) => string>>
+} & R.ReadonlyRecord<Translated, Partial<R.ReadonlyRecord<string, { readonly text: string }>>>
 
 /**
  * What the words service gives: the language, and a case said in it.

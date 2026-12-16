@@ -12,7 +12,6 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
 import * as Layer from "effect/Layer"
-import * as Num from "effect/Number"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -207,14 +206,14 @@ export class WinkUtils extends Context.Service<WinkUtils, WinkUtilsShape>()($I.i
 
 const observeUtils = (operation: string) => observeWinkWorkflow({ name: `utils.${operation}` })
 
-const isCountRecord = (value: unknown): value is { readonly [key: string]: unknown } =>
+const isCountRecord = (value: unknown): value is R.ReadonlyRecord<string, unknown> =>
   P.isObject(value) && !P.isIterable(value)
 
 const sanitizeCount = (count: unknown): number => (P.isNumber(count) && count >= 0 ? Math.floor(count) : 0)
 
 const fromEntries = (entries: ReadonlyArray<string>): NGramResult =>
   NGramResult.make({
-    ngrams: R.fromEntries(A.map(entries, (entry) => [entry, 1] as const)),
+    ngrams: R.fromIterableWith(entries, (entry) => [entry, 1]),
     totalNGrams: entries.length,
     uniqueNGrams: entries.length
   })
@@ -229,7 +228,7 @@ const sanitizeNGramResult = (value: unknown): NGramResult => {
   const ngrams = R.map(value, sanitizeCount)
   return NGramResult.make({
     ngrams,
-    totalNGrams: Num.sumAll(R.values(ngrams)),
+    totalNGrams: R.reduce(ngrams, 0, (sum, count) => sum + count),
     uniqueNGrams: R.size(ngrams)
   })
 }

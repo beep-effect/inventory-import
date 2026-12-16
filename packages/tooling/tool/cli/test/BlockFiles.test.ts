@@ -760,7 +760,7 @@ describe("laws block-files", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const tags = ["Add", "Drop", "Empty", "Open", "Pay", "Ship"]
       const under = (folder: string) =>
-        R.fromEntries(A.map(tags, (tag) => [`${folder}/${tag}.command.ts`, command(tag)] as const))
+        R.fromIterableWith(tags, (tag) => [`${folder}/${tag}.command.ts`, command(tag)] as const)
       const flat = under("packages/shop/domain/src/Cart")
       const folded = under("packages/shop/domain/src/Cart/commands")
       const held = yield* inTree(
@@ -1419,7 +1419,7 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const draft = "packages/shop/web/src/internal/draft.ts"
       const onMainOnly = {
-        ...R.filter(whole, (_, file) => file !== marker),
+        ...R.remove(whole, marker),
         [draft]: 'import { initial } from "../Cart.state.ts"\nexport const draft = initial\n',
         [webLedger]: json(R.singleton(draft, 1))
       }

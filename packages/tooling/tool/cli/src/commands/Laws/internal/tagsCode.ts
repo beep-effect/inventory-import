@@ -212,8 +212,7 @@ const holdsTag = (held: Held): boolean => Held.$is("Tag")(held) || (isFields(hel
 const holdsSentence = (held: Held): boolean => Held.$is("Sentence")(held) || (isFields(held) && held.sentence)
 const fieldsOf = (places: ReadonlyArray<readonly [string, Held]>): Held => {
   const fields = R.fromEntries(places)
-  const held = R.values(fields)
-  return Held.Fields({ fields, tag: A.some(held, holdsTag), sentence: A.some(held, holdsSentence) })
+  return Held.Fields({ fields, tag: R.some(fields, holdsTag), sentence: R.some(fields, holdsSentence) })
 }
 
 /**

@@ -361,7 +361,7 @@ layer(App)("the API over HTTP", (it) => {
     "returns a bounded prefix when many rows are in both decision lists",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
       const clear = A.makeBy(200, (index) => `row-${index + 1}`)
-      const set = R.fromEntries(A.map(clear, (row) => [row, {}] as const))
+      const set = R.fromIterableWith(clear, (row) => [row, {}])
       const response = yield* send({
         method: "POST",
         actingAs: O.none(),

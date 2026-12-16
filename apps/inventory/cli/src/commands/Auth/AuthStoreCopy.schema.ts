@@ -83,7 +83,7 @@ const identity: R.ReadonlyRecord<TableName, ReadonlyArray<string>> = {
  * column for schema parity. Any other D1 column without a PostgreSQL one refuses the copy, so no stored value is
  * dropped without a word.
  */
-const keptInD1: Readonly<Partial<Record<TableName, R.ReadonlyRecord<string, string>>>> = R.singleton("member", {
+const keptInD1: Partial<R.ReadonlyRecord<TableName, R.ReadonlyRecord<string, string>>> = R.singleton("member", {
   removedAt: "membership reads stay on D1, the roster's one authority"
 })
 

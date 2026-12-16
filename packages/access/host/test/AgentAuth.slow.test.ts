@@ -123,7 +123,7 @@ const updateTable = ({
 }: {
   readonly rows: MemoryDB
   readonly table: string
-  readonly update: (row: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>
+  readonly update: (row: R.ReadonlyRecord<string, unknown>) => R.ReadonlyRecord<string, unknown>
 }): void => {
   const found = rows[table]
   assertDefined(found)

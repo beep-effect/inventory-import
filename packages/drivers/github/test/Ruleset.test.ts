@@ -230,7 +230,7 @@ interface OpenWrite {
   readonly label: string
   readonly route: string
   readonly existing: ReadonlyArray<ListedRuleset>
-  readonly extra: { readonly [x: string]: unknown }
+  readonly extra: R.ReadonlyRecord<string, unknown>
 }
 
 const openWrites: ReadonlyArray<OpenWrite> = [

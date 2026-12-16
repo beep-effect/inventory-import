@@ -427,8 +427,7 @@ const refused = (response: Response) =>
 const hasSessionCookie = (response: Response): boolean =>
   Cookies.fromSetCookie(response.headers.getSetCookie()).pipe(
     Cookies.toRecord,
-    R.toEntries,
-    A.some(([name, value]) => Str.endsWith("session_token")(name) && Str.isNonEmpty(value))
+    R.some((value, name) => Str.endsWith("session_token")(name) && Str.isNonEmpty(value))
   )
 
 const startSaml = Effect.fnUntraced(function* (input: {

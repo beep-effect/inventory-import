@@ -12,7 +12,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -156,7 +155,7 @@ const changePieces = jsonPieces({ of: ChangeInsert, most: chunkRows })
 
 /** Decisions as they travel to SQL, in pieces. */
 const decisionPieces = (set: R.ReadonlyRecord<string, RowDecision>) =>
-  decisionEntryPieces(A.map(R.toEntries(set), ([rowId, json]) => DecisionEntry.make({ rowId, json })))
+  decisionEntryPieces(R.collect(set, (rowId, json) => DecisionEntry.make({ rowId, json })))
 
 const changeReadFields = {
   importId: ImportId,

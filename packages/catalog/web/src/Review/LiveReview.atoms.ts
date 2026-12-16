@@ -161,7 +161,7 @@ export const liveReviewNotSavedOf = perKey((id: ImportId) =>
 const shownWith = ({ read, queue }: { readonly read: ReviewRead; readonly queue: Queue }): SavedDecisions =>
   A.reduce(
     queue,
-    R.fromEntries(A.map(read.decisions, (row): readonly [string, RowDecision] => [row.row, row.decision])),
+    R.fromIterableWith(read.decisions, (row): readonly [string, RowDecision] => [row.row, row.decision]),
     (decisions, entry) => {
       if (ReviewActEntry.isRefused(entry)) return decisions
       return QueuedCommand.match(entry.act.command, {

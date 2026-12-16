@@ -130,7 +130,12 @@ describe("PnpmEnvLockfile.packageManager reads the package manager pinned in the
         assert.strictEqual(lock.integrity, PNPM_12_SRI)
         const names = R.keys(lock.nativeIntegrity)
         assert.strictEqual(names.length, 14)
-        assert.isTrue(A.every(names, (name) => Str.startsWith("@pnpm/exe.")(name) && !Str.includes("@12.6.0")(name)))
+        assert.isTrue(
+          R.every(
+            lock.nativeIntegrity,
+            (_, name) => Str.startsWith("@pnpm/exe.")(name) && !Str.includes("@12.6.0")(name)
+          )
+        )
         assert.strictEqual(lock.nativeIntegrity["@pnpm/exe.linux-x64"], EXE_LINUX_X64_12_SRI)
       })
     )
@@ -142,7 +147,7 @@ describe("PnpmEnvLockfile.packageManager reads the package manager pinned in the
         assert.isTrue(Str.startsWith("12.6.0+sha512.3ef68f951cb111ac")(lock.specifier))
         assert.strictEqual(lock.version, "12.6.0")
         assert.strictEqual(lock.integrity, PNPM_12_SRI)
-        assert.strictEqual(R.keys(lock.nativeIntegrity).length, 14)
+        assert.strictEqual(R.size(lock.nativeIntegrity), 14)
         assert.isFalse(R.has(lock.nativeIntegrity, "@effected/pnpm-plugin-effect"))
       })
     )
@@ -337,7 +342,7 @@ describe("PnpmEnvLockfile.packageManager reads the package manager pinned in the
           })
         )
         assert.isTrue(R.has(lock.nativeIntegrity, "__proto__"))
-        assert.strictEqual(R.keys(lock.nativeIntegrity).length, 1)
+        assert.strictEqual(R.size(lock.nativeIntegrity), 1)
         const empty: Record<string, unknown> = {}
         assert.isTrue(P.isUndefined(empty.integrity))
       })

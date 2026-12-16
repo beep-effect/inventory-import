@@ -1059,7 +1059,7 @@ const pushBlockSeqItem: {
 
 function mustStartBelowKeyColon(value: unknown): boolean {
   if (A.isArray(value) && A.isReadonlyArrayNonEmpty(value)) return true
-  if (P.isObjectKeyword(value) && !P.isFunction(value) && !A.isArray(value) && A.isReadonlyArrayNonEmpty(R.keys(value)))
+  if (P.isObjectKeyword(value) && !P.isFunction(value) && !A.isArray(value) && !R.isEmptyReadonlyRecord(value))
     return true
   return false
 }

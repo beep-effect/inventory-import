@@ -220,10 +220,10 @@ describe("hostile input exits through the typed LockfileParseError, never a defe
         assert.strictEqual(lockfile.packagesNamed("__proto__").length, 1)
         assert.strictEqual(lockfile.packagesNamed("constructor").length, 1)
         const evil = yield* Effect.fromOption(A.head(lockfile.packagesNamed("__proto__")))
-        const ownProtoDependency = A.findFirst(R.toEntries(evil.dependencies), ([k]) => k === "__proto__")
+        const ownProtoDependency = R.findFirst(evil.dependencies, (_, key) => key === "__proto__")
         assertSome(ownProtoDependency, ["__proto__", "1.0.0"])
         assert.strictEqual(evil.instanceId, "node_modules/__proto__")
-        const ownProtoResolvedEdge = A.findFirst(R.toEntries(evil.resolved), ([k]) => k === "__proto__")
+        const ownProtoResolvedEdge = R.findFirst(evil.resolved, (_, key) => key === "__proto__")
         assertSome(ownProtoResolvedEdge, ["__proto__", "node_modules/__proto__"])
         assertPrototypeUnpolluted()
       })
@@ -303,12 +303,12 @@ describe("hostile input exits through the typed LockfileParseError, never a defe
           assertPrototypeUnpolluted()
           const evil = yield* Effect.fromOption(A.head(lockfile.packagesNamed("evil")))
           assert.deepStrictEqual(
-            A.findFirst(R.toEntries(evil.peerDependencies), ([k]) => k === "__proto__"),
+            R.findFirst(evil.peerDependencies, (_, key) => key === "__proto__"),
             O.some<[string, string]>(["__proto__", "^1.0.0"]),
             `${format}: hostile peer range is an own enumerable property, not dropped`
           )
           assert.deepStrictEqual(
-            A.findFirst(R.toEntries(evil.peerDependenciesMeta), ([k]) => k === "__proto__"),
+            R.findFirst(evil.peerDependenciesMeta, (_, key) => key === "__proto__"),
             O.some<[string, { readonly optional: boolean }]>(["__proto__", { optional: true }]),
             `${format}: hostile peer meta is an own enumerable property, not dropped`
           )

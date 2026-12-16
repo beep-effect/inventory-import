@@ -176,7 +176,7 @@ const makeView = (data: {
   readonly bindings: R.ReadonlyRecord<string, { readonly iri: string }>
   readonly deprecations: R.ReadonlyRecord<string, { readonly replacement?: string | undefined }>
 }): RegistryView => {
-  const namespaces = A.map(R.toEntries(data.vocab), ([prefix, entry]) => ({
+  const namespaces = R.collect(data.vocab, (prefix, entry) => ({
     namespace: Namespace.make({ prefix, iri: NamespaceIri.make(entry.iri) }),
     locals: entry.terms
   }))
@@ -189,10 +189,10 @@ const makeView = (data: {
   const termByCurie = HashMap.fromIterable(A.map(terms, (term): readonly [string, Term] => [curieOf(term), term]))
   const termByIri = HashMap.fromIterable(A.map(terms, (term): readonly [string, Term] => [term.iri, term]))
   const bindingByCode = HashMap.fromIterable(
-    A.map(R.toEntries(data.bindings), ([code, binding]): readonly [string, string] => [code, binding.iri])
+    R.collect(data.bindings, (code, binding): readonly [string, string] => [code, binding.iri])
   )
   const replacementByTerm = HashMap.fromIterable(
-    A.map(R.toEntries(data.deprecations), ([term, deprecation]): readonly [string, O.Option<string>] => [
+    R.collect(data.deprecations, (term, deprecation): readonly [string, O.Option<string>] => [
       term,
       O.fromUndefinedOr(deprecation.replacement)
     ])
@@ -536,7 +536,10 @@ export declare namespace RegistryMintError {
 const deprecatedTerms: R.ReadonlyRecord<string, unknown> = RegistryDeprecations
 
 const publishedReasons: R.ReadonlyRecord<string, RegistryMintError["reason"]> = {
-  ...R.fromEntries(A.map(R.values(RegistryVocab), (entry) => [entry.iri, "NamespaceIri"] as const)),
+  ...R.fromIterableWith(R.values(RegistryVocab), (entry): readonly [string, "NamespaceIri"] => [
+    entry.iri,
+    "NamespaceIri"
+  ]),
   ...R.map(deprecatedTerms, constant<RegistryMintError["reason"]>("DeprecatedTerm"))
 }
 

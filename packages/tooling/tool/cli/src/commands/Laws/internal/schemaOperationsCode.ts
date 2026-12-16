@@ -164,9 +164,7 @@ const sameFields = ({
 }: {
   readonly built: ReadonlyArray<Field>
   readonly canonical: ReadonlyArray<Field>
-}): boolean =>
-  built.length === canonical.length &&
-  A.every(built, ([key, value]) => A.some(canonical, ([there, expected]) => key === there && value === expected))
+}): boolean => R.makeEquivalence<string, string>(Str.Equivalence)(R.fromEntries(built), R.fromEntries(canonical))
 
 const spellsPreset = ({ key, spelling }: { readonly key: string; readonly spelling: string }): boolean =>
   spelling === key ||
@@ -876,8 +874,9 @@ export const scanSchemaOperations = (input: ScanInput): ReadonlyArray<SchemaOper
     jsx: ts.JsxEmit.Preserve
   }
   const templates = O.fromUndefinedOr(input.templates).pipe(O.getOrElse(A.empty))
-  const virtual: R.ReadonlyRecord<string, string> = R.fromEntries(
-    A.map(templates, ({ file, source }) => [`${root}/${file}`, source] as const)
+  const virtual: R.ReadonlyRecord<string, string> = R.fromIterableWith(
+    templates,
+    ({ file, source }) => [`${root}/${file}`, source] as const
   )
   const host = ts.createCompilerHost(options, true)
   const read = host.readFile

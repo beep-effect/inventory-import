@@ -169,13 +169,9 @@ const named = <T>(input: {
   readonly group: string
   readonly ranked: ReadonlyArray<readonly [string, TokenUse]>
   readonly token: (entry: readonly [string, TokenUse]) => O.Option<T>
-}): { readonly [name: string]: T } =>
-  R.fromEntries(
-    A.getSomes(
-      A.map(input.ranked, (entry, index) =>
-        O.map(input.token(entry), (value) => [`${input.group}-${index + 1}`, value] as const)
-      )
-    )
+}): R.ReadonlyRecord<string, T> =>
+  R.getSomes(
+    R.fromEntries(A.map(input.ranked, (entry, index) => [`${input.group}-${index + 1}`, input.token(entry)] as const))
   )
 
 const colorKey = (color: ParsedColor): string =>

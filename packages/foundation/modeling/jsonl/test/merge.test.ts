@@ -91,7 +91,7 @@ describe("shallowMerge, tested at its own level: appendPatch re-encodes the merg
     assert.strictEqual(Object.getPrototypeOf(merged), Object.prototype, "the transient patch is a plain record")
     const marker = `~effect/Schema/Class/${Payload.identifier}`
     assert.deepStrictEqual(
-      R.filter(merged, (_, key) => key !== marker),
+      R.remove(merged, marker),
       { round: 2 },
       "the patched fields survive the representation change"
     )

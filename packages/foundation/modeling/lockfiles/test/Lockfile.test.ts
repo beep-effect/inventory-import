@@ -644,7 +644,7 @@ describe("peer declarations", () => {
         assert.deepStrictEqual(chalk.peerDependencies, {})
         assert.deepStrictEqual(chalk.peerDependenciesMeta, {})
         assert.isTrue(
-          A.every(lockfile.workspacePackages, (p) => A.isReadonlyArrayEmpty(R.keys(p.peerDependencies))),
+          A.every(lockfile.workspacePackages, (p) => R.isEmptyReadonlyRecord(p.peerDependencies)),
           "pnpm records a workspace project's resolved dependencies, never its peer declarations, so rows keep the defaults"
         )
       })

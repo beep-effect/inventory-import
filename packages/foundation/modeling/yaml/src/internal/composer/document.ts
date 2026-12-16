@@ -630,9 +630,7 @@ const composeFlowCollectionChild =
     MutableRef.set(walk.i, indexOfChild(walk.children, keyedMap) + 1)
   }
 
-const DOCUMENT_CHILD_COMPOSERS: {
-  readonly [type: string]: (walk: DocumentWalk, child: CstNode) => void
-} = {
+const DOCUMENT_CHILD_COMPOSERS: R.ReadonlyRecord<string, (walk: DocumentWalk, child: CstNode) => void> = {
   Directive: composeDirectiveChild,
   Newline: composeNewlineChild,
   Whitespace: composeWhitespaceChild,

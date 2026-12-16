@@ -209,7 +209,7 @@ const readPair = (options: {
   if (R.has(options.attributes, name)) {
     return REFUSED_INDEX
   }
-  options.attributes[name] = Str.slice(end + 2, close)(options.run)
+  R.assignProperty(options.attributes, name, Str.slice(end + 2, close)(options.run))
   return close + 1
 }
 

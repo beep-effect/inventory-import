@@ -813,7 +813,7 @@ const notWaiting = Effect.fn("PatchesCheck.notWaiting")(function* (): Effect.fn.
 interface SetWiring {
   readonly set: PatchSet
   readonly header: PatchHeader
-  readonly registered: ReadonlyArray<readonly [string, string]>
+  readonly registered: R.ReadonlyRecord<string, string>
   readonly lock: string
 }
 
@@ -832,7 +832,7 @@ const wiredFindings = Effect.fnUntraced(function* ({
   const holds = resolutionsOf(header.package)(lock)
   return A.flatten([
     builtNow === builtText(set) ? none : one(cases.BuiltDiffers.make({ built: set.built, folder })),
-    A.some(registered, ([name, path]) => name === key && path === set.built)
+    R.some(registered, (path, name) => name === key && path === set.built)
       ? none
       : one(cases.NotRegistered.make({ key, built: set.built })),
     A.contains(holds, header.appliesTo)
@@ -879,7 +879,7 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* ():
   const repo = yield* Repo
   const { sets, builtFiles } = yield* readPatches()
   const manifest = yield* repo.json(PatchedManifest)(repo.join(repo.root, "package.json"))
-  const registered = R.toEntries(manifest.patchedDependencies)
+  const registered = manifest.patchedDependencies
   const lockFile = repo.join(repo.root, "bun.lock")
   const lock = (yield* repo.exists(lockFile)) ? yield* repo.text(lockFile) : ""
 
@@ -910,7 +910,7 @@ export const patchesCheck = Effect.fn("PatchesCheck.patchesCheck")(function* ():
   // A package whose patches do not say what they apply to has that said above, and its line is left alone.
   const unexpected = A.map(
     A.filter(
-      registered,
+      R.toEntries(registered),
       ([key, path]) => !A.some(expected, (set) => set.built === path && (O.isNone(set.key) || O.contains(set.key, key)))
     ),
     ([key, path]) => cases.Unexpected.make({ key, path })

@@ -255,11 +255,10 @@ export const createLoader: {
   ): ((input: LoaderInput) => ParserValues<P>) =>
     (input: LoaderInput): ParserValues<P> => {
       const params = toSearchParams(input)
-      const values: Record<string, unknown> = {}
-      for (const key of R.keys(parsers)) {
-        const parser = parsers[key] as AnyParser
+      const values = R.reduce(parsers, R.empty<string, unknown>(), (values, parser, key) => {
         values[key] = readValue(params, parser, options.urlKeys?.[key] ?? key)
-      }
+        return values
+      })
       return values as ParserValues<P>
     }
 )
@@ -528,11 +527,10 @@ export const tableStateValues: {
   valuesKept.set(state, byParsers)
   const kept = byParsers.get(parsers)
   if (kept !== undefined) return kept as ParserValues<P>
-  const next: Record<string, unknown> = {}
-  for (const key of R.keys(parsers)) {
-    const parser = parsers[key] as AnyParser
-    next[key] = R.has(state, key) ? state[key] : "defaultValue" in parser ? parser.defaultValue : null
-  }
+  const next = R.reduce(parsers, R.empty<string, unknown>(), (next, parser, key) => {
+    next[key] = O.getOrElse(R.get(state, key), () => ("defaultValue" in parser ? parser.defaultValue : null))
+    return next
+  })
   byParsers.set(parsers, next)
   return next as ParserValues<P>
 })

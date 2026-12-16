@@ -87,7 +87,9 @@ const teamOrder: Order.Order<StoredTeam> = Order.combine(
 const roleOrder: Order.Order<StoredOrganizationRole> = Order.mapInput(Order.String, (row) => row.role)
 
 const teamMemberIds = (options: {
-  readonly byTeam: R.ReadonlyRecord<string, ReadonlyArray<{ readonly memberId: MemberId }>>
+  readonly byTeam: Readonly<
+    R.ReadonlyRecord.GroupByResult<string, A.NonEmptyReadonlyArray<{ readonly memberId: MemberId }>>
+  >
   readonly teamId: TeamId
 }): ReadonlyArray<MemberId> => {
   const entries = R.get(options.byTeam, options.teamId)

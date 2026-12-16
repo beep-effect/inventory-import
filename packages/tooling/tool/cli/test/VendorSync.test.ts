@@ -27,11 +27,9 @@ const upstreamTree = R.fromEntries(
         name,
         version: "0.0.0",
         description: name,
-        exports: R.fromEntries(
-          A.map(
-            A.filter(entries, Str.startsWith(`${name}/`)),
-            (entry) => [`.${Str.slice(name.length)(entry)}`, "./src/A.ts"] as const
-          )
+        exports: R.fromIterableWith(
+          A.filter(entries, Str.startsWith(`${name}/`)),
+          (entry) => [`.${Str.slice(name.length)(entry)}`, "./src/A.ts"] as const
         )
       })
     ],
@@ -95,7 +93,7 @@ describe("vendor sync", () => {
         )
         const before = R.fromEntries(read)
         yield* inTree(
-          R.fromEntries(A.map(R.toEntries(before), ([file, text]) => [`${schemaDir}/${file}`, text] as const)),
+          R.mapKeys(before, (file) => `${schemaDir}/${file}` as const),
           Effect.gen(function* () {
             const repo = yield* Repo
             yield* vendorSync(upstream.root, O.none())
@@ -159,11 +157,9 @@ describe("vendor sync", () => {
               name,
               version: "0.0.0",
               description: name,
-              exports: R.fromEntries(
-                A.map(
-                  A.filter(entries, Str.startsWith(`${name}/`)),
-                  (entry) => [`.${Str.slice(name.length)(entry)}`, "./src/A.ts"] as const
-                )
+              exports: R.fromIterableWith(
+                A.filter(entries, Str.startsWith(`${name}/`)),
+                (entry) => [`.${Str.slice(name.length)(entry)}`, "./src/A.ts"] as const
               )
             })
           ],

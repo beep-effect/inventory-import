@@ -49,11 +49,9 @@ const nothing: Fixture = { present: [], files: {}, denied: [], platform: "linux"
 const harness = (fixture: Fixture) => {
   const probed = MutableRef.make<ReadonlyArray<string>>([])
   const fileSystem = MemoryFileSystem.layerWith(
-    R.fromEntries(
-      A.map(
-        A.appendAll(fixture.present, fixture.denied),
-        (target) => [target, A.headNonEmpty(A.append(A.getSomes([R.get(fixture.files, target)]), ""))] as const
-      )
+    R.fromIterableWith(
+      A.appendAll(fixture.present, fixture.denied),
+      (target) => [target, A.headNonEmpty(A.append(A.getSomes([R.get(fixture.files, target)]), ""))] as const
     ),
     {
       faults: (unfaulted) => {

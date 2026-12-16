@@ -121,9 +121,9 @@ const landing = Effect.fnUntraced(function* (input: {
 // Chrome names an event source's request XHR while it is held; an event source always asks for an event stream.
 const eventSource = (request: HeldRequest) =>
   request.resourceType === "EventSource" ||
-  A.some(
-    R.toEntries(request.headers),
-    ([name, value]) => Str.toLowerCase(name) === "accept" && Str.toLowerCase(value) === "text/event-stream"
+  R.some(
+    request.headers,
+    (value, name) => Str.toLowerCase(name) === "accept" && Str.toLowerCase(value) === "text/event-stream"
   )
 
 // The page and frame a held request's frame identifier names, among the context's open pages.

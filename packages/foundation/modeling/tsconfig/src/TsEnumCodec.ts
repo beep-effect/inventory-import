@@ -16,7 +16,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type * as Types from "effect/Types"
@@ -416,7 +416,7 @@ const encodeCompilerOptions = (options: CompilerOptions.Type): ProgrammaticCompi
       O.match(encode(family, value), {
         onNone: constVoid,
         onSome: (encoded) => {
-          result[key] = encoded
+          R.assignProperty(result, key, encoded)
         }
       })
     }
@@ -424,7 +424,11 @@ const encodeCompilerOptions = (options: CompilerOptions.Type): ProgrammaticCompi
 
   const lib = source["lib"]
   if (A.isArray(lib)) {
-    result["lib"] = A.map(lib, (entry) => (P.isString(entry) ? `lib.${normalizeLibReference(entry)}.d.ts` : entry))
+    R.assignProperty(
+      result,
+      "lib",
+      A.map(lib, (entry) => (P.isString(entry) ? `lib.${normalizeLibReference(entry)}.d.ts` : entry))
+    )
   }
 
   return result
@@ -439,7 +443,7 @@ const decodeCompilerOptions = (numeric: R.ReadonlyRecord<string, unknown>): Reco
       O.match(decode(family, value), {
         onNone: constVoid,
         onSome: (decoded) => {
-          result[key] = decoded
+          R.assignProperty(result, key, decoded)
         }
       })
     }
@@ -447,7 +451,11 @@ const decodeCompilerOptions = (numeric: R.ReadonlyRecord<string, unknown>): Reco
 
   const lib = numeric["lib"]
   if (A.isArray(lib)) {
-    result["lib"] = A.map(lib, (entry) => (P.isString(entry) ? normalizeLibReference(entry) : entry))
+    R.assignProperty(
+      result,
+      "lib",
+      A.map(lib, (entry) => (P.isString(entry) ? normalizeLibReference(entry) : entry))
+    )
   }
 
   return result

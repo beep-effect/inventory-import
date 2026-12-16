@@ -214,7 +214,7 @@ const structFieldType: {
   )
 )
 
-const selectIn = (properties: Readonly<Record<PropertyApiName, PropertyDefinition>>) => {
+const selectIn = (properties: R.ReadonlyRecord<PropertyApiName, PropertyDefinition>) => {
   const select: (selector: PropertySelector) => O.Option<O.Option<PropertyType>> = PropertySelector.match({
     Property: ({ apiName }) => O.map(R.get(properties, apiName), (definition) => O.some(definition.dataType)),
     StructField: ({ propertyApiName, structFieldApiName }) =>
@@ -244,13 +244,14 @@ export const selectedType: {
    * ```ts
    * import { pipe } from "effect/Function"
    * import * as O from "effect/Option"
+   * import * as R from "effect/Record"
    * import { IntegerType } from "@beep/table-schema/DataType"
    * import { PropertyApiName } from "@beep/table-schema/Identifier"
    * import { selectedType } from "@beep/table-schema/PropertyBehavior"
    * import { PropertyByName, PropertyDefinition } from "@beep/table-schema/Property"
    *
    * const quantity = PropertyApiName.make("quantity")
-   * const properties = { [quantity]: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * const properties = R.singleton(quantity, PropertyDefinition.make({ dataType: IntegerType.make({}) }))
    * const type = pipe(
    *   PropertyByName.make({ apiName: quantity }),
    *   selectedType(properties),
@@ -262,7 +263,7 @@ export const selectedType: {
    * ```
    */
   (
-    properties: Readonly<Record<PropertyApiName, PropertyDefinition>>
+    properties: R.ReadonlyRecord<PropertyApiName, PropertyDefinition>
   ): (selector: PropertySelector) => O.Option<O.Option<PropertyType>>
   /**
    * Data-first: the value it reads, then the other arguments.
@@ -271,26 +272,27 @@ export const selectedType: {
    *
    * ```ts
    * import * as O from "effect/Option"
+   * import * as R from "effect/Record"
    * import { IntegerType } from "@beep/table-schema/DataType"
    * import { PropertyApiName } from "@beep/table-schema/Identifier"
    * import { selectedType } from "@beep/table-schema/PropertyBehavior"
    * import { PropertyByName, PropertyDefinition } from "@beep/table-schema/Property"
    *
    * const quantity = PropertyApiName.make("quantity")
-   * const properties = { [quantity]: PropertyDefinition.make({ dataType: IntegerType.make({}) }) }
+   * const properties = R.singleton(quantity, PropertyDefinition.make({ dataType: IntegerType.make({}) }))
    * const missing = PropertyByName.make({ apiName: PropertyApiName.make("age") })
    * O.isNone(selectedType(missing, properties)) // => true
    * ```
    */
   (
     selector: PropertySelector,
-    properties: Readonly<Record<PropertyApiName, PropertyDefinition>>
+    properties: R.ReadonlyRecord<PropertyApiName, PropertyDefinition>
   ): O.Option<O.Option<PropertyType>>
 } = dual(
   2,
   (
     selector: PropertySelector,
-    properties: Readonly<Record<PropertyApiName, PropertyDefinition>>
+    properties: R.ReadonlyRecord<PropertyApiName, PropertyDefinition>
   ): O.Option<O.Option<PropertyType>> => selectIn(properties)(selector)
 )
 

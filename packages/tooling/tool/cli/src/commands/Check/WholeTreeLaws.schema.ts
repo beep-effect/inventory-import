@@ -6,6 +6,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
@@ -53,7 +55,7 @@ export declare namespace WholeTreeLaw {
  *
  * @category constants
  */
-export const wholeTreeReasons: { readonly [Law in WholeTreeLaw]: string } = {
+export const wholeTreeReasons: R.ReadonlyRecord<WholeTreeLaw, string> = {
   "configs:check":
     "a type-aware program: every committed tsconfig and code file, tsconfig.base.json and the installed types and tools",
   "ledger-laws:check":

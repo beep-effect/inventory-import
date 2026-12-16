@@ -69,7 +69,7 @@ const directoryOf = (reference: Reference) => {
     })),
     agentFile: `${pkg.path}llms.txt`
   }))
-  return R.fromEntries(A.map([home, ...packages], (page) => [page.path, page] as const))
+  return R.fromIterableBy([home, ...packages], (page) => page.path)
 }
 
 const moduleView = <Msg>(
@@ -178,8 +178,9 @@ export const componentsOf = (input: {
 }) => {
   const { reference, origin, highlighter } = input
   const directories = directoryOf(reference)
-  const modules = R.fromEntries(
-    A.flatMap(reference.packages, (pkg) => A.map(pkg.modules, (page) => [page.path, { page, pkg }] as const))
+  const modules = R.fromIterableWith(
+    A.flatMap(reference.packages, (pkg) => A.map(pkg.modules, (page) => ({ page, pkg }))),
+    (entry) => [entry.page.path, entry]
   )
   const Page = Html.component({
     name: "InventoryReference",

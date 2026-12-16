@@ -111,7 +111,7 @@ const maintenancePlaces = Effect.fn("DocLaw.maintenancePlaces")(function* ({
     }))
   })
   const documentedTwins = A.filter(decoded.apis, (api) => A.some(api.twins, (twin) => twin.hasBlock))
-  const hashes = R.fromEntries(A.map(decoded.modules, ({ file, hash }) => [file, hash] as const))
+  const hashes = R.fromIterableWith(decoded.modules, ({ file, hash }) => [file, hash] as const)
   const twins = yield* Effect.forEach(
     R.toEntries(A.groupBy(documentedTwins, (api) => api.source.file)),
     Effect.fnUntraced(function* ([file, records]): Effect.fn.Return<ReadonlyArray<DocPlace.Encoded>, RepoError> {

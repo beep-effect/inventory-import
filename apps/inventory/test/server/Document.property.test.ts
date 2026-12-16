@@ -72,7 +72,7 @@ const valueOf = (drawn: Drawn): unknown =>
     Leaf: (leaf) => leaf.value,
     Odd: (odd) => (odd.odd === "undefined" ? undefined : odd.odd === "NaN" ? Number.NaN : Number.POSITIVE_INFINITY),
     List: (list) => A.map(list.items, valueOf),
-    Object: (object) => R.fromEntries(A.map(lastOfEach(object.entries), ([key, value]) => [key, valueOf(value)]))
+    Object: (object) => R.fromIterableWith(lastOfEach(object.entries), ([key, value]) => [key, valueOf(value)])
   })
 
 const reordered = (drawn: Drawn): Drawn =>

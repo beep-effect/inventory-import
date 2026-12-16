@@ -142,7 +142,9 @@ type Pair = readonly [subject: unknown, value: unknown]
 type Keyed<V> = readonly [key: string, value: V]
 
 /** Values gathered by their names, in the order they came. */
-const byKey = <V>(entries: ReadonlyArray<Keyed<V>>): R.ReadonlyRecord<string, ReadonlyArray<V>> =>
+const byKey = <V>(
+  entries: ReadonlyArray<Keyed<V>>
+): Readonly<R.ReadonlyRecord.GroupByResult<string, A.NonEmptyReadonlyArray<V>>> =>
   R.map(
     A.groupBy(entries, ([key]) => key),
     A.map(([, value]) => value)
@@ -402,7 +404,9 @@ class Neo4jData extends S.Opaque<Neo4jData, { readonly brand: unique symbol }>()
 ) {
   /** Each row, its values by the names the query returns. */
   static readonly rows = (data: Neo4jData): ReadonlyArray<Row> =>
-    A.map(data.values, (row) => R.fromEntries(A.map(data.fields, (field, i): Keyed<unknown> => [field, row[i]])))
+    A.map(data.values, (row) =>
+      R.fromIterableWith(data.fields.entries(), ([i, field]): Keyed<unknown> => [field, row[i]])
+    )
 }
 
 /** Neo4j's answer to a query: its rows, or what it refused. */

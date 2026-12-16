@@ -936,7 +936,7 @@ export class SectionDialect extends S.Class<SectionDialect, { readonly brand: un
       onNone: () => "",
       onSome: (attributes) =>
         A.join(
-          A.map(R.toEntries(attributes), ([name, value]) => ` ${name}="${value}"`),
+          R.collect(attributes, (name, value) => ` ${name}="${value}"`),
           ""
         )
     })

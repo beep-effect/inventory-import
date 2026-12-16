@@ -34,9 +34,7 @@ const patterns = (description: string) =>
 const named = (description: string) =>
   S.Record(S.String, Patterns).pipe(
     S.annotateKey({ description }),
-    S.withDecodingDefaultTypeKey(
-      Effect.succeed<{ readonly [name: string]: ReadonlyArray<string> }>(R.empty<string, ReadonlyArray<string>>())
-    )
+    S.withDecodingDefaultTypeKey(Effect.succeed(R.empty<string, ReadonlyArray<string>>()))
   )
 
 /**
@@ -159,7 +157,7 @@ export class LibrarySignature extends S.Opaque<LibrarySignature, { readonly bran
       filecontentreplace: patterns("Search and replacement pairs that give the version"),
       hashes: S.Record(S.String, S.String).pipe(
         S.annotateKey({ description: "Versions by the SHA-1 of a whole file" }),
-        S.withDecodingDefaultTypeKey(Effect.succeed<{ readonly [hash: string]: string }>(R.empty<string, string>()))
+        S.withDecodingDefaultTypeKey(Effect.succeed(R.empty<string, string>()))
       )
     }).pipe(S.annotateKey({ description: "Ways to recognise the library" })),
     vulnerabilities: S.Array(SignatureVulnerability).pipe(

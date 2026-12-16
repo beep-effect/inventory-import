@@ -313,13 +313,16 @@ const linkedMerges = ({ sessions, report }: Effect.Success<ReturnType<typeof mer
     const rows = R.get(byKey, `${link.session.harness}:${link.session.sessionId}`).pipe(O.getOrElse(() => []))
     return A.map(rows, (session) => ({ merge: target.merge, session }))
   })
-  return A.map(R.values(A.groupBy(linked, (row) => row.merge)), (rows) => ({
-    merge: A.headNonEmpty(rows).merge,
-    sessions: A.dedupeWith(
-      A.map(rows, (row) => row.session),
-      (a, b) => sessionKey(a) === sessionKey(b)
-    )
-  }))
+  return R.collect(
+    A.groupBy(linked, (row) => row.merge),
+    (_, rows) => ({
+      merge: A.headNonEmpty(rows).merge,
+      sessions: A.dedupeWith(
+        A.map(rows, (row) => row.session),
+        (a, b) => sessionKey(a) === sessionKey(b)
+      )
+    })
+  )
 }
 
 type LinkedMerges = ReturnType<typeof linkedMerges>
@@ -448,7 +451,7 @@ export const weeklyReplayCandidates = Effect.fn("agents.weeklyReplayCandidates")
       : []
   )
   const covered = A.every(input.stored, (key) => A.some(possible, (entry) => entry.key === key))
-  const count = R.keys(A.groupBy(possible, ({ row }) => sessionKey(row))).length
+  const count = R.size(A.groupBy(possible, ({ row }) => sessionKey(row)))
   const days = loopSpanDays(A.map(possible, ({ row }) => row.startedAt))
   if (covered && (count < loopBar.cases || days < loopBar.spanDays))
     return `At most ${count} distinct sessions over ${days} days before rework. Need ${loopBar.cases} over ${loopBar.spanDays} days. Skipped rework for ${merges.length} linked merges. This run opens none.`

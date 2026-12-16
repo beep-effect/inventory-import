@@ -215,7 +215,7 @@ const lawsHere = Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArray<
 const listedIn =
   (listed: R.ReadonlyRecord<string, string>) =>
   (path: string): boolean =>
-    A.some(R.keys(listed), (entry) => (Str.endsWith("/")(entry) ? Str.startsWith(entry)(path) : entry === path))
+    R.some(listed, (_, entry) => (Str.endsWith("/")(entry) ? Str.startsWith(entry)(path) : entry === path))
 
 /**
  * A file of the package's shell: not its source or tests, nor its laws' ledgers (a `<law>.json` of its ledgers folder),
@@ -300,9 +300,9 @@ layer(real)("create-package parity", (it) => {
         // A law's script line is the repository CLI's alone: each law its turbo.json declares,
         // named by that rule and not one by one.
         const laws = each.sibling === lawPackageDir ? yield* lawsHere() : A.empty<string>()
-        const siblingKeys = {
+        const siblingKeys: R.ReadonlyRecord<string, string> = {
           ...each.siblingKeys,
-          ...R.fromEntries(A.map(laws, (law) => [`scripts.${law}`, "a law of the check, a task of the CLI alone"]))
+          ...R.fromIterableWith(laws, (law) => [`scripts.${law}`, "a law of the check, a task of the CLI alone"])
         }
         expect(
           A.filter(

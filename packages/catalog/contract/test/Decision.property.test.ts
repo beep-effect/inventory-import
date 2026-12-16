@@ -142,7 +142,7 @@ describe("a row's decision", () => {
         expect(A.dedupe(listed).length).toBe(listed.length)
       }
       expect(A.intersection(decision.accepted, decision.reverted)).toEqual([])
-      expect(A.every(R.keys(decision.edits), isField)).toBe(true)
+      expect(R.every(decision.edits, (_, key) => isField(key))).toBe(true)
     },
     runs
   )
@@ -312,7 +312,7 @@ describe("the decisions of a draft", () => {
       ([request]) => {
         assertTrue(S.is(schema)(request))
         const set = A.head(R.keys(request.set))
-        if (A.isReadonlyArrayNonEmpty(R.keys(request.set))) {
+        if (!R.isEmptyReadonlyRecord(request.set)) {
           assertTrue(O.isSome(set), "expected the tested value to be present")
           assertFalse(S.is(schema)(Struct.assign(request, { clear: [...request.clear, set.value] })))
         }

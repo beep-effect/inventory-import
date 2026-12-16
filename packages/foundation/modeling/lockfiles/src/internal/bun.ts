@@ -303,7 +303,7 @@ const toFields = Effect.fn("BunLockfile.toFields")(function* (
 
 const bunImporters = (raw: BunLockfileRaw): ReadonlyArray<LockfileImporter> => {
   if (P.isUndefined(raw.workspaces)) return []
-  return A.map(R.toEntries(raw.workspaces), ([path, entry]) =>
+  return R.collect(raw.workspaces, (path, entry) =>
     LockfileImporter.make({
       path: Str.isEmpty(path) ? "." : path,
       dependencies: importerDependencies(entry, (specifier) => ({ specifier }))

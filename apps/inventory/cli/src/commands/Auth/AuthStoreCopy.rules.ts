@@ -132,16 +132,14 @@ export const postgresRow = (input: {
   readonly row: StoredRow
 }): Result.Result<Record<string, unknown>, string> =>
   Result.all(
-    R.fromEntries(
-      A.map(input.columns, (column) => [
-        column.name,
-        Result.fromOption(
-          postgresValueOf({ kind: column.kind, value: input.row[column.name] }),
-          () =>
-            `${input.table}.${column.name} of row ${String(input.row["id"])} does not read as ${column.kind}. Nothing was copied.`
-        )
-      ])
-    )
+    R.fromIterableWith(input.columns, (column) => [
+      column.name,
+      Result.fromOption(
+        postgresValueOf({ kind: column.kind, value: input.row[column.name] }),
+        () =>
+          `${input.table}.${column.name} of row ${String(input.row["id"])} does not read as ${column.kind}. Nothing was copied.`
+      )
+    ])
   )
 
 const unreadable = () => "unreadable"

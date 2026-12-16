@@ -98,7 +98,7 @@ export const fromGlob: {
    */
   (glob: R.ReadonlyRecord<string, string>, prefix: string): Sources
 } = dual(2, (glob: R.ReadonlyRecord<string, string>, prefix: string): Sources =>
-  HashMap.fromIterable(A.map(R.toEntries(glob), ([path, text]) => [Str.slice(prefix.length)(path), text] as const))
+  HashMap.fromIterable(R.collect(glob, (path, text) => [Str.slice(prefix.length)(path), text] as const))
 )
 
 /**

@@ -15,6 +15,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
@@ -988,7 +989,10 @@ export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($
      * pipe(group, A.map((version) => version.toString()), A.join(", ")) // => "1.2.3, 1.2.4"
      * ```
      */
-    (versions: ReadonlyArray<SemVer>, strategy: "major" | "minor" | "patch"): Record<string, ReadonlyArray<SemVer>>
+    (
+      versions: ReadonlyArray<SemVer>,
+      strategy: "major" | "minor" | "patch"
+    ): R.ReadonlyRecord.GroupByResult<string, ReadonlyArray<SemVer>>
     /**
      * Data-last: the arguments first, giving a function of the value, for a pipe.
      *
@@ -1006,10 +1010,15 @@ export class SemVer extends S.Class<SemVer, { readonly brand: unique symbol }>($
      * pipe(group, A.map((version) => version.toString()), A.join(", ")) // => "1.2.3, 1.2.4"
      * ```
      */
-    (strategy: "major" | "minor" | "patch"): (versions: ReadonlyArray<SemVer>) => Record<string, ReadonlyArray<SemVer>>
+    (
+      strategy: "major" | "minor" | "patch"
+    ): (versions: ReadonlyArray<SemVer>) => R.ReadonlyRecord.GroupByResult<string, ReadonlyArray<SemVer>>
   } = F.dual(
     2,
-    (versions: ReadonlyArray<SemVer>, strategy: "major" | "minor" | "patch"): Record<string, ReadonlyArray<SemVer>> =>
+    (
+      versions: ReadonlyArray<SemVer>,
+      strategy: "major" | "minor" | "patch"
+    ): R.ReadonlyRecord.GroupByResult<string, ReadonlyArray<SemVer>> =>
       A.groupBy(F.pipe(versions, SemVer.sort), (version) =>
         Match.value(strategy).pipe(
           Match.when("major", () => `${version.major}`),

@@ -179,7 +179,7 @@ const hydrateRowsByKey = <T>(input: {
         const key: unknown = row[input.foreignKey]
         if (typeof key !== "string") return
         const found = R.get(byId, key)
-        if (O.isSome(found)) Object.assign(row, R.singleton(input.targetField, found.value))
+        if (O.isSome(found)) R.assignProperty(row, input.targetField, found.value)
       })
     })
   )

@@ -1377,7 +1377,7 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
   // The lines main does not name that say where their places came from: together they take no more of each kind than
   // main's lines for those files held, less what those files still hold here.
   const newlyCarried = yield* Effect.filter(
-    A.filter(R.toEntries(input.carried), ([file]) => R.has(now, file)),
+    R.toEntries(R.intersection(input.carried, now, (from) => from)),
     ([file]) =>
       R.get(base.renamed, file).pipe(
         O.getOrElse(() => file),
@@ -1406,11 +1406,11 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
   // A source still holds its own line here, and the line of each file git sees as renamed from it, which takes the
   // source's allowance already: neither is lent again.
   const stillHeld = (from: string): Held =>
-    A.reduce(
-      A.filter(atBaseIs.Found(base) ? R.toEntries(base.renamed) : [], ([to, was]) => was === from && to !== from),
-      holdsNow(from),
-      (total, [to]) => sum(total, holdsNow(to))
-    )
+    atBaseIs.Found(base)
+      ? R.reduce(base.renamed, holdsNow(from), (total, was, to) =>
+          was === from && to !== from ? sum(total, holdsNow(to)) : total
+        )
+      : holdsNow(from)
   const credit = A.reduce(sourceHeld, none, (total, { from, there }) =>
     O.match(there, {
       onNone: () => total,
@@ -1563,6 +1563,7 @@ export const defaults: {
    * **Example** (Refusing to rewrite a workspace baseline from one file)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import * as A from "effect/Array"
    * import * as Effect from "effect/Effect"
    * import { defaults } from "./Defaults.check.ts"
@@ -1570,7 +1571,7 @@ export const defaults: {
    *
    * const file = "packages/items/src/value.ts"
    * const run = defaults({ write: true, exempt: [] })([file])
-   * const findings = await Effect.runPromise(inGitTree({ [file]: "export const count = 1" }, run))
+   * const findings = await Effect.runPromise(inGitTree(R.singleton(file, "export const count = 1"), run))
    * A.map(findings, (finding) => finding._tag) // => ["NoWrite"]
    * ```
    */
@@ -1584,6 +1585,7 @@ export const defaults: {
    * **Example** (Counting a clean file in the requested scope)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import * as A from "effect/Array"
    * import * as Effect from "effect/Effect"
    * import { defaults } from "./Defaults.check.ts"
@@ -1591,7 +1593,7 @@ export const defaults: {
    *
    * const file = "packages/items/src/value.ts"
    * const run = defaults([file], { write: false, exempt: [] })
-   * const findings = await Effect.runPromise(inGitTree({ [file]: "export const count = 1" }, run))
+   * const findings = await Effect.runPromise(inGitTree(R.singleton(file, "export const count = 1"), run))
    * const files = A.flatMap(findings, (finding) => finding._tag === "Clean" ? [finding.files] : [])
    * files // => [1]
    * ```

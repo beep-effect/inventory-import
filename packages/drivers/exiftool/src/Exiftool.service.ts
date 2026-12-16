@@ -141,10 +141,9 @@ const tagAt =
     pipe(
       R.get(raw, tagName),
       O.orElse(() =>
-        pipe(
-          R.toEntries(raw),
-          A.findFirst(([key]) => Str.endsWith(`:${tagName}`)(key)),
-          O.map(([, value]) => value)
+        O.map(
+          R.findFirst(raw, (_, key) => Str.endsWith(`:${tagName}`)(key)),
+          ([, value]) => value
         )
       )
     )

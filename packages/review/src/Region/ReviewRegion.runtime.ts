@@ -521,11 +521,9 @@ export const makeRegion: {
   const columnDefs = Atom.map(input.columns, defsOf)
   // The columns hidden until the person turns them on, as the table is first drawn; later columns do not change it.
   const hiddenAtFirst = Atom.readable((get) => ({
-    columnVisibility: R.fromEntries(
-      A.map(
-        A.filter(get.once(input.columns), (column) => column.hidden === true),
-        (column) => [column.id, false]
-      )
+    columnVisibility: R.fromIterableWith(
+      A.filter(get.once(input.columns), (column) => column.hidden === true),
+      (column) => [column.id, false]
     )
   }))
   // -- The Filter panel: for each facet column, the values the file has, as the person reads them. Two spellings
@@ -619,8 +617,7 @@ export const makeRegion: {
                 )
               : [],
           // The fixes made for the person are what this view is about: their cells stay in the row.
-          Auto: (): ReadonlyArray<string> =>
-            A.flatMap(rows, (view) => A.filter(R.keys(view.marks), (column) => isCellMarkApplied(view.marks[column])))
+          Auto: (): ReadonlyArray<string> => A.flatMap(rows, (view) => R.keys(R.filter(view.marks, isCellMarkApplied)))
         },
         (): ReadonlyArray<string> => []
       )

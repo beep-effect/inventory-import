@@ -366,7 +366,7 @@ const profileListReply = ({
       A.join(
         [
           `Profiles (${R.size(w.current.profiles)})`,
-          ...A.map(R.toEntries(w.current.profiles), ([name, to]) => `- ${name}${Str.isEmpty(to) ? "" : `: ${to}`}`)
+          ...R.collect(w.current.profiles, (name, to) => `- ${name}${Str.isEmpty(to) ? "" : `: ${to}`}`)
         ],
         "\n"
       ),
@@ -517,7 +517,7 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
       Effect.sync(() => {
         const handed = line(self, args)
         if (self === "sh") return w.current.terminal ? 0 : 1
-        const names = A.map(R.toEntries(given), ([name, value]) => `${name}=${value}`)
+        const names = R.collect(given, (name, value) => `${name}=${value}`)
         w.current = {
           ...w.current,
           log: [
@@ -629,7 +629,7 @@ const run: {
     inTree(
       {
         [opEnvFile]: env,
-        ...O.match(mine, { onNone: () => ({}), onSome: (text) => R.singleton(localEnvFile, text) }),
+        ...R.getSomes({ [localEnvFile]: mine }),
         ...beside
       },
       Effect.gen(function* () {

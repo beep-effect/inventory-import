@@ -823,14 +823,15 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
       () => A.findFirst(workflows, (at) => Str.endsWith("/ci.yml")(at.file))
     )
     if (O.isNone(source)) return nothing
-    const pinned = R.fromEntries(
-      A.map(A.fromIterable(Str.matchAll(uses)(source.value.text)), (match) => [match[1] ?? "", match[2] ?? ""] as const)
-    )
+    const pinned = R.fromIterableWith(Str.matchAll(uses)(source.value.text), (match) => [
+      match[1] ?? "",
+      match[2] ?? ""
+    ])
     return mergePlans(
       A.flatMap(
         A.filter(workflows, (at) => at.file !== source.value.file),
         (at: SyncText) =>
-          A.map(R.toEntries(pinned), ([action, version]) =>
+          R.collect(pinned, (action, version) =>
             places({ at: at, what: `${action}'s version, from ${source.value.file}`, expected: () => version })(
               new RegExp(`\\buses:\\s*${literally(action)}@(?![0-9a-f]{40}\\b)([\\w.-]+)`, "g")
             )

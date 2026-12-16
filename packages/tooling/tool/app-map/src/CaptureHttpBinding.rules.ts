@@ -29,7 +29,7 @@ const own: {
   (key: string): (value: unknown) => unknown
   (value: unknown, key: string): unknown
 } = dual(2, (value: unknown, key: string): unknown =>
-  P.isObject(value) && !A.isArray(value) && R.has(value, key) ? value[key] : undefined
+  P.isObject(value) && !A.isArray(value) ? O.getOrUndefined(R.get(value, key)) : undefined
 )
 const at: {
   (path: string): (value: unknown) => unknown
@@ -41,9 +41,9 @@ const at: {
 const simpleBody = (value: unknown): boolean =>
   !A.isArray(value) &&
   (!P.isObject(value) ||
-    A.every(
-      R.toEntries(value),
-      ([key, item]) => /^(?!__proto__$|constructor$|prototype$)[A-Za-z_][A-Za-z0-9_]*$/.test(key) && simpleBody(item)
+    R.every(
+      value,
+      (item, key) => /^(?!__proto__$|constructor$|prototype$)[A-Za-z_][A-Za-z0-9_]*$/.test(key) && simpleBody(item)
     ))
 
 const setName: {

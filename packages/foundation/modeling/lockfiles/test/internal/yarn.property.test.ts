@@ -56,22 +56,20 @@ const yarnDocumentFromFields = (fields: LockfileFields) =>
   Yaml.stringify(
     Struct.assign(
       { __metadata: { version: fields.lockfileVersion } },
-      R.fromEntries(
-        A.map(
-          fields.packages,
-          (pkg) =>
-            [
-              pkg.instanceId,
-              {
-                version: pkg.version,
-                resolution: pkg.instanceId,
-                ...O.getSomesStruct({ checksum: O.fromUndefinedOr(pkg.integrity) }),
-                peerDependencies: pkg.peerDependencies,
-                peerDependenciesMeta: pkg.peerDependenciesMeta,
-                dependencies: R.map(pkg.resolved, (locator, name) => Str.slice(name.length + 1)(locator))
-              }
-            ] as const
-        )
+      R.fromIterableWith(
+        fields.packages,
+        (pkg) =>
+          [
+            pkg.instanceId,
+            {
+              version: pkg.version,
+              resolution: pkg.instanceId,
+              ...O.getSomesStruct({ checksum: O.fromUndefinedOr(pkg.integrity) }),
+              peerDependencies: pkg.peerDependencies,
+              peerDependenciesMeta: pkg.peerDependenciesMeta,
+              dependencies: R.map(pkg.resolved, (locator, name) => Str.slice(name.length + 1)(locator))
+            }
+          ] as const
       )
     )
   )

@@ -91,7 +91,7 @@ export const bundle = {
 export const txt = "v=spf1 include:_spf.mail.example.test ~all"
 
 /** Rules files in the fingerprint rules' format, by path under the pinned address; every other file is empty. */
-export const rules: { readonly [path: string]: unknown } = {
+export const rules: R.ReadonlyRecord<string, unknown> = {
   "categories.json": {
     "12": { name: "JavaScript frameworks", priority: 1, groups: [9] },
     "19": { name: "Miscellaneous", priority: 1, groups: [] },

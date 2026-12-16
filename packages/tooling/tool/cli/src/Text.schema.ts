@@ -884,7 +884,7 @@ export const Frontmatter = S.String.pipe(
     encode: SchemaGetter.transform(
       (fields: R.ReadonlyRecord<string, string>) =>
         `---\n${A.join(
-          A.map(R.toEntries(fields), ([name, value]) => `${name}: ${quoted(value)}\n`),
+          R.collect(fields, (name, value) => `${name}: ${quoted(value)}\n`),
           ""
         )}---\n`
     )

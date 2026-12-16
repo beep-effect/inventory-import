@@ -67,14 +67,12 @@ const forwardedHelp = (name: string) =>
   )
 
 /** Each kind's file to copy, written empty: the map part asks only that it is there and of its kind. */
-const copies: Tree = R.fromEntries(
-  A.map(
-    A.filterMap(
-      R.values(kindGuides),
-      Filter.fromPredicateOption((guide) => guide.copy)
-    ),
-    (file) => [file, ""] as const
-  )
+const copies: Tree = R.fromIterableWith(
+  A.filterMap(
+    R.values(kindGuides),
+    Filter.fromPredicateOption((guide) => guide.copy)
+  ),
+  (file) => [file, ""] as const
 )
 
 /** A tree every part of `docs check` passes. */
@@ -650,7 +648,7 @@ describe("docs check, whole", () => {
     const termFile = (data: ReturnType<typeof word> & { readonly broader?: string }) =>
       "---\n" + stringify(data) + "---\n"
     const files = {
-      ...R.fromEntries(A.map(entries, ({ slug, term }) => ["docs/terms/" + slug + ".md", termFile(term)] as const)),
+      ...R.fromIterableWith(entries, ({ slug, term }) => ["docs/terms/" + slug + ".md", termFile(term)] as const),
       "docs/glossary.md": glossaryPage(A.map(entries, (entry) => ({ ...entry, description: entry.term.description }))),
       "docs/example.md":
         "---\ntype: Note\ntitle: Example\ndescription: Words.\nterms: [terms/goal, terms/goal]\n---\n[Lane](terms/lane.md)\n"

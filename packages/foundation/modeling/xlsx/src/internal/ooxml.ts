@@ -55,8 +55,9 @@ export const attribute = (input: {
   readonly name: string
 }): O.Option<string> =>
   O.orElse(R.get(input.attributes, input.name), () =>
-    A.findFirst(R.toEntries(input.attributes), ([key, value]) =>
-      localName(key) === input.name ? O.some(value) : O.none()
+    O.map(
+      R.findFirst(input.attributes, (_, key) => localName(key) === input.name),
+      ([, value]) => value
     )
   )
 

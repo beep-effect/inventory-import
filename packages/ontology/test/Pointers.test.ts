@@ -370,7 +370,7 @@ const gate = (overrides: GateOverrides) => Effect.map(inspect(overrides), named)
 
 /** A class's six variants as Enrolled.data.ts maps them. */
 const sixOf = <C extends Record<ModelVariant, S.Top>>(model: C) =>
-  R.fromEntries(A.map(ModelVariant.literals, (name) => [name, model[name]] as const))
+  R.fromIterableWith(ModelVariant.literals, (name) => [name, model[name]] as const)
 
 /** Section 6.5's P13 plant as a class: Activity's fields with the tenant and actor properties swapped. */
 class Swapped extends Model.Class<Swapped>("Swapped")(
@@ -467,7 +467,7 @@ describe("gate 5's negatives, one rule each", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       // OrganizationChoice, whose terms other records name too: left out, it is missed by P1 alone. Person is the only
       // record that names memberAccount, accountEmail and joinedAt, so leaving it out would draw P11 as well.
-      const { [organizationChoice]: _left, ...rest } = enrolled
+      const rest = R.remove(enrolled, organizationChoice)
       const found = yield* gate({ enrolled: rest })
       expect(found).toEqual([["P1", organizationChoice, ""]])
     })

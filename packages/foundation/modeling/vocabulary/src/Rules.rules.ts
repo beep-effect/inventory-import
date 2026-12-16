@@ -575,7 +575,7 @@ const identityWord = { Stated: "stated", Inherited: "inherited", Absent: "absent
  * The identity criterion each tag carries (report 05's V17, as far as the metamodel holds it): a rigid sort states
  * its own, a subkind, phase or role inherits its bearer's, and a category supplies none (decision 12).
  */
-const identityByTag: { readonly [Tag in KindTag]: keyof typeof identityWord } = {
+const identityByTag: R.ReadonlyRecord<KindTag, keyof typeof identityWord> = {
   Kind: "Stated",
   Subkind: "Inherited",
   Role: "Inherited",
@@ -820,7 +820,7 @@ const c9 = (vocabulary: Vocabulary): ReadonlyArray<Finding> => {
 /** C10: a scheme has at least one concept, and a concept's `alsoInstanceOf` names a class of the vocabulary. */
 const c10 = (vocabulary: Vocabulary): ReadonlyArray<Finding> =>
   A.flatMap(R.toEntries(vocabulary.schemes), ([schemeKey, scheme]) => [
-    ...(R.isEmptyRecord(scheme.concepts) ? [finding("C10", "Scheme", schemeKey, "It has no concept.")] : []),
+    ...(R.isEmptyReadonlyRecord(scheme.concepts) ? [finding("C10", "Scheme", schemeKey, "It has no concept.")] : []),
     ...A.flatMap(R.toEntries(scheme.concepts), ([notation, concept]) =>
       O.match(concept.alsoInstanceOf, {
         onNone: () => [],

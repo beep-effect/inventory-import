@@ -990,9 +990,9 @@ export const depsPlan = (request: Parameters<typeof DepsInput.make>[0]): DepsPla
   const stopped = A.isReadonlyArrayNonEmpty(stops) || A.isReadonlyArrayNonEmpty(unread)
   const written = input.written && !stopped
 
-  const moves = A.map(
-    R.toEntries(A.groupBy(moving, (move) => `${move.ask.name}\n${move.ask.spec.value}\n${move.to}`)),
-    ([, same]): DepsFinding => {
+  const moves = R.collect(
+    A.groupBy(moving, (move) => `${move.ask.name}\n${move.ask.spec.value}\n${move.to}`),
+    (_, same): DepsFinding => {
       const first = A.headNonEmpty(same)
       return DepsFinding.cases.Move.make({
         name: first.ask.name,

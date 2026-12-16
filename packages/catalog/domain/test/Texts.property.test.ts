@@ -103,7 +103,7 @@ it.effect.prop(
     expect(byHeading).toEqual(columns)
     expect(mixedText).toBe(text)
     // The same value built in another order of fields is the same text.
-    const { sku, ...rest } = columns
+    const [sku, rest] = O.getOrThrow(R.pop(columns, "sku"))
     const backwards = yield* ColumnsText.encodeEffect({ ...rest, sku })
     expect(backwards).toBe(text)
     // Fifteen fields fit the import's `Columns`, and read back.

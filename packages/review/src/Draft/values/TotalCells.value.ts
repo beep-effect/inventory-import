@@ -167,7 +167,7 @@ const completeSource: {
       R.has<string, string>(cells, id) ? O.none() : O.some([id, ""] as const)
     )
   )
-  Object.assign(cells, R.fromEntries(missing))
+  for (const [key, value] of R.toEntries(R.fromEntries(missing))) R.assignProperty(cells, key, value)
   completed.add(cells)
   completedSources.set(source, { columns, cells })
   return cells

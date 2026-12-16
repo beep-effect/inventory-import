@@ -149,8 +149,8 @@ const SORTED_MAP_KEYS = HashSet.make(
   "bin"
 )
 
-const sortMapEntries = (value: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> =>
-  R.fromEntries(A.map(A.sort(R.keys(value), byCodePoint), (key) => [key, value[key]] as const))
+const sortMapEntries = (value: R.ReadonlyRecord<string, unknown>): R.ReadonlyRecord<string, unknown> =>
+  R.fromIterableWith(A.sort(R.keys(value), byCodePoint), (key) => [key, value[key]])
 
 const isPlainObject: (value: unknown) => value is R.ReadonlyRecord<string, unknown> = P.isObject
 
@@ -175,30 +175,29 @@ const isPlainObject: (value: unknown) => value is R.ReadonlyRecord<string, unkno
  *
  * @category converting
  */
-export const sortKeys = (obj: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> => {
-  const known: Array<readonly [string, unknown, number]> = []
-  const restPublic: Array<readonly [string, unknown]> = []
-  const restPrivate: Array<readonly [string, unknown]> = []
-
-  for (const key of R.keys(obj)) {
-    const index = HashMap.get(KEY_INDEX, key)
-    if (O.isSome(index)) known.push([key, obj[key], index.value])
-    else if (Str.startsWith("_")(key)) restPrivate.push([key, obj[key]])
-    else restPublic.push([key, obj[key]])
+export const sortKeys = (obj: R.ReadonlyRecord<string, unknown>): R.ReadonlyRecord<string, unknown> => {
+  const buckets = {
+    known: A.empty<readonly [string, unknown, number]>(),
+    restPublic: A.empty<readonly [string, unknown]>(),
+    restPrivate: A.empty<readonly [string, unknown]>()
   }
+  const { known, restPublic, restPrivate } = R.reduce(obj, buckets, (groups, value, key) => {
+    const index = HashMap.get(KEY_INDEX, key)
+    if (O.isSome(index)) groups.known.push([key, value, index.value])
+    else if (Str.startsWith("_")(key)) groups.restPrivate.push([key, value])
+    else groups.restPublic.push([key, value])
+    return groups
+  })
 
   const entries: ReadonlyArray<readonly [string, unknown]> = [
     ...A.map(A.sort(known, byKnownIndex), ([key, value]): readonly [string, unknown] => [key, value]),
     ...A.sort(restPublic, byEntryKey),
     ...A.sort(restPrivate, byEntryKey)
   ]
-  return R.fromEntries(
-    A.map(
-      entries,
-      ([key, value]) =>
-        [key, HashSet.has(SORTED_MAP_KEYS, key) && isPlainObject(value) ? sortMapEntries(value) : value] as const
-    )
-  )
+  return R.fromIterableWith(entries, ([key, value]) => [
+    key,
+    HashSet.has(SORTED_MAP_KEYS, key) && isPlainObject(value) ? sortMapEntries(value) : value
+  ])
 }
 
 const STRIP_EMPTY_KEYS = HashSet.make(
@@ -222,11 +221,11 @@ const STRIP_EMPTY_KEYS = HashSet.make(
  *
  * @category converting
  */
-export const stripEmptyDependencyMaps = (raw: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> =>
+export const stripEmptyDependencyMaps = (raw: R.ReadonlyRecord<string, unknown>): R.ReadonlyRecord<string, unknown> =>
   R.fromEntries(
     A.filter(
       R.toEntries(raw),
-      ([key, value]) => !(HashSet.has(STRIP_EMPTY_KEYS, key) && isPlainObject(value) && R.isEmptyRecord(value))
+      ([key, value]) => !(HashSet.has(STRIP_EMPTY_KEYS, key) && isPlainObject(value) && R.isEmptyReadonlyRecord(value))
     )
   )
 

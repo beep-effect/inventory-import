@@ -157,6 +157,6 @@ describe("laws workflow-fingerprints", () => {
 })
 
 // Every planned file, each with bytes the plan never saw: the hook and the law read the same tree.
-const plannedFiles = R.fromEntries(A.map(plannedWorkflows, ({ file }) => [`${folder}/${file}`, `name: ${file}\n`]))
+const plannedFiles = R.fromIterableWith(plannedWorkflows, ({ file }) => [`${folder}/${file}`, `name: ${file}\n`])
 
 const ciPlanned = O.getOrThrow(A.findFirst(plannedWorkflows, ({ file }) => file === "ci.yml")).sha256

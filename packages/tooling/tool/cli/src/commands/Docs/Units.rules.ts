@@ -43,7 +43,7 @@ const stepAddresses = (input: PacketDocument & { readonly source: string }): Rea
   const { packet, doc, source } = input
   const lines = Str.split(source, "\n")
   const cells = HashMap.fromIterable(A.map(statusCells(source), (one) => [one.line, one.cell] as const))
-  return A.map(R.toEntries(doc.steps), ([number, [line]]) => ({
+  return R.collect(doc.steps, (number, [line]) => ({
     id: packet + "#" + number,
     kind: "Step",
     parent: O.some(packet),

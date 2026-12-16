@@ -9,6 +9,7 @@ import { dual, pipe } from "effect/Function"
 import * as Match from "effect/Match"
 import * as MutableRef from "effect/MutableRef"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import * as O from "@beep/utils/Option"
@@ -373,7 +374,7 @@ function decodeSingleQuoted(raw: string): string {
   return foldFlowLines(unescaped)
 }
 
-const SIMPLE_ESCAPES: { readonly [escape: string]: string | undefined } = {
+const SIMPLE_ESCAPES: R.ReadonlyRecord<string, string | undefined> = {
   "\\": "\\",
   '"': '"',
   "/": "/",
@@ -395,9 +396,7 @@ const SIMPLE_ESCAPES: { readonly [escape: string]: string | undefined } = {
 
 const lastUnicodeCodePoint = 0x10ffff
 
-const HEX_ESCAPES: {
-  readonly [escape: string]: readonly [width: number, decode: (code: number) => string] | undefined
-} = {
+const HEX_ESCAPES: R.ReadonlyRecord<string, readonly [width: number, decode: (code: number) => string] | undefined> = {
   x: [2, (code) => String.fromCharCode(code)],
   u: [4, (code) => String.fromCodePoint(code)],
   U: [8, (code) => (code <= lastUnicodeCodePoint ? String.fromCodePoint(code) : "�")]

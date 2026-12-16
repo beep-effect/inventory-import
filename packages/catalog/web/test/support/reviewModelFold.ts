@@ -10,11 +10,13 @@ import { expect } from "@effect/vitest"
 import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Iterable from "effect/Iterable"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -236,7 +238,7 @@ export const patchesFor = (input: {
   readonly decisions: HashMap.HashMap<string, ReviewDecision>
   readonly action: Action
 }): Unit => {
-  const byId = R.fromEntries(A.map(input.views, (view) => [view.row.id, view] as const))
+  const byId = R.fromIterableBy(input.views, (view) => view.row.id)
   const decisionOf = (row: string): O.Option<ReviewDecision> => HashMap.get(input.decisions, row)
   const accept = (view: RowView): O.Option<Patch> =>
     O.liftPredicate(view, (view) => view.status === "Needs").pipe(
@@ -348,7 +350,7 @@ export const patchesFor = (input: {
       )
   })
   const order = A.dedupe(A.map(candidates, (entry) => entry.row))
-  const patches = R.fromEntries(A.map(candidates, ({ row, patch }) => [row, patch] as const))
+  const patches = R.fromIterableWith(candidates, ({ row, patch }) => [row, patch] as const)
   return A.getSomes(A.map(order, (row) => O.map(R.get(patches, row), (patch): Written => ({ row, patch }))))
 }
 
@@ -609,9 +611,10 @@ export const modelSide = (input: {
   let changes = 0
   let lastGroup = 0
   let topGroup = 0
-  let own: R.ReadonlyRecord<string, ReadonlyArray<Held>> = R.fromEntries(
-    A.map(input.rowIds, (row) => [row, A.empty<Held>()])
-  )
+  let own: R.ReadonlyRecord<string, ReadonlyArray<Held>> = R.fromIterableWith(input.rowIds, (row) => [
+    row,
+    A.empty<Held>()
+  ])
   let groups: ReadonlyArray<KnownGroup> = []
   let touchedRows: ReadonlyArray<string> = []
   let touchedGroups: ReadonlyArray<string> = []
@@ -645,9 +648,7 @@ export const modelSide = (input: {
   let behindCoveredOtherwise = 0
   let behindGroupUndos = 0
   // Each row's last undo taken: the change it took back and whose undo it was.
-  let undoneOf: R.ReadonlyRecord<string, LastUndo> = R.fromEntries(
-    A.map(input.rowIds, (row) => [row, LastUndo.make({})])
-  )
+  let undoneOf: R.ReadonlyRecord<string, LastUndo> = R.fromIterableWith(input.rowIds, (row) => [row, LastUndo.make({})])
   const lastUndo = (row: string): LastUndo => {
     const undone = undoneOf[row]
     assertDefined(undone)
@@ -670,7 +671,7 @@ export const modelSide = (input: {
         lastGroup,
         changes,
         tops: R.map(own, topOf),
-        undone: R.fromEntries(A.map(input.rowIds, (row) => [row, undoneChange(row)])),
+        undone: R.fromIterableWith(input.rowIds, (row) => [row, undoneChange(row)]),
         own,
         groups
       }
@@ -694,9 +695,9 @@ export const modelSide = (input: {
     (command: string, answer: BehindAnswer): void
   } = dual(2, (command: string, answer: BehindAnswer): void => {
     const key = `${command} ${answer}`
-    const count = R.get(behindAnswers, key)
-    assertTrue(O.isSome(count), `the observed answer category is initialized: ${key}`)
-    behindAnswers = R.set(behindAnswers, key, count.value + 1)
+    const next = R.modify(behindAnswers, key, Num.increment)
+    assertTrue(O.isSome(next), `the observed answer category is initialized: ${key}`)
+    behindAnswers = next.value
   })
   const as = (actor: Actor): void => {
     if (actor.memberId === acting.memberId) return
@@ -708,11 +709,10 @@ export const modelSide = (input: {
     readonly own: R.ReadonlyRecord<string, ReadonlyArray<Held>>
     readonly groups: ReadonlyArray<KnownGroup>
   }): Instances => ({
-    own: R.fromEntries(
-      A.getSomes(
-        A.map(R.toEntries(held.own), ([row, stack]) =>
-          O.map(A.last(stack), (top) => [row, { change: top.level.change, decision: top.decision }] as const)
-        )
+    own: R.filterMap(
+      held.own,
+      Filter.fromPredicateOption((stack) =>
+        O.map(A.last(stack), (top) => ({ change: top.level.change, decision: top.decision }))
       )
     ),
     groups: held.groups
@@ -1230,7 +1230,7 @@ export const modelSide = (input: {
       const named = A.flatMap(inForce, (group) => A.dedupe(A.flatMap(group.parts, (part) => part.rows)))
       return {
         inForce: inForce.length,
-        deepest: A.reduce(R.values(own), 0, (most, stack) => Math.max(most, stack.length)),
+        deepest: R.reduce(own, 0, (most, stack) => Math.max(most, stack.length)),
         stacked:
           inForce.length < 2
             ? []
@@ -1286,13 +1286,14 @@ type ModelSide = ReturnType<typeof modelSide>
 export const decoded = Effect.fnUntraced(function* (reading: Reading): Effect.fn.Return<Instances, never> {
   const own = yield* Effect.forEach(
     R.toEntries(reading.rows),
-    Effect.fnUntraced(function* ([row, state]): Effect.fn.Return<O.Option<readonly [string, Own]>, never> {
-      if (!RowState.guards.Decided(state)) return O.none<readonly [string, Own]>()
+    Effect.fnUntraced(function* ([row, state]): Effect.fn.Return<readonly [string, O.Option<Own>], never> {
+      if (!RowState.guards.Decided(state)) return [row, O.none()] as const
       const decision = yield* Effect.orDie(Flags.decodeEffect(state.flags))
-      return O.map(
-        R.get(toRegionDecisions(R.singleton(row, decision)), row),
-        (region) => [row, { change: state.change, decision: region }] as const
-      )
+      const instance = O.map(R.get(toRegionDecisions(R.singleton(row, decision)), row), (region) => ({
+        change: state.change,
+        decision: region
+      }))
+      return [row, instance] as const
     }),
     { concurrency: 1 }
   )
@@ -1309,7 +1310,7 @@ export const decoded = Effect.fnUntraced(function* (reading: Reading): Effect.fn
     }, Effect.orDie),
     { concurrency: 1 }
   )
-  const instances: Instances = { own: R.fromEntries(A.getSomes(own)), groups: A.getSomes(groups) }
+  const instances: Instances = { own: R.getSomes(R.fromEntries(own)), groups: A.getSomes(groups) }
   return instances
 })
 
@@ -1411,7 +1412,7 @@ export const liveReview = (input: {
 }) => {
   let decisions = HashMap.empty<string, ReviewDecision>()
   let people: R.ReadonlyRecord<string, Person> = { [dana.memberId]: nobody, [ana.memberId]: nobody }
-  let touch: Touches = R.fromEntries(A.map(input.rows({}), (row) => [row.id, 0]))
+  let touch: Touches = R.fromIterableWith(input.rows({}), (row) => [row.id, 0])
   let tick = 0
   let presses = 0
   const expected: Array<O.Option<R.ReadonlyRecord<string, string>>> = []
@@ -1462,7 +1463,7 @@ export const liveReview = (input: {
       before: HashMap.HashMap<string, ReviewDecision>
     ): { readonly prior: Touches; readonly after: Touches } => {
       const rows = rowsOf(step)
-      const prior: Touches = R.fromEntries(A.map(rows, (row) => [row, touchOf(row)] as const))
+      const prior: Touches = R.fromIterableWith(rows, (row) => [row, touchOf(row)] as const)
       for (const row of rows) {
         const unchanged = decisions.pipe(
           HashMap.get(row),
@@ -1479,7 +1480,7 @@ export const liveReview = (input: {
         tick += 1
         touch = R.set(touch, row, tick)
       }
-      const after: Touches = R.fromEntries(A.map(rows, (row) => [row, touchOf(row)] as const))
+      const after: Touches = R.fromIterableWith(rows, (row) => [row, touchOf(row)] as const)
       return { prior, after }
     }
   )
@@ -1817,7 +1818,7 @@ export const screenReads = Effect.fnUntraced(function* (input: {
       const expected = readings[index]
       assertDefined(expected)
       expect(current.place.change).toBe(expected.change)
-      const texts = yield* textsOf(R.fromEntries(A.map(current.decisions, (row) => [row.row, row.decision] as const)))
+      const texts = yield* textsOf(R.fromIterableWith(current.decisions, (row) => [row.row, row.decision] as const))
       const differs = yield* apartFrom(expected, texts)
       const apart = A.map(differs, (row) => `press ${index}, ImportReview at change ${current.place.change}: ${row}`)
       if (index + 1 !== checkpoint) return { apart, saved: O.none() }
@@ -1846,11 +1847,9 @@ export const screenReads = Effect.fnUntraced(function* (input: {
   const last = A.lastNonEmpty(readings)
   const initial = {
     own: R.map(snapshot.own, ({ change, decision }) => ReviewFold.Own.make({ change, decision })),
-    groups: R.fromEntries(
-      A.map(
-        snapshot.groups,
-        ({ step, change, parts }) => [step, GroupUnit.make({ change, parts, undoneAt: 0 })] as const
-      )
+    groups: R.fromIterableWith(
+      snapshot.groups,
+      ({ step, change, parts }) => [step, GroupUnit.make({ change, parts, undoneAt: 0 })] as const
     )
   }
   const resumed = yield* Effect.reduce(

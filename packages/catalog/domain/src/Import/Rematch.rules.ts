@@ -746,8 +746,9 @@ const changedComparisons = (
       suggestions: input.suggestions
     })
     // Keyed by plain text: a question names its row as the request did.
-    const byId: R.ReadonlyRecord<string, (typeof reviewed.rows)[number]> = R.fromEntries(
-      A.map(reviewed.rows, (row) => [row.id, row] as const)
+    const byId: R.ReadonlyRecord<string, (typeof reviewed.rows)[number]> = R.fromIterableBy(
+      reviewed.rows,
+      (row) => row.id
     )
     return (rowId: string): O.Option<RowComparison> =>
       O.map(R.get(byId, rowId), (row) => ({ reads: readsAsItem(row.values), stored: row.stored }))
@@ -767,7 +768,7 @@ const changedComparisons = (
     )
   const nowComparison = comparisonOf(
     input.choices,
-    R.fromEntries(A.map(asked, ({ question }) => [question.rowId, question.now] as const))
+    R.fromIterableWith(asked, ({ question }) => [question.rowId, question.now] as const)
   )
   type Judged = { readonly question: ComparisonQuestion; readonly pins: ReadonlyArray<Pin> }
   // Of these rows, the ones that compare otherwise under their pins than now: one review for the rows pinned alike.
@@ -778,7 +779,7 @@ const changedComparisons = (
     A.flatMap(R.values(A.groupBy(rows, ({ pins }) => pinsKey(pins))), (group) => {
       const thenComparison = comparisonOf(
         pinned(A.headNonEmpty(group).pins),
-        R.fromEntries(A.map(group, (row) => [row.question.rowId, decisionOfRow(row)] as const))
+        R.fromIterableWith(group, (row) => [row.question.rowId, decisionOfRow(row)] as const)
       )
       return A.filter(
         group,
@@ -908,7 +909,7 @@ const rowsMade = (made: DecisionsMade): R.ReadonlyRecord<string, RowMade> => {
     R.filter(laid, (_parts, row) => !R.has(made.own, row)),
     (_parts, row): RowMade => ({ own: O.none(), laid: partsOf(row) })
   )
-  return { ...ownRows, ...groupRows }
+  return R.union(ownRows, groupRows, (own) => own)
 }
 
 // What a row reads as through these sources: its own decision, then each part laid, in order. None: nothing said.
@@ -1048,17 +1049,15 @@ const atMatch = (
         )
   const changed: R.ReadonlyRecord<string, Field> = A.isReadonlyArrayEmpty(questions)
     ? R.empty<string, Field>()
-    : R.fromEntries(
-        A.map(
-          changedComparisons({
-            ...input,
-            choices: choicesOf(now),
-            now,
-            columnThen: dual(2, (field: Field, _made: number): O.Option<O.Option<number>> => O.some(was(field))),
-            questions
-          }),
-          (row) => [row.rowId, row.field] as const
-        )
+    : R.fromIterableWith(
+        changedComparisons({
+          ...input,
+          choices: choicesOf(now),
+          now,
+          columnThen: dual(2, (field: Field, _made: number): O.Option<O.Option<number>> => O.some(was(field))),
+          questions
+        }),
+        (row) => [row.rowId, row.field] as const
       )
   const judged = R.map(byColumns, (judged, rowId) =>
     O.match(R.get(changed, rowId), {

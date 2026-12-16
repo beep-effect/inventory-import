@@ -1340,8 +1340,8 @@ export const pointerFindings: {
     // A retired property is left out of P11: P14 refuses every mark that would name it (V14).
     const properties = A.filter(
       [
-        ...A.map(R.toEntries(input.vocabulary.objectProperties), ([key, term]) => [key, term.evidence] as const),
-        ...A.map(R.toEntries(input.vocabulary.datatypeProperties), ([key, term]) => [key, term.evidence] as const)
+        ...R.collect(input.vocabulary.objectProperties, (key, term) => [key, term.evidence] as const),
+        ...R.collect(input.vocabulary.datatypeProperties, (key, term) => [key, term.evidence] as const)
       ],
       ([key]) => !retiredProperty(input.vocabulary, key)
     )

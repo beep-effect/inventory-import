@@ -38,7 +38,7 @@ import { inTree, json, onMain, printed } from "./support/tree.ts"
 const ledgerPath = "packages/x/ledger.json"
 
 /** A ledger holding each of `files` at one assertion. */
-const ledgerOf = (files: ReadonlyArray<string>) => json(R.fromEntries(A.map(files, (file) => [file, 1] as const)))
+const ledgerOf = (files: ReadonlyArray<string>) => json(R.fromIterableWith(files, (file) => [file, 1] as const))
 
 /** The law, in a repository whose main holds what `inTree` wrote, with `after` written on the branch. */
 const inRepository = Effect.fn("inRepository")(function* (
@@ -133,7 +133,7 @@ const listOf = (list: number) => A.makeBy(3, (i) => `l${list}/f${i}.ts`)
 const [first, second] = [listOf(0), listOf(1)]
 const lists = [first, second, [unsafeAssertFile]]
 const files: Tree = {
-  ...R.fromEntries(A.map(A.flatten(lists), (file) => [file, asserting] as const)),
+  ...R.fromIterableWith(A.flatten(lists), (file) => [file, asserting] as const),
   [unsafeAssertionsLedger]: json({}),
   [ledgerPath]: ledgerOf(A.flatten([first, second])),
   [assertionsConfig]: config(lists, {})
@@ -861,11 +861,11 @@ describe("laws assertions", () => {
       const named = (paths: ReadonlyArray<string>) =>
         inRepository(
           R.set(
-            R.fromEntries(A.map(paths, (path) => [path, call] as const)),
+            R.fromIterableWith(paths, (path) => [path, call] as const),
             unsafeAssertionsLedger,
             json({
               "a.ts": { gap: 1 },
-              ...R.fromEntries(A.map(paths, (path) => [path, { gap: { count: 1, decision: several } }] as const))
+              ...R.fromIterableWith(paths, (path) => [path, { gap: { count: 1, decision: several } }] as const)
             })
           )
         )
@@ -1342,7 +1342,7 @@ describe("laws assertions", () => {
         inRepository({
           "l0/f0.ts": twice,
           [ledgerPath]: json({
-            ...R.fromEntries(A.map(A.flatten([first, second]), (file) => [file, 1] as const)),
+            ...R.fromIterableWith(A.flatten([first, second]), (file) => [file, 1] as const),
             "l0/f0.ts": 2
           })
         })

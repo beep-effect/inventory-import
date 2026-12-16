@@ -249,7 +249,7 @@ const captureRequest = Effect.fn("Map.captureHttpRequest")(function* ({
   const method = request.method
   if (url === null || unsupportedRouting({ request, url, method, signingIn }))
     return yield* Effect.fail("Unsupported HTTP routing")
-  const pairs = A.map(R.toEntries(request.headers), ([name, value]) => ({ name, value }))
+  const pairs = R.collect(request.headers, (name, value) => ({ name, value }))
   const identity = identityHostAt({ target, req: { signingIn }, url })
   const picked = pickHeaders({ pairs, target, url, anyName: identity })
   if (Result.isFailure(picked))
@@ -456,7 +456,7 @@ const fulfill = ({
 // A reply capture makes up for a page on another origin names that origin, as its server's own replies do: without
 // it the browser hides the reply from the page, which never learns it was refused or asked for its full query.
 const crossOrigin = (request: HeldRequest): Record<string, string> => {
-  const origin = A.findFirst(R.toEntries(request.headers), ([name]) => Str.toLowerCase(name) === "origin").pipe(
+  const origin = R.findFirst(request.headers, (_, name) => Str.toLowerCase(name) === "origin").pipe(
     O.map(([, value]) => value)
   )
   const own = URL.parse(request.url)?.origin

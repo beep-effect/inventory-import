@@ -434,8 +434,9 @@ export declare namespace SriIntegrityHash {
 }
 
 const BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-const SEXTET_BY_BASE64_CHAR: R.ReadonlyRecord<string, number> = R.fromEntries(
-  A.map(Str.split("")(BASE64_ALPHABET), (char, index): readonly [string, number] => [char, index])
+const SEXTET_BY_BASE64_CHAR: R.ReadonlyRecord<string, number> = R.fromIterableWith(
+  Str.split("")(BASE64_ALPHABET).entries(),
+  ([index, char]) => [char, index]
 )
 
 const canonicalUnpaddedBody = (value: string): O.Option<string> => {
@@ -450,7 +451,7 @@ const canonicalUnpaddedBody = (value: string): O.Option<string> => {
   return Str.isNonEmpty(body) && lengthSomeBase64OutputHas && paddingFitsBodyLength ? O.some(body) : O.none()
 }
 
-const sextetOfBase64Char = (char: string): O.Option<number> => O.fromUndefinedOr(SEXTET_BY_BASE64_CHAR[char])
+const sextetOfBase64Char = (char: string): O.Option<number> => R.get(SEXTET_BY_BASE64_CHAR, char)
 
 const packSextets = (body: string): O.Option<ReadonlyArray<number>> => {
   let buffer = 0

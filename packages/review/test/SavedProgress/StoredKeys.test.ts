@@ -466,7 +466,10 @@ describe("the chosen file kept in IndexedDB", () => {
         const loaded = yield* db.run(loadFile(dana))
         expect(loaded).toEqual(O.some(file))
         yield* db.run(dropFile(dana))
-        expect(R.keys(db.records)).toEqual([])
+        expect(
+          R.isEmptyReadonlyRecord(db.records),
+          `Unexpected stored records: ${A.join(R.keys(db.records), ", ")}`
+        ).toBe(true)
         expect(db.opened).toEqual([
           ["saved-progress", 1],
           ["saved-progress", 1],

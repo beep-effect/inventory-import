@@ -505,7 +505,7 @@ describe("hostile input fails typed or succeeds benign; a defect, stack overflow
           assert.isTrue(R.has(current, "a"), `own property missing at depth ${i}`)
           current = checkedTable(current.a)
         }
-        assert.deepStrictEqual(R.keys(current), [])
+        assert.deepStrictEqual(R.isEmptyReadonlyRecord(current) ? [] : R.keys(current), [])
       })
     )
 

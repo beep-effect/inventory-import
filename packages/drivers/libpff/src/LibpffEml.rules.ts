@@ -13,6 +13,7 @@
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as Match from "effect/Match"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -282,14 +283,20 @@ export const stripMimeStructuralHeaders = (headerBlock: string): string =>
  *
  * @category converting
  */
-export const parseOutlookHeaders = (text: string): Record<string, string> =>
-  A.reduce(Str.split(text, lineBreakPattern), R.empty<string, string>(), (parsed, line) =>
-    O.match(headerField(line), {
-      onNone: () => parsed,
-      onSome: (field) =>
-        R.has(parsed, field.name) ? parsed : R.set(parsed, field.name, sanitizeHeaderValue(field.rest))
-    })
-  )
+export const parseOutlookHeaders = (text: string): Record<string, string> => {
+  function* firstHeaders() {
+    const seen = MutableHashSet.empty<string>()
+    for (const line of Str.split(text, lineBreakPattern)) {
+      const field = headerField(line)
+      if (O.isNone(field) || MutableHashSet.has(seen, field.value.name)) continue
+      const { name, rest } = field.value
+      MutableHashSet.add(seen, name)
+      yield [name, sanitizeHeaderValue(rest)] as const
+    }
+  }
+
+  return R.fromEntries(firstHeaders())
+}
 
 const synthesizedFromLine = (headers: R.ReadonlyRecord<string, string>): O.Option<string> => {
   const senderName = R.get(headers, outlookSenderNameKey).pipe(O.map(sanitizeQuotedValue), O.filter(Str.isNonEmpty))
@@ -681,18 +688,16 @@ const internetHeaderField = (line: string): O.Option<InternetHeaderField> =>
  * @category converting
  */
 export const parseInternetHeaders = (text: string): InternetHeaderMap =>
-  R.fromEntries(
-    A.map(
-      A.reduce(
-        A.getSomes(A.map(unfoldInternetHeaders(text), internetHeaderField)),
-        A.empty<InternetHeaderField>(),
-        (fields, field) =>
-          A.some(fields, (known) => known.key === field.key)
-            ? A.map(fields, (known) =>
-                known.key === field.key ? { key: known.key, values: A.appendAll(known.values, field.values) } : known
-              )
-            : A.append(fields, field)
-      ),
-      (field): readonly [string, ReadonlyArray<string>] => [field.key, field.values]
-    )
+  R.fromIterableWith(
+    A.reduce(
+      A.getSomes(A.map(unfoldInternetHeaders(text), internetHeaderField)),
+      A.empty<InternetHeaderField>(),
+      (fields, field) =>
+        A.some(fields, (known) => known.key === field.key)
+          ? A.map(fields, (known) =>
+              known.key === field.key ? { key: known.key, values: A.appendAll(known.values, field.values) } : known
+            )
+          : A.append(fields, field)
+    ),
+    (field) => [field.key, field.values]
   )

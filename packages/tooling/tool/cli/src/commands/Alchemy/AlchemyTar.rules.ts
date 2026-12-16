@@ -15,6 +15,7 @@ import * as Bytes from "effect/Bytes"
 import { dual } from "effect/Function"
 import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -196,9 +197,9 @@ const headerRead = ({
     devminor: numberAt(header, { at: 337, length: 8 })
   }
   const at = `the member at byte ${offset}`
-  const numbers = O.all(fields)
+  const numbers = O.flatMap(O.all(fields), (values) => R.pop(values, "chksum"))
   if (O.isNone(numbers)) return Result.fail(`${at} has a number field that is not one`)
-  const { chksum, ...read } = numbers.value
+  const [chksum, read] = numbers.value
   if (!A.contains(checksums(header), chksum)) return Result.fail(`${at} has a bad checksum`)
   const type = header[156] ?? 0
   const name = textAt(header, { at: 0, length: 100 })

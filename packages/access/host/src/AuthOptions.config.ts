@@ -20,7 +20,6 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual, flow, memoize } from "effect/Function"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
@@ -325,7 +324,7 @@ const refusalLanguage = (context: GenericEndpointContext): Effect.Effect<Shipped
   )
 
 /** The book's translations, each language's as a record any code may be looked up in. */
-const refusalEntries: { readonly [Language in Translated]: Translation<typeof AuthRefusalCode> } = authRefusalBook
+const refusalEntries: R.ReadonlyRecord<Translated, Translation<typeof AuthRefusalCode>> = authRefusalBook
 
 /**
  * Better Auth's refusals in `tag`, by code: each code the book has words for in that language (in Mexican Spanish,
@@ -334,10 +333,11 @@ const refusalEntries: { readonly [Language in Translated]: Translation<typeof Au
 const formatRefusals = memoize(({ tag }: { readonly tag: Translated }): Record<string, string> => {
   const words = wordsFor(Formatters.make(Reader.make({ tag, zone: DateTime.zoneMakeNamedUnsafe("UTC") })))
   const translated = (code: AuthRefusalCode) =>
-    P.hasProperty(refusalEntries[tag], code) || P.hasProperty(refusalEntries.es, code)
-  return R.fromEntries(
-    A.map(A.filter(AuthRefusalCode.literals, translated), (code) => [code, words.say(code, authRefusalBook)])
-  )
+    R.has<string, unknown>(refusalEntries[tag], code) || R.has<string, unknown>(refusalEntries.es, code)
+  return R.fromIterableWith(A.filter(AuthRefusalCode.literals, translated), (code) => [
+    code,
+    words.say(code, authRefusalBook)
+  ])
 })
 
 // Each getter uses the same key so its formatted catalog is built only on the first refusal.

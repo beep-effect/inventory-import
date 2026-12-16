@@ -307,7 +307,7 @@ const toolRows = ({
   readonly line: Line
   readonly segment: Segment
   readonly base: Event
-  readonly children: R.ReadonlyRecord<string, ReadonlyArray<Progress>>
+  readonly children: Readonly<R.ReadonlyRecord.GroupByResult<string, A.NonEmptyReadonlyArray<Progress>>>
   readonly results: ReturnType<typeof indexCalls>["results"]
   readonly unread: (reason: string) => WitnessUnread
 }): ReadonlyArray<WitnessRow> =>

@@ -37,7 +37,7 @@ const field: {
   (record: unknown, path: string): unknown
 } = dual(2, (record: unknown, path: string): unknown =>
   A.reduce(Str.split(path, "."), record, (value, key): unknown =>
-    P.isObject(value) && R.has(value, key) ? value[key] : undefined
+    P.isObject(value) ? O.getOrUndefined(R.get(value, key)) : undefined
   )
 )
 

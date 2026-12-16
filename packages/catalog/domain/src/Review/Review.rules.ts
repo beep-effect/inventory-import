@@ -790,7 +790,7 @@ export const standingOf = (decision: RowDecision): RivalStanding =>
     ? "LeftOut"
     : hasKeep(decision)
       ? "Kept"
-      : !R.isEmptyRecord(decision.edits) || !StoredChoice.guards.Undecided(decision.stored)
+      : !R.isEmptyReadonlyRecord(decision.edits) || !StoredChoice.guards.Undecided(decision.stored)
         ? "Decided"
         : "Undecided"
 
@@ -1134,7 +1134,7 @@ const standingFor = ({
 }
 
 const actedOn = (decision: RowDecision): boolean =>
-  !R.isEmptyRecord(decision.edits)
+  !R.isEmptyReadonlyRecord(decision.edits)
   || A.isReadonlyArrayNonEmpty(decision.accepted)
   || StoredChoice.guards.Replace(decision.stored)
 
@@ -1500,9 +1500,7 @@ export const recheckRow = (input: {
 }): ((row: { readonly id: string; readonly values: R.ReadonlyRecord<string, string> }) => O.Option<Problem>) => {
   const ctx = makeContext(input)
   // Keyed by plain text: the screen asks by the key its region holds for the row.
-  const byId: R.ReadonlyRecord<string, (typeof ctx.rows)[number]> = R.fromEntries(
-    A.map(ctx.rows, (row) => [row.id, row] as const)
-  )
+  const byId: R.ReadonlyRecord<string, (typeof ctx.rows)[number]> = R.fromIterableBy(ctx.rows, (row) => row.id)
   const byKey = A.groupBy(
     A.filter(ctx.rows, (row) => Str.isNonEmpty(skuKey({ sku: row.file.sku }))),
     (row) => `sku:${skuKey({ sku: row.file.sku })}`
@@ -1624,11 +1622,10 @@ export const carryDecisions = (input: {
 }): SavedDecisions => {
   const fresh = firstDecisions(input)
   const kept = input.decisions
-  const merged = A.map(A.dedupe([...R.keys(fresh), ...R.keys(kept)]), (id) => {
+  return R.fromIterableWith(A.dedupe([...R.keys(fresh), ...R.keys(kept)]), (id) => {
     const before = decidedFor(kept, id)
     const held = decidedFor(fresh, id).reverted
     const reverted = A.dedupe([...before.reverted, ...A.filter(held, (field) => !A.contains(before.accepted, field))])
     return [id, Struct.assign(before, { reverted })] as const
   })
-  return R.fromEntries(merged)
 }

@@ -247,7 +247,7 @@ export const fileTargets: {
   (
     dir: string,
     join: (...segments: ReadonlyArray<string>) => string
-  ): (dependencies: { readonly [x: string]: unknown }) => ReadonlyArray<string>
+  ): (dependencies: R.ReadonlyRecord<string, unknown>) => ReadonlyArray<string>
   /**
    * Data-first. Resolving a local tarball beside the manifest.
    *
@@ -263,14 +263,14 @@ export const fileTargets: {
    * ```
    */
   (
-    dependencies: { readonly [x: string]: unknown },
+    dependencies: R.ReadonlyRecord<string, unknown>,
     dir: string,
     join: (...segments: ReadonlyArray<string>) => string
   ): ReadonlyArray<string>
 } = dual(
   3,
   (
-    dependencies: { readonly [x: string]: unknown },
+    dependencies: R.ReadonlyRecord<string, unknown>,
     dir: string,
     join: (...segments: ReadonlyArray<string>) => string
   ): ReadonlyArray<string> =>

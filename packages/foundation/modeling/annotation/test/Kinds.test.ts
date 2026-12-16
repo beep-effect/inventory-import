@@ -123,7 +123,7 @@ describe("@beep/annotation kinds", () => {
       Sentence: 2,
       Word: 3
     })
-    assertTrue(A.every(R.values(ExtractionKinds), (kind) => O.isNone(kind.level)))
+    assertTrue(R.every(ExtractionKinds, (kind) => O.isNone(kind.level)))
   })
 
   it("holds the five OA kinds as the document kinds themselves", () => {
@@ -131,7 +131,7 @@ describe("@beep/annotation kinds", () => {
     for (const [name, kind] of R.toEntries(OaKinds)) {
       expect(kind).toBe(DocumentKinds[name])
     }
-    expect(R.keys(DocumentKinds)).toHaveLength(10)
+    expect(R.size(DocumentKinds)).toBe(10)
   })
 
   it("encodes each body to its JSON form", () => {

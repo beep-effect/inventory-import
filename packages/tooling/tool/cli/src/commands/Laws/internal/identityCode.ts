@@ -641,7 +641,7 @@ export const readIdentity = (input: IdentityInput): IdentityRead => {
   /** The class maker of a schema class: S.Class, S.TaggedClass, S.TaggedError, Model.Class or X.extend. */
   const schemaMakerOf = ({ object, property }: ClassRead): O.Option<ClassMaker> => {
     const schema = isModule(object, [schemaModule], context)
-    if (schema && R.has(classMakers, property)) return R.get(classMakers, property)
+    if (schema) return R.get(classMakers, property)
     const classLike =
       (isModule(object, [modelModule], context) && property === "Class") || (property === "extend" && !schema)
     return classLike ? R.get(classMakers, "Class") : O.none()

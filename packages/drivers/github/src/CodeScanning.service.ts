@@ -281,7 +281,7 @@ export class CodeScanning extends Context.Service<CodeScanning, CodeScanningShap
     })
 }
 
-const bodyOf = (setup: CodeScanningSetup.Encoded): { readonly [x: string]: unknown } =>
+const bodyOf = (setup: CodeScanningSetup.Encoded): R.ReadonlyRecord<string, unknown> =>
   O.getSomesStruct({
     state: O.fromUndefinedOr(setup.state),
     languages: O.fromUndefinedOr(setup.languages).pipe(O.map((languages) => A.copy(languages))),

@@ -198,15 +198,16 @@ export const openingOf = <Row>(table: DefinedTable<Row>): HeldOpening<Row> => {
   }
   return {
     quickFacets: definition.opening.quickFacets,
-    headings: R.fromEntries(
-      A.map(A.zip(table.columns, definition.columns), ([column, specification]): readonly [string, HeadingMode] => [
+    headings: R.fromIterableWith(
+      A.zip(table.columns, definition.columns),
+      ([column, specification]): readonly [string, HeadingMode] => [
         specification.property,
         specification.opening.plainHeading
           ? HeadingMode.Enum.Label
           : alignsRight(column.property.definition.dataType)
             ? HeadingMode.Enum.MenuEnd
             : HeadingMode.Enum.Menu
-      ])
+      ]
     ),
     alwaysShown: definition.opening.alwaysShown,
     filterKinds: R.fromEntries(

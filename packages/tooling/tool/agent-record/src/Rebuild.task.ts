@@ -424,7 +424,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
         },
         (state, row) => ({
           witnessedHarnesses: HashSet.add(state.witnessedHarnesses, row.harness),
-          unreadByHarness: R.set(state.unreadByHarness, row.harness, state.unreadByHarness[row.harness] + 1)
+          unreadByHarness: O.getOrThrow(R.modify(state.unreadByHarness, row.harness, Num.increment))
         })
       )
     }

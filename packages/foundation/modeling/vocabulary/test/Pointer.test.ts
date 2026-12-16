@@ -109,7 +109,7 @@ class Book extends S.Opaque<Book, { readonly brand: unique symbol }>()(
 
 const fieldsOf = ({ fields }: SchemaMarks): Record<string, MarkReading> => {
   assertTrue(O.isSome(fields), "Expected record fields")
-  return R.fromEntries(A.map(fields.value, (field) => [field.name, field.mark]))
+  return R.fromIterableWith(fields.value, (field) => [field.name, field.mark])
 }
 
 describe("the makers", () => {

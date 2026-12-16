@@ -132,11 +132,9 @@ const repository: {
   "packages/kernel/package.json": json({ name: "@x/kernel", dependencies: { effect: "4.1.4" } }),
   "node_modules/effect/package.json": "{}",
   "node_modules/@x/kernel/package.json": "{}",
-  ...R.fromEntries(
-    A.map(
-      A.filter(scratchpadFiles, (file) => file.name !== "package.json"),
-      (file) => [`scratchpad/${file.name}`, file.text] as const
-    )
+  ...R.fromIterableWith(
+    A.filter(scratchpadFiles, (file) => file.name !== "package.json"),
+    (file) => [`scratchpad/${file.name}`, file.text] as const
   ),
   "scratchpad/package.json": manifest(dependencies, {}),
   "scratchpad/LOG.md": "# What the experiments taught\n\n",
@@ -382,9 +380,7 @@ describe("scratch", () => {
     "list says what is open and how old, names what is past 30 days or 200 files, and reads the log back",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       yield* at("2026-11-22T12:00:00Z")
-      const many = R.fromEntries(
-        A.map(A.range(1, 201), (n) => [`scratchpad/experiments/big/file-${n}.ts`, ""] as const)
-      )
+      const many = R.fromIterableWith(A.range(1, 201), (n) => [`scratchpad/experiments/big/file-${n}.ts`, ""] as const)
       const listed = yield* inTree(
         repository(
           {

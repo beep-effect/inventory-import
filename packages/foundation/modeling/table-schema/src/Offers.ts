@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import type * as R from "effect/Record"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -58,7 +59,7 @@ export const inputOperators = {
   Contains: ["Contains"],
   Text: ["ContainsText", "StartsWith", "EndsWith"],
   Exact: ["Eq"]
-} as const satisfies { readonly [I in FilterInput]: A.NonEmptyReadonlyArray<PropertyOperator> }
+} as const satisfies R.ReadonlyRecord<FilterInput, A.NonEmptyReadonlyArray<PropertyOperator>>
 
 /**
  * The filter inputs whose every leaf the data type allows: a `Contains` input on an `Integer` is a compile error.

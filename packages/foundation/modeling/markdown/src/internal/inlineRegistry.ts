@@ -74,10 +74,10 @@ export type InlineDialectName = MarkdownDialectRaw
 const triggerTable = (
   constructs: ReadonlyArray<InlineConstruct>
 ): R.ReadonlyRecord<string, ReadonlyArray<InlineConstruct>> => {
-  const table: Record<string, ReadonlyArray<InlineConstruct>> = R.empty<string, ReadonlyArray<InlineConstruct>>()
+  const table: R.ReadonlyRecord.GroupByResult<string, ReadonlyArray<InlineConstruct>> = R.empty()
   for (const construct of constructs) {
     for (const trigger of construct.triggers) {
-      table[trigger] = A.append(table[trigger] ?? [], construct)
+      R.assignProperty(table, trigger, A.append(table[trigger] ?? [], construct))
     }
   }
   return table

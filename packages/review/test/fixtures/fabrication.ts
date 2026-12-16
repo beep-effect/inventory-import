@@ -704,8 +704,8 @@ export function makeRows(input: {
     )
     const { m, pcs } = Iterable.reduce(comparable, { m: 0, pcs: 0 }, (tally, row) => {
       const unit = row.cells.unit
-      if (unit === "m") return { ...tally, m: tally.m + 1 }
-      if (unit === "pcs") return { ...tally, pcs: tally.pcs + 1 }
+      if (unit === "m") return R.set(tally, "m", tally.m + 1)
+      if (unit === "pcs") return R.set(tally, "pcs", tally.pcs + 1)
       return tally
     })
     const [to, other] = m >= pcs ? (["m", "pcs"] as const) : (["pcs", "m"] as const)

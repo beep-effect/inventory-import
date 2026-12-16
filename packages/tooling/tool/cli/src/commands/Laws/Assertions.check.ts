@@ -1448,7 +1448,7 @@ const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(functi
     { concurrency: 1 }
   )
   const called = A.getSomes(examined)
-  const actual = R.fromEntries(A.map(called, ({ file, counts }) => [file, counts] as const))
+  const actual = R.fromIterableWith(called, ({ file, counts }) => [file, counts] as const)
   const total = A.reduce(called, 0, (sum, file) => sum + file.total)
   const mismatches = A.flatMap(A.dedupe(A.appendAll(R.keys(actual), R.keys(ledger))), (file) => {
     const now = O.getOrElse(R.get(actual, file), () => ({}))
@@ -1457,7 +1457,9 @@ const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(functi
       countsOf
     )
     return [
-      ...(R.size(approved) === 0 && R.has(ledger, file) ? [`${file} has an empty unsafe approval: remove it`] : []),
+      ...(R.isEmptyReadonlyRecord(approved) && R.has(ledger, file)
+        ? [`${file} has an empty unsafe approval: remove it`]
+        : []),
       ...A.flatMap(A.dedupe(A.appendAll(R.keys(now), R.keys(approved))), (reason) => {
         const count = O.getOrElse(R.get(now, reason), () => 0)
         const held = O.getOrElse(R.get(approved, reason), () => 0)

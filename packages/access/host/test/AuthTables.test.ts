@@ -49,7 +49,7 @@ const introspected = (schema: Record<string, unknown>): ReadonlyArray<Introspect
       is(table, Table)
         ? O.some({
             name,
-            columns: A.map(R.toEntries(getTableColumns(table)), ([key, column]) => ({
+            columns: R.collect(getTableColumns(table), (key, column) => ({
               name: key,
               nullable: !column.notNull,
               hasDefault: column.hasDefault || P.isNotUndefined(column.generated)

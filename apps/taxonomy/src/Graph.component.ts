@@ -368,6 +368,6 @@ export const graphView: {
 } = dual(2, <Msg>(h: Html.H<Msg>, { term, terms, href }: GraphViewProps) =>
   Graph(h, {
     key: term.id,
-    props: GraphInput.make({ term, terms, links: R.fromEntries(A.map(terms, ({ id }) => [id, href(id)] as const)) })
+    props: GraphInput.make({ term, terms, links: R.fromIterableWith(terms, ({ id }) => [id, href(id)]) })
   })
 )

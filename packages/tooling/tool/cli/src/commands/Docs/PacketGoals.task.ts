@@ -101,8 +101,7 @@ const inheritedGoalList = ({
   return (
     Frontmatter.guards.Mapping(before) &&
     O.contains(typeOf(before), "Exploration") &&
-    R.has(fields, "goals") &&
-    Eq.equals(before.fields.goals, fields.goals)
+    R.isSubrecord<string, unknown>({ goals: before.fields.goals }, fields)
   )
 }
 

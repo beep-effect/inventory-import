@@ -37,6 +37,7 @@ import { closeDialog, openMenuDialog, signInOnScreen, signOutAccountMenu } from 
 import {
   decoded,
   failed,
+  hasSessionCookie,
   holds,
   kept,
   launchTrialChromium,
@@ -55,9 +56,6 @@ const JsonRecord = S.Record(S.String, S.Unknown).pipe(
   withJsonText,
   withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
 )
-
-const hasSessionCookie = (cookies: Cookies.Cookies): boolean =>
-  cookies.pipe(Cookies.toRecord, R.keys, A.some(Str.endsWith("session_token")))
 
 /**
  * Derive a distinct preview-deployment origin from a stage origin for cross-origin and RP refusal checks.

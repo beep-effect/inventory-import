@@ -400,7 +400,7 @@ const inspectDump = (allowsTable: (table: string) => boolean) => {
       hasText,
       preamble,
       rowCount,
-      overLimit: A.map(R.toEntries(overLimit), ([table, rows]) => ({ table, rows })),
+      overLimit: R.collect(overLimit, (table, rows) => ({ table, rows })),
       complete: Str.isEmpty(quote) && depth === 0 && !A.some(parts, (part) => Str.isNonEmpty(Str.trim(part)))
     })
   }

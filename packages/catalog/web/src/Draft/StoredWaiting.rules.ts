@@ -104,7 +104,8 @@ export const toWaiting = (stored: StoredWaiting): O.Option<Waiting> =>
     })
     return O.match(entry.waits, {
       onNone: () => withLines,
-      onSome: (waits) => Struct.assign(withLines, { rows: { ...withLines.rows, ...R.map(waits, sideFrom) } })
+      onSome: (waits) =>
+        Struct.assign(withLines, { rows: R.union(withLines.rows, R.map(waits, sideFrom), (_, next) => next) })
     })
   })
 

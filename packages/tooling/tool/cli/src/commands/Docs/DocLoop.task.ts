@@ -400,7 +400,7 @@ const addCategoryTargets = Effect.fn("Docs.addCategoryTargets")(function* (input
     ({ target, hash }) => matchesUnder({ pkg, under, file: target.file }) && !A.contains(hashes, hash)
   )
   const byId = A.groupBy(pending, ({ target }) => target.id)
-  const docs = A.map(R.values(docsById), (doc) =>
+  const docs = R.collect(docsById, (_, doc) =>
     O.match(R.get(byId, doc.id), {
       onNone: () => doc,
       onSome: (rows) => ({
@@ -532,7 +532,7 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
   const ledgerBefore = yield* repo.text(repo.join(repo.root, codeFile))
   const { existed, originalLedger, already } = yield* readProseLedger(proseFile)
   const modules = yield* Effect.forEach(pkg.files, sourceReview, { concurrency: 8 })
-  const sources = R.fromEntries(A.map(modules, (module) => [module.file, module] as const))
+  const sources = R.fromIterableBy(modules, (module) => module.file)
   const proseByFile = yield* Effect.forEach(modules, proseTargets, { concurrency: 4 })
   const prose = A.flatten(proseByFile)
   const scopedCandidates = A.filter(stale.candidates, (candidate) => matchesUnder({ pkg, under, file: candidate.file }))
@@ -576,7 +576,7 @@ export const runDocLoop = Effect.fn("Docs.runLoop")(function* (input: {
     }),
     { concurrency: 1 }
   )
-  const changed = R.fromEntries(A.map(edits, ({ file, next }) => [file, next] as const))
+  const changed = R.fromIterableWith(edits, ({ file, next }) => [file, next])
   const hashes = yield* nextProseHashes({ pkg, under, modules, changed, prose, already })
   const encoded = yield* proseLedger
     .encodeEffect(hashes)

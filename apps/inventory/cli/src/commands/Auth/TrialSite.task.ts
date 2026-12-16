@@ -337,7 +337,10 @@ export const locationOf = (response: HttpClientResponse.HttpClientResponse): O.O
  * @category predicates
  */
 export const hasSessionCookie = (cookies: Cookies.Cookies): boolean =>
-  cookies.pipe(Cookies.toRecord, R.keys, A.some(Str.endsWith("session_token")))
+  cookies.pipe(
+    Cookies.toRecord,
+    R.some((_, name) => Str.endsWith("session_token")(name))
+  )
 
 /**
  * Sign a seeded account in by password through the challenge, and keep its session cookies.

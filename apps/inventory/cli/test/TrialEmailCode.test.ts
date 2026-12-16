@@ -311,7 +311,7 @@ const createStageTwin = (options?: {
     const ctx: RouteContext = { request, parsed, body }
     if (parsed.origin === "https://api.resend.com") return handleResend(ctx)
     expect(request.headers.get("origin")).toBe(origin)
-    return O.match(O.fromUndefinedOr(routes[parsed.pathname]), {
+    return O.match(R.get(routes, parsed.pathname), {
       onNone: () => errorJson({ status: 404, code: "NOT_FOUND", message: `Unexpected path ${parsed.pathname}` }),
       onSome: (handler) => handler(ctx)
     })

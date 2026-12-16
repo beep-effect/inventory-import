@@ -34,6 +34,7 @@
 
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import type * as S from "effect/Schema"
 
 import { unsafeAssert } from "@beep/unsafe-assert"
@@ -233,11 +234,10 @@ type OnlyKnown<Extras, Target> = [Exclude<KnownKeys<Extras>, KnownKeys<Target>>]
       ? unknown
       : Refused<"identity: a record's keys are written out (this one has an index signature, which hides a typo)">
     : unknown
-  : {
-      readonly [
-        K in Exclude<KnownKeys<Extras>, KnownKeys<Target>>
-      ]: Refused<"identity: not an annotation Effect or the domain library knows (a typo?)">
-    }
+  : R.ReadonlyRecord<
+      Exclude<KnownKeys<Extras>, KnownKeys<Target>>,
+      Refused<"identity: not an annotation Effect or the domain library knows (a typo?)">
+    >
 
 // `true` when the two are one type, not merely assignable each way.
 type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false

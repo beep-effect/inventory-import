@@ -183,7 +183,7 @@ export const listUnconfirmed = Effect.fn("Decisions.listUnconfirmed")(function* 
   )
   const { byTarget } = confirmations(linked)
   const wanted = wantedFolders(packets)
-  const bodies = R.fromEntries(A.map(files, ({ file, text }) => [file, text] as const))
+  const bodies = R.fromIterableWith(files, ({ file, text }) => [file, text])
   const sections = [
     ["Unconfirmed", "Unconfirmed delegated choices"],
     ["Confirmed", "Confirmed delegated choices"],

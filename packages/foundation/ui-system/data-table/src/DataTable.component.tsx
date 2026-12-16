@@ -153,7 +153,7 @@ export interface DataTableProps {
 }
 
 // The custom properties a style sets, the one way a value worked out on screen reaches a class.
-type StyleVariables = { readonly [variable: `--${string}`]: string }
+type StyleVariables = R.ReadonlyRecord<`--${string}`, string>
 
 // A cell's place, as today's `getColumnPinningStyle` sets it: its width the column's, and a held cell sticky at its
 // offset from its edge with z-index 20, else relative. Each cell sets its column's width and offset as `--column-width`

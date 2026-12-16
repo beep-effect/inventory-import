@@ -475,7 +475,7 @@ describe("the lift", () => {
       const member = data(value.organizationId, "Member", value.id)
       const triples = yield* lift(context, schema, record)
       expect(triples).toContainEqual(literal(member, inv("name"), encoded.name, xsd("string")))
-      const { name: _removed, ...datatypeProperties } = context.vocabulary.datatypeProperties
+      const datatypeProperties = R.remove(context.vocabulary.datatypeProperties, "name")
       const vocabulary = Vocabulary.make(Struct.assign(context.vocabulary, { datatypeProperties }))
       const refused = yield* Effect.result(
         lift(LiftContext.make(Struct.assign(context, { vocabulary })), schema, record)

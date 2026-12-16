@@ -193,7 +193,7 @@ export const targetsOf = (value: unknown): ReadonlyArray<string> =>
     : A.isArray(value)
       ? A.flatMap(value, targetsOf)
       : P.isObject(value)
-        ? A.flatMap(R.toEntries(value), ([, inner]) => targetsOf(inner))
+        ? A.flatMap(R.values(value), targetsOf)
         : []
 
 interface Fit {
@@ -717,10 +717,6 @@ const offeredBy = (input: {
 /** The layers that are run and not imported (the standard "Public surface and internals", "The words"). */
 const programLayers: ReadonlyArray<Layer> = ["app", "tool", "ontology"]
 
-/** Whether a key opens a module: the manifest's own key opens no code anything imports. */
-const opensModule = ([key, value]: readonly [string, unknown]): boolean =>
-  A.some(targetsOf(value), (target) => key !== "./package.json" || target !== "./package.json")
-
 /**
  * A library whose keys are all exact: the one family PS-14 binds. A package whose keys open no module is a program
  * whatever its layer (a host with a `bin`): nothing is imported from it.
@@ -731,8 +727,10 @@ const exactLibrary = (pkg: PackageRead): boolean =>
   O.exists(
     pkg.exports,
     (exports) =>
-      A.some(R.toEntries(exports), opensModule) &&
-      A.every(R.toEntries(exports), ([key, value]) => !isPattern(key) || A.isReadonlyArrayEmpty(targetsOf(value)))
+      // The manifest's own key opens no code anything imports.
+      R.some(exports, (value, key) =>
+        A.some(targetsOf(value), (target) => key !== "./package.json" || target !== "./package.json")
+      ) && R.every(exports, (value, key) => !isPattern(key) || A.isReadonlyArrayEmpty(targetsOf(value)))
   )
 
 /**

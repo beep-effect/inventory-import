@@ -736,7 +736,7 @@ const placeFor: {
     A.last,
     O.getOrElse(() => "")
   )
-  const inAKindsFolder = A.contains(R.values(folders), here)
+  const inAKindsFolder = R.some(folders, (folder) => folder === here)
   return O.match(R.get(folders, word), {
     onNone: () => (inAKindsFolder ? `../${name}` : `${name}, beside this file`),
     onSome: (folder) =>
@@ -1627,10 +1627,11 @@ export const heldToLedger: {
    * **Example** (Identifying an allowance that can be removed)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import { heldToLedger } from "./BlockFiles.check.ts"
    *
    * const file = "parts.ts"
-   * const findings = heldToLedger([], { ledger: { [file]: 1 }, read: [file] })
+   * const findings = heldToLedger([], { ledger: R.singleton(file, 1), read: [file] })
    * findings[0]?._tag // => "Standing"
    * ```
    */

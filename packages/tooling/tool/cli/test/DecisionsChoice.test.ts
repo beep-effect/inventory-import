@@ -809,22 +809,20 @@ describe("confirming a delegated choice", () => {
       {
         [file]: decision({ front: ["state: answered", "chose: orchestrator", "answer: [broken]"] }),
         [witness]: oldText + "Benjamin delegated this decision to the orchestrator.",
-        ...R.fromEntries(
-          A.map(
+        ...R.fromIterableWith(
+          [
+            "Benjamin delegated this decision to the orchestrator",
+            "Benjamin delegated these decisions to the orchestrator",
+            "Benjamin delegated the night's decisions to the orchestrator",
+            "He had delegated that night's decisions to the orchestrator",
+            "The orchestrator session reported that Benjamin had delegated decisions to it",
+            'A search counted "the orchestrator chose".'
+          ].entries(),
+          ([i, phrase]) =>
             [
-              "Benjamin delegated this decision to the orchestrator",
-              "Benjamin delegated these decisions to the orchestrator",
-              "Benjamin delegated the night's decisions to the orchestrator",
-              "He had delegated that night's decisions to the orchestrator",
-              "The orchestrator session reported that Benjamin had delegated decisions to it",
-              'A search counted "the orchestrator chose".'
-            ],
-            (phrase, i) =>
-              [
-                `explorations/a/decisions/2026-12-01-phrase-${i}.md`,
-                oldText + Str.replace(" to ", "\n to ")(phrase)
-              ] as const
-          )
+              `explorations/a/decisions/2026-12-01-phrase-${i}.md`,
+              oldText + Str.replace(" to ", "\n to ")(phrase)
+            ] as const
         )
       },
       Effect.gen(function* () {

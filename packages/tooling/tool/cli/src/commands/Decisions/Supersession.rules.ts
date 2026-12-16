@@ -95,7 +95,7 @@ export const saidOf = (error: S.SchemaError): string => Str.replace(/\s*\n\s*/g,
  * @category getters
  */
 export const referencesOf = (input: {
-  readonly fields: { readonly [key: string]: unknown }
+  readonly fields: R.ReadonlyRecord<string, unknown>
   readonly key: LinkKey
 }): Result.Result<ReadonlyArray<DecisionReference>, string> =>
   O.match(R.get(input.fields, input.key), {
@@ -108,7 +108,7 @@ export const referencesOf = (input: {
  *
  * @category getters
  */
-export const stateOf = (fields: { readonly [key: string]: unknown }): O.Option<DecisionState> =>
+export const stateOf = (fields: R.ReadonlyRecord<string, unknown>): O.Option<DecisionState> =>
   O.flatMap(R.get(fields, "state"), DecisionState.decodeUnknownOption)
 
 /** The line of a key, the frontmatter's first when the key is not there. */
@@ -417,10 +417,8 @@ const markable = (text: string): Result.Result<Markable, string> => {
 }
 
 /** Whether marking sets `state:` to `superseded`: an entry names the whole decision and its state does not say so. */
-const restates = (marking: {
-  readonly whole: boolean
-  readonly fields: { readonly [key: string]: unknown }
-}): boolean => marking.whole && !O.exists(stateOf(marking.fields), DecisionState.is.superseded)
+const restates = (marking: { readonly whole: boolean; readonly fields: R.ReadonlyRecord<string, unknown> }): boolean =>
+  marking.whole && !O.exists(stateOf(marking.fields), DecisionState.is.superseded)
 
 /** The lines with the one of `state:` set to `superseded`, or unchanged when there is no such line. */
 const supersededState = (input: {

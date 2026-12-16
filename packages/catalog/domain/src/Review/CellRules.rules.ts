@@ -508,7 +508,7 @@ export const sameValues: {
    * after // => true
    * ```
    */
-  (b: Readonly<Record<Field, string>>): (a: Readonly<Record<Field, string>>) => boolean
+  (b: R.ReadonlyRecord<Field, string>): (a: R.ReadonlyRecord<Field, string>) => boolean
   /**
    * Data-first. Pass the input before the other arguments.
    *
@@ -529,8 +529,8 @@ export const sameValues: {
    * after // => true
    * ```
    */
-  (a: Readonly<Record<Field, string>>, b: Readonly<Record<Field, string>>): boolean
-} = dual(2, (a: Readonly<Record<Field, string>>, b: Readonly<Record<Field, string>>): boolean =>
+  (a: R.ReadonlyRecord<Field, string>, b: R.ReadonlyRecord<Field, string>): boolean
+} = dual(2, (a: R.ReadonlyRecord<Field, string>, b: R.ReadonlyRecord<Field, string>): boolean =>
   A.every(fields, (field) => Str.trim(a[field]) === Str.trim(b[field]))
 )
 

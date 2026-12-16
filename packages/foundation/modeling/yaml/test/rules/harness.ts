@@ -315,7 +315,7 @@ export const testRuleInference: {
         const evidence = evidenceFor(dead, fixture.inputs)
         if (
           P.isNotUndefined(fixture.floors) &&
-          A.isReadonlyArrayNonEmpty(R.keys(fixture.floors)) &&
+          !R.isEmptyReadonlyRecord(fixture.floors) &&
           A.isReadonlyArrayEmpty(evidence.floors)
         ) {
           return true

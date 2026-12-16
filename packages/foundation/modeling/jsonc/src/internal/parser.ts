@@ -553,7 +553,7 @@ const run: {
       return items
     })
 
-  const parseMember = (obj: Record<string, unknown>): boolean => {
+  const parseMember = (entries: Array<readonly [string, unknown]>): boolean => {
     const key = scanner.getTokenValue()
     scanNext()
     if (currentTokenUnnarrowed() !== "Colon") {
@@ -563,12 +563,7 @@ const run: {
     scanNext()
     const value = parseValue()
     if (O.isSome(value)) {
-      Object.defineProperty(obj, key, {
-        value: value.value,
-        writable: true,
-        enumerable: true,
-        configurable: true
-      })
+      entries.push([key, value.value])
     } else {
       recordThenResyncUntil("ValueExpected", ["CloseBrace", "Comma"])
     }
@@ -580,10 +575,10 @@ const run: {
       () => R.empty<string, unknown>(),
       () => {
         scanNext()
-        const obj: Record<string, unknown> = R.empty<string, unknown>()
-        parseMembers(() => parseMember(obj))
+        const entries: Array<readonly [string, unknown]> = []
+        parseMembers(() => parseMember(entries))
         closeContainer("CloseBrace", "CloseBraceExpected")
-        return obj
+        return R.fromEntries(entries)
       }
     )
 

@@ -436,11 +436,18 @@ const getFilteredRowModel: {
 
       if (hasFilters) {
         for (const [columnId, tests] of testsByColumn) {
-          results[columnId] =
+          R.assignProperty(
+            results,
+            columnId,
             joinOperator === "or" ? A.some(tests, (test) => test(row)) : A.every(tests, (test) => test(row))
+          )
         }
         if (A.isReadonlyArrayNonEmpty(globalTests)) {
-          results[GLOBAL_FILTER_ID] = A.some(globalTests, (test) => test(row))
+          R.assignProperty(
+            results,
+            GLOBAL_FILTER_ID,
+            A.some(globalTests, (test) => test(row))
+          )
         }
       }
 
@@ -562,7 +569,7 @@ const filterRows: {
     function addToFlat(subRows: Row<TFeatures, TData>[]) {
       for (const subRow of subRows) {
         flatRows.push(subRow)
-        rowsById[subRow.id] = subRow
+        R.assignProperty(rowsById, subRow.id, subRow)
         if (A.isReadonlyArrayNonEmpty(subRow.subRows)) addToFlat(subRow.subRows)
       }
     }
@@ -601,12 +608,12 @@ const filterRows: {
           const copy = copyRow(row)
           filtered.push(copy)
           flatRows.push(copy)
-          rowsById[copy.id] = copy
+          R.assignProperty(rowsById, copy.id, copy)
           copy.subRows = fromRoot(row.subRows, depth + 1)
         } else {
           filtered.push(row)
           flatRows.push(row)
-          rowsById[row.id] = row
+          R.assignProperty(rowsById, row.id, row)
           if (A.isReadonlyArrayNonEmpty(row.subRows)) addToFlat(row.subRows)
         }
       }

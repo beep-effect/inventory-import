@@ -277,6 +277,7 @@ export const effectImports: {
    * **Example** (Finding a named React import in a selected source file)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import * as A from "effect/Array"
    * import * as Effect from "effect/Effect"
    * import { effectImports } from "./EffectImports.check.ts"
@@ -285,7 +286,7 @@ export const effectImports: {
    * const file = "packages/view/src/id.ts"
    * const source = A.join(['import { useId }', 'from "react"'], " ") + "\nexport const makeId = useId\n"
    * const inspect = effectImports(false)([file])
-   * const findings = await Effect.runPromise(inGitTree({ [file]: source }, inspect))
+   * const findings = await Effect.runPromise(inGitTree(R.singleton(file, source), inspect))
    * const faults = A.flatMap(findings, (finding) => finding._tag === "Fault" ? [finding.fault._tag] : [])
    * faults // => ["ReactNamed"]
    * ```
@@ -297,6 +298,7 @@ export const effectImports: {
    * **Example** (Repairing the named import and rechecking the file)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import * as A from "effect/Array"
    * import * as Effect from "effect/Effect"
    * import { effectImports } from "./EffectImports.check.ts"
@@ -305,7 +307,7 @@ export const effectImports: {
    * const file = "packages/view/src/id.ts"
    * const source = A.join(['import { useId }', 'from "react"'], " ") + "\nexport const makeId = useId\n"
    * const repair = effectImports([file], true)
-   * const findings = await Effect.runPromise(inGitTree({ [file]: source }, repair))
+   * const findings = await Effect.runPromise(inGitTree(R.singleton(file, source), repair))
    * const changed = A.flatMap(findings, (finding) => finding._tag === "Wrote" ? [finding.changed] : [])
    * changed // => [1]
    * A.map(findings, (finding) => finding._tag) // => ["Wrote", "Held"]

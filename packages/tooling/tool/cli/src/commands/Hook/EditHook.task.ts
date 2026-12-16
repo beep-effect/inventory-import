@@ -22,6 +22,7 @@ import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
@@ -115,7 +116,7 @@ interface LawHookSpec {
  * then `unions:check` on the file for newly introduced violations, and for `idioms` the seven idiom
  * and failure laws in the order the shell hook looped over them, now in one process.
  */
-const lawHooks: { readonly [hook in LawHook]: LawHookSpec } = {
+const lawHooks: R.ReadonlyRecord<LawHook, LawHookSpec> = {
   defaults: {
     endings: typeScriptFile,
     laws: [

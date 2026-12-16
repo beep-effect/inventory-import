@@ -6,6 +6,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { PropertyMetricKind } from "@beep/table-schema/Aggregation"
 import type { Calculation } from "@beep/table-schema/Totals"
 
@@ -25,7 +27,7 @@ export const totalsWords = {
     Min: "Min",
     Max: "Max",
     Median: "Median"
-  } satisfies { readonly [K in Calculation]: string },
+  } satisfies R.ReadonlyRecord<Calculation, string>,
   /** The menu's entry that clears a column's calculation. */
   none: "None",
   /** A cell with nothing chosen, shown while the pointer or the focus is on it. */
@@ -51,7 +53,7 @@ export const totalsWords = {
  *
  * @category constants
  */
-export const metricWords: { readonly [K in PropertyMetricKind]: string } = {
+export const metricWords: R.ReadonlyRecord<PropertyMetricKind, string> = {
   Sum: totalsWords.calculations.Sum,
   Avg: totalsWords.calculations.Avg,
   Min: totalsWords.calculations.Min,

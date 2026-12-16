@@ -52,7 +52,7 @@ const comparisonTree = ".scratch/by-file/tree"
 const comparisonVerdicts = ".scratch/by-file/verdicts.json"
 
 /** Each law's specs, loaded when it runs, as `bun run beep laws <name>` loads them. */
-const specsOf: { readonly [Law in FileLaw]: Effect.Effect<A.NonEmptyReadonlyArray<ListedSpec>> } = {
+const specsOf: R.ReadonlyRecord<FileLaw, Effect.Effect<A.NonEmptyReadonlyArray<ListedSpec>>> = {
   "comment-paths": Effect.map(
     Effect.promise(() => import("../Laws/Comments.check.ts")),
     (module) => A.of(module.commentPathsSpec)

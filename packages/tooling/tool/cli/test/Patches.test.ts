@@ -118,7 +118,7 @@ const kept: {
   "packages/patches/test/left/SaysB.test.ts": "",
   "node_modules/left/index.js": says("b"),
   "vendor/.keep": "",
-  ...R.fromEntries(A.map(R.toEntries(commits), ([commit, what]) => [`stage/${commit}/package/index.js`, says(what)])),
+  ...R.mapEntries(commits, (what, commit) => [`stage/${commit}/package/index.js`, says(what)]),
   ...files
 }))
 

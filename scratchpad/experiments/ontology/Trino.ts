@@ -185,7 +185,7 @@ export const Engine = <E = never, R = never>(
           A.flatten
         )
         return A.flatMap(pages, (answer) =>
-          A.map(answer.data, (row) => R.fromEntries(A.map(columns, (column, i) => [column.name, row[i]])))
+          A.map(answer.data, (row) => R.fromIterableWith(columns.entries(), ([i, column]) => [column.name, row[i]]))
         )
       })
       const dialect: Lake.EngineShape["dialect"] = "trino"

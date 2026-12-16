@@ -1043,7 +1043,7 @@ export function getColumnSizingStyle<TData extends RowData>(
   const style: Record<string, string> = R.singleton("minWidth", `${table.getTotalSize()}px`)
 
   for (const header of table.getFlatHeaders()) {
-    style[getColumnVar(header.column.id, "size")] = `${header.getSize()}px`
+    R.assignProperty(style, getColumnVar(header.column.id, "size"), `${header.getSize()}px`)
   }
 
   for (const { column } of table.getLeafHeaders()) {
@@ -1051,7 +1051,7 @@ export function getColumnSizingStyle<TData extends RowData>(
     if (isPinned === false) continue
 
     const offset = isPinned === "start" ? column.getStart("start") : column.getAfter("end")
-    style[getColumnVar(column.id, "offset")] = `${offset}px`
+    R.assignProperty(style, getColumnVar(column.id, "offset"), `${offset}px`)
   }
 
   return style

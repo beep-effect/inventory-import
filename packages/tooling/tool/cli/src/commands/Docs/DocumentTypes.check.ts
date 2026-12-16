@@ -514,8 +514,8 @@ const decodesKey = (input: {
   readonly field: S.Codec<unknown, unknown>
   readonly given: O.Option<unknown>
 }): boolean =>
-  input.given.pipe(
-    O.match({ onNone: R.empty, onSome: (value) => R.singleton(input.key, value) }),
+  pipe(
+    R.getSomes({ [input.key]: input.given }),
     S.decodeOption(S.Struct(R.singleton(input.key, input.field))),
     O.isSome
   )
@@ -524,8 +524,8 @@ const decodesKey = (input: {
 const documentFindings = (input: {
   readonly file: string
   readonly written: string
-  readonly fields: { readonly [key: string]: unknown }
-  readonly keys: { readonly [key: string]: number }
+  readonly fields: R.ReadonlyRecord<string, unknown>
+  readonly keys: R.ReadonlyRecord<string, number>
 }): ReadonlyArray<TypeFinding> => {
   const { file, written, fields, keys } = input
   const lineOf = (key: string): number => O.getOrElse(R.get(keys, key), () => 1)
@@ -603,8 +603,8 @@ const heldOf = (
 ): O.Option<{
   readonly file: string
   readonly written: string
-  readonly fields: { readonly [key: string]: unknown }
-  readonly keys: { readonly [key: string]: number }
+  readonly fields: R.ReadonlyRecord<string, unknown>
+  readonly keys: R.ReadonlyRecord<string, number>
 }> =>
   ReservedName.is(A.lastNonEmpty(Str.split("/")(document.path)))
     ? O.none()

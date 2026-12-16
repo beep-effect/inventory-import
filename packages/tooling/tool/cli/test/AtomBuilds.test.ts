@@ -417,7 +417,7 @@ describe("laws atom-builds, over a repository", () => {
   it.effect(
     "refuses the run when no package's source exports perKey, or more than one does",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const { ["packages/client/src/Api.atoms.ts"]: _, ...homeless } = workspaces
+      const homeless = R.remove(workspaces, "packages/client/src/Api.atoms.ts")
       const none = yield* inTree(
         // A test that writes perKey out, and a file that only imports it, are no home.
         {

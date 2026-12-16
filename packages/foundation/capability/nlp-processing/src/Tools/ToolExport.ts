@@ -13,6 +13,7 @@ import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Tool from "effect/ai/Tool"
@@ -192,11 +193,13 @@ const buildArgsObject: {
    */
   (args: ReadonlyArray<unknown>, parameterNames: ReadonlyArray<string>): R.ReadonlyRecord<string, unknown>
 } = dual(2, (args: ReadonlyArray<unknown>, parameterNames: ReadonlyArray<string>): R.ReadonlyRecord<string, unknown> =>
-  A.reduce(parameterNames, R.empty<string, unknown>(), (output, name, index) =>
-    O.match(pipe(A.get(args, index), O.filter(P.isNotUndefined)), {
-      onNone: () => output,
-      onSome: (value) => R.set(output, name, value)
-    })
+  R.fromEntries(
+    A.filterMap(parameterNames, (name, index) =>
+      A.get(args, index).pipe(
+        O.filter(P.isNotUndefined),
+        O.match({ onNone: () => Result.failVoid, onSome: (value) => Result.succeed([name, value] as const) })
+      )
+    )
   )
 )
 

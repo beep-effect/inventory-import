@@ -286,9 +286,7 @@ const phrasingStep = Match.type<PhrasingContent>().pipe(
   })
 )
 
-const REFERENCE_SUFFIX: {
-  readonly [K in LinkReference["referenceType"]]: (label: string) => string
-} = {
+const REFERENCE_SUFFIX: R.ReadonlyRecord<LinkReference["referenceType"], (label: string) => string> = {
   shortcut: () => "",
   collapsed: () => "[]",
   full: (label) => `[${label}]`

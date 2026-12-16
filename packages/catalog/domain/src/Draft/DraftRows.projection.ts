@@ -829,12 +829,13 @@ export const DraftRowsLive = DraftRows.toLayer(
       const found = yield* Effect.forEach(
         unnamed,
         (by) =>
-          Effect.map(memberNow(sessions, { id: by, organizationId }), (member) =>
-            O.map(member, (one) => [by, one.name] as const)
+          Effect.map(
+            memberNow(sessions, { id: by, organizationId }),
+            (member) => [by, O.map(member, (one) => one.name)] as const
           ),
         { concurrency: 1 }
       )
-      return R.fromEntries(A.getSomes(found))
+      return R.getSomes(R.fromEntries(found))
     })
     return Effect.fn("DraftRows.write")(function* (
       batch: ReadonlyArray<DraftRowsInput>

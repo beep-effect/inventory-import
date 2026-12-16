@@ -197,11 +197,9 @@ const root = {
   ]),
   // The ledgers the bans read, empty: this repository's name files the temporary one does not hold, and a new package
   // inherits no place in any of them.
-  ...R.fromEntries(
-    A.map(
-      ["assertions", "dual", "readonly", "scripts", "unsafe-asserts"],
-      (ledger) => [`packages/tooling/tool/cli/ledgers/${ledger}.json`, "{}\n"] as const
-    )
+  ...R.fromIterableWith(
+    ["assertions", "dual", "readonly", "scripts", "unsafe-asserts"],
+    (ledger) => [`packages/tooling/tool/cli/ledgers/${ledger}.json`, "{}\n"] as const
   )
 }
 

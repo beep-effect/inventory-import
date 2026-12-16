@@ -307,11 +307,11 @@ it.effect(
     yield* proposals.succeedEffect(proposalWire, Proposal.make(proposal))
     yield* problems.succeedEffect(problemWire, Problem.make(problem))
     for (const key of ["alternatives", "labels", "targets"] as const) {
-      const read = yield* proposals.decodeUnknownEffect(Struct.omit(proposalWire, [key])).pipe(Effect.result)
+      const read = yield* proposals.decodeUnknownEffect(R.remove(proposalWire, key)).pipe(Effect.result)
       expect(Result.isFailure(read), `Proposal requires ${key} on the wire`).toBe(true)
     }
     for (const key of ["choices", "note", "proposal", "rivals"] as const) {
-      const read = yield* problems.decodeUnknownEffect(Struct.omit(problemWire, [key])).pipe(Effect.result)
+      const read = yield* problems.decodeUnknownEffect(R.remove(problemWire, key)).pipe(Effect.result)
       expect(Result.isFailure(read), `Problem requires ${key} on the wire`).toBe(true)
     }
   })

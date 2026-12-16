@@ -246,9 +246,9 @@ const make = Effect.gen(function* () {
     readonly specifier: string
     readonly packages: R.ReadonlyRecord<string, string>
   }): Effect.fn.Return<O.Option<string>, SourcesUnreachable> {
-    const owner = A.findFirst(
-      R.toEntries(input.packages),
-      ([name]) => input.specifier === name || Str.startsWith(`${name}/`)(input.specifier)
+    const owner = R.findFirst(
+      input.packages,
+      (_, name) => input.specifier === name || Str.startsWith(`${name}/`)(input.specifier)
     )
     if (O.isNone(owner)) return O.none()
     const [name, dir] = owner.value
@@ -288,7 +288,7 @@ const make = Effect.gen(function* () {
     const walk = Walk.make(Struct.assign(input, { packages }))
     const except = HashSet.fromIterable(A.map(input.except, (file) => path.resolve(file)))
     const inside = (file: string) =>
-      Str.startsWith(input.root)(file) || A.some(R.values(packages), (dir) => Str.startsWith(`${dir}/`)(file))
+      Str.startsWith(input.root)(file) || R.some(packages, (dir) => Str.startsWith(`${dir}/`)(file))
     const follows = (file: string) => inside(file) && !HashSet.has(except, file)
     const importsOf = Effect.fnUntraced(function* (
       file: string

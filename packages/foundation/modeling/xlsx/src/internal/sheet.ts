@@ -183,8 +183,9 @@ const blank = XlsxBlank.make({})
 const yes = XlsxBoolean.make({ value: true })
 const no = XlsxBoolean.make({ value: false })
 
-const letters: { readonly [letter: string]: number } = R.fromEntries(
-  A.map(A.fromIterable("ABCDEFGHIJKLMNOPQRSTUVWXYZ"), (letter, index) => [letter, index + 1] as const)
+const letters: R.ReadonlyRecord<string, number> = R.fromIterableWith(
+  A.fromIterable("ABCDEFGHIJKLMNOPQRSTUVWXYZ").entries(),
+  ([index, letter]) => [letter, index + 1]
 )
 
 const hasRowDigits: {

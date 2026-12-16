@@ -1364,7 +1364,7 @@ const renamedSince = Effect.fn("ledger.renamedSince")(function* (
   const answer = yield* repo.run("git", ["diff", "--name-status", "-M", "-z", base])
   if (answer.code !== 0) return Result.fail(`git diff --name-status -M ${base} failed (${Str.trim(answer.stderr)})`)
   const renames = yield* readRenames(answer.stdout)
-  return Result.succeed(R.fromEntries(A.map(renames, ({ from, to }) => [to, from] as const)))
+  return Result.succeed(R.fromIterableWith(renames, ({ from, to }) => [to, from] as const))
 })
 
 /**
@@ -1545,13 +1545,10 @@ export const atBase: {
       )
     }
     const found = renames.success
-    const isRetaken = (was: string) => A.contains(listed, was)
-    return AtBase.cases.Found.make({
-      text,
-      renamed: R.filter(found, (was) => !isRetaken(was)),
-      retaken: R.filter(found, isRetaken),
-      commit: base.value
-    })
+    const [retaken, renamed] = R.partition(found, (was) =>
+      A.contains(listed, was) ? Result.succeed(was) : Result.fail(was)
+    )
+    return AtBase.cases.Found.make({ text, renamed, retaken, commit: base.value })
   })
 )
 
@@ -1727,7 +1724,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
       onFailure: (): R.ReadonlyRecord<string, Carried["from"]> => R.empty(),
       onSuccess: carriedOf
     }),
-    R.filter((_, file: string) => R.has(input.now, file))
+    R.intersection(input.now, (from: Carried["from"]) => from)
   )
   const base = yield* atBase(input.path, input.files)
   const keyParts = (key: string): readonly [file: string, suffix: string] =>
@@ -1862,7 +1859,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
     now: input.now,
     carried: carriedHere,
     before,
-    renamed: R.fromEntries(A.map(keys, (key) => [key, wasOf(key)] as const)),
+    renamed: R.fromIterableWith(keys, (key) => [key, wasOf(key)] as const),
     partOf,
     extraOf
   })

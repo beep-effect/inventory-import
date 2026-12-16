@@ -45,7 +45,7 @@ interface Sample {
   readonly operand: FilterModel.PropertyFilter["value"] | undefined
 }
 
-const samples: { readonly [K in PropertyTypeKind]: Sample } = {
+const samples: R.ReadonlyRecord<PropertyTypeKind, Sample> = {
   Boolean: { type: DataType.BooleanType.make({}), value: true, operand: true },
   Byte: { type: DataType.ByteType.make({}), value: 3, operand: 3 },
   Short: { type: DataType.ShortType.make({}), value: 3, operand: 3 },
@@ -81,18 +81,14 @@ const everyType = Metadata.fromObjectType(
     displayName: "Every type",
     primaryKey: propertyName("String"),
     titleProperty: propertyName("String"),
-    properties: R.fromEntries(
-      A.map(R.toEntries(allTypes), ([tag, sample]) => [
-        propertyName(tag),
-        Property.PropertyDefinition.make({ dataType: sample.type })
-      ])
-    )
+    properties: R.mapEntries(allTypes, (sample, tag) => [
+      propertyName(tag),
+      Property.PropertyDefinition.make({ dataType: sample.type })
+    ])
   })
 )
 
-const everyRow: DynamicRow = R.fromEntries(
-  A.map(R.toEntries(allTypes), ([tag, sample]) => [propertyName(tag), sample.value])
-)
+const everyRow: DynamicRow = R.mapEntries(allTypes, (sample, tag) => [propertyName(tag), sample.value])
 
 const decodeFilter = (input: unknown) => Result.getOrThrow(S.decodeUnknownResult(FilterModel.ObjectFilter)(input))
 
@@ -136,7 +132,7 @@ describe("the interpreter agrees with the port's policy", () => {
         Result.map(interpret(where(filter), [everyRow], everyType, options), (found) => found.matching)
       // On a list an element below the operand makes "is less than" hold for some element.
       const below = tag === "Array" || tag === "Numbers" ? 1 : 0
-      const expected: { readonly [K in FilterPolicy.PropertyOperator]: number } = {
+      const expected: R.ReadonlyRecord<FilterPolicy.PropertyOperator, number> = {
         Lt: below,
         Gt: 0,
         Lte: 1,

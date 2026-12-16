@@ -7,8 +7,10 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Combiner from "effect/Combiner"
 import * as Context from "effect/Context"
 import { pipe } from "effect/Function"
+import type * as JsonSchema from "effect/JsonSchema"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -49,7 +51,7 @@ const stackSchemas: ReadonlyArray<S.Top> = [
 const stackDefinitions = pipe(
   stackSchemas,
   A.map((schema) => schema.pipe(S.toEncoded, S.toJsonSchemaDocument).definitions),
-  A.reduce({}, (all: R.ReadonlyRecord<string, unknown>, definitions) => ({ ...all, ...definitions }))
+  R.makeReducerUnion<string, JsonSchema.JsonSchema>(Combiner.last<JsonSchema.JsonSchema>()).combineAll
 )
 
 // A tool's own schemas are named for the tool; the positive integer is the package's internal check.

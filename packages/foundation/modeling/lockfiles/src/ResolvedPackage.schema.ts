@@ -14,9 +14,9 @@ import * as O from "@beep/utils/Option"
 import { $I } from "./internal/identity.ts"
 import { peerMetaEntrySchema } from "./internal/statics.ts"
 
-const EMPTY_DEPENDENCIES: { readonly [name: string]: string } = R.empty<string, string>()
+const EMPTY_DEPENDENCIES: R.ReadonlyRecord<string, string> = R.empty<string, string>()
 
-const EMPTY_PEER_META: { readonly [name: string]: { readonly optional: boolean } } = R.empty<
+const EMPTY_PEER_META: R.ReadonlyRecord<string, { readonly optional: boolean }> = R.empty<
   string,
   { readonly optional: boolean }
 >()

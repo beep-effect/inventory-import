@@ -47,15 +47,10 @@ export const kitChoice =
       accessibility: ComponentDescription.accessibility.Native.make({})
     })
     const bind = (styles: Readonly<Record<Key, string>>) => {
-      const bindings = pipe(
-        options,
-        A.map((key) => [token(key), styles[key]] as const),
-        R.fromEntries
-      )
-      const treatments = pipe(
+      const bindings = R.fromIterableWith(options, (key) => [token(key), styles[key]] as const)
+      const treatments = R.fromIterableWith(
         description.states,
-        A.map(([state, tokens]) => [state, resolve(bindings)(tokens)] as const),
-        R.fromEntries
+        ([state, tokens]) => [state, resolve(bindings)(tokens)] as const
       )
       return R.map(styles, (_, key) => {
         const treatment = treatments[Str.pascalCase(key)]
@@ -84,11 +79,7 @@ const partWith =
       words,
       accessibility
     })
-    const theme = pipe(
-      entries,
-      A.map(([state, value]) => [key(state), value] as const),
-      R.fromEntries
-    )
+    const theme = R.fromIterableWith(entries, ([state, value]) => [key(state), value] as const)
     const layers = A.appendAll(
       description.tokens,
       A.flatMap(description.states, ([, tokens]) => tokens)

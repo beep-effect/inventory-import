@@ -20,7 +20,7 @@ describe("exported schema round trips", () => {
 const pairs = AttributeValue.pipe(S.Array, Arbitrary.schema)
 const stringify = (attributes: Record<string, string>): string =>
   A.join(
-    A.map(R.toEntries(attributes), ([name, value]) => `${name}="${value}"`),
+    R.collect(attributes, (name, value) => `${name}="${value}"`),
     " "
   )
 

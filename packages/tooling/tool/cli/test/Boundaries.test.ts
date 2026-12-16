@@ -674,7 +674,7 @@ describe("laws boundaries", () => {
           }),
           "packages/shop/web/package.json": context("web", {
             dependencies: {},
-            exports: R.fromEntries(A.map(opened, (kind) => [`./*.${kind}`, `./src/*.${kind}.ts`] as const))
+            exports: R.fromIterableWith(opened, (kind) => [`./*.${kind}`, `./src/*.${kind}.ts`] as const)
           }),
           "apps/till/package.json": pkg("@x/till", {}, { dependencies: { "@x/shop-web": "workspace:*" } }),
           "apps/till/src/main.ts":

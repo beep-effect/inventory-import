@@ -161,7 +161,7 @@ interface Grid<TData extends RowData> {
     readonly stableProps: Keep<GridRestProps<TData>>
     readonly columns: Keep<TableOptions<DataGridFeatures, TData>["columns"]>
     readonly options: Keep<TableOptions<DataGridFeatures, TData>>
-    readonly sizes: Keep<{ readonly [key: string]: number }>
+    readonly sizes: Keep<R.ReadonlyRecord<string, number>>
     readonly virtualizer: Keep<Pick<VirtualizerOptions<HTMLDivElement, Element>, "overscan">>
     readonly body: Keep<React.ComponentProps<"div"> & { readonly style: React.CSSProperties }>
     readonly result: Keep<DataGridState<TData>>
@@ -1890,8 +1890,8 @@ function useDataGrid<TData extends RowData>({
     const headers = table.getFlatHeaders()
     const colSizes: { [key: string]: number } = R.empty<string, number>()
     for (const header of headers) {
-      colSizes[`--header-${header.id}-size`] = header.getSize()
-      colSizes[`--col-${header.column.id}-size`] = header.column.getSize()
+      R.assignProperty(colSizes, `--header-${header.id}-size`, header.getSize())
+      R.assignProperty(colSizes, `--col-${header.column.id}-size`, header.column.getSize())
     }
     return colSizes
   })
@@ -1933,7 +1933,7 @@ let nextObjectId = 0
 const objectIds = new WeakMap<object, number>()
 
 /** The props as one text, functions left out: a change of a function alone does not make the table's props anew. */
-function stablePropsKey(props: { readonly [name: string]: unknown }): string {
+function stablePropsKey(props: R.ReadonlyRecord<string, unknown>): string {
   let propsKey = ""
   for (const [name, value] of R.toEntries(props)) {
     let valueKey = `${typeof value}${String(value)}`
@@ -1958,7 +1958,7 @@ const stablePropsOf: {
   <TData extends RowData>(props: GridRestProps<TData>, grid: Grid<TData>): GridRestProps<TData>
 } = dual(2, <TData extends RowData>(props: GridRestProps<TData>, grid: Grid<TData>): GridRestProps<TData> => {
   const stableProps = { ...props }
-  const entries: { readonly [key: string]: unknown } = props
+  const entries: R.ReadonlyRecord<string, unknown> = props
   for (const [key, value] of R.toEntries(entries)) {
     if (typeof value !== "function") continue
     Reflect.set(stableProps, key, (...args: unknown[]) => {

@@ -433,7 +433,7 @@ describe("supersedes: and superseded_by:", () => {
   const research = "explorations/a/research/01-report.md"
   const text = (front: ReadonlyArray<string>) => decision({ front, body: "Answer: yes.\n" })
   const checked = (files: R.ReadonlyRecord<string, string>) =>
-    supersession(A.map(R.toEntries(files), ([name, content]) => ({ file: name, text: content }))).findings
+    supersession(R.collect(files, (name, content) => ({ file: name, text: content }))).findings
 
   it.effect(
     "reads an identifier and a part, writes each back as it was, and refuses a path with .md and an empty part",

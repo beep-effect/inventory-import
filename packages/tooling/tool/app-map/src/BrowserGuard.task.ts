@@ -313,7 +313,7 @@ const launchMethods = ["launch", "launchPersistentContext"]
 const ownerOf = (input: { readonly object: object; readonly method: string }): O.Option<object> => {
   let owner: unknown = Object.getPrototypeOf(input.object)
   while (P.isObject(owner)) {
-    if (Object.getOwnPropertyDescriptor(owner, input.method) !== undefined) return O.some(owner)
+    if (R.has(owner, input.method)) return O.some(owner)
     owner = Object.getPrototypeOf(owner)
   }
   return O.none()
@@ -1052,7 +1052,7 @@ const installHold = Effect.fnUntraced(function* (input: {
           method: "Fetch.fulfillRequest",
           params: {
             responseCode: reply.status,
-            responseHeaders: A.map(R.toEntries(reply.headers), ([name, value]) => ({ name, value })),
+            responseHeaders: R.collect(reply.headers, (name, value) => ({ name, value })),
             body: Buffer.from(reply.body).toString("base64")
           }
         }),

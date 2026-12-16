@@ -174,7 +174,9 @@ export const invalidDecides = (graph: DocumentGraph): ReadonlyArray<string> =>
  *
  * @category getters
  */
-export const termUsers = (graph: DocumentGraph): R.ReadonlyRecord<string, ReadonlyArray<string>> => {
+export const termUsers = (
+  graph: DocumentGraph
+): Readonly<R.ReadonlyRecord.GroupByResult<string, A.NonEmptyReadonlyArray<string>>> => {
   const uses = A.flatMap(graph.edges, (edge) =>
     Edge.guards.Field(edge) &&
     (edge.field === "terms" || (edge.field === "broader" && isTermFile(edge.from))) &&
@@ -184,7 +186,7 @@ export const termUsers = (graph: DocumentGraph): R.ReadonlyRecord<string, Readon
   )
   return R.map(
     A.groupBy(uses, (use) => use.term),
-    (group) => sorted(A.map(group, (use) => use.source))
+    (group) => A.sort(A.dedupe(A.map(group, (use) => use.source)), Order.String)
   )
 }
 

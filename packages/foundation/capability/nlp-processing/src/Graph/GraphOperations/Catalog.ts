@@ -15,9 +15,9 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import * as Struct from "effect/Struct"
 
 import { iri } from "@beep/rdf/Registry"
 import { TermIri } from "@beep/rdf/Term"
@@ -383,4 +383,4 @@ export const StandardOperations = {
  *
  * @category getters
  */
-export const getOperationNames = (): ReadonlyArray<string> => A.fromIterable(Struct.keys(StandardOperations))
+export const getOperationNames = (): ReadonlyArray<string> => R.keys(StandardOperations)

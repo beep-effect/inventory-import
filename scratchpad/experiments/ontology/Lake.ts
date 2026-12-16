@@ -502,7 +502,7 @@ const layoutOf: {
     )
   })
 
-  const storages = A.map(R.values(ontology.properties), (property) => ({
+  const storages = R.collect(ontology.properties, (_key, property) => ({
     property,
     storage: compiled.storageOf(property)
   }))

@@ -58,16 +58,16 @@ header as found, rows with the row number the person sees in Excel, and notes. T
 import type { SpreadsheetTable } from "../../domain/Spreadsheet.ts"
 import { Activity } from "@inventory/review/Region/values/Activity.value"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
+import * as R from "effect/Record"
 
 const headers = { name: "Name", unit: "UOM", qty: "Qty on hand" } // our field id -> the file's header
 
 export const toReviewRows = (table: SpreadsheetTable): ReadonlyArray<ReviewRow> =>
   table.rows.map((row) => {
-    const cells: Record<string, string> = {}
-    for (const [id, header] of Object.entries(headers)) {
+    const cells = R.map(headers, (header) => {
       const cell = row.cells[table.columns.findIndex((column) => column.label === header)]
-      cells[id] = cell === undefined ? "" : (cell.shown ?? cell.text)
-    }
+      return cell === undefined ? "" : (cell.shown ?? cell.text)
+    })
     const problem = check(cells) // your pure rule, below
     return ReviewRow.make({
       id: `row-${row.rowNumber}`,
@@ -106,6 +106,7 @@ import { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
+import * as R from "effect/Record"
 
 const columns: ReadonlyArray<ReviewColumn> = [
   ReviewColumn.make({ id: "name", label: "Name", width: 220, core: true }),
@@ -117,12 +118,12 @@ const kinds: ReadonlyArray<ProblemKind> = [
   ProblemKind.make({ id: "qty", label: "Below zero", tone: "Blocker" })
 ]
 const kindsAtom = Atom.make(kinds) // what the region works from is an atom of the caller's
-const spellings: Record<string, string> = { ea: "pcs", each: "pcs" } // your rule table; Record.get in the domain package
+const spellings: R.ReadonlyRecord<string, string> = { ea: "pcs", each: "pcs" }
 
 // The same pure function the server runs. One problem per row: the first rule that fails.
-const check = (cells: Readonly<Record<string, string>>): Problem | undefined => {
+const check = (cells: R.ReadonlyRecord<string, string>): Problem | undefined => {
   const unit = cells.unit ?? ""
-  const to = Object.hasOwn(spellings, unit) ? spellings[unit] : undefined
+  const to = O.getOrUndefined(R.get(spellings, unit))
   if (to !== undefined) {
     const why = { basis: `Fixed rule: "${unit}" means ${to}.` }
     const fix = { column: "unit", to, by: "Rule" as const, kind: "unit", group: `unit:${to}`, confidence: O.none(), why }

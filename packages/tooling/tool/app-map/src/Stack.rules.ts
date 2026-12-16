@@ -257,7 +257,7 @@ const hits = ({ patterns, rule, candidates }: Search): ReadonlyArray<Hit> =>
   )
 
 interface Keyed {
-  readonly table: { readonly [name: string]: ReadonlyArray<string> }
+  readonly table: R.ReadonlyRecord<string, ReadonlyArray<string>>
   readonly rule: string
   readonly surface: Surface
   readonly observations: ReadonlyArray<Observation>
@@ -305,7 +305,7 @@ export const fingerprint = (input: {
     A.getSomes(A.map(cats, (cat) => R.get(rules.categories, String(cat))))
   const fileOf = (name: string) => O.getOrElse(R.get(rules.files, name), () => "technologies")
   const observed = A.getSomes(
-    A.map(R.toEntries(rules.technologies), ([name, tech]) => {
+    R.collect(rules.technologies, (name, tech) => {
       const rule = (field: string) => `${fileOf(name)}#${name}.${field}`
       const found = [
         ...A.flatMap(R.toEntries(surfaces), ([field, candidates]) =>

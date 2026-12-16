@@ -74,7 +74,7 @@ export const referenceOf = (model: DocModel): Reference => {
   const grouped = A.groupBy(modules, ({ module }) => module.packageName)
   return {
     modules,
-    packages: A.map(R.toEntries(grouped), ([name, pages]) => ({ name, path: packagePath(name), modules: pages })),
+    packages: R.collect(grouped, (name, pages) => ({ name, path: packagePath(name), modules: pages })),
     hrefs: R.fromEntries(
       A.flatMap(modules, ({ apis, path }) => A.map(apis, (api) => [api.id, `${path}#${apiAnchor(api)}`] as const))
     )

@@ -414,9 +414,7 @@ export class TokenPermissions extends S.Class<TokenPermissions, { readonly brand
    * @category constructors
    */
   static fromGitHub(permissions: R.ReadonlyRecord<string, string>): TokenPermissions {
-    const entries = R.toEntries(permissions)
-    const known = A.flatMap(entries, ([name, level]) => (PermissionLevel.is(level) ? [[name, level] as const] : []))
-    return TokenPermissions.make({ granted: R.fromEntries(known) })
+    return TokenPermissions.make({ granted: R.filter(permissions, PermissionLevel.is) })
   }
 
   /**

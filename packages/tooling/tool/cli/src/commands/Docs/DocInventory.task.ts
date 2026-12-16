@@ -7,6 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -333,7 +334,10 @@ const population = Effect.fn("Docs.population")(function* (input: {
     HashSet.fromIterable
   )
   const batches = yield* Effect.forEach(
-    A.filter(R.toEntries(groups), ([dir]) => O.isNone(owners) || HashSet.has(owners.value, dir)),
+    A.filterMap(
+      A.filter(R.keys(groups), (dir) => O.isNone(owners) || HashSet.has(owners.value, dir)),
+      Filter.fromPredicateOption((dir) => O.map(R.get(groups, dir), (paths) => [dir, paths] as const))
+    ),
     ([dir, paths]) =>
       readGroup({
         review,

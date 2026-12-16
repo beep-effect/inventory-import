@@ -318,7 +318,7 @@ const membersOf = (written: string): R.ReadonlyRecord<string, BlockKind> => {
         onSome: (kind) => R.singleton("Service", kind),
         onNone: () =>
           O.match(
-            A.findFirst(R.toEntries(makers), ([name]) => from === `${domain}/${name}`),
+            R.findFirst(makers, (_, name) => from === `${domain}/${name}`),
             { onNone: () => R.empty<string, BlockKind>(), onSome: ([, kind]) => R.singleton("make", kind) }
           )
       })
@@ -336,13 +336,12 @@ const requiredOf = (declaration: Node): Bindings => {
         O.flatMap((reference) => childString(reference, "expression", "value")),
         O.match({ onNone: () => R.empty<string, BlockKind>(), onSome: membersOf })
       )
-  const namespaces =
-    R.size(members) > 0
-      ? childString(declaration, "id", "name").pipe(
-          O.map((local) => [local, members] as const),
-          O.toArray
-        )
-      : []
+  const namespaces = !R.isEmptyReadonlyRecord(members)
+    ? childString(declaration, "id", "name").pipe(
+        O.map((local) => [local, members] as const),
+        O.toArray
+      )
+    : []
   return { namespaces: R.fromEntries(namespaces), names: R.empty<string, BlockKind>() }
 }
 
@@ -365,7 +364,7 @@ const bindingsOf = (declaration: Node): Bindings => {
   })
   const kept = typeOnly(declaration) ? [] : A.filter(specifiersOf(declaration), (specifier) => !typeOnly(specifier))
   const namespaces = A.flatMap(kept, (specifier) =>
-    specifier.type === "ImportNamespaceSpecifier" && R.size(members) > 0
+    specifier.type === "ImportNamespaceSpecifier" && !R.isEmptyReadonlyRecord(members)
       ? childString(specifier, "local", "name").pipe(
           O.map((local) => [local, members] as const),
           O.toArray

@@ -252,12 +252,9 @@ layer(services)("the replay cut", (it) => {
           "git config --get remote.origin.url": `https://github.com/${repository}.git`,
           "git rev-parse --is-shallow-repository": "false",
           "git rev-parse refs/remotes/origin/main": commit("f"),
-          ...R.fromEntries(
-            A.map(
-              R.toEntries(readings),
-              ([merge, text]) =>
-                [`beep-cli docs rework ${repository} --enrollment ${file} --merge ${merge}`, text] as const
-            )
+          ...R.mapKeys(
+            readings,
+            (merge) => `beep-cli docs rework ${repository} --enrollment ${file} --merge ${merge}` as const
           )
         },
         prefixes: [

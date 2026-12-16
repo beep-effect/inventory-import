@@ -148,8 +148,9 @@ export const makeContext = (input: {
     })
   )
   // Counted once per field and text, so evidence for 5,000 rows is not 5,000 passes over the file.
-  const tallies = R.fromEntries(
-    A.map(fields, (field) => [field, A.groupBy(rows, (row) => `v:${row.file[field]}`)] as const)
+  const tallies = R.fromIterableWith(
+    fields,
+    (field) => [field, A.groupBy(rows, (row) => `v:${row.file[field]}`)] as const
   )
   // A text no row has is in no tally: nothing found counts as no rows.
   const countOf: {

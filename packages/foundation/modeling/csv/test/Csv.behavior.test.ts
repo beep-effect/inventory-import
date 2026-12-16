@@ -519,7 +519,7 @@ describe("header view", () => {
     const headings = A.makeBy(100_000, (index) => `field${index}`)
     const rows = toHeaderRows({ records: [headings, ["first"]] })
     assertSuccess(
-      Result.map(rows, (values) => A.map(values, (row) => [R.keys(row).length, row["field0"], row["field99999"]])),
+      Result.map(rows, (values) => A.map(values, (row) => [R.size(row), row["field0"], row["field99999"]])),
       [[100_000, "first", ""]]
     )
   })

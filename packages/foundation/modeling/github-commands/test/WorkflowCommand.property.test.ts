@@ -30,11 +30,12 @@ const parse = (wire: string) => {
   const message = match[3]
   assertDefined(name)
   assertDefined(message)
-  const properties = R.fromEntries(
-    A.map(A.flatMap(A.fromOption(O.fromUndefinedOr(match[2])), Str.split(",")), (entry) => {
+  const properties = R.fromIterableWith(
+    A.flatMap(A.fromOption(O.fromUndefinedOr(match[2])), Str.split(",")),
+    (entry) => {
       const separator = O.getOrThrow(Str.indexOf("=")(entry))
       return [Str.slice(0, separator)(entry), oracleDecodedProperty(Str.slice(separator + 1)(entry))] as const
-    })
+    }
   )
   return { name, properties, message: oracleDecodedMessage(message) }
 }
@@ -88,21 +89,19 @@ describe("WorkflowCommand property floor", () => {
     [Arbitrary.schema(AnnotationProperties), text],
     ([properties, message]) =>
       Effect.sync(() => {
-        const expected = R.fromEntries(
-          A.map(
-            A.filter(
-              [
-                ["title", properties.title],
-                ["file", properties.file],
-                ["line", properties.startLine],
-                ["endLine", properties.endLine],
-                ["col", properties.startColumn],
-                ["endColumn", properties.endColumn]
-              ] as const,
-              ([, value]) => P.isNotUndefined(value)
-            ),
-            ([key, value]) => [key, String(value)] as const
-          )
+        const expected = R.fromIterableWith(
+          A.filter(
+            [
+              ["title", properties.title],
+              ["file", properties.file],
+              ["line", properties.startLine],
+              ["endLine", properties.endLine],
+              ["col", properties.startColumn],
+              ["endColumn", properties.endColumn]
+            ] as const,
+            ([, value]) => P.isNotUndefined(value)
+          ),
+          ([key, value]) => [key, String(value)] as const
         )
         fidelity(WorkflowCommand.notice(message, properties), "notice", expected, message)
         fidelity(WorkflowCommand.warning(message, properties), "warning", expected, message)

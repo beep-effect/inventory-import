@@ -391,12 +391,7 @@ const leafStrings = function* (target: unknown): Iterable<string> {
     else if (A.isArray(next)) left.push(...next)
     // The `types` condition names what the type-check reads, never the file that is loaded.
     else if (P.isObject(next)) {
-      left.push(
-        ...A.map(
-          A.filter(R.toEntries(next), ([condition]) => condition !== "types"),
-          ([, leaf]) => leaf
-        )
-      )
+      left.push(...R.values(R.filter(next, (_, condition) => condition !== "types")))
     }
   }
 }

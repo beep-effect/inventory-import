@@ -459,10 +459,10 @@ layer(
 })
 
 // A setting the repository's stack cannot do without stops it whole, before any of the repository's settings is written.
-const { SIGN_UP: _signUp, ...withoutSignUp } = repoSettings
-const { PREVIEW_ACCESS: _access, ...withoutAccess } = repoSettings
-const { PREVIEW_CLOUDFLARE_API_TOKEN: _token, ...withoutToken } = repoSettings
-const { PREVIEW_TEST_ACCOUNT_PASSWORD: _password, ...withoutPassword } = repoSettings
+const withoutSignUp = R.remove(repoSettings, "SIGN_UP")
+const withoutAccess = R.remove(repoSettings, "PREVIEW_ACCESS")
+const withoutToken = R.remove(repoSettings, "PREVIEW_CLOUDFLARE_API_TOKEN")
+const withoutPassword = R.remove(repoSettings, "PREVIEW_TEST_ACCOUNT_PASSWORD")
 for (const { name, env, defect } of [
   {
     name: "the cache's address alone",
@@ -547,7 +547,7 @@ for (const { name, env, message } of [
           const exit = yield* Effect.exit(githubForStage)
           const stack = yield* Alchemy.Stack
           assertRefusedAsConfig(exit, StagingIsolationRefused.make({ message }))
-          expect(R.keys(stack.resources)).toEqual([])
+          expect(R.isEmptyReadonlyRecord(stack.resources), A.join(R.keys(stack.resources), ", ")).toBe(true)
         })
       )
     }
@@ -998,7 +998,7 @@ layer(declarationLayer({ stage: "auth-integration", env: {} }))("unconfigured au
       })
       expect(diagnostic).toContain("AUTH_INTEGRATION_ZONE")
       const stack = yield* Alchemy.Stack
-      expect(R.keys(stack.resources)).toEqual([])
+      expect(R.isEmptyReadonlyRecord(stack.resources), A.join(R.keys(stack.resources), ", ")).toBe(true)
     })
   )
 })

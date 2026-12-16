@@ -111,7 +111,7 @@ export const Neptune = <E = never, R = never>(
         return executeQuery({
           queryString: statement,
           language: "OPEN_CYPHER",
-          ...(R.isEmptyRecord(parameters) ? {} : { parameters })
+          ...(R.isEmptyReadonlyRecord(parameters) ? {} : { parameters })
         }).pipe(
           Effect.flatMap((response) => response.payload.pipe(Stream.decodeText, Stream.mkString)),
           Effect.mapError((cause) => StoreError.make({ message: `Neptune refused: ${statement}`, cause })),
@@ -179,7 +179,7 @@ export const NeptuneCluster: {
         const query: PropertyGraph.DatabaseShape["query"] = Effect.fn("query")(function ({ statement, parameters }) {
           return execute({
             openCypherQuery: statement,
-            ...(R.isEmptyRecord(parameters) ? {} : { parameters })
+            ...(R.isEmptyReadonlyRecord(parameters) ? {} : { parameters })
           }).pipe(
             Effect.flatMap(S.decodeUnknownEffect(NeptuneResults)),
             Effect.mapBoth({
