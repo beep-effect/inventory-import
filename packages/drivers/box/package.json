@@ -11,6 +11,8 @@
     "./BoxConfig": "./src/Box.config.ts",
     "./BoxError": "./src/Box.errors.ts",
     "./BoxModels": "./src/generated/BoxModels.schema.ts",
+    "./BoxModels2": "./src/generated/BoxModels2.schema.ts",
+    "./BoxModels3": "./src/generated/BoxModels3.schema.ts",
     "./BoxOperations": "./src/generated/BoxOperations.rules.ts",
     "./BoxStreaming": "./src/BoxStreaming.rules.ts",
     "./package.json": "./package.json"
@@ -28,6 +30,7 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/utils": "workspace:*",
     "@effect/platform-bun": "catalog:",

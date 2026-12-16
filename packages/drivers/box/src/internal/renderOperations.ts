@@ -6,10 +6,12 @@
  */
 
 import * as A from "effect/Array"
+import type * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 
+import { importsText } from "./renderModels.ts"
 import { keyText, literalText } from "./sdkSchema.ts"
 import type { ManagerMethod } from "./sdkSurface.ts"
 
@@ -32,7 +34,7 @@ const shapeText = (group: ManagerGroup): string =>
     A.map(
       group.methods,
       (method) =>
-        `    readonly ${keyText(method.methodName)}: (payload: M.${method.payloadName}.Encoded) => Effect.Effect<M.${method.successName}, BoxError>`
+        `    readonly ${keyText(method.methodName)}: (payload: ${method.payloadName}.Encoded) => Effect.Effect<${method.successName}, BoxError>`
     ),
     "\n"
   )}\n  }`
@@ -41,8 +43,8 @@ const operationText = (method: ManagerMethod): string =>
   `    ${keyText(method.methodName)}: (payload) =>
       run({
         method: ${literalText(method.fullMethodName)},
-        payloadSchema: M.${method.payloadName},
-        successSchema: M.${method.successName},
+        payloadSchema: ${method.payloadName},
+        successSchema: ${method.successName},
         payload,
         parameters: [${A.join(
           A.map(method.parameters, (parameter) => literalText(parameter.name)),
@@ -53,9 +55,24 @@ const operationText = (method: ManagerMethod): string =>
 const managerText = (group: ManagerGroup): string =>
   `  ${keyText(group.managerName)}: {\n${A.join(A.map(group.methods, operationText), ",\n")}\n  }`
 
-/** The text of the generated operations module. */
-export const operationsText = (methods: ReadonlyArray<ManagerMethod>): string => {
-  const groups = groupsOf(methods)
+/**
+ * The text of the generated operations module, importing each payload and answer from the models module it is
+ * declared in.
+ *
+ * @category formatting
+ */
+export const operationsText = (generated: {
+  readonly methods: ReadonlyArray<ManagerMethod>
+  readonly modules: HashMap.HashMap<string, string>
+}): string => {
+  const groups = groupsOf(generated.methods)
+  const types = importsText({ names: ["BoxMethodName"], modules: generated.modules, from: "./", kind: "import type" })
+  const values = importsText({
+    names: A.flatMap(generated.methods, (method) => [method.payloadName, method.successName]),
+    modules: generated.modules,
+    from: "./",
+    kind: "import"
+  })
   return `/**
  * The generated operations of the driver: the shape of every wrapped manager of box-node-sdk, and the function that
  * builds each operation over one runner.
@@ -73,7 +90,8 @@ import type * as Effect from "effect/Effect"
 import type * as S from "effect/Schema"
 
 import type { BoxError } from "../Box.errors.ts"
-import * as M from "./BoxModels.schema.ts"
+${types}
+${values}
 
 /**
  * One call of a generated operation, as the runner receives it.
@@ -87,7 +105,7 @@ import * as M from "./BoxModels.schema.ts"
  */
 export interface BoxSdkCall<Success> {
   /** The SDK operation, as its manager and method. */
-  readonly method: M.BoxMethodName
+  readonly method: BoxMethodName
   /** The schema the payload is decoded with before the call. */
   readonly payloadSchema: S.ConstraintDecoder<object>
   /** The schema the SDK's answer is decoded with. */
@@ -108,7 +126,7 @@ export type BoxRunSdkCall = <Success>(call: BoxSdkCall<Success>) => Effect.Effec
 /**
  * The generated operations of each wrapped manager, by manager and method.
  *
- * @category services
+ * @category models
  */
 export interface BoxGeneratedOperations {
 ${A.join(A.map(groups, shapeText), "\n")}

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
- * Runs the Box driver's own commands. Today there is one: `generate`, which writes `src/generated` from the installed
- * box-node-sdk (`bun run generate` in the package).
+ * Runs the Box driver's own commands. Today there is one: `generate`, which writes the generated models and
+ * operations modules from the installed box-node-sdk (`bun run generate` in the package).
  *
  * @packageDocumentation
  */

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:38049b926d84789b2b539ff0be41eee3d6d12d574aee0ea22cbcb1bc0750bfe3",
+  "review_key": "similar-code:review:v1:d04bb43e3a1eefb1fa2b471f086a98d7586519c15cc2c3c434fc8418e04ac655",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readString (M365.errors) reads a property and keeps it only when it is text; readProperty (Box.errors) reads any property of an object, catching a throwing getter, and is what Box's typed readers (text, finite number) build on. Each is private to its driver, and neither package exports a reader the other could import."
+}

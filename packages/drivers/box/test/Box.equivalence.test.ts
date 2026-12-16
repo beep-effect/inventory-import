@@ -23,7 +23,8 @@ describe("BoxError equivalence", () => {
       assertFalse(BoxError.equivalence(a, c))
 
       const encoded = yield* BoxError.encodeEffect(a)
-      assertTrue(BoxError.equivalence(yield* BoxError.decodeUnknownEffect(encoded), a))
+      const decoded = yield* S.decodeEffect(BoxError)(encoded)
+      assertTrue(BoxError.equivalence(decoded, a))
     })
   )
 })

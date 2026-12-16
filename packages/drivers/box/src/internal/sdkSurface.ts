@@ -19,6 +19,7 @@ import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import type * as PlatformError from "effect/PlatformError"
@@ -27,45 +28,62 @@ import * as Str from "effect/String"
 
 import { ts } from "ts-morph"
 
+import type { GeneratedField, GenerationState, LiteralValue, Rendered } from "./sdkSchema.ts"
 import {
   docOf,
   fieldOf,
-  type GeneratedField,
-  type GenerationState,
   keyText,
+  literalValuesOf,
   namesStream,
-  type Rendered,
   schemaForType,
   streamingSignature,
   typeNameText
 } from "./sdkSchema.ts"
 
-/** One declaration of the SDK as the generator writes it: a struct of fields, or the schema of a type alias. */
 export type GeneratedDeclaration = Data.TaggedEnum<{
-  Struct: {
+  readonly Struct: {
     readonly name: string
     readonly bases: ReadonlyArray<string>
     readonly fields: ReadonlyArray<GeneratedField>
     readonly description: O.Option<string>
   }
-  Alias: {
+  readonly Alias: {
     readonly name: string
     readonly rendered: Rendered
     readonly description: O.Option<string>
   }
+  readonly Kit: {
+    readonly name: string
+    readonly values: A.NonEmptyReadonlyArray<LiteralValue>
+    readonly owner: O.Option<string>
+  }
 }>
 
-/** The constructors and matcher of {@link GeneratedDeclaration}. */
+/**
+ * One declaration of the SDK as the generator writes it: a struct of fields, a list of literal values, or the schema
+ * of any other type alias; with its constructors and matcher. A list read inside another declaration names that
+ * declaration as its owner.
+ *
+ * @category models
+ */
 export const GeneratedDeclaration = Data.taggedEnum<GeneratedDeclaration>()
 
-/** One parameter of a manager method. */
+/**
+ * One parameter of a manager method.
+ *
+ * @category models
+ */
 export interface MethodParameter {
   readonly name: string
   readonly optional: boolean
   readonly rendered: Rendered
 }
 
-/** One manager method wrapped as a generated operation. */
+/**
+ * One manager method wrapped as a generated operation.
+ *
+ * @category models
+ */
 export interface ManagerMethod {
   readonly managerName: string
   readonly methodName: string
@@ -76,17 +94,25 @@ export interface ManagerMethod {
   readonly success: Rendered
 }
 
-/** What the generator does with one manager method. */
 export type MethodDisposition = Data.TaggedEnum<{
-  Generated: { readonly method: ManagerMethod }
-  Deprecated: { readonly name: string }
-  Skipped: { readonly name: string }
+  readonly Generated: { readonly method: ManagerMethod }
+  readonly Deprecated: { readonly name: string }
+  readonly Skipped: { readonly name: string }
 }>
 
-/** The constructors and matcher of {@link MethodDisposition}. */
+/**
+ * What the generator does with one manager method: wraps it, or leaves it out as deprecated or as naming a stream;
+ * with its constructors and matcher.
+ *
+ * @category models
+ */
 export const MethodDisposition = Data.taggedEnum<MethodDisposition>()
 
-/** A manager of `BoxClient`: the property it is reached by and its class. */
+/**
+ * A manager of `BoxClient`: the property it is reached by and its class.
+ *
+ * @category models
+ */
 export interface ManagerProperty {
   readonly managerName: string
   readonly className: string
@@ -95,7 +121,11 @@ export interface ManagerProperty {
 /** The names the SDK declares that are not data: its managers, authentication and network plumbing. */
 const notData: ReadonlyArray<string> = ["Authentication", "NetworkSession", "FetchResponse"]
 
-/** Whether a declaration's name is one the generator leaves out. */
+/**
+ * Whether a declaration's name is one the generator leaves out.
+ *
+ * @category predicates
+ */
 export const leftOut = (name: string): boolean =>
   Str.endsWith("Manager")(name) || Str.endsWith("ManagerInput")(name) || A.contains(notData, name)
 
@@ -106,24 +136,27 @@ const isExported = (node: ts.Node): boolean =>
     O.exists(A.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword))
   )
 
-/** The name of an exported class, interface or type alias. */
+/**
+ * The name of an exported class, interface or type alias.
+ *
+ * @category reading
+ */
 export const exportedName = (statement: ts.Statement): O.Option<string> =>
-  pipe(
-    Match.value(statement).pipe(
-      Match.when(ts.isInterfaceDeclaration, (declaration) => O.some(declaration.name.text)),
-      Match.when(ts.isClassDeclaration, (declaration) =>
-        pipe(
-          O.fromUndefinedOr(declaration.name),
-          O.map((name) => name.text)
-        )
-      ),
-      Match.when(ts.isTypeAliasDeclaration, (declaration) => O.some(declaration.name.text)),
-      Match.orElse(() => O.none<string>())
+  Match.value(statement).pipe(
+    Match.when(ts.isInterfaceDeclaration, (declaration) => O.some(declaration.name.text)),
+    Match.when(ts.isClassDeclaration, (declaration) =>
+      O.fromUndefinedOr(declaration.name).pipe(O.map((name) => name.text))
     ),
+    Match.when(ts.isTypeAliasDeclaration, (declaration) => O.some(declaration.name.text)),
+    Match.orElse(() => O.none<string>()),
     O.filter(() => isExported(statement))
   )
 
-/** A source file of the SDK, parsed. */
+/**
+ * A source file of the SDK, parsed.
+ *
+ * @category reading
+ */
 export const sourceFileOf = Effect.fn("BoxGenerate.sourceFileOf")(function* (
   file: string
 ): Effect.fn.Return<ts.SourceFile, PlatformError.PlatformError, FileSystem.FileSystem> {
@@ -132,7 +165,11 @@ export const sourceFileOf = Effect.fn("BoxGenerate.sourceFileOf")(function* (
   return ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true)
 })
 
-/** Every declaration file under a folder of the SDK, sorted. */
+/**
+ * Every declaration file under a folder of the SDK, sorted.
+ *
+ * @category reading
+ */
 export const declarationFiles = Effect.fn("BoxGenerate.declarationFiles")(function* (
   folder: string
 ): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem> {
@@ -162,9 +199,9 @@ const basesOf = (reading: {
   readonly node: ts.ClassDeclaration
   readonly state: GenerationState
 }): ReadonlyArray<string> =>
-  pipe(
-    A.flatten(A.fromOption(O.fromUndefinedOr(reading.node.heritageClauses))),
-    A.flatMap((clause) => clause.types),
+  O.fromUndefinedOr(reading.node.heritageClauses).pipe(
+    O.map(A.flatMap((clause) => clause.types)),
+    O.getOrElse(() => A.empty<ts.ExpressionWithTypeArguments>()),
     A.map((heritage) => heritage.expression.getText(reading.node.getSourceFile())),
     A.filter((candidate) => HashSet.has(reading.state.declarationNames, candidate))
   )
@@ -205,7 +242,16 @@ const intersectionStruct = (reading: {
     )
   )
 
-/** One statement as a declaration, when it is an exported class, interface or type alias the generator keeps. */
+/**
+ * One statement as a declaration, when it is an exported class, interface or type alias the generator keeps.
+ *
+ * **Details**
+ *
+ * A type alias written only of literals is a list of values; a long literal list met inside another declaration is
+ * declared on its own and named for the declaration it is first read in.
+ *
+ * @category reading
+ */
 export const declarationOf = (reading: {
   readonly node: ts.Statement
   readonly state: GenerationState
@@ -213,8 +259,9 @@ export const declarationOf = (reading: {
   pipe(
     exportedName(reading.node),
     O.filter((name) => !leftOut(name)),
-    O.flatMap((name) =>
-      Match.value(reading.node).pipe(
+    O.flatMap((name) => {
+      MutableRef.set(reading.state.owner, name)
+      return Match.value(reading.node).pipe(
         Match.when(ts.isInterfaceDeclaration, (node) =>
           O.some(
             GeneratedDeclaration.Struct({
@@ -236,19 +283,23 @@ export const declarationOf = (reading: {
           )
         ),
         Match.when(ts.isTypeAliasDeclaration, (node) =>
-          O.orElse(intersectionStruct({ name, node, state: reading.state }), () =>
-            O.some(
-              GeneratedDeclaration.Alias({
-                name,
-                rendered: schemaForType({ node: node.type, state: reading.state }),
-                description: docOf(node)
-              })
-            )
-          )
+          O.match(literalValuesOf(node.type), {
+            onSome: (values) => O.some(GeneratedDeclaration.Kit({ name, values, owner: O.none() })),
+            onNone: () =>
+              O.orElse(intersectionStruct({ name, node, state: reading.state }), () =>
+                O.some(
+                  GeneratedDeclaration.Alias({
+                    name,
+                    rendered: schemaForType({ node: node.type, state: reading.state }),
+                    description: docOf(node)
+                  })
+                )
+              )
+          })
         ),
         Match.orElse(() => O.none<GeneratedDeclaration>())
       )
-    )
+    })
   )
 
 /** A struct's own fields after its base's, each own field replacing the base field of the same key. */
@@ -261,6 +312,8 @@ const overlaid = (fields: {
     fields.own
   )
 
+const noFields: ReadonlyArray<GeneratedField> = []
+
 /** A struct's fields with every base's fields written in. */
 const flattenedFields = (reading: {
   readonly declaration: GeneratedDeclaration
@@ -268,11 +321,12 @@ const flattenedFields = (reading: {
 }): ReadonlyArray<GeneratedField> =>
   GeneratedDeclaration.$match(reading.declaration, {
     Alias: () => A.empty<GeneratedField>(),
+    Kit: () => A.empty<GeneratedField>(),
     Struct: (struct) =>
       overlaid({
         base: A.reduce(
           A.getSomes(A.map(struct.bases, (base) => HashMap.get(reading.byName, base))),
-          A.empty<GeneratedField>(),
+          noFields,
           (fields, base) =>
             overlaid({ base: fields, own: flattenedFields({ declaration: base, byName: reading.byName }) })
         ),
@@ -280,12 +334,17 @@ const flattenedFields = (reading: {
       })
   })
 
-/** Every struct with its bases' fields written in, so no generated struct needs a base. */
+/**
+ * Every struct with its bases' fields written in, so no generated struct needs a base.
+ *
+ * @category transformations
+ */
 export const flattened = (declarations: ReadonlyArray<GeneratedDeclaration>): ReadonlyArray<GeneratedDeclaration> => {
   const byName = HashMap.fromIterable(A.map(declarations, (declaration) => [declaration.name, declaration] as const))
   return A.map(declarations, (declaration) =>
     GeneratedDeclaration.$match(declaration, {
       Alias: () => declaration,
+      Kit: () => declaration,
       Struct: (struct) =>
         GeneratedDeclaration.Struct({
           name: struct.name,
@@ -297,14 +356,41 @@ export const flattened = (declarations: ReadonlyArray<GeneratedDeclaration>): Re
   )
 }
 
-/** The declarations a declaration refers to. */
+/**
+ * The declarations a declaration refers to.
+ *
+ * @category reading
+ */
 export const referencesOf = (declaration: GeneratedDeclaration): ReadonlyArray<string> =>
   GeneratedDeclaration.$match(declaration, {
     Alias: (alias) => alias.rendered.refs,
+    Kit: () => A.empty<string>(),
     Struct: (struct) => A.flatMap(struct.fields, (field) => field.rendered.refs)
   })
 
-/** The names reached from the roots, following each declaration's references. */
+/**
+ * The names reached from the roots, each name leading on to the names a reading gives it.
+ *
+ * @category reading
+ */
+export const reachedThrough = (reading: {
+  readonly roots: ReadonlyArray<string>
+  readonly next: (name: string) => ReadonlyArray<string>
+}): HashSet.HashSet<string> => {
+  const step = (visit: { readonly reached: HashSet.HashSet<string>; readonly name: string }): HashSet.HashSet<string> =>
+    HashSet.has(visit.reached, visit.name)
+      ? visit.reached
+      : A.reduce(reading.next(visit.name), HashSet.add(visit.reached, visit.name), (reached, name) =>
+          step({ reached, name })
+        )
+  return A.reduce(reading.roots, HashSet.empty<string>(), (reached, name) => step({ reached, name }))
+}
+
+/**
+ * The names reached from the roots, following each declaration's references.
+ *
+ * @category reading
+ */
 export const reachedFrom = (reading: {
   readonly declarations: ReadonlyArray<GeneratedDeclaration>
   readonly roots: ReadonlyArray<string>
@@ -312,15 +398,10 @@ export const reachedFrom = (reading: {
   const byName = HashMap.fromIterable(
     A.map(reading.declarations, (declaration) => [declaration.name, declaration] as const)
   )
-  const step = (visit: { readonly reached: HashSet.HashSet<string>; readonly name: string }): HashSet.HashSet<string> =>
-    HashSet.has(visit.reached, visit.name)
-      ? visit.reached
-      : A.reduce(
-          O.match(HashMap.get(byName, visit.name), { onNone: A.empty<string>, onSome: referencesOf }),
-          HashSet.add(visit.reached, visit.name),
-          (reached, name) => step({ reached, name })
-        )
-  return A.reduce(reading.roots, HashSet.empty<string>(), (reached, name) => step({ reached, name }))
+  return reachedThrough({
+    roots: reading.roots,
+    next: (name) => HashMap.get(byName, name).pipe(O.match({ onNone: A.empty<string>, onSome: referencesOf }))
+  })
 }
 
 const managerOf = (member: ts.ClassElement): O.Option<ManagerProperty> =>
@@ -340,7 +421,11 @@ const managerOf = (member: ts.ClassElement): O.Option<ManagerProperty> =>
     O.filter((property) => Str.endsWith("Manager")(property.className))
   )
 
-/** The managers `BoxClient` declares, sorted by property. */
+/**
+ * The managers `BoxClient` declares, sorted by property.
+ *
+ * @category reading
+ */
 export const managersOf = (client: ts.SourceFile): ReadonlyArray<ManagerProperty> =>
   pipe(
     A.findFirst(client.statements, ts.isClassDeclaration),
@@ -386,7 +471,11 @@ const signatureNamesStream = (reading: {
     )
   )
 
-/** What the generator does with one method of a manager. */
+/**
+ * What the generator does with one method of a manager.
+ *
+ * @category reading
+ */
 export const dispositionOf = (reading: {
   readonly manager: ManagerProperty
   readonly node: ts.MethodDeclaration
@@ -402,22 +491,30 @@ export const dispositionOf = (reading: {
         return MethodDisposition.Skipped({ name: fullMethodName })
       }
       const operationName = `${capitalized(reading.manager.managerName)}${capitalized(methodName)}`
+      MutableRef.set(reading.state.owner, `${operationName}Payload`)
+      const parameters = parametersOf(reading)
+      MutableRef.set(reading.state.owner, `${operationName}Success`)
+      const success = schemaForType({ node: returns, state: reading.state })
       return MethodDisposition.Generated({
         method: {
           managerName: reading.manager.managerName,
           methodName,
           fullMethodName,
-          parameters: parametersOf(reading),
+          parameters,
           payloadName: `${operationName}Payload`,
           successName: `${operationName}Success`,
-          success: schemaForType({ node: returns, state: reading.state })
+          success
         }
       })
     }
   })
 }
 
-/** Each method of a manager's class, and what the generator does with it. */
+/**
+ * Each method of a manager's class, and what the generator does with it.
+ *
+ * @category reading
+ */
 export const methodsOf = (reading: {
   readonly manager: ManagerProperty
   readonly file: ts.SourceFile
@@ -462,29 +559,40 @@ const membersRead = (reading: { readonly node: ts.Node; readonly alias: string }
     A.flatMap(reading.node.getChildren(), (child) => membersRead({ node: child, alias: reading.alias }))
   )
 
-/** Whether an import names the generated models module. */
+/** Whether an import names a generated models module. */
 const importsModels = (statement: ts.Statement): statement is ts.ImportDeclaration =>
   ts.isImportDeclaration(statement) &&
   ts.isStringLiteral(statement.moduleSpecifier) &&
-  Str.includes("BoxModels.schema")(statement.moduleSpecifier.text)
+  Str.includes("generated/BoxModels")(statement.moduleSpecifier.text)
 
-/** The names a hand-written module reads from the generated models module, through a namespace or by name. */
-export const modelsRead = (file: ts.SourceFile): ReadonlyArray<string> =>
-  A.flatMap(A.filter(file.statements, importsModels), (statement) =>
-    pipe(
-      O.fromUndefinedOr(statement.importClause),
-      O.flatMap((clause) => O.fromUndefinedOr(clause.namedBindings)),
-      O.match({
-        onNone: () => A.empty<string>(),
-        onSome: (bindings) =>
-          ts.isNamespaceImport(bindings)
-            ? membersRead({ node: file, alias: bindings.name.text })
-            : A.map(bindings.elements, (element) =>
-                O.match(O.fromUndefinedOr(element.propertyName), {
-                  onNone: () => element.name.text,
-                  onSome: (property) => property.text
-                })
+/** The names one import of a generated models module reads, through a namespace or by name. */
+const importRead = (reading: {
+  readonly file: ts.SourceFile
+  readonly statement: ts.ImportDeclaration
+}): ReadonlyArray<string> =>
+  O.fromUndefinedOr(reading.statement.importClause).pipe(
+    O.flatMap((clause) => O.fromUndefinedOr(clause.namedBindings)),
+    O.match({
+      onNone: () => A.empty<string>(),
+      onSome: (bindings) =>
+        ts.isNamespaceImport(bindings)
+          ? membersRead({ node: reading.file, alias: bindings.name.text })
+          : A.map(bindings.elements, (element) =>
+              O.fromUndefinedOr(element.propertyName).pipe(
+                O.match({ onNone: () => element.name.text, onSome: (property) => property.text })
               )
-      })
-    )
+            )
+    })
+  )
+
+/**
+ * The names a hand-written module reads from the generated models modules, through a namespace or by name.
+ *
+ * @category reading
+ */
+export const modelsRead = (file: ts.SourceFile): ReadonlyArray<string> =>
+  pipe(
+    file.statements,
+    A.filter(importsModels),
+    A.flatMap((statement) => importRead({ file, statement }))
   )

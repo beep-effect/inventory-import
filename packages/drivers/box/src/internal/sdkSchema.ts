@@ -15,14 +15,20 @@ import * as A from "effect/Array"
 import { identity, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import { ts } from "ts-morph"
 
-/** One schema as text: its base, the operations piped onto it, its encoded type, and what it refers to. */
+/**
+ * One schema as text: its base, the operations piped onto it, its encoded type, and what it refers to.
+ *
+ * @category models
+ */
 export interface Rendered {
   /** The schema's base expression, before any pipe. */
   readonly base: string
@@ -36,7 +42,11 @@ export interface Rendered {
   readonly refs: ReadonlyArray<string>
 }
 
-/** One field of a struct: its key, whether it may be missing, its schema and the SDK's words for it. */
+/**
+ * One field of a struct: its key, whether it may be missing, its schema and the SDK's words for it.
+ *
+ * @category models
+ */
 export interface GeneratedField {
   /** The field's key as it is written: an identifier, or a quoted string. */
   readonly key: string
@@ -48,7 +58,26 @@ export interface GeneratedField {
   readonly description: O.Option<string>
 }
 
-/** What the generator knows while it reads the SDK: the names it can refer to, and the types it could not decode. */
+/**
+ * A list of literal values long enough to be its own declaration, and the declaration it was first read in.
+ *
+ * @category models
+ */
+export interface HoistedKit {
+  /** The name the values are declared under. */
+  readonly name: string
+  /** The declaration, payload or answer the values were first read in. */
+  readonly owner: string
+  /** The values, in the order the SDK first wrote them. */
+  readonly values: A.NonEmptyReadonlyArray<LiteralValue>
+}
+
+/**
+ * What the generator knows while it reads the SDK: the names it can refer to, the types it could not decode, and the
+ * literal lists it declared on their own.
+ *
+ * @category models
+ */
 export interface GenerationState {
   /** Every declaration of the SDK that becomes a schema. */
   readonly declarationNames: HashSet.HashSet<string>
@@ -56,7 +85,25 @@ export interface GenerationState {
   readonly nonJsonDeclarationNames: HashSet.HashSet<string>
   /** The types met that became `S.Unknown`. */
   readonly constrainedTypes: MutableHashSet.MutableHashSet<string>
+  /** The declaration being read, which names a literal list it is the first to hold. */
+  readonly owner: MutableRef.MutableRef<string>
+  /** The literal lists declared on their own, by their values as text. */
+  readonly kits: MutableHashMap.MutableHashMap<string, HoistedKit>
 }
+
+/**
+ * A literal value of the SDK: a string, a number or a boolean.
+ *
+ * @category models
+ */
+export type LiteralValue = string | number | boolean
+
+/**
+ * The fewest values a literal list inside a field or a union has before it is declared on its own.
+ *
+ * @category constants
+ */
+export const hoistedKitSize = 8
 
 /** A type node, read in the state it is read in. */
 interface Reading<Node> {
@@ -64,18 +111,48 @@ interface Reading<Node> {
   readonly state: GenerationState
 }
 
-/** A word of a byte or event stream in a signature. */
+/**
+ * A word of a byte or event stream in a signature.
+ *
+ * @category constants
+ */
 export const streamingSignature = /\b(?:ByteStream|EventStream)\b/
 
 const identifierName = /^[A-Za-z_$][A-Za-z0-9_$]*$/
 
-/** A value as a JavaScript literal: a string quoted the way JSON quotes it. */
-export const literalText = (value: string | number | boolean): string => JSON.stringify(value)
+/** What a string literal escapes, each with what is written for it. */
+const escapes: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\\/g, "\\\\"],
+  [/"/g, '\\"'],
+  [/\n/g, "\\n"],
+  [/\r/g, "\\r"],
+  [/\t/g, "\\t"],
+  [/\u2028/g, "\\u2028"],
+  [/\u2029/g, "\\u2029"]
+]
 
-/** A key as it is written in an object: an identifier as it is, anything else quoted. */
+/**
+ * A value as a JavaScript literal: a string in double quotes with its quotes, backslashes and line breaks escaped.
+ *
+ * @category formatting
+ */
+export const literalText = (value: LiteralValue): string =>
+  P.isString(value)
+    ? `"${A.reduce(escapes, value, (text, [pattern, written]) => Str.replace(pattern, written)(text))}"`
+    : String(value)
+
+/**
+ * A key as it is written in an object: an identifier as it is, anything else quoted.
+ *
+ * @category formatting
+ */
 export const keyText = (name: string): string => (identifierName.test(name) ? name : literalText(name))
 
-/** The schema as one expression. */
+/**
+ * The schema as one expression.
+ *
+ * @category formatting
+ */
 export const schemaText = (rendered: Rendered): string =>
   A.match(rendered.pipes, {
     onEmpty: () => rendered.base,
@@ -85,7 +162,12 @@ export const schemaText = (rendered: Rendered): string =>
 /** Whether a list holds exactly one item. */
 const isSingle = <Item>(items: A.NonEmptyReadonlyArray<Item>): boolean => A.isReadonlyArrayEmpty(A.tailNonEmpty(items))
 
-const leaf = (written: { readonly base: string; readonly encoded: string }): Rendered => ({
+/**
+ * A schema with no pipes, no literal and no reference: a keyword, or a fixed expression.
+ *
+ * @category constructors
+ */
+export const leaf = (written: { readonly base: string; readonly encoded: string }): Rendered => ({
   base: written.base,
   pipes: [],
   encoded: written.encoded,
@@ -119,9 +201,18 @@ const recordOf = (rendered: Rendered): Rendered => ({
   refs: rendered.refs
 })
 
-/** A reference to another declaration of the SDK, suspended so declarations may refer to each other in any order. */
+/**
+ * A reference to another declaration of the SDK, suspended so declarations may refer to each other in any order.
+ *
+ * **Details**
+ *
+ * The suspension is typed as `S.ConstraintCodec`, which names only the decoded and encoded types: an `S.Opaque`
+ * class rebuilds as its inner struct, so it is not an `S.Codec` of itself.
+ *
+ * @category constructors
+ */
 export const referenceTo = (name: string): Rendered => ({
-  base: `S.suspend((): S.Codec<${name}, ${name}.Encoded> => ${name})`,
+  base: `S.suspend((): S.ConstraintCodec<${name}, ${name}.Encoded> => ${name})`,
   pipes: [],
   encoded: `${name}.Encoded`,
   literal: false,
@@ -131,23 +222,25 @@ export const referenceTo = (name: string): Rendered => ({
 const textOf = (name: ts.PropertyName): O.Option<string> =>
   ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name) ? O.some(name.text) : O.none()
 
-/** A qualified type name as it is written. */
+/**
+ * A qualified type name as it is written.
+ *
+ * @category formatting
+ */
 export const typeNameText = (node: ts.EntityName): string =>
   ts.isIdentifier(node) ? node.text : `${typeNameText(node.left)}.${node.right.text}`
 
 /** A literal type's value; `null` stays apart from the values a literal schema takes. */
-type LiteralRead = O.Option<string | number | boolean>
-
-const literalOf = (node: ts.LiteralTypeNode): LiteralRead =>
+const literalOf = (node: ts.LiteralTypeNode): O.Option<LiteralValue> =>
   Match.value(node.literal).pipe(
-    Match.when(ts.isStringLiteral, (literal) => O.some<string | number | boolean>(literal.text)),
-    Match.when(ts.isNumericLiteral, (literal) => O.some<string | number | boolean>(Number(literal.text))),
-    Match.when({ kind: ts.SyntaxKind.TrueKeyword }, () => O.some<string | number | boolean>(true)),
-    Match.when({ kind: ts.SyntaxKind.FalseKeyword }, () => O.some<string | number | boolean>(false)),
-    Match.orElse(() => O.none<string | number | boolean>())
+    Match.when(ts.isStringLiteral, (literal) => O.some<LiteralValue>(literal.text)),
+    Match.when(ts.isNumericLiteral, (literal) => O.some<LiteralValue>(Number(literal.text))),
+    Match.when({ kind: ts.SyntaxKind.TrueKeyword }, () => O.some<LiteralValue>(true)),
+    Match.when({ kind: ts.SyntaxKind.FalseKeyword }, () => O.some<LiteralValue>(false)),
+    Match.orElse(() => O.none<LiteralValue>())
   )
 
-const literalSchema = (values: A.NonEmptyReadonlyArray<string | number | boolean>): Rendered => ({
+const literalSchema = (values: A.NonEmptyReadonlyArray<LiteralValue>): Rendered => ({
   base: isSingle(values)
     ? `S.Literal(${literalText(A.headNonEmpty(values))})`
     : `LiteralKit([${A.join(A.map(values, literalText), ", ")}])`,
@@ -159,6 +252,65 @@ const literalSchema = (values: A.NonEmptyReadonlyArray<string | number | boolean
 
 const isNullLiteral = (node: ts.LiteralTypeNode): boolean => node.literal.kind === ts.SyntaxKind.NullKeyword
 
+/**
+ * The values of a union written only of two or more literals, none of them `null`.
+ *
+ * @category reading
+ */
+export const literalValuesOf = (node: ts.TypeNode): O.Option<A.NonEmptyReadonlyArray<LiteralValue>> =>
+  pipe(
+    O.liftPredicate(ts.isUnionTypeNode)(node),
+    O.filter((union) =>
+      A.every(union.types, (type) => ts.isLiteralTypeNode(type) && !isNullLiteral(type) && O.isSome(literalOf(type)))
+    ),
+    O.flatMap((union) =>
+      A.match(
+        A.dedupe(A.getSomes(A.map(union.types, (type) => (ts.isLiteralTypeNode(type) ? literalOf(type) : O.none())))),
+        { onEmpty: () => O.none(), onNonEmpty: O.some }
+      )
+    ),
+    O.filter((values) => !isSingle(values))
+  )
+
+/** A name not yet taken by a declaration of the SDK or a list declared on its own: the base, or it with a number. */
+const freshName = (wanted: {
+  readonly base: string
+  readonly state: GenerationState
+  readonly attempt: number
+}): string => {
+  const name = wanted.attempt === 1 ? wanted.base : `${wanted.base}${wanted.attempt}`
+  const taken =
+    HashSet.has(wanted.state.declarationNames, name) ||
+    pipe(
+      MutableHashMap.values(wanted.state.kits),
+      A.fromIterable,
+      A.some((kit) => kit.name === name)
+    )
+  return taken ? freshName({ ...wanted, attempt: wanted.attempt + 1 }) : name
+}
+
+/**
+ * A literal list long enough to stand on its own, as a reference to its declaration: the one already made for the
+ * same values, or a new one named for the declaration being read.
+ */
+const hoistedKit = (reading: {
+  readonly values: A.NonEmptyReadonlyArray<LiteralValue>
+  readonly state: GenerationState
+}): Rendered => {
+  const key = A.join(A.map(reading.values, literalText), ",")
+  const kit = O.getOrElse(MutableHashMap.get(reading.state.kits, key), () => {
+    const owner = MutableRef.get(reading.state.owner)
+    const made: HoistedKit = {
+      name: freshName({ base: `${owner}Values`, state: reading.state, attempt: 1 }),
+      owner,
+      values: reading.values
+    }
+    MutableHashMap.set(reading.state.kits, key, made)
+    return made
+  })
+  return referenceTo(kit.name)
+}
+
 const schemaForLiteral = (node: ts.LiteralTypeNode): Rendered =>
   isNullLiteral(node)
     ? leaf({ base: "S.Null", encoded: "null" })
@@ -167,7 +319,11 @@ const schemaForLiteral = (node: ts.LiteralTypeNode): Rendered =>
         onSome: (value) => literalSchema([value])
       })
 
-/** The SDK's doc comment for a node, on one line, when it has one. */
+/**
+ * The SDK's doc comment for a node, on one line, when it has one.
+ *
+ * @category reading
+ */
 export const docOf = (node: ts.Node): O.Option<string> =>
   pipe(
     ts.getJSDocCommentsAndTags(node),
@@ -180,7 +336,11 @@ export const docOf = (node: ts.Node): O.Option<string> =>
     O.map(Str.replace(/^\s+|\s+$/g, ""))
   )
 
-/** A property of a type literal or a class as a field, unless it has no type or is the SDK's raw payload. */
+/**
+ * A property of a type literal or a class as a field, unless it has no type or is the SDK's raw payload.
+ *
+ * @category reading
+ */
 export const fieldOf = (reading: Reading<ts.PropertySignature | ts.PropertyDeclaration>): O.Option<GeneratedField> =>
   pipe(
     O.fromUndefinedOr(reading.node.type),
@@ -198,7 +358,11 @@ export const fieldOf = (reading: Reading<ts.PropertySignature | ts.PropertyDecla
     )
   )
 
-/** A field's encoded member, as it is written in an interface or a type literal. */
+/**
+ * A field's encoded member, as it is written in an interface or a type literal.
+ *
+ * @category formatting
+ */
 export const encodedMember = (field: GeneratedField): string =>
   field.optional
     ? `readonly ${field.key}?: ${field.rendered.encoded} | undefined`
@@ -225,19 +389,33 @@ const schemaForTypeLiteral = (reading: Reading<ts.TypeLiteralNode>): Rendered =>
   })
 }
 
-/** The fields of a struct as text, each on its own line with its mark and key annotation. */
-export const fieldsText = (fields: ReadonlyArray<GeneratedField>): string =>
-  A.join(
-    A.map(fields, (field) => {
-      const mark = field.rendered.literal
-        ? "// literal-case: Box API values, sent and read as box-node-sdk writes them\n"
-        : ""
-      return `${mark}${field.key}: ${schemaText(fieldSchema(field))},`
-    }),
-    "\n"
-  )
+/**
+ * The mark that keeps the Box API's own spelling of a literal, on the line before it.
+ *
+ * @category constants
+ */
+export const literalMark = "// literal-case: Box API values, sent and read as box-node-sdk writes them\n"
 
-/** A field's schema, its key annotation first and its optionality last. */
+/**
+ * One field of a struct as text, on its own line with its mark and key annotation.
+ *
+ * @category formatting
+ */
+export const fieldText = (field: GeneratedField): string =>
+  `${field.rendered.literal ? literalMark : ""}${field.key}: ${schemaText(fieldSchema(field))},`
+
+/**
+ * The fields of a struct as text, each on its own line with its mark and key annotation.
+ *
+ * @category formatting
+ */
+export const fieldsText = (fields: ReadonlyArray<GeneratedField>): string => A.join(A.map(fields, fieldText), "\n")
+
+/**
+ * A field's schema, its key annotation first and its optionality last.
+ *
+ * @category formatting
+ */
 export const fieldSchema = (field: GeneratedField): Rendered => {
   const described = O.match(field.description, {
     onNone: () => field.rendered.pipes,
@@ -259,7 +437,7 @@ const structOf = (fields: A.NonEmptyReadonlyArray<GeneratedField>): Rendered => 
 interface UnionParts {
   readonly nullable: boolean
   readonly undefinable: boolean
-  readonly literals: ReadonlyArray<string | number | boolean>
+  readonly literals: ReadonlyArray<LiteralValue>
   readonly members: ReadonlyArray<Rendered>
 }
 
@@ -301,14 +479,15 @@ const dedupeRendered = (members: ReadonlyArray<Rendered>): ReadonlyArray<Rendere
   A.dedupeWith(members, (left, right) => schemaText(left) === schemaText(right))
 
 const schemaForUnion = (reading: Reading<ts.UnionTypeNode>): Rendered => {
-  const parts = A.reduce(
-    reading.node.types,
-    { nullable: false, undefinable: false, literals: [], members: [] } satisfies UnionParts as UnionParts,
-    (parts, type) => unionPart({ node: type, state: reading.state, parts })
+  const none: UnionParts = { nullable: false, undefinable: false, literals: [], members: [] }
+  const parts = A.reduce(reading.node.types, none, (parts, type) =>
+    unionPart({ node: type, state: reading.state, parts })
   )
-  const literals = A.match(parts.literals, {
+  const literals = A.match(A.dedupe(parts.literals), {
     onEmpty: () => A.empty<Rendered>(),
-    onNonEmpty: (values) => [literalSchema(A.dedupe(values))]
+    onNonEmpty: (values) => [
+      values.length >= hoistedKitSize ? hoistedKit({ values, state: reading.state }) : literalSchema(values)
+    ]
   })
   const base = A.match(dedupeRendered(A.appendAll(literals, parts.members)), {
     onEmpty: () => leaf({ base: "S.Unknown", encoded: "unknown" }),
@@ -325,12 +504,12 @@ const schemaForUnion = (reading: Reading<ts.UnionTypeNode>): Rendered => {
 const withArgument = (
   reading: Reading<ts.TypeReferenceNode> & {
     readonly index: number
-    readonly then: (rendered: Rendered) => Rendered
+    readonly wrap: (rendered: Rendered) => Rendered
   }
 ): Rendered =>
   O.match(pipe(O.fromUndefinedOr(reading.node.typeArguments), O.flatMap(A.get(reading.index))), {
     onNone: () => unknownOf({ node: reading.node.getText(), state: reading.state }),
-    onSome: (argument) => reading.then(schemaForType({ node: argument, state: reading.state }))
+    onSome: (argument) => reading.wrap(schemaForType({ node: argument, state: reading.state }))
   })
 
 /** The SDK names the driver reads as a fixed schema, each with its encoded type. */
@@ -352,9 +531,9 @@ const schemaForName = (reading: Reading<string>): Rendered => {
 
 const schemaForTypeReference = (reading: Reading<ts.TypeReferenceNode>): Rendered =>
   Match.value(typeNameText(reading.node.typeName)).pipe(
-    Match.whenOr("Array", "ReadonlyArray", () => withArgument({ ...reading, index: 0, then: arrayOf })),
-    Match.when("Record", () => withArgument({ ...reading, index: 1, then: recordOf })),
-    Match.when("Promise", () => withArgument({ ...reading, index: 0, then: identity })),
+    Match.whenOr("Array", "ReadonlyArray", () => withArgument({ ...reading, index: 0, wrap: arrayOf })),
+    Match.when("Record", () => withArgument({ ...reading, index: 1, wrap: recordOf })),
+    Match.when("Promise", () => withArgument({ ...reading, index: 0, wrap: identity })),
     Match.orElse((name) => schemaForName({ node: name, state: reading.state }))
   )
 
@@ -368,7 +547,11 @@ const schemaForKeyword = (reading: Reading<ts.TypeNode>): Rendered =>
     Match.orElse(() => unknownOf({ node: reading.node.getText(), state: reading.state }))
   )
 
-/** A type of the SDK as a schema and the type it encodes to. */
+/**
+ * A type of the SDK as a schema and the type it encodes to.
+ *
+ * @category reading
+ */
 export const schemaForType = (reading: Reading<ts.TypeNode>): Rendered =>
   Match.value(reading.node).pipe(
     Match.when(ts.isParenthesizedTypeNode, (node) => schemaForType({ node: node.type, state: reading.state })),
@@ -385,7 +568,11 @@ export const schemaForType = (reading: Reading<ts.TypeNode>): Rendered =>
 const memberType = (member: ts.TypeElement): O.Option<ts.TypeNode> =>
   ts.isPropertySignature(member) || ts.isIndexSignatureDeclaration(member) ? O.fromUndefinedOr(member.type) : O.none()
 
-/** Whether a type names a byte or event stream, directly or through a declaration that does. */
+/**
+ * Whether a type names a byte or event stream, directly or through a declaration that does.
+ *
+ * @category predicates
+ */
 export const namesStream = (reading: Reading<ts.TypeNode>): boolean =>
   streamingSignature.test(reading.node.getText()) ||
   Match.value(reading.node).pipe(
@@ -407,8 +594,8 @@ export const namesStream = (reading: Reading<ts.TypeNode>): boolean =>
       ts.isTypeReferenceNode,
       (node) =>
         HashSet.has(reading.state.nonJsonDeclarationNames, typeNameText(node.typeName)) ||
-        A.some(A.flatten(A.fromOption(O.fromUndefinedOr(node.typeArguments))), (type) =>
-          namesStream({ node: type, state: reading.state })
+        O.fromUndefinedOr(node.typeArguments).pipe(
+          O.exists(A.some((type) => namesStream({ node: type, state: reading.state })))
         )
     ),
     Match.orElse(() => false)

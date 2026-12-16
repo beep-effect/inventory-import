@@ -15,7 +15,157 @@ import type * as Effect from "effect/Effect"
 import type * as S from "effect/Schema"
 
 import type { BoxError } from "../Box.errors.ts"
-import * as M from "./BoxModels.schema.ts"
+import type { BoxMethodName } from "./BoxModels.schema.ts"
+import {
+  AvatarsDeleteUserAvatarSuccess,
+  ChunkedUploadsDeleteFileUploadSessionByIdSuccess,
+  ChunkedUploadsDeleteFileUploadSessionByUrlSuccess,
+  DownloadsGetDownloadFileUrlSuccess,
+  FilesDeleteFileByIdSuccess,
+  FilesGetFileThumbnailUrlSuccess,
+  FoldersDeleteFolderByIdSuccess
+} from "./BoxModels.schema.ts"
+import {
+  ChunkedUploadsCreateFileUploadSessionForExistingFileSuccess,
+  ChunkedUploadsCreateFileUploadSessionSuccess,
+  ChunkedUploadsGetCachedUploadPartPayload,
+  ChunkedUploadsGetCachedUploadPartSuccess,
+  ChunkedUploadsGetFileUploadSessionByIdSuccess,
+  ChunkedUploadsGetFileUploadSessionByUrlSuccess,
+  EventsGetEventsWithLongPollingPayload,
+  FolderMetadataGetFolderMetadataByIdSuccess,
+  SignRequestsResendSignRequestSuccess,
+  UploadsPreflightFileUploadCheckSuccess,
+  UserCollaborationsDeleteCollaborationByIdSuccess,
+  UsersDeleteUserByIdSuccess,
+  WebhooksDeleteWebhookByIdSuccess,
+  WebhooksValidateMessagePayload,
+  WebhooksValidateMessageSuccess
+} from "./BoxModels2.schema.ts"
+import {
+  AvatarsDeleteUserAvatarPayload,
+  ChunkedUploadsCreateFileUploadSessionCommitByUrlPayload,
+  ChunkedUploadsCreateFileUploadSessionCommitByUrlSuccess,
+  ChunkedUploadsCreateFileUploadSessionCommitPayload,
+  ChunkedUploadsCreateFileUploadSessionCommitSuccess,
+  ChunkedUploadsCreateFileUploadSessionForExistingFilePayload,
+  ChunkedUploadsCreateFileUploadSessionPayload,
+  ChunkedUploadsCreateFileUploadSessionPlanByUrlPayload,
+  ChunkedUploadsCreateFileUploadSessionPlanByUrlSuccess,
+  ChunkedUploadsCreateFileUploadSessionPlanPayload,
+  ChunkedUploadsCreateFileUploadSessionPlanSuccess,
+  ChunkedUploadsDeleteFileUploadSessionByIdPayload,
+  ChunkedUploadsDeleteFileUploadSessionByUrlPayload,
+  ChunkedUploadsGetFileUploadSessionByIdPayload,
+  ChunkedUploadsGetFileUploadSessionByUrlPayload,
+  ChunkedUploadsGetFileUploadSessionPartsByUrlPayload,
+  ChunkedUploadsGetFileUploadSessionPartsByUrlSuccess,
+  ChunkedUploadsGetFileUploadSessionPartsPayload,
+  ChunkedUploadsGetFileUploadSessionPartsSuccess,
+  DownloadsGetDownloadFileUrlPayload,
+  EventsGetEventsPayload,
+  EventsGetEventsSuccess,
+  EventsGetEventsWithLongPollingSuccess,
+  FilesCopyFilePayload,
+  FilesCopyFileSuccess,
+  FilesDeleteFileByIdPayload,
+  FilesGetFileByIdPayload,
+  FilesGetFileByIdSuccess,
+  FilesGetFileThumbnailUrlPayload,
+  FilesUpdateFileByIdPayload,
+  FilesUpdateFileByIdSuccess,
+  FolderMetadataGetFolderMetadataByIdPayload,
+  FolderMetadataGetFolderMetadataPayload,
+  FolderMetadataGetFolderMetadataSuccess,
+  FoldersCopyFolderPayload,
+  FoldersCopyFolderSuccess,
+  FoldersCreateFolderPayload,
+  FoldersCreateFolderSuccess,
+  FoldersDeleteFolderByIdPayload,
+  FoldersGetFolderByIdPayload,
+  FoldersGetFolderByIdSuccess,
+  FoldersGetFolderItemsPayload,
+  FoldersGetFolderItemsSuccess,
+  FoldersUpdateFolderByIdPayload,
+  FoldersUpdateFolderByIdSuccess,
+  ListCollaborationsGetCollaborationsPayload,
+  ListCollaborationsGetCollaborationsSuccess,
+  ListCollaborationsGetFileCollaborationsPayload,
+  ListCollaborationsGetFileCollaborationsSuccess,
+  ListCollaborationsGetFolderCollaborationsPayload,
+  ListCollaborationsGetFolderCollaborationsSuccess,
+  ListCollaborationsGetGroupCollaborationsPayload,
+  ListCollaborationsGetGroupCollaborationsSuccess,
+  MetadataCascadePoliciesGetMetadataCascadePoliciesPayload,
+  MetadataCascadePoliciesGetMetadataCascadePoliciesSuccess,
+  MetadataCascadePoliciesGetMetadataCascadePolicyByIdPayload,
+  MetadataCascadePoliciesGetMetadataCascadePolicyByIdSuccess,
+  MetadataTemplatesGetEnterpriseMetadataTemplatesPayload,
+  MetadataTemplatesGetEnterpriseMetadataTemplatesSuccess,
+  MetadataTemplatesGetGlobalMetadataTemplatesPayload,
+  MetadataTemplatesGetGlobalMetadataTemplatesSuccess,
+  MetadataTemplatesGetMetadataTemplateByIdPayload,
+  MetadataTemplatesGetMetadataTemplateByIdSuccess,
+  MetadataTemplatesGetMetadataTemplatePayload,
+  MetadataTemplatesGetMetadataTemplateSuccess,
+  MetadataTemplatesGetMetadataTemplatesByInstanceIdPayload,
+  MetadataTemplatesGetMetadataTemplatesByInstanceIdSuccess,
+  RetentionPoliciesGetRetentionPoliciesPayload,
+  RetentionPoliciesGetRetentionPoliciesSuccess,
+  RetentionPoliciesGetRetentionPolicyByIdPayload,
+  RetentionPoliciesGetRetentionPolicyByIdSuccess,
+  RetentionPolicyAssignmentsGetFilesUnderRetentionPolicyAssignmentPayload,
+  RetentionPolicyAssignmentsGetFilesUnderRetentionPolicyAssignmentSuccess,
+  RetentionPolicyAssignmentsGetRetentionPolicyAssignmentByIdPayload,
+  RetentionPolicyAssignmentsGetRetentionPolicyAssignmentByIdSuccess,
+  RetentionPolicyAssignmentsGetRetentionPolicyAssignmentsPayload,
+  RetentionPolicyAssignmentsGetRetentionPolicyAssignmentsSuccess,
+  SignRequestsCancelSignRequestPayload,
+  SignRequestsCancelSignRequestSuccess,
+  SignRequestsCreateSignRequestPayload,
+  SignRequestsCreateSignRequestSuccess,
+  SignRequestsGetSignRequestByIdPayload,
+  SignRequestsGetSignRequestByIdSuccess,
+  SignRequestsGetSignRequestsPayload,
+  SignRequestsGetSignRequestsSuccess,
+  SignRequestsResendSignRequestPayload,
+  SignTemplatesGetSignTemplateByIdPayload,
+  SignTemplatesGetSignTemplateByIdSuccess,
+  SignTemplatesGetSignTemplatesPayload,
+  SignTemplatesGetSignTemplatesSuccess,
+  UploadsPreflightFileUploadCheckPayload,
+  UserCollaborationsCreateCollaborationPayload,
+  UserCollaborationsCreateCollaborationSuccess,
+  UserCollaborationsDeleteCollaborationByIdPayload,
+  UserCollaborationsGetCollaborationByIdPayload,
+  UserCollaborationsGetCollaborationByIdSuccess,
+  UserCollaborationsUpdateCollaborationByIdPayload,
+  UserCollaborationsUpdateCollaborationByIdSuccess,
+  UsersCreateUserPayload,
+  UsersCreateUserSuccess,
+  UsersDeleteUserByIdPayload,
+  UsersGetUserByIdPayload,
+  UsersGetUserByIdSuccess,
+  UsersGetUserMePayload,
+  UsersGetUserMeSuccess,
+  UsersGetUsersPayload,
+  UsersGetUsersSuccess,
+  UsersUpdateUserByIdPayload,
+  UsersUpdateUserByIdSuccess,
+  WebhooksCreateWebhookPayload,
+  WebhooksCreateWebhookSuccess,
+  WebhooksDeleteWebhookByIdPayload,
+  WebhooksGetWebhookByIdPayload,
+  WebhooksGetWebhookByIdSuccess,
+  WebhooksGetWebhooksPayload,
+  WebhooksGetWebhooksSuccess,
+  WebhooksUpdateWebhookByIdPayload,
+  WebhooksUpdateWebhookByIdSuccess,
+  ZipDownloadsCreateZipDownloadPayload,
+  ZipDownloadsCreateZipDownloadSuccess,
+  ZipDownloadsGetZipDownloadStatusPayload,
+  ZipDownloadsGetZipDownloadStatusSuccess
+} from "./BoxModels3.schema.ts"
 
 /**
  * One call of a generated operation, as the runner receives it.
@@ -29,7 +179,7 @@ import * as M from "./BoxModels.schema.ts"
  */
 export interface BoxSdkCall<Success> {
   /** The SDK operation, as its manager and method. */
-  readonly method: M.BoxMethodName
+  readonly method: BoxMethodName
   /** The schema the payload is decoded with before the call. */
   readonly payloadSchema: S.ConstraintDecoder<object>
   /** The schema the SDK's answer is decoded with. */
@@ -50,254 +200,248 @@ export type BoxRunSdkCall = <Success>(call: BoxSdkCall<Success>) => Effect.Effec
 /**
  * The generated operations of each wrapped manager, by manager and method.
  *
- * @category services
+ * @category models
  */
 export interface BoxGeneratedOperations {
   readonly avatars: {
     readonly deleteUserAvatar: (
-      payload: M.AvatarsDeleteUserAvatarPayload.Encoded
-    ) => Effect.Effect<M.AvatarsDeleteUserAvatarSuccess, BoxError>
+      payload: AvatarsDeleteUserAvatarPayload.Encoded
+    ) => Effect.Effect<AvatarsDeleteUserAvatarSuccess, BoxError>
   }
   readonly chunkedUploads: {
     readonly createFileUploadSession: (
-      payload: M.ChunkedUploadsCreateFileUploadSessionPayload.Encoded
-    ) => Effect.Effect<M.ChunkedUploadsCreateFileUploadSessionSuccess, BoxError>
+      payload: ChunkedUploadsCreateFileUploadSessionPayload.Encoded
+    ) => Effect.Effect<ChunkedUploadsCreateFileUploadSessionSuccess, BoxError>
     readonly createFileUploadSessionCommit: (
-      payload: M.ChunkedUploadsCreateFileUploadSessionCommitPayload.Encoded
-    ) => Effect.Effect<M.ChunkedUploadsCreateFileUploadSessionCommitSuccess, BoxError>
+      payload: ChunkedUploadsCreateFileUploadSessionCommitPayload.Encoded
+    ) => Effect.Effect<ChunkedUploadsCreateFileUploadSessionCommitSuccess, BoxError>
     readonly createFileUploadSessionCommitByUrl: (
-      payload: M.ChunkedUploadsCreateFileUploadSessionCommitByUrlPayload.Encoded
-    ) => Effect.Effect<M.ChunkedUploadsCreateFileUploadSessionCommitByUrlSuccess, BoxError>
+      payload: ChunkedUploadsCreateFileUploadSessionCommitByUrlPayload.Encoded
+    ) => Effect.Effect<ChunkedUploadsCreateFileUploadSessionCommitByUrlSuccess, BoxError>
     readonly createFileUploadSessionForExistingFile: (
-      payload: M.ChunkedUploadsCreateFileUploadSessionForExistingFilePayload.Encoded
-    ) => Effect.Effect<M.ChunkedUploadsCreateFileUploadSessionForExistingFileSuccess, BoxError>
+      payload: ChunkedUploadsCreateFileUploadSessionForExistingFilePayload.Encoded
+    ) => Effect.Effect<ChunkedUploadsCreateFileUploadSessionForExistingFileSuccess, BoxError>
     readonly createFileUploadSessionPlan: (
-      payload: M.ChunkedUploadsCreateFileUploadSessionPlanPayload.Encoded
-    ) => Effect.Effect<M.ChunkedUploadsCreateFileUploadSessionPlanSuccess, BoxError>
+      payload: ChunkedUploadsCreateFileUploadSessionPlanPayload.Encoded
+    ) => Effect.Effect<ChunkedUploadsCreateFileUploadSessionPlanSuccess, BoxError>
     readonly createFileUploadSessionPlanByUrl: (
-      payload: M.ChunkedUploadsCreateFileUploadSessionPlanByUrlPayload.Encoded
-    ) => Effect.Effect<M.ChunkedUploadsCreateFileUploadSessionPlanByUrlSuccess, BoxError>
+      payload: ChunkedUploadsCreateFileUploadSessionPlanByUrlPayload.Encoded
+    ) => Effect.Effect<ChunkedUploadsCreateFileUploadSessionPlanByUrlSuccess, BoxError>
     readonly deleteFileUploadSessionById: (
-      payload: M.ChunkedUploadsDeleteFileUploadSessionByIdPayload.Encoded
-    ) => Effect.Effect<M.ChunkedUploadsDeleteFileUploadSessionByIdSuccess, BoxError>
+      payload: ChunkedUploadsDeleteFileUploadSessionByIdPayload.Encoded
+    ) => Effect.Effect<ChunkedUploadsDeleteFileUploadSessionByIdSuccess, BoxError>
     readonly deleteFileUploadSessionByUrl: (
-      payload: M.ChunkedUploadsDeleteFileUploadSessionByUrlPayload.Encoded
-    ) => Effect.Effect<M.ChunkedUploadsDeleteFileUploadSessionByUrlSuccess, BoxError>
+      payload: ChunkedUploadsDeleteFileUploadSessionByUrlPayload.Encoded
+    ) => Effect.Effect<ChunkedUploadsDeleteFileUploadSessionByUrlSuccess, BoxError>
     readonly getCachedUploadPart: (
-      payload: M.ChunkedUploadsGetCachedUploadPartPayload.Encoded
-    ) => Effect.Effect<M.ChunkedUploadsGetCachedUploadPartSuccess, BoxError>
+      payload: ChunkedUploadsGetCachedUploadPartPayload.Encoded
+    ) => Effect.Effect<ChunkedUploadsGetCachedUploadPartSuccess, BoxError>
     readonly getFileUploadSessionById: (
-      payload: M.ChunkedUploadsGetFileUploadSessionByIdPayload.Encoded
-    ) => Effect.Effect<M.ChunkedUploadsGetFileUploadSessionByIdSuccess, BoxError>
+      payload: ChunkedUploadsGetFileUploadSessionByIdPayload.Encoded
+    ) => Effect.Effect<ChunkedUploadsGetFileUploadSessionByIdSuccess, BoxError>
     readonly getFileUploadSessionByUrl: (
-      payload: M.ChunkedUploadsGetFileUploadSessionByUrlPayload.Encoded
-    ) => Effect.Effect<M.ChunkedUploadsGetFileUploadSessionByUrlSuccess, BoxError>
+      payload: ChunkedUploadsGetFileUploadSessionByUrlPayload.Encoded
+    ) => Effect.Effect<ChunkedUploadsGetFileUploadSessionByUrlSuccess, BoxError>
     readonly getFileUploadSessionParts: (
-      payload: M.ChunkedUploadsGetFileUploadSessionPartsPayload.Encoded
-    ) => Effect.Effect<M.ChunkedUploadsGetFileUploadSessionPartsSuccess, BoxError>
+      payload: ChunkedUploadsGetFileUploadSessionPartsPayload.Encoded
+    ) => Effect.Effect<ChunkedUploadsGetFileUploadSessionPartsSuccess, BoxError>
     readonly getFileUploadSessionPartsByUrl: (
-      payload: M.ChunkedUploadsGetFileUploadSessionPartsByUrlPayload.Encoded
-    ) => Effect.Effect<M.ChunkedUploadsGetFileUploadSessionPartsByUrlSuccess, BoxError>
+      payload: ChunkedUploadsGetFileUploadSessionPartsByUrlPayload.Encoded
+    ) => Effect.Effect<ChunkedUploadsGetFileUploadSessionPartsByUrlSuccess, BoxError>
   }
   readonly downloads: {
     readonly getDownloadFileUrl: (
-      payload: M.DownloadsGetDownloadFileUrlPayload.Encoded
-    ) => Effect.Effect<M.DownloadsGetDownloadFileUrlSuccess, BoxError>
+      payload: DownloadsGetDownloadFileUrlPayload.Encoded
+    ) => Effect.Effect<DownloadsGetDownloadFileUrlSuccess, BoxError>
   }
   readonly events: {
-    readonly getEvents: (payload: M.EventsGetEventsPayload.Encoded) => Effect.Effect<M.EventsGetEventsSuccess, BoxError>
+    readonly getEvents: (payload: EventsGetEventsPayload.Encoded) => Effect.Effect<EventsGetEventsSuccess, BoxError>
     readonly getEventsWithLongPolling: (
-      payload: M.EventsGetEventsWithLongPollingPayload.Encoded
-    ) => Effect.Effect<M.EventsGetEventsWithLongPollingSuccess, BoxError>
+      payload: EventsGetEventsWithLongPollingPayload.Encoded
+    ) => Effect.Effect<EventsGetEventsWithLongPollingSuccess, BoxError>
   }
   readonly files: {
-    readonly copyFile: (payload: M.FilesCopyFilePayload.Encoded) => Effect.Effect<M.FilesCopyFileSuccess, BoxError>
+    readonly copyFile: (payload: FilesCopyFilePayload.Encoded) => Effect.Effect<FilesCopyFileSuccess, BoxError>
     readonly deleteFileById: (
-      payload: M.FilesDeleteFileByIdPayload.Encoded
-    ) => Effect.Effect<M.FilesDeleteFileByIdSuccess, BoxError>
-    readonly getFileById: (
-      payload: M.FilesGetFileByIdPayload.Encoded
-    ) => Effect.Effect<M.FilesGetFileByIdSuccess, BoxError>
+      payload: FilesDeleteFileByIdPayload.Encoded
+    ) => Effect.Effect<FilesDeleteFileByIdSuccess, BoxError>
+    readonly getFileById: (payload: FilesGetFileByIdPayload.Encoded) => Effect.Effect<FilesGetFileByIdSuccess, BoxError>
     readonly getFileThumbnailUrl: (
-      payload: M.FilesGetFileThumbnailUrlPayload.Encoded
-    ) => Effect.Effect<M.FilesGetFileThumbnailUrlSuccess, BoxError>
+      payload: FilesGetFileThumbnailUrlPayload.Encoded
+    ) => Effect.Effect<FilesGetFileThumbnailUrlSuccess, BoxError>
     readonly updateFileById: (
-      payload: M.FilesUpdateFileByIdPayload.Encoded
-    ) => Effect.Effect<M.FilesUpdateFileByIdSuccess, BoxError>
+      payload: FilesUpdateFileByIdPayload.Encoded
+    ) => Effect.Effect<FilesUpdateFileByIdSuccess, BoxError>
   }
   readonly folderMetadata: {
     readonly getFolderMetadata: (
-      payload: M.FolderMetadataGetFolderMetadataPayload.Encoded
-    ) => Effect.Effect<M.FolderMetadataGetFolderMetadataSuccess, BoxError>
+      payload: FolderMetadataGetFolderMetadataPayload.Encoded
+    ) => Effect.Effect<FolderMetadataGetFolderMetadataSuccess, BoxError>
     readonly getFolderMetadataById: (
-      payload: M.FolderMetadataGetFolderMetadataByIdPayload.Encoded
-    ) => Effect.Effect<M.FolderMetadataGetFolderMetadataByIdSuccess, BoxError>
+      payload: FolderMetadataGetFolderMetadataByIdPayload.Encoded
+    ) => Effect.Effect<FolderMetadataGetFolderMetadataByIdSuccess, BoxError>
   }
   readonly folders: {
     readonly copyFolder: (
-      payload: M.FoldersCopyFolderPayload.Encoded
-    ) => Effect.Effect<M.FoldersCopyFolderSuccess, BoxError>
+      payload: FoldersCopyFolderPayload.Encoded
+    ) => Effect.Effect<FoldersCopyFolderSuccess, BoxError>
     readonly createFolder: (
-      payload: M.FoldersCreateFolderPayload.Encoded
-    ) => Effect.Effect<M.FoldersCreateFolderSuccess, BoxError>
+      payload: FoldersCreateFolderPayload.Encoded
+    ) => Effect.Effect<FoldersCreateFolderSuccess, BoxError>
     readonly deleteFolderById: (
-      payload: M.FoldersDeleteFolderByIdPayload.Encoded
-    ) => Effect.Effect<M.FoldersDeleteFolderByIdSuccess, BoxError>
+      payload: FoldersDeleteFolderByIdPayload.Encoded
+    ) => Effect.Effect<FoldersDeleteFolderByIdSuccess, BoxError>
     readonly getFolderById: (
-      payload: M.FoldersGetFolderByIdPayload.Encoded
-    ) => Effect.Effect<M.FoldersGetFolderByIdSuccess, BoxError>
+      payload: FoldersGetFolderByIdPayload.Encoded
+    ) => Effect.Effect<FoldersGetFolderByIdSuccess, BoxError>
     readonly getFolderItems: (
-      payload: M.FoldersGetFolderItemsPayload.Encoded
-    ) => Effect.Effect<M.FoldersGetFolderItemsSuccess, BoxError>
+      payload: FoldersGetFolderItemsPayload.Encoded
+    ) => Effect.Effect<FoldersGetFolderItemsSuccess, BoxError>
     readonly updateFolderById: (
-      payload: M.FoldersUpdateFolderByIdPayload.Encoded
-    ) => Effect.Effect<M.FoldersUpdateFolderByIdSuccess, BoxError>
+      payload: FoldersUpdateFolderByIdPayload.Encoded
+    ) => Effect.Effect<FoldersUpdateFolderByIdSuccess, BoxError>
   }
   readonly listCollaborations: {
     readonly getCollaborations: (
-      payload: M.ListCollaborationsGetCollaborationsPayload.Encoded
-    ) => Effect.Effect<M.ListCollaborationsGetCollaborationsSuccess, BoxError>
+      payload: ListCollaborationsGetCollaborationsPayload.Encoded
+    ) => Effect.Effect<ListCollaborationsGetCollaborationsSuccess, BoxError>
     readonly getFileCollaborations: (
-      payload: M.ListCollaborationsGetFileCollaborationsPayload.Encoded
-    ) => Effect.Effect<M.ListCollaborationsGetFileCollaborationsSuccess, BoxError>
+      payload: ListCollaborationsGetFileCollaborationsPayload.Encoded
+    ) => Effect.Effect<ListCollaborationsGetFileCollaborationsSuccess, BoxError>
     readonly getFolderCollaborations: (
-      payload: M.ListCollaborationsGetFolderCollaborationsPayload.Encoded
-    ) => Effect.Effect<M.ListCollaborationsGetFolderCollaborationsSuccess, BoxError>
+      payload: ListCollaborationsGetFolderCollaborationsPayload.Encoded
+    ) => Effect.Effect<ListCollaborationsGetFolderCollaborationsSuccess, BoxError>
     readonly getGroupCollaborations: (
-      payload: M.ListCollaborationsGetGroupCollaborationsPayload.Encoded
-    ) => Effect.Effect<M.ListCollaborationsGetGroupCollaborationsSuccess, BoxError>
+      payload: ListCollaborationsGetGroupCollaborationsPayload.Encoded
+    ) => Effect.Effect<ListCollaborationsGetGroupCollaborationsSuccess, BoxError>
   }
   readonly metadataCascadePolicies: {
     readonly getMetadataCascadePolicies: (
-      payload: M.MetadataCascadePoliciesGetMetadataCascadePoliciesPayload.Encoded
-    ) => Effect.Effect<M.MetadataCascadePoliciesGetMetadataCascadePoliciesSuccess, BoxError>
+      payload: MetadataCascadePoliciesGetMetadataCascadePoliciesPayload.Encoded
+    ) => Effect.Effect<MetadataCascadePoliciesGetMetadataCascadePoliciesSuccess, BoxError>
     readonly getMetadataCascadePolicyById: (
-      payload: M.MetadataCascadePoliciesGetMetadataCascadePolicyByIdPayload.Encoded
-    ) => Effect.Effect<M.MetadataCascadePoliciesGetMetadataCascadePolicyByIdSuccess, BoxError>
+      payload: MetadataCascadePoliciesGetMetadataCascadePolicyByIdPayload.Encoded
+    ) => Effect.Effect<MetadataCascadePoliciesGetMetadataCascadePolicyByIdSuccess, BoxError>
   }
   readonly metadataTemplates: {
     readonly getEnterpriseMetadataTemplates: (
-      payload: M.MetadataTemplatesGetEnterpriseMetadataTemplatesPayload.Encoded
-    ) => Effect.Effect<M.MetadataTemplatesGetEnterpriseMetadataTemplatesSuccess, BoxError>
+      payload: MetadataTemplatesGetEnterpriseMetadataTemplatesPayload.Encoded
+    ) => Effect.Effect<MetadataTemplatesGetEnterpriseMetadataTemplatesSuccess, BoxError>
     readonly getGlobalMetadataTemplates: (
-      payload: M.MetadataTemplatesGetGlobalMetadataTemplatesPayload.Encoded
-    ) => Effect.Effect<M.MetadataTemplatesGetGlobalMetadataTemplatesSuccess, BoxError>
+      payload: MetadataTemplatesGetGlobalMetadataTemplatesPayload.Encoded
+    ) => Effect.Effect<MetadataTemplatesGetGlobalMetadataTemplatesSuccess, BoxError>
     readonly getMetadataTemplate: (
-      payload: M.MetadataTemplatesGetMetadataTemplatePayload.Encoded
-    ) => Effect.Effect<M.MetadataTemplatesGetMetadataTemplateSuccess, BoxError>
+      payload: MetadataTemplatesGetMetadataTemplatePayload.Encoded
+    ) => Effect.Effect<MetadataTemplatesGetMetadataTemplateSuccess, BoxError>
     readonly getMetadataTemplateById: (
-      payload: M.MetadataTemplatesGetMetadataTemplateByIdPayload.Encoded
-    ) => Effect.Effect<M.MetadataTemplatesGetMetadataTemplateByIdSuccess, BoxError>
+      payload: MetadataTemplatesGetMetadataTemplateByIdPayload.Encoded
+    ) => Effect.Effect<MetadataTemplatesGetMetadataTemplateByIdSuccess, BoxError>
     readonly getMetadataTemplatesByInstanceId: (
-      payload: M.MetadataTemplatesGetMetadataTemplatesByInstanceIdPayload.Encoded
-    ) => Effect.Effect<M.MetadataTemplatesGetMetadataTemplatesByInstanceIdSuccess, BoxError>
+      payload: MetadataTemplatesGetMetadataTemplatesByInstanceIdPayload.Encoded
+    ) => Effect.Effect<MetadataTemplatesGetMetadataTemplatesByInstanceIdSuccess, BoxError>
   }
   readonly retentionPolicies: {
     readonly getRetentionPolicies: (
-      payload: M.RetentionPoliciesGetRetentionPoliciesPayload.Encoded
-    ) => Effect.Effect<M.RetentionPoliciesGetRetentionPoliciesSuccess, BoxError>
+      payload: RetentionPoliciesGetRetentionPoliciesPayload.Encoded
+    ) => Effect.Effect<RetentionPoliciesGetRetentionPoliciesSuccess, BoxError>
     readonly getRetentionPolicyById: (
-      payload: M.RetentionPoliciesGetRetentionPolicyByIdPayload.Encoded
-    ) => Effect.Effect<M.RetentionPoliciesGetRetentionPolicyByIdSuccess, BoxError>
+      payload: RetentionPoliciesGetRetentionPolicyByIdPayload.Encoded
+    ) => Effect.Effect<RetentionPoliciesGetRetentionPolicyByIdSuccess, BoxError>
   }
   readonly retentionPolicyAssignments: {
     readonly getFilesUnderRetentionPolicyAssignment: (
-      payload: M.RetentionPolicyAssignmentsGetFilesUnderRetentionPolicyAssignmentPayload.Encoded
-    ) => Effect.Effect<M.RetentionPolicyAssignmentsGetFilesUnderRetentionPolicyAssignmentSuccess, BoxError>
+      payload: RetentionPolicyAssignmentsGetFilesUnderRetentionPolicyAssignmentPayload.Encoded
+    ) => Effect.Effect<RetentionPolicyAssignmentsGetFilesUnderRetentionPolicyAssignmentSuccess, BoxError>
     readonly getRetentionPolicyAssignmentById: (
-      payload: M.RetentionPolicyAssignmentsGetRetentionPolicyAssignmentByIdPayload.Encoded
-    ) => Effect.Effect<M.RetentionPolicyAssignmentsGetRetentionPolicyAssignmentByIdSuccess, BoxError>
+      payload: RetentionPolicyAssignmentsGetRetentionPolicyAssignmentByIdPayload.Encoded
+    ) => Effect.Effect<RetentionPolicyAssignmentsGetRetentionPolicyAssignmentByIdSuccess, BoxError>
     readonly getRetentionPolicyAssignments: (
-      payload: M.RetentionPolicyAssignmentsGetRetentionPolicyAssignmentsPayload.Encoded
-    ) => Effect.Effect<M.RetentionPolicyAssignmentsGetRetentionPolicyAssignmentsSuccess, BoxError>
+      payload: RetentionPolicyAssignmentsGetRetentionPolicyAssignmentsPayload.Encoded
+    ) => Effect.Effect<RetentionPolicyAssignmentsGetRetentionPolicyAssignmentsSuccess, BoxError>
   }
   readonly signRequests: {
     readonly cancelSignRequest: (
-      payload: M.SignRequestsCancelSignRequestPayload.Encoded
-    ) => Effect.Effect<M.SignRequestsCancelSignRequestSuccess, BoxError>
+      payload: SignRequestsCancelSignRequestPayload.Encoded
+    ) => Effect.Effect<SignRequestsCancelSignRequestSuccess, BoxError>
     readonly createSignRequest: (
-      payload: M.SignRequestsCreateSignRequestPayload.Encoded
-    ) => Effect.Effect<M.SignRequestsCreateSignRequestSuccess, BoxError>
+      payload: SignRequestsCreateSignRequestPayload.Encoded
+    ) => Effect.Effect<SignRequestsCreateSignRequestSuccess, BoxError>
     readonly getSignRequestById: (
-      payload: M.SignRequestsGetSignRequestByIdPayload.Encoded
-    ) => Effect.Effect<M.SignRequestsGetSignRequestByIdSuccess, BoxError>
+      payload: SignRequestsGetSignRequestByIdPayload.Encoded
+    ) => Effect.Effect<SignRequestsGetSignRequestByIdSuccess, BoxError>
     readonly getSignRequests: (
-      payload: M.SignRequestsGetSignRequestsPayload.Encoded
-    ) => Effect.Effect<M.SignRequestsGetSignRequestsSuccess, BoxError>
+      payload: SignRequestsGetSignRequestsPayload.Encoded
+    ) => Effect.Effect<SignRequestsGetSignRequestsSuccess, BoxError>
     readonly resendSignRequest: (
-      payload: M.SignRequestsResendSignRequestPayload.Encoded
-    ) => Effect.Effect<M.SignRequestsResendSignRequestSuccess, BoxError>
+      payload: SignRequestsResendSignRequestPayload.Encoded
+    ) => Effect.Effect<SignRequestsResendSignRequestSuccess, BoxError>
   }
   readonly signTemplates: {
     readonly getSignTemplateById: (
-      payload: M.SignTemplatesGetSignTemplateByIdPayload.Encoded
-    ) => Effect.Effect<M.SignTemplatesGetSignTemplateByIdSuccess, BoxError>
+      payload: SignTemplatesGetSignTemplateByIdPayload.Encoded
+    ) => Effect.Effect<SignTemplatesGetSignTemplateByIdSuccess, BoxError>
     readonly getSignTemplates: (
-      payload: M.SignTemplatesGetSignTemplatesPayload.Encoded
-    ) => Effect.Effect<M.SignTemplatesGetSignTemplatesSuccess, BoxError>
+      payload: SignTemplatesGetSignTemplatesPayload.Encoded
+    ) => Effect.Effect<SignTemplatesGetSignTemplatesSuccess, BoxError>
   }
   readonly uploads: {
     readonly preflightFileUploadCheck: (
-      payload: M.UploadsPreflightFileUploadCheckPayload.Encoded
-    ) => Effect.Effect<M.UploadsPreflightFileUploadCheckSuccess, BoxError>
+      payload: UploadsPreflightFileUploadCheckPayload.Encoded
+    ) => Effect.Effect<UploadsPreflightFileUploadCheckSuccess, BoxError>
   }
   readonly userCollaborations: {
     readonly createCollaboration: (
-      payload: M.UserCollaborationsCreateCollaborationPayload.Encoded
-    ) => Effect.Effect<M.UserCollaborationsCreateCollaborationSuccess, BoxError>
+      payload: UserCollaborationsCreateCollaborationPayload.Encoded
+    ) => Effect.Effect<UserCollaborationsCreateCollaborationSuccess, BoxError>
     readonly deleteCollaborationById: (
-      payload: M.UserCollaborationsDeleteCollaborationByIdPayload.Encoded
-    ) => Effect.Effect<M.UserCollaborationsDeleteCollaborationByIdSuccess, BoxError>
+      payload: UserCollaborationsDeleteCollaborationByIdPayload.Encoded
+    ) => Effect.Effect<UserCollaborationsDeleteCollaborationByIdSuccess, BoxError>
     readonly getCollaborationById: (
-      payload: M.UserCollaborationsGetCollaborationByIdPayload.Encoded
-    ) => Effect.Effect<M.UserCollaborationsGetCollaborationByIdSuccess, BoxError>
+      payload: UserCollaborationsGetCollaborationByIdPayload.Encoded
+    ) => Effect.Effect<UserCollaborationsGetCollaborationByIdSuccess, BoxError>
     readonly updateCollaborationById: (
-      payload: M.UserCollaborationsUpdateCollaborationByIdPayload.Encoded
-    ) => Effect.Effect<M.UserCollaborationsUpdateCollaborationByIdSuccess, BoxError>
+      payload: UserCollaborationsUpdateCollaborationByIdPayload.Encoded
+    ) => Effect.Effect<UserCollaborationsUpdateCollaborationByIdSuccess, BoxError>
   }
   readonly users: {
-    readonly createUser: (
-      payload: M.UsersCreateUserPayload.Encoded
-    ) => Effect.Effect<M.UsersCreateUserSuccess, BoxError>
+    readonly createUser: (payload: UsersCreateUserPayload.Encoded) => Effect.Effect<UsersCreateUserSuccess, BoxError>
     readonly deleteUserById: (
-      payload: M.UsersDeleteUserByIdPayload.Encoded
-    ) => Effect.Effect<M.UsersDeleteUserByIdSuccess, BoxError>
-    readonly getUserById: (
-      payload: M.UsersGetUserByIdPayload.Encoded
-    ) => Effect.Effect<M.UsersGetUserByIdSuccess, BoxError>
-    readonly getUserMe: (payload: M.UsersGetUserMePayload.Encoded) => Effect.Effect<M.UsersGetUserMeSuccess, BoxError>
-    readonly getUsers: (payload: M.UsersGetUsersPayload.Encoded) => Effect.Effect<M.UsersGetUsersSuccess, BoxError>
+      payload: UsersDeleteUserByIdPayload.Encoded
+    ) => Effect.Effect<UsersDeleteUserByIdSuccess, BoxError>
+    readonly getUserById: (payload: UsersGetUserByIdPayload.Encoded) => Effect.Effect<UsersGetUserByIdSuccess, BoxError>
+    readonly getUserMe: (payload: UsersGetUserMePayload.Encoded) => Effect.Effect<UsersGetUserMeSuccess, BoxError>
+    readonly getUsers: (payload: UsersGetUsersPayload.Encoded) => Effect.Effect<UsersGetUsersSuccess, BoxError>
     readonly updateUserById: (
-      payload: M.UsersUpdateUserByIdPayload.Encoded
-    ) => Effect.Effect<M.UsersUpdateUserByIdSuccess, BoxError>
+      payload: UsersUpdateUserByIdPayload.Encoded
+    ) => Effect.Effect<UsersUpdateUserByIdSuccess, BoxError>
   }
   readonly webhooks: {
     readonly createWebhook: (
-      payload: M.WebhooksCreateWebhookPayload.Encoded
-    ) => Effect.Effect<M.WebhooksCreateWebhookSuccess, BoxError>
+      payload: WebhooksCreateWebhookPayload.Encoded
+    ) => Effect.Effect<WebhooksCreateWebhookSuccess, BoxError>
     readonly deleteWebhookById: (
-      payload: M.WebhooksDeleteWebhookByIdPayload.Encoded
-    ) => Effect.Effect<M.WebhooksDeleteWebhookByIdSuccess, BoxError>
+      payload: WebhooksDeleteWebhookByIdPayload.Encoded
+    ) => Effect.Effect<WebhooksDeleteWebhookByIdSuccess, BoxError>
     readonly getWebhookById: (
-      payload: M.WebhooksGetWebhookByIdPayload.Encoded
-    ) => Effect.Effect<M.WebhooksGetWebhookByIdSuccess, BoxError>
+      payload: WebhooksGetWebhookByIdPayload.Encoded
+    ) => Effect.Effect<WebhooksGetWebhookByIdSuccess, BoxError>
     readonly getWebhooks: (
-      payload: M.WebhooksGetWebhooksPayload.Encoded
-    ) => Effect.Effect<M.WebhooksGetWebhooksSuccess, BoxError>
+      payload: WebhooksGetWebhooksPayload.Encoded
+    ) => Effect.Effect<WebhooksGetWebhooksSuccess, BoxError>
     readonly updateWebhookById: (
-      payload: M.WebhooksUpdateWebhookByIdPayload.Encoded
-    ) => Effect.Effect<M.WebhooksUpdateWebhookByIdSuccess, BoxError>
+      payload: WebhooksUpdateWebhookByIdPayload.Encoded
+    ) => Effect.Effect<WebhooksUpdateWebhookByIdSuccess, BoxError>
     readonly validateMessage: (
-      payload: M.WebhooksValidateMessagePayload.Encoded
-    ) => Effect.Effect<M.WebhooksValidateMessageSuccess, BoxError>
+      payload: WebhooksValidateMessagePayload.Encoded
+    ) => Effect.Effect<WebhooksValidateMessageSuccess, BoxError>
   }
   readonly zipDownloads: {
     readonly createZipDownload: (
-      payload: M.ZipDownloadsCreateZipDownloadPayload.Encoded
-    ) => Effect.Effect<M.ZipDownloadsCreateZipDownloadSuccess, BoxError>
+      payload: ZipDownloadsCreateZipDownloadPayload.Encoded
+    ) => Effect.Effect<ZipDownloadsCreateZipDownloadSuccess, BoxError>
     readonly getZipDownloadStatus: (
-      payload: M.ZipDownloadsGetZipDownloadStatusPayload.Encoded
-    ) => Effect.Effect<M.ZipDownloadsGetZipDownloadStatusSuccess, BoxError>
+      payload: ZipDownloadsGetZipDownloadStatusPayload.Encoded
+    ) => Effect.Effect<ZipDownloadsGetZipDownloadStatusSuccess, BoxError>
   }
 }
 
@@ -311,8 +455,8 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     deleteUserAvatar: (payload) =>
       run({
         method: "avatars.deleteUserAvatar",
-        payloadSchema: M.AvatarsDeleteUserAvatarPayload,
-        successSchema: M.AvatarsDeleteUserAvatarSuccess,
+        payloadSchema: AvatarsDeleteUserAvatarPayload,
+        successSchema: AvatarsDeleteUserAvatarSuccess,
         payload,
         parameters: ["userId", "optionalsInput"]
       })
@@ -321,104 +465,104 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     createFileUploadSession: (payload) =>
       run({
         method: "chunkedUploads.createFileUploadSession",
-        payloadSchema: M.ChunkedUploadsCreateFileUploadSessionPayload,
-        successSchema: M.ChunkedUploadsCreateFileUploadSessionSuccess,
+        payloadSchema: ChunkedUploadsCreateFileUploadSessionPayload,
+        successSchema: ChunkedUploadsCreateFileUploadSessionSuccess,
         payload,
         parameters: ["requestBody", "optionalsInput"]
       }),
     createFileUploadSessionCommit: (payload) =>
       run({
         method: "chunkedUploads.createFileUploadSessionCommit",
-        payloadSchema: M.ChunkedUploadsCreateFileUploadSessionCommitPayload,
-        successSchema: M.ChunkedUploadsCreateFileUploadSessionCommitSuccess,
+        payloadSchema: ChunkedUploadsCreateFileUploadSessionCommitPayload,
+        successSchema: ChunkedUploadsCreateFileUploadSessionCommitSuccess,
         payload,
         parameters: ["uploadSessionId", "requestBody", "headersInput", "optionalsInput"]
       }),
     createFileUploadSessionCommitByUrl: (payload) =>
       run({
         method: "chunkedUploads.createFileUploadSessionCommitByUrl",
-        payloadSchema: M.ChunkedUploadsCreateFileUploadSessionCommitByUrlPayload,
-        successSchema: M.ChunkedUploadsCreateFileUploadSessionCommitByUrlSuccess,
+        payloadSchema: ChunkedUploadsCreateFileUploadSessionCommitByUrlPayload,
+        successSchema: ChunkedUploadsCreateFileUploadSessionCommitByUrlSuccess,
         payload,
         parameters: ["url", "requestBody", "headersInput", "optionalsInput"]
       }),
     createFileUploadSessionForExistingFile: (payload) =>
       run({
         method: "chunkedUploads.createFileUploadSessionForExistingFile",
-        payloadSchema: M.ChunkedUploadsCreateFileUploadSessionForExistingFilePayload,
-        successSchema: M.ChunkedUploadsCreateFileUploadSessionForExistingFileSuccess,
+        payloadSchema: ChunkedUploadsCreateFileUploadSessionForExistingFilePayload,
+        successSchema: ChunkedUploadsCreateFileUploadSessionForExistingFileSuccess,
         payload,
         parameters: ["fileId", "requestBody", "optionalsInput"]
       }),
     createFileUploadSessionPlan: (payload) =>
       run({
         method: "chunkedUploads.createFileUploadSessionPlan",
-        payloadSchema: M.ChunkedUploadsCreateFileUploadSessionPlanPayload,
-        successSchema: M.ChunkedUploadsCreateFileUploadSessionPlanSuccess,
+        payloadSchema: ChunkedUploadsCreateFileUploadSessionPlanPayload,
+        successSchema: ChunkedUploadsCreateFileUploadSessionPlanSuccess,
         payload,
         parameters: ["uploadSessionId", "requestBody", "optionalsInput"]
       }),
     createFileUploadSessionPlanByUrl: (payload) =>
       run({
         method: "chunkedUploads.createFileUploadSessionPlanByUrl",
-        payloadSchema: M.ChunkedUploadsCreateFileUploadSessionPlanByUrlPayload,
-        successSchema: M.ChunkedUploadsCreateFileUploadSessionPlanByUrlSuccess,
+        payloadSchema: ChunkedUploadsCreateFileUploadSessionPlanByUrlPayload,
+        successSchema: ChunkedUploadsCreateFileUploadSessionPlanByUrlSuccess,
         payload,
         parameters: ["url", "requestBody", "optionalsInput"]
       }),
     deleteFileUploadSessionById: (payload) =>
       run({
         method: "chunkedUploads.deleteFileUploadSessionById",
-        payloadSchema: M.ChunkedUploadsDeleteFileUploadSessionByIdPayload,
-        successSchema: M.ChunkedUploadsDeleteFileUploadSessionByIdSuccess,
+        payloadSchema: ChunkedUploadsDeleteFileUploadSessionByIdPayload,
+        successSchema: ChunkedUploadsDeleteFileUploadSessionByIdSuccess,
         payload,
         parameters: ["uploadSessionId", "optionalsInput"]
       }),
     deleteFileUploadSessionByUrl: (payload) =>
       run({
         method: "chunkedUploads.deleteFileUploadSessionByUrl",
-        payloadSchema: M.ChunkedUploadsDeleteFileUploadSessionByUrlPayload,
-        successSchema: M.ChunkedUploadsDeleteFileUploadSessionByUrlSuccess,
+        payloadSchema: ChunkedUploadsDeleteFileUploadSessionByUrlPayload,
+        successSchema: ChunkedUploadsDeleteFileUploadSessionByUrlSuccess,
         payload,
         parameters: ["url", "optionalsInput"]
       }),
     getCachedUploadPart: (payload) =>
       run({
         method: "chunkedUploads.getCachedUploadPart",
-        payloadSchema: M.ChunkedUploadsGetCachedUploadPartPayload,
-        successSchema: M.ChunkedUploadsGetCachedUploadPartSuccess,
+        payloadSchema: ChunkedUploadsGetCachedUploadPartPayload,
+        successSchema: ChunkedUploadsGetCachedUploadPartSuccess,
         payload,
         parameters: ["planUrl", "offset", "size", "sha512"]
       }),
     getFileUploadSessionById: (payload) =>
       run({
         method: "chunkedUploads.getFileUploadSessionById",
-        payloadSchema: M.ChunkedUploadsGetFileUploadSessionByIdPayload,
-        successSchema: M.ChunkedUploadsGetFileUploadSessionByIdSuccess,
+        payloadSchema: ChunkedUploadsGetFileUploadSessionByIdPayload,
+        successSchema: ChunkedUploadsGetFileUploadSessionByIdSuccess,
         payload,
         parameters: ["uploadSessionId", "optionalsInput"]
       }),
     getFileUploadSessionByUrl: (payload) =>
       run({
         method: "chunkedUploads.getFileUploadSessionByUrl",
-        payloadSchema: M.ChunkedUploadsGetFileUploadSessionByUrlPayload,
-        successSchema: M.ChunkedUploadsGetFileUploadSessionByUrlSuccess,
+        payloadSchema: ChunkedUploadsGetFileUploadSessionByUrlPayload,
+        successSchema: ChunkedUploadsGetFileUploadSessionByUrlSuccess,
         payload,
         parameters: ["url", "optionalsInput"]
       }),
     getFileUploadSessionParts: (payload) =>
       run({
         method: "chunkedUploads.getFileUploadSessionParts",
-        payloadSchema: M.ChunkedUploadsGetFileUploadSessionPartsPayload,
-        successSchema: M.ChunkedUploadsGetFileUploadSessionPartsSuccess,
+        payloadSchema: ChunkedUploadsGetFileUploadSessionPartsPayload,
+        successSchema: ChunkedUploadsGetFileUploadSessionPartsSuccess,
         payload,
         parameters: ["uploadSessionId", "optionalsInput"]
       }),
     getFileUploadSessionPartsByUrl: (payload) =>
       run({
         method: "chunkedUploads.getFileUploadSessionPartsByUrl",
-        payloadSchema: M.ChunkedUploadsGetFileUploadSessionPartsByUrlPayload,
-        successSchema: M.ChunkedUploadsGetFileUploadSessionPartsByUrlSuccess,
+        payloadSchema: ChunkedUploadsGetFileUploadSessionPartsByUrlPayload,
+        successSchema: ChunkedUploadsGetFileUploadSessionPartsByUrlSuccess,
         payload,
         parameters: ["url", "optionalsInput"]
       })
@@ -427,8 +571,8 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     getDownloadFileUrl: (payload) =>
       run({
         method: "downloads.getDownloadFileUrl",
-        payloadSchema: M.DownloadsGetDownloadFileUrlPayload,
-        successSchema: M.DownloadsGetDownloadFileUrlSuccess,
+        payloadSchema: DownloadsGetDownloadFileUrlPayload,
+        successSchema: DownloadsGetDownloadFileUrlSuccess,
         payload,
         parameters: ["fileId", "optionalsInput"]
       })
@@ -437,16 +581,16 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     getEvents: (payload) =>
       run({
         method: "events.getEvents",
-        payloadSchema: M.EventsGetEventsPayload,
-        successSchema: M.EventsGetEventsSuccess,
+        payloadSchema: EventsGetEventsPayload,
+        successSchema: EventsGetEventsSuccess,
         payload,
         parameters: ["queryParams", "headersInput", "cancellationToken"]
       }),
     getEventsWithLongPolling: (payload) =>
       run({
         method: "events.getEventsWithLongPolling",
-        payloadSchema: M.EventsGetEventsWithLongPollingPayload,
-        successSchema: M.EventsGetEventsWithLongPollingSuccess,
+        payloadSchema: EventsGetEventsWithLongPollingPayload,
+        successSchema: EventsGetEventsWithLongPollingSuccess,
         payload,
         parameters: ["headersInput", "cancellationToken"]
       })
@@ -455,40 +599,40 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     copyFile: (payload) =>
       run({
         method: "files.copyFile",
-        payloadSchema: M.FilesCopyFilePayload,
-        successSchema: M.FilesCopyFileSuccess,
+        payloadSchema: FilesCopyFilePayload,
+        successSchema: FilesCopyFileSuccess,
         payload,
         parameters: ["fileId", "requestBody", "optionalsInput"]
       }),
     deleteFileById: (payload) =>
       run({
         method: "files.deleteFileById",
-        payloadSchema: M.FilesDeleteFileByIdPayload,
-        successSchema: M.FilesDeleteFileByIdSuccess,
+        payloadSchema: FilesDeleteFileByIdPayload,
+        successSchema: FilesDeleteFileByIdSuccess,
         payload,
         parameters: ["fileId", "optionalsInput"]
       }),
     getFileById: (payload) =>
       run({
         method: "files.getFileById",
-        payloadSchema: M.FilesGetFileByIdPayload,
-        successSchema: M.FilesGetFileByIdSuccess,
+        payloadSchema: FilesGetFileByIdPayload,
+        successSchema: FilesGetFileByIdSuccess,
         payload,
         parameters: ["fileId", "optionalsInput"]
       }),
     getFileThumbnailUrl: (payload) =>
       run({
         method: "files.getFileThumbnailUrl",
-        payloadSchema: M.FilesGetFileThumbnailUrlPayload,
-        successSchema: M.FilesGetFileThumbnailUrlSuccess,
+        payloadSchema: FilesGetFileThumbnailUrlPayload,
+        successSchema: FilesGetFileThumbnailUrlSuccess,
         payload,
         parameters: ["fileId", "extension", "optionalsInput"]
       }),
     updateFileById: (payload) =>
       run({
         method: "files.updateFileById",
-        payloadSchema: M.FilesUpdateFileByIdPayload,
-        successSchema: M.FilesUpdateFileByIdSuccess,
+        payloadSchema: FilesUpdateFileByIdPayload,
+        successSchema: FilesUpdateFileByIdSuccess,
         payload,
         parameters: ["fileId", "optionalsInput"]
       })
@@ -497,16 +641,16 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     getFolderMetadata: (payload) =>
       run({
         method: "folderMetadata.getFolderMetadata",
-        payloadSchema: M.FolderMetadataGetFolderMetadataPayload,
-        successSchema: M.FolderMetadataGetFolderMetadataSuccess,
+        payloadSchema: FolderMetadataGetFolderMetadataPayload,
+        successSchema: FolderMetadataGetFolderMetadataSuccess,
         payload,
         parameters: ["folderId", "optionalsInput"]
       }),
     getFolderMetadataById: (payload) =>
       run({
         method: "folderMetadata.getFolderMetadataById",
-        payloadSchema: M.FolderMetadataGetFolderMetadataByIdPayload,
-        successSchema: M.FolderMetadataGetFolderMetadataByIdSuccess,
+        payloadSchema: FolderMetadataGetFolderMetadataByIdPayload,
+        successSchema: FolderMetadataGetFolderMetadataByIdSuccess,
         payload,
         parameters: ["folderId", "scope", "templateKey", "optionalsInput"]
       })
@@ -515,48 +659,48 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     copyFolder: (payload) =>
       run({
         method: "folders.copyFolder",
-        payloadSchema: M.FoldersCopyFolderPayload,
-        successSchema: M.FoldersCopyFolderSuccess,
+        payloadSchema: FoldersCopyFolderPayload,
+        successSchema: FoldersCopyFolderSuccess,
         payload,
         parameters: ["folderId", "requestBody", "optionalsInput"]
       }),
     createFolder: (payload) =>
       run({
         method: "folders.createFolder",
-        payloadSchema: M.FoldersCreateFolderPayload,
-        successSchema: M.FoldersCreateFolderSuccess,
+        payloadSchema: FoldersCreateFolderPayload,
+        successSchema: FoldersCreateFolderSuccess,
         payload,
         parameters: ["requestBody", "optionalsInput"]
       }),
     deleteFolderById: (payload) =>
       run({
         method: "folders.deleteFolderById",
-        payloadSchema: M.FoldersDeleteFolderByIdPayload,
-        successSchema: M.FoldersDeleteFolderByIdSuccess,
+        payloadSchema: FoldersDeleteFolderByIdPayload,
+        successSchema: FoldersDeleteFolderByIdSuccess,
         payload,
         parameters: ["folderId", "optionalsInput"]
       }),
     getFolderById: (payload) =>
       run({
         method: "folders.getFolderById",
-        payloadSchema: M.FoldersGetFolderByIdPayload,
-        successSchema: M.FoldersGetFolderByIdSuccess,
+        payloadSchema: FoldersGetFolderByIdPayload,
+        successSchema: FoldersGetFolderByIdSuccess,
         payload,
         parameters: ["folderId", "optionalsInput"]
       }),
     getFolderItems: (payload) =>
       run({
         method: "folders.getFolderItems",
-        payloadSchema: M.FoldersGetFolderItemsPayload,
-        successSchema: M.FoldersGetFolderItemsSuccess,
+        payloadSchema: FoldersGetFolderItemsPayload,
+        successSchema: FoldersGetFolderItemsSuccess,
         payload,
         parameters: ["folderId", "optionalsInput"]
       }),
     updateFolderById: (payload) =>
       run({
         method: "folders.updateFolderById",
-        payloadSchema: M.FoldersUpdateFolderByIdPayload,
-        successSchema: M.FoldersUpdateFolderByIdSuccess,
+        payloadSchema: FoldersUpdateFolderByIdPayload,
+        successSchema: FoldersUpdateFolderByIdSuccess,
         payload,
         parameters: ["folderId", "optionalsInput"]
       })
@@ -565,32 +709,32 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     getCollaborations: (payload) =>
       run({
         method: "listCollaborations.getCollaborations",
-        payloadSchema: M.ListCollaborationsGetCollaborationsPayload,
-        successSchema: M.ListCollaborationsGetCollaborationsSuccess,
+        payloadSchema: ListCollaborationsGetCollaborationsPayload,
+        successSchema: ListCollaborationsGetCollaborationsSuccess,
         payload,
         parameters: ["queryParams", "optionalsInput"]
       }),
     getFileCollaborations: (payload) =>
       run({
         method: "listCollaborations.getFileCollaborations",
-        payloadSchema: M.ListCollaborationsGetFileCollaborationsPayload,
-        successSchema: M.ListCollaborationsGetFileCollaborationsSuccess,
+        payloadSchema: ListCollaborationsGetFileCollaborationsPayload,
+        successSchema: ListCollaborationsGetFileCollaborationsSuccess,
         payload,
         parameters: ["fileId", "optionalsInput"]
       }),
     getFolderCollaborations: (payload) =>
       run({
         method: "listCollaborations.getFolderCollaborations",
-        payloadSchema: M.ListCollaborationsGetFolderCollaborationsPayload,
-        successSchema: M.ListCollaborationsGetFolderCollaborationsSuccess,
+        payloadSchema: ListCollaborationsGetFolderCollaborationsPayload,
+        successSchema: ListCollaborationsGetFolderCollaborationsSuccess,
         payload,
         parameters: ["folderId", "optionalsInput"]
       }),
     getGroupCollaborations: (payload) =>
       run({
         method: "listCollaborations.getGroupCollaborations",
-        payloadSchema: M.ListCollaborationsGetGroupCollaborationsPayload,
-        successSchema: M.ListCollaborationsGetGroupCollaborationsSuccess,
+        payloadSchema: ListCollaborationsGetGroupCollaborationsPayload,
+        successSchema: ListCollaborationsGetGroupCollaborationsSuccess,
         payload,
         parameters: ["groupId", "optionalsInput"]
       })
@@ -599,16 +743,16 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     getMetadataCascadePolicies: (payload) =>
       run({
         method: "metadataCascadePolicies.getMetadataCascadePolicies",
-        payloadSchema: M.MetadataCascadePoliciesGetMetadataCascadePoliciesPayload,
-        successSchema: M.MetadataCascadePoliciesGetMetadataCascadePoliciesSuccess,
+        payloadSchema: MetadataCascadePoliciesGetMetadataCascadePoliciesPayload,
+        successSchema: MetadataCascadePoliciesGetMetadataCascadePoliciesSuccess,
         payload,
         parameters: ["queryParams", "optionalsInput"]
       }),
     getMetadataCascadePolicyById: (payload) =>
       run({
         method: "metadataCascadePolicies.getMetadataCascadePolicyById",
-        payloadSchema: M.MetadataCascadePoliciesGetMetadataCascadePolicyByIdPayload,
-        successSchema: M.MetadataCascadePoliciesGetMetadataCascadePolicyByIdSuccess,
+        payloadSchema: MetadataCascadePoliciesGetMetadataCascadePolicyByIdPayload,
+        successSchema: MetadataCascadePoliciesGetMetadataCascadePolicyByIdSuccess,
         payload,
         parameters: ["metadataCascadePolicyId", "optionalsInput"]
       })
@@ -617,40 +761,40 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     getEnterpriseMetadataTemplates: (payload) =>
       run({
         method: "metadataTemplates.getEnterpriseMetadataTemplates",
-        payloadSchema: M.MetadataTemplatesGetEnterpriseMetadataTemplatesPayload,
-        successSchema: M.MetadataTemplatesGetEnterpriseMetadataTemplatesSuccess,
+        payloadSchema: MetadataTemplatesGetEnterpriseMetadataTemplatesPayload,
+        successSchema: MetadataTemplatesGetEnterpriseMetadataTemplatesSuccess,
         payload,
         parameters: ["queryParams", "headersInput", "cancellationToken"]
       }),
     getGlobalMetadataTemplates: (payload) =>
       run({
         method: "metadataTemplates.getGlobalMetadataTemplates",
-        payloadSchema: M.MetadataTemplatesGetGlobalMetadataTemplatesPayload,
-        successSchema: M.MetadataTemplatesGetGlobalMetadataTemplatesSuccess,
+        payloadSchema: MetadataTemplatesGetGlobalMetadataTemplatesPayload,
+        successSchema: MetadataTemplatesGetGlobalMetadataTemplatesSuccess,
         payload,
         parameters: ["queryParams", "headersInput", "cancellationToken"]
       }),
     getMetadataTemplate: (payload) =>
       run({
         method: "metadataTemplates.getMetadataTemplate",
-        payloadSchema: M.MetadataTemplatesGetMetadataTemplatePayload,
-        successSchema: M.MetadataTemplatesGetMetadataTemplateSuccess,
+        payloadSchema: MetadataTemplatesGetMetadataTemplatePayload,
+        successSchema: MetadataTemplatesGetMetadataTemplateSuccess,
         payload,
         parameters: ["scope", "templateKey", "optionalsInput"]
       }),
     getMetadataTemplateById: (payload) =>
       run({
         method: "metadataTemplates.getMetadataTemplateById",
-        payloadSchema: M.MetadataTemplatesGetMetadataTemplateByIdPayload,
-        successSchema: M.MetadataTemplatesGetMetadataTemplateByIdSuccess,
+        payloadSchema: MetadataTemplatesGetMetadataTemplateByIdPayload,
+        successSchema: MetadataTemplatesGetMetadataTemplateByIdSuccess,
         payload,
         parameters: ["templateId", "optionalsInput"]
       }),
     getMetadataTemplatesByInstanceId: (payload) =>
       run({
         method: "metadataTemplates.getMetadataTemplatesByInstanceId",
-        payloadSchema: M.MetadataTemplatesGetMetadataTemplatesByInstanceIdPayload,
-        successSchema: M.MetadataTemplatesGetMetadataTemplatesByInstanceIdSuccess,
+        payloadSchema: MetadataTemplatesGetMetadataTemplatesByInstanceIdPayload,
+        successSchema: MetadataTemplatesGetMetadataTemplatesByInstanceIdSuccess,
         payload,
         parameters: ["queryParams", "optionalsInput"]
       })
@@ -659,16 +803,16 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     getRetentionPolicies: (payload) =>
       run({
         method: "retentionPolicies.getRetentionPolicies",
-        payloadSchema: M.RetentionPoliciesGetRetentionPoliciesPayload,
-        successSchema: M.RetentionPoliciesGetRetentionPoliciesSuccess,
+        payloadSchema: RetentionPoliciesGetRetentionPoliciesPayload,
+        successSchema: RetentionPoliciesGetRetentionPoliciesSuccess,
         payload,
         parameters: ["queryParams", "headersInput", "cancellationToken"]
       }),
     getRetentionPolicyById: (payload) =>
       run({
         method: "retentionPolicies.getRetentionPolicyById",
-        payloadSchema: M.RetentionPoliciesGetRetentionPolicyByIdPayload,
-        successSchema: M.RetentionPoliciesGetRetentionPolicyByIdSuccess,
+        payloadSchema: RetentionPoliciesGetRetentionPolicyByIdPayload,
+        successSchema: RetentionPoliciesGetRetentionPolicyByIdSuccess,
         payload,
         parameters: ["retentionPolicyId", "optionalsInput"]
       })
@@ -677,24 +821,24 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     getFilesUnderRetentionPolicyAssignment: (payload) =>
       run({
         method: "retentionPolicyAssignments.getFilesUnderRetentionPolicyAssignment",
-        payloadSchema: M.RetentionPolicyAssignmentsGetFilesUnderRetentionPolicyAssignmentPayload,
-        successSchema: M.RetentionPolicyAssignmentsGetFilesUnderRetentionPolicyAssignmentSuccess,
+        payloadSchema: RetentionPolicyAssignmentsGetFilesUnderRetentionPolicyAssignmentPayload,
+        successSchema: RetentionPolicyAssignmentsGetFilesUnderRetentionPolicyAssignmentSuccess,
         payload,
         parameters: ["retentionPolicyAssignmentId", "optionalsInput"]
       }),
     getRetentionPolicyAssignmentById: (payload) =>
       run({
         method: "retentionPolicyAssignments.getRetentionPolicyAssignmentById",
-        payloadSchema: M.RetentionPolicyAssignmentsGetRetentionPolicyAssignmentByIdPayload,
-        successSchema: M.RetentionPolicyAssignmentsGetRetentionPolicyAssignmentByIdSuccess,
+        payloadSchema: RetentionPolicyAssignmentsGetRetentionPolicyAssignmentByIdPayload,
+        successSchema: RetentionPolicyAssignmentsGetRetentionPolicyAssignmentByIdSuccess,
         payload,
         parameters: ["retentionPolicyAssignmentId", "optionalsInput"]
       }),
     getRetentionPolicyAssignments: (payload) =>
       run({
         method: "retentionPolicyAssignments.getRetentionPolicyAssignments",
-        payloadSchema: M.RetentionPolicyAssignmentsGetRetentionPolicyAssignmentsPayload,
-        successSchema: M.RetentionPolicyAssignmentsGetRetentionPolicyAssignmentsSuccess,
+        payloadSchema: RetentionPolicyAssignmentsGetRetentionPolicyAssignmentsPayload,
+        successSchema: RetentionPolicyAssignmentsGetRetentionPolicyAssignmentsSuccess,
         payload,
         parameters: ["retentionPolicyId", "optionalsInput"]
       })
@@ -703,40 +847,40 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     cancelSignRequest: (payload) =>
       run({
         method: "signRequests.cancelSignRequest",
-        payloadSchema: M.SignRequestsCancelSignRequestPayload,
-        successSchema: M.SignRequestsCancelSignRequestSuccess,
+        payloadSchema: SignRequestsCancelSignRequestPayload,
+        successSchema: SignRequestsCancelSignRequestSuccess,
         payload,
         parameters: ["signRequestId", "optionalsInput"]
       }),
     createSignRequest: (payload) =>
       run({
         method: "signRequests.createSignRequest",
-        payloadSchema: M.SignRequestsCreateSignRequestPayload,
-        successSchema: M.SignRequestsCreateSignRequestSuccess,
+        payloadSchema: SignRequestsCreateSignRequestPayload,
+        successSchema: SignRequestsCreateSignRequestSuccess,
         payload,
         parameters: ["requestBody", "optionalsInput"]
       }),
     getSignRequestById: (payload) =>
       run({
         method: "signRequests.getSignRequestById",
-        payloadSchema: M.SignRequestsGetSignRequestByIdPayload,
-        successSchema: M.SignRequestsGetSignRequestByIdSuccess,
+        payloadSchema: SignRequestsGetSignRequestByIdPayload,
+        successSchema: SignRequestsGetSignRequestByIdSuccess,
         payload,
         parameters: ["signRequestId", "optionalsInput"]
       }),
     getSignRequests: (payload) =>
       run({
         method: "signRequests.getSignRequests",
-        payloadSchema: M.SignRequestsGetSignRequestsPayload,
-        successSchema: M.SignRequestsGetSignRequestsSuccess,
+        payloadSchema: SignRequestsGetSignRequestsPayload,
+        successSchema: SignRequestsGetSignRequestsSuccess,
         payload,
         parameters: ["queryParams", "headersInput", "cancellationToken"]
       }),
     resendSignRequest: (payload) =>
       run({
         method: "signRequests.resendSignRequest",
-        payloadSchema: M.SignRequestsResendSignRequestPayload,
-        successSchema: M.SignRequestsResendSignRequestSuccess,
+        payloadSchema: SignRequestsResendSignRequestPayload,
+        successSchema: SignRequestsResendSignRequestSuccess,
         payload,
         parameters: ["signRequestId", "optionalsInput"]
       })
@@ -745,16 +889,16 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     getSignTemplateById: (payload) =>
       run({
         method: "signTemplates.getSignTemplateById",
-        payloadSchema: M.SignTemplatesGetSignTemplateByIdPayload,
-        successSchema: M.SignTemplatesGetSignTemplateByIdSuccess,
+        payloadSchema: SignTemplatesGetSignTemplateByIdPayload,
+        successSchema: SignTemplatesGetSignTemplateByIdSuccess,
         payload,
         parameters: ["templateId", "optionalsInput"]
       }),
     getSignTemplates: (payload) =>
       run({
         method: "signTemplates.getSignTemplates",
-        payloadSchema: M.SignTemplatesGetSignTemplatesPayload,
-        successSchema: M.SignTemplatesGetSignTemplatesSuccess,
+        payloadSchema: SignTemplatesGetSignTemplatesPayload,
+        successSchema: SignTemplatesGetSignTemplatesSuccess,
         payload,
         parameters: ["queryParams", "headersInput", "cancellationToken"]
       })
@@ -763,8 +907,8 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     preflightFileUploadCheck: (payload) =>
       run({
         method: "uploads.preflightFileUploadCheck",
-        payloadSchema: M.UploadsPreflightFileUploadCheckPayload,
-        successSchema: M.UploadsPreflightFileUploadCheckSuccess,
+        payloadSchema: UploadsPreflightFileUploadCheckPayload,
+        successSchema: UploadsPreflightFileUploadCheckSuccess,
         payload,
         parameters: ["requestBody", "headersInput", "cancellationToken"]
       })
@@ -773,32 +917,32 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     createCollaboration: (payload) =>
       run({
         method: "userCollaborations.createCollaboration",
-        payloadSchema: M.UserCollaborationsCreateCollaborationPayload,
-        successSchema: M.UserCollaborationsCreateCollaborationSuccess,
+        payloadSchema: UserCollaborationsCreateCollaborationPayload,
+        successSchema: UserCollaborationsCreateCollaborationSuccess,
         payload,
         parameters: ["requestBody", "optionalsInput"]
       }),
     deleteCollaborationById: (payload) =>
       run({
         method: "userCollaborations.deleteCollaborationById",
-        payloadSchema: M.UserCollaborationsDeleteCollaborationByIdPayload,
-        successSchema: M.UserCollaborationsDeleteCollaborationByIdSuccess,
+        payloadSchema: UserCollaborationsDeleteCollaborationByIdPayload,
+        successSchema: UserCollaborationsDeleteCollaborationByIdSuccess,
         payload,
         parameters: ["collaborationId", "optionalsInput"]
       }),
     getCollaborationById: (payload) =>
       run({
         method: "userCollaborations.getCollaborationById",
-        payloadSchema: M.UserCollaborationsGetCollaborationByIdPayload,
-        successSchema: M.UserCollaborationsGetCollaborationByIdSuccess,
+        payloadSchema: UserCollaborationsGetCollaborationByIdPayload,
+        successSchema: UserCollaborationsGetCollaborationByIdSuccess,
         payload,
         parameters: ["collaborationId", "optionalsInput"]
       }),
     updateCollaborationById: (payload) =>
       run({
         method: "userCollaborations.updateCollaborationById",
-        payloadSchema: M.UserCollaborationsUpdateCollaborationByIdPayload,
-        successSchema: M.UserCollaborationsUpdateCollaborationByIdSuccess,
+        payloadSchema: UserCollaborationsUpdateCollaborationByIdPayload,
+        successSchema: UserCollaborationsUpdateCollaborationByIdSuccess,
         payload,
         parameters: ["collaborationId", "optionalsInput"]
       })
@@ -807,48 +951,48 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     createUser: (payload) =>
       run({
         method: "users.createUser",
-        payloadSchema: M.UsersCreateUserPayload,
-        successSchema: M.UsersCreateUserSuccess,
+        payloadSchema: UsersCreateUserPayload,
+        successSchema: UsersCreateUserSuccess,
         payload,
         parameters: ["requestBody", "optionalsInput"]
       }),
     deleteUserById: (payload) =>
       run({
         method: "users.deleteUserById",
-        payloadSchema: M.UsersDeleteUserByIdPayload,
-        successSchema: M.UsersDeleteUserByIdSuccess,
+        payloadSchema: UsersDeleteUserByIdPayload,
+        successSchema: UsersDeleteUserByIdSuccess,
         payload,
         parameters: ["userId", "optionalsInput"]
       }),
     getUserById: (payload) =>
       run({
         method: "users.getUserById",
-        payloadSchema: M.UsersGetUserByIdPayload,
-        successSchema: M.UsersGetUserByIdSuccess,
+        payloadSchema: UsersGetUserByIdPayload,
+        successSchema: UsersGetUserByIdSuccess,
         payload,
         parameters: ["userId", "optionalsInput"]
       }),
     getUserMe: (payload) =>
       run({
         method: "users.getUserMe",
-        payloadSchema: M.UsersGetUserMePayload,
-        successSchema: M.UsersGetUserMeSuccess,
+        payloadSchema: UsersGetUserMePayload,
+        successSchema: UsersGetUserMeSuccess,
         payload,
         parameters: ["queryParams", "headersInput", "cancellationToken"]
       }),
     getUsers: (payload) =>
       run({
         method: "users.getUsers",
-        payloadSchema: M.UsersGetUsersPayload,
-        successSchema: M.UsersGetUsersSuccess,
+        payloadSchema: UsersGetUsersPayload,
+        successSchema: UsersGetUsersSuccess,
         payload,
         parameters: ["queryParams", "headersInput", "cancellationToken"]
       }),
     updateUserById: (payload) =>
       run({
         method: "users.updateUserById",
-        payloadSchema: M.UsersUpdateUserByIdPayload,
-        successSchema: M.UsersUpdateUserByIdSuccess,
+        payloadSchema: UsersUpdateUserByIdPayload,
+        successSchema: UsersUpdateUserByIdSuccess,
         payload,
         parameters: ["userId", "optionalsInput"]
       })
@@ -857,48 +1001,48 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     createWebhook: (payload) =>
       run({
         method: "webhooks.createWebhook",
-        payloadSchema: M.WebhooksCreateWebhookPayload,
-        successSchema: M.WebhooksCreateWebhookSuccess,
+        payloadSchema: WebhooksCreateWebhookPayload,
+        successSchema: WebhooksCreateWebhookSuccess,
         payload,
         parameters: ["requestBody", "optionalsInput"]
       }),
     deleteWebhookById: (payload) =>
       run({
         method: "webhooks.deleteWebhookById",
-        payloadSchema: M.WebhooksDeleteWebhookByIdPayload,
-        successSchema: M.WebhooksDeleteWebhookByIdSuccess,
+        payloadSchema: WebhooksDeleteWebhookByIdPayload,
+        successSchema: WebhooksDeleteWebhookByIdSuccess,
         payload,
         parameters: ["webhookId", "optionalsInput"]
       }),
     getWebhookById: (payload) =>
       run({
         method: "webhooks.getWebhookById",
-        payloadSchema: M.WebhooksGetWebhookByIdPayload,
-        successSchema: M.WebhooksGetWebhookByIdSuccess,
+        payloadSchema: WebhooksGetWebhookByIdPayload,
+        successSchema: WebhooksGetWebhookByIdSuccess,
         payload,
         parameters: ["webhookId", "optionalsInput"]
       }),
     getWebhooks: (payload) =>
       run({
         method: "webhooks.getWebhooks",
-        payloadSchema: M.WebhooksGetWebhooksPayload,
-        successSchema: M.WebhooksGetWebhooksSuccess,
+        payloadSchema: WebhooksGetWebhooksPayload,
+        successSchema: WebhooksGetWebhooksSuccess,
         payload,
         parameters: ["queryParams", "headersInput", "cancellationToken"]
       }),
     updateWebhookById: (payload) =>
       run({
         method: "webhooks.updateWebhookById",
-        payloadSchema: M.WebhooksUpdateWebhookByIdPayload,
-        successSchema: M.WebhooksUpdateWebhookByIdSuccess,
+        payloadSchema: WebhooksUpdateWebhookByIdPayload,
+        successSchema: WebhooksUpdateWebhookByIdSuccess,
         payload,
         parameters: ["webhookId", "optionalsInput"]
       }),
     validateMessage: (payload) =>
       run({
         method: "webhooks.validateMessage",
-        payloadSchema: M.WebhooksValidateMessagePayload,
-        successSchema: M.WebhooksValidateMessageSuccess,
+        payloadSchema: WebhooksValidateMessagePayload,
+        successSchema: WebhooksValidateMessageSuccess,
         payload,
         parameters: ["body", "headers", "primaryKey", "optionalsInput"]
       })
@@ -907,16 +1051,16 @@ export const makeGeneratedOperations = (run: BoxRunSdkCall): BoxGeneratedOperati
     createZipDownload: (payload) =>
       run({
         method: "zipDownloads.createZipDownload",
-        payloadSchema: M.ZipDownloadsCreateZipDownloadPayload,
-        successSchema: M.ZipDownloadsCreateZipDownloadSuccess,
+        payloadSchema: ZipDownloadsCreateZipDownloadPayload,
+        successSchema: ZipDownloadsCreateZipDownloadSuccess,
         payload,
         parameters: ["requestBody", "optionalsInput"]
       }),
     getZipDownloadStatus: (payload) =>
       run({
         method: "zipDownloads.getZipDownloadStatus",
-        payloadSchema: M.ZipDownloadsGetZipDownloadStatusPayload,
-        successSchema: M.ZipDownloadsGetZipDownloadStatusSuccess,
+        payloadSchema: ZipDownloadsGetZipDownloadStatusPayload,
+        successSchema: ZipDownloadsGetZipDownloadStatusSuccess,
         payload,
         parameters: ["statusUrl", "optionalsInput"]
       })

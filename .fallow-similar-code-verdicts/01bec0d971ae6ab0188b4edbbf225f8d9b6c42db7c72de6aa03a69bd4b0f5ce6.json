@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:01bec0d971ae6ab0188b4edbbf225f8d9b6c42db7c72de6aa03a69bd4b0f5ce6",
+  "review_key": "similar-code:review:v1:1e349b76db163889c18426530aefc2571a96612f4e5d8e1ab3749e9c6f4390ec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "schemaForType dispatches a TypeScript type node by its shape (parenthesis, array, union, literal, reference) and hands keywords to schemaForKeyword, which maps each keyword kind to its schema. Both are Match pipelines, at two levels of one reader; merging them would put the keyword table inside the dispatcher."
+}

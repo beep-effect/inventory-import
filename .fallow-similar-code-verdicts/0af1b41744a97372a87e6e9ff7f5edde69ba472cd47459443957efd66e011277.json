@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0af1b41744a97372a87e6e9ff7f5edde69ba472cd47459443957efd66e011277",
+  "review_key": "similar-code:review:v1:8de6f6d9118310114501d2bf19fc8ee62d9ecce81180df8bb918a1ae5d48aaef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "structOf renders a list of fields as S.Struct and collects every field's references; recordOf renders one value schema as S.Record and keeps that schema's references and literal flag. Two constructors of the same Rendered record for different schema forms."
+}

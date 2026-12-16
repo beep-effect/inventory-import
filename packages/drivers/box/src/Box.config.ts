@@ -132,7 +132,7 @@ export interface BoxConfigShape {
 /**
  * The developer token the Box service signs in with.
  *
- * **Example** (Read the token a layer supplies)
+ * **Example** (Read the token the service holds)
  *
  * ```ts
  * import * as Effect from "effect/Effect"
@@ -141,9 +141,9 @@ export interface BoxConfigShape {
  *
  * const token = BoxConfig.pipe(
  *   Effect.map((config) => Redacted.value(config.token)),
- *   Effect.provide(BoxConfig.layerToken(Redacted.make("a token")))
+ *   Effect.provideService(BoxConfig, BoxConfig.of({ token: Redacted.make("a token") }))
  * )
- * Effect.isEffect(token) // => true
+ * Effect.runSync(token) // => "a token"
  * ```
  *
  * @category services

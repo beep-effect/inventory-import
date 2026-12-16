@@ -1,22 +1,35 @@
 /**
- * The text of the generated models module: each SDK declaration as an `S.Opaque` struct or a named schema, each
- * operation's payload and answer, and the encoded type of every one written out beside it.
+ * The text of the generated models modules: each entry as an `S.Opaque` struct, a literal kit or a named schema, with
+ * its encoded type written out beside it, and each file's imports of the files before it.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import { encodedMember, fieldsText, type GeneratedField, literalText, type Rendered, schemaText } from "./sdkSchema.ts"
-import { GeneratedDeclaration, type ManagerMethod } from "./sdkSurface.ts"
+import type { ModelFile } from "./modelPlan.ts"
+import { ModelEntry, StructItem, dependenciesOf } from "./modelPlan.ts"
+import type { LiteralValue, Rendered } from "./sdkSchema.ts"
+import { encodedMember, fieldText, leaf, literalMark, literalText, schemaText } from "./sdkSchema.ts"
 
-/** The mark that keeps the Box API's own spelling of a literal. */
-const literalMark = "// literal-case: Box API values, sent and read as box-node-sdk writes them\n"
+/** The doc block above a declaration, its lead the description its annotation carries. */
+const docBlock = (declared: { readonly name: string; readonly description: string }): string => `/**
+ * ${declared.description}
+ *
+ * @see {@link ${declared.name}.Encoded} for the encoded shape a caller supplies.
+ * @category models
+ */
+`
 
-/** The block of an encoded type's namespace. */
+/** The namespace that holds a declaration's encoded type, and that type's doc block. */
 const encodedNamespace = (declared: { readonly name: string; readonly body: string }): string => `
 export declare namespace ${declared.name} {
   /**
@@ -29,173 +42,208 @@ export declare namespace ${declared.name} {
 }
 `
 
-const docBlock = (declared: { readonly name: string; readonly description: string }): string => `/**
- * ${declared.description}
- *
- * @see {@link ${declared.name}.Encoded} for the encoded shape a caller supplies.
- * @category models
- */
-`
+/** The annotation a declaration's schema is piped through. */
+const annotation = (declared: { readonly name: string; readonly description: string }): string =>
+  `$I.annotate(${literalText(declared.name)}, { description: ${literalText(declared.description)} })`
+
+/** One item of a struct as the lines of its fields. */
+const itemText = (item: StructItem): string =>
+  StructItem.$match(item, {
+    Field: ({ field }) => fieldText(field),
+    Spread: (spread) => A.join(A.prepend(A.map(spread.overrides, fieldText), `...${spread.name}.fields,`), "\n")
+  })
 
 /** A struct as an `S.Opaque` class, with its encoded interface. */
-const structText = (declared: {
-  readonly name: string
-  readonly description: string
-  readonly fields: ReadonlyArray<GeneratedField>
-}): string => {
-  const members = A.join(
-    A.map(declared.fields, (field) => `    ${encodedMember(field)}`),
-    "\n"
+const structText = (struct: Extract<ModelEntry, { readonly _tag: "Struct" }>): string => {
+  const spreads = A.getSomes(
+    A.map(struct.items, (item) => (StructItem.$is("Spread")(item) ? O.some(`${item.name}.Encoded`) : O.none<string>()))
   )
-  const body = A.match(declared.fields, {
+  const members = A.getSomes(
+    A.map(struct.items, (item) =>
+      StructItem.$is("Field")(item) ? O.some(`    ${encodedMember(item.field)}`) : O.none<string>()
+    )
+  )
+  const heritage = A.match(spreads, { onEmpty: () => "", onNonEmpty: (names) => ` extends ${A.join(names, ", ")}` })
+  const body = A.match(struct.items, {
     onEmpty: () => "export type Encoded = { readonly [x: string]: never }",
-    onNonEmpty: () => `export interface Encoded {\n${members}\n  }`
+    onNonEmpty: () => `export interface Encoded${heritage} {\n${A.join(members, "\n")}\n  }`
   })
-  const struct = A.match(declared.fields, {
+  const schema = A.match(struct.items, {
     onEmpty: () => "S.Record(S.String, S.Never)",
-    onNonEmpty: (fields) => `S.Struct({\n${fieldsText(fields)}\n  })`
+    onNonEmpty: (items) => `S.Struct({\n${A.join(A.map(items, itemText), "\n")}\n  })`
   })
-  return `${docBlock(declared)}export class ${declared.name} extends S.Opaque<${declared.name}, { readonly brand: unique symbol }>()(
-  ${struct}.pipe($I.annotate(${literalText(declared.name)}, { description: ${literalText(declared.description)} }))
+  return `${docBlock(struct)}export class ${struct.name} extends S.Opaque<${struct.name}, { readonly brand: unique symbol }>()(
+  ${schema}.pipe(${annotation(struct)})
 ) {}
-${encodedNamespace({ name: declared.name, body })}`
+${encodedNamespace({ name: struct.name, body })}`
 }
 
 /** A named schema, its type and its encoded type. */
-const aliasText = (declared: {
-  readonly name: string
-  readonly description: string
-  readonly rendered: Rendered
-}): string => {
-  const annotated: Rendered = {
-    ...declared.rendered,
-    pipes: A.append(
-      declared.rendered.pipes,
-      `$I.annotate(${literalText(declared.name)}, { description: ${literalText(declared.description)} })`
-    )
-  }
-  return `${docBlock(declared)}${declared.rendered.literal ? literalMark : ""}export const ${declared.name} = ${schemaText(annotated)}
+const aliasText = (alias: Extract<ModelEntry, { readonly _tag: "Alias" }>): string => {
+  const annotated: Rendered = { ...alias.rendered, pipes: A.append(alias.rendered.pipes, annotation(alias)) }
+  return `${docBlock(alias)}${alias.rendered.literal ? literalMark : ""}export const ${alias.name} = ${schemaText(annotated)}
 
-export type ${declared.name} = typeof ${declared.name}.Type
-${encodedNamespace({ name: declared.name, body: `export type Encoded = ${declared.rendered.encoded}` })}`
+export type ${alias.name} = typeof ${alias.name}.Type
+${encodedNamespace({ name: alias.name, body: `export type Encoded = ${alias.rendered.encoded}` })}`
 }
 
-const declarationText = (declaration: GeneratedDeclaration): string =>
-  GeneratedDeclaration.$match(declaration, {
-    Alias: (alias) =>
-      aliasText({
-        name: alias.name,
-        description: `The Box API's ${alias.name} values, as box-node-sdk declares them.`,
-        rendered: alias.rendered
-      }),
-    Struct: (struct) =>
-      structText({
-        name: struct.name,
-        description: `The Box API's ${struct.name} record, as box-node-sdk declares it.`,
-        fields: struct.fields
-      })
-  })
+/** A list of literal values as a `LiteralKit`, its encoded type read from the kit's own values. */
+const kitText = (kit: Extract<ModelEntry, { readonly _tag: "Kit" }>): string =>
+  `${docBlock(kit)}${A.some(kit.values, P.isString) ? literalMark : ""}export const ${kit.name} = LiteralKit([
+${A.join(A.map(kit.values, literalText), ",\n")}
+]).pipe(${annotation(kit)})
 
-const payloadText = (method: ManagerMethod): string =>
-  structText({
-    name: method.payloadName,
-    description: `What a caller gives box-node-sdk's ${method.fullMethodName} operation.`,
-    fields: A.map(method.parameters, (parameter): GeneratedField => ({
-      key: parameter.name,
-      optional: parameter.optional,
-      rendered: parameter.rendered,
-      description: O.none()
-    }))
-  })
+export type ${kit.name} = typeof ${kit.name}.Type
+${encodedNamespace({ name: kit.name, body: `export type Encoded = (typeof ${kit.name}.literals)[number]` })}`
 
-const successText = (method: ManagerMethod): string =>
-  aliasText({
-    name: method.successName,
-    description: `What box-node-sdk's ${method.fullMethodName} operation answers.`,
-    rendered: method.success
-  })
+/**
+ * One entry as the text of its declarations.
+ *
+ * @category formatting
+ */
+export const entryText = (entry: ModelEntry): string =>
+  ModelEntry.$match(entry, { Struct: structText, Alias: aliasText, Kit: kitText })
 
-const leaf = (written: { readonly base: string; readonly encoded: string; readonly literal: boolean }): Rendered => ({
-  base: written.base,
-  pipes: [],
-  encoded: written.encoded,
-  literal: written.literal,
-  refs: []
-})
-
-/** The schemas every generated module may refer to, whatever the SDK declares. */
-const preludeText = (methodNames: ReadonlyArray<string>): string =>
-  A.join(
+/**
+ * The entries every generated models file may refer to, whatever the SDK declares: the SDK's raw JSON, its two date
+ * wrappers, and the names of the operations the driver wraps.
+ *
+ * @category constructors
+ */
+export const preludeEntries = (methodNames: ReadonlyArray<string>): ReadonlyArray<ModelEntry> =>
+  A.appendAll(
     [
-      aliasText({
+      ModelEntry.Alias({
         name: "BoxSerializedData",
         description: "A JSON value box-node-sdk keeps as it was sent.",
-        rendered: leaf({ base: "S.Unknown", encoded: "unknown", literal: false })
+        rendered: leaf({ base: "S.Unknown", encoded: "unknown" })
       }),
-      aliasText({
+      ModelEntry.Alias({
         name: "BoxSdkDate",
         description: "A date as box-node-sdk holds it: its wrapper of a JavaScript date, or the date's text.",
         rendered: leaf({
           base: "S.Union([S.String, S.Struct({ value: S.Date })])",
-          encoded: "string | { readonly value: Date }",
-          literal: false
+          encoded: "string | { readonly value: Date }"
         })
       }),
-      aliasText({
+      ModelEntry.Alias({
         name: "BoxSdkDateTime",
         description: "A date and time as box-node-sdk holds it: its wrapper of a JavaScript date, or the text.",
         rendered: leaf({
           base: "S.Union([S.String, S.Struct({ value: S.Date })])",
-          encoded: "string | { readonly value: Date }",
-          literal: false
-        })
-      }),
-      aliasText({
-        name: "BoxMethodName",
-        description: "The box-node-sdk operations the driver wraps, each as its manager and method.",
-        rendered: leaf({
-          base: `LiteralKit([\n${A.join(A.map(methodNames, literalText), ",\n")}\n])`,
-          encoded: A.join(A.map(methodNames, literalText), " | "),
-          literal: true
+          encoded: "string | { readonly value: Date }"
         })
       })
     ],
-    "\n"
+    A.match(methodNames, {
+      onEmpty: () => A.empty<ModelEntry>(),
+      onNonEmpty: (values: A.NonEmptyReadonlyArray<LiteralValue>) => [
+        ModelEntry.Kit({
+          name: "BoxMethodName",
+          description: "The box-node-sdk operations the driver wraps, each as its manager and method.",
+          values
+        })
+      ]
+    })
   )
 
-/** The text of the generated models module. */
-export const modelsText = (generated: {
-  readonly declarations: ReadonlyArray<GeneratedDeclaration>
-  readonly methods: ReadonlyArray<ManagerMethod>
-  readonly methodNames: ReadonlyArray<string>
-}): string => {
-  const body = A.join(
-    A.flatten([
-      [preludeText(generated.methodNames)],
-      A.map(generated.declarations, declarationText),
-      A.map(generated.methods, payloadText),
-      A.map(generated.methods, successText)
-    ]),
-    "\n"
-  )
-  return `/**
- * The Box API's records as box-node-sdk declares them, each an Effect schema with its encoded type written out, and
- * the payload and answer of every generated operation.
+/** The module header of one generated models file. */
+const headerText = (reading: { readonly index: number; readonly count: number }): string =>
+  reading.index === 0
+    ? `/**
+ * The Box API's records as box-node-sdk declares them that the driver's own modules read, and every record those
+ * refer to, each an Effect schema with its encoded type written out.
+ *
+ * **Details**
+ *
+ * Generated from the installed box-node-sdk by the package's \`generate\` command, with the ${reading.count - 1} other
+ * models modules: run the command again rather than editing this module.
+ *
+ * @packageDocumentation
+ */`
+    : `/**
+ * Part ${reading.index + 1} of the Box API's generated models: records as box-node-sdk declares them, and the payload
+ * and answer of generated operations, each an Effect schema with its encoded type written out.
  *
  * **Details**
  *
  * Generated from the installed box-node-sdk by the package's \`generate\` command: run the command again rather than
- * editing this module.
+ * editing this module. It imports only from the models modules before it.
  *
  * @packageDocumentation
+ */`
+
+/**
+ * The module every generated model is declared in, by the model's name.
+ *
+ * @category reading
  */
+export const modulesByName = (files: ReadonlyArray<ModelFile>): HashMap.HashMap<string, string> =>
+  HashMap.fromIterable(A.flatMap(files, (file) => A.map(file.entries, (entry) => [entry.name, file.name] as const)))
+
+/**
+ * The imports of names from the generated models modules, one line for each module, the names sorted.
+ *
+ * @category formatting
+ */
+export const importsText = (reading: {
+  readonly names: ReadonlyArray<string>
+  readonly modules: HashMap.HashMap<string, string>
+  readonly from: string
+  readonly kind: "import" | "import type"
+}): string =>
+  pipe(
+    A.dedupe(reading.names),
+    A.filterMap(
+      Filter.fromPredicateOption((name: string) =>
+        HashMap.get(reading.modules, name).pipe(O.map((module) => [module, name] as const))
+      )
+    ),
+    A.groupBy(([module]) => module),
+    R.toEntries,
+    A.sort(Order.mapInput(Order.String, ([module]: readonly [string, unknown]) => module)),
+    A.map(
+      ([module, pairs]) =>
+        `${reading.kind} { ${A.join(
+          A.sort(
+            A.map(pairs, ([, name]) => name),
+            Order.String
+          ),
+          ", "
+        )} } from "${reading.from}${module}.schema.ts"`
+    ),
+    A.join("\n")
+  )
+
+/**
+ * The text of every generated models file, by its module name.
+ *
+ * @category formatting
+ */
+export const modelFilesText = (
+  files: ReadonlyArray<ModelFile>
+): ReadonlyArray<{ readonly name: string; readonly text: string }> => {
+  const modules = modulesByName(files)
+  return A.map(files, (file, index) => {
+    const own = A.map(file.entries, (entry) => entry.name)
+    const body = pipe(A.join(A.map(file.entries, entryText), "\n"), Str.replace(/\n{3,}/g, "\n\n"))
+    const imported = importsText({
+      names: A.filter(A.flatMap(file.entries, dependenciesOf), (name) => !A.contains(own, name)),
+      modules,
+      from: "./",
+      kind: "import"
+    })
+    return {
+      name: file.name,
+      text: `${headerText({ index, count: files.length })}
 
 import * as S from "effect/Schema"
 
-import { LiteralKit } from "@beep/schema/LiteralKit"
+${Str.includes("LiteralKit(")(body) ? 'import { LiteralKit } from "@beep/schema/LiteralKit"\n\n' : ""}import { $I } from "../internal/identity.ts"
+${imported}
 
-import { $I } from "../internal/identity.ts"
-
-${pipe(body, Str.replace(/\n{3,}/g, "\n\n"))}
+${body}
 `
+    }
+  })
 }

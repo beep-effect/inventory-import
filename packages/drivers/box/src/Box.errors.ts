@@ -17,7 +17,6 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { BoxMethodName } from "./generated/BoxModels.schema.ts"
-import { boxSdkVersion } from "./internal/boxConstants.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -167,6 +166,21 @@ const BoxRequestId = S.String.check(
 const BoxHttpStatus = S.Int.check(S.isBetween({ minimum: 100, maximum: 599 })).pipe(
   withStatics((schema) => ({ is: S.is(schema) }))
 )
+
+/**
+ * The box-node-sdk version the driver is built and generated against, stamped on every error.
+ *
+ * **Example** (The version an error names)
+ *
+ * ```ts
+ * import { BoxError, boxSdkVersion } from "@beep/box/BoxError"
+ *
+ * BoxError.fromReason("Config").sdkVersion === boxSdkVersion // => true
+ * ```
+ *
+ * @category constants
+ */
+export const boxSdkVersion = "10.21.0"
 
 /** The box-node-sdk version the driver is built against. */
 const BoxSdkVersion = S.Literal(boxSdkVersion)
@@ -323,15 +337,16 @@ const readProperty =
         )
       : O.none()
 
-const readString =
+/** A reader of one property of an object, kept when it passes `guard`. */
+const readAs =
+  <A>(guard: (value: unknown) => value is A) =>
   (key: PropertyKey) =>
-  (value: unknown): O.Option<string> =>
-    O.filter(readProperty(key)(value), P.isString)
+  (value: unknown): O.Option<A> =>
+    readProperty(key)(value).pipe(O.filter(guard))
 
-const readNumber =
-  (key: PropertyKey) =>
-  (value: unknown): O.Option<number> =>
-    O.filter(readProperty(key)(value), S.is(S.Finite))
+const readString = readAs(P.isString)
+
+const readNumber = readAs(S.is(S.Finite))
 
 /** The class of a failure's cause: its tag, its name, or whether it is text at all. */
 const causeLabel = (cause: unknown): BoxErrorCause =>
@@ -380,13 +395,9 @@ const readContext = (responseInfo: unknown): O.Option<BoxApiFailureContext> =>
     )
   )
 
-/** Why the SDK failed: Box answered with a status, the SDK lacked the operation, or it threw. */
+/** Why the SDK failed: Box answered with a status, or it threw. */
 const reasonOf = (cause: unknown): BoxErrorReason =>
-  O.isSome(readProperty("responseInfo")(cause))
-    ? BoxErrorReason.Enum.ResponseStatus
-    : P.isTagged(cause, "BoxSdkShapeError")
-      ? BoxErrorReason.Enum.SdkShape
-      : BoxErrorReason.Enum.SdkThrown
+  O.isSome(readProperty("responseInfo")(cause)) ? BoxErrorReason.Enum.ResponseStatus : BoxErrorReason.Enum.SdkThrown
 
 /**
  * A redacted technical failure of the Box driver.
@@ -516,30 +527,19 @@ export class BoxError extends S.TaggedError<BoxError, { readonly brand: unique s
     (self: BoxErrorReason, options?: BoxErrorOptions): BoxError
   } = dual(
     (args) => P.isString(args[0]),
-    (self: BoxErrorReason, options?: BoxErrorOptions): BoxError =>
-      pipe(O.fromUndefinedOr(options), (given) =>
-        BoxError.make({
-          reason: self,
-          cause: O.map(
-            O.flatMap(given, (value) => O.fromUndefinedOr(value.cause)),
-            causeLabel
-          ),
-          code: O.filter(
-            O.flatMap(given, (value) => O.fromUndefinedOr(value.code)),
-            BoxErrorCode.is
-          ),
-          context: O.flatMap(given, (value) => O.fromUndefinedOr(value.context)),
-          method: O.flatMap(given, (value) => O.fromUndefinedOr(value.method)),
-          requestId: O.filter(
-            O.flatMap(given, (value) => O.fromUndefinedOr(value.requestId)),
-            BoxRequestId.is
-          ),
-          status: O.filter(
-            O.flatMap(given, (value) => O.fromUndefinedOr(value.status)),
-            BoxHttpStatus.is
-          )
-        })
-      )
+    (self: BoxErrorReason, options?: BoxErrorOptions): BoxError => {
+      const known = <K extends keyof BoxErrorOptions>(key: K): O.Option<Exclude<BoxErrorOptions[K], undefined>> =>
+        O.fromUndefinedOr(options).pipe(O.flatMap((given) => O.fromUndefinedOr(given[key])))
+      return BoxError.make({
+        reason: self,
+        cause: known("cause").pipe(O.map(causeLabel)),
+        code: known("code").pipe(O.filter(BoxErrorCode.is)),
+        context: known("context"),
+        method: known("method"),
+        requestId: known("requestId").pipe(O.filter(BoxRequestId.is)),
+        status: known("status").pipe(O.filter(BoxHttpStatus.is))
+      })
+    }
   )
 
   /**
@@ -561,11 +561,11 @@ export class BoxError extends S.TaggedError<BoxError, { readonly brand: unique s
     return BoxError.make({
       reason: reasonOf(failure.cause),
       cause: O.some(causeLabel(failure.cause)),
-      code: O.filter(O.flatMap(responseInfo, readString("code")), BoxErrorCode.is),
-      context: O.flatMap(responseInfo, readContext),
+      code: responseInfo.pipe(O.flatMap(readString("code")), O.filter(BoxErrorCode.is)),
+      context: responseInfo.pipe(O.flatMap(readContext)),
       method: O.some(failure.method),
-      requestId: O.filter(O.flatMap(responseInfo, readString("requestId")), BoxRequestId.is),
-      status: O.filter(O.flatMap(responseInfo, readNumber("statusCode")), BoxHttpStatus.is)
+      requestId: responseInfo.pipe(O.flatMap(readString("requestId")), O.filter(BoxRequestId.is)),
+      status: responseInfo.pipe(O.flatMap(readNumber("statusCode")), O.filter(BoxHttpStatus.is))
     })
   }
 
@@ -613,7 +613,7 @@ export declare namespace BoxError {
    * Encoded representation of {@link BoxError}.
    *
    * @see {@link BoxError} for the schema that decodes and checks this encoded input.
-   * @category errors
+   * @category models
    */
   export interface Encoded {
     readonly _tag: "BoxError"

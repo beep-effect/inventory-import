@@ -9,6 +9,7 @@ import { describe, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -34,7 +35,11 @@ const whenConfigured = Effect.fnUntraced(function* (live: {
   const token = yield* liveToken
   return yield* O.match(token, {
     onNone: () => Effect.sync(() => live.context.skip(SKIP_MESSAGE)),
-    onSome: () => live.body.pipe(Effect.provide(Box.layer))
+    onSome: () =>
+      Layer.build(Box.layer).pipe(
+        Effect.flatMap((services) => live.body.pipe(Effect.provideContext(services))),
+        Effect.scoped
+      )
   })
 })
 

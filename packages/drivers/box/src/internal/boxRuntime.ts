@@ -12,19 +12,17 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import type * as Exit from "effect/Exit"
-import { pipe } from "effect/Function"
+import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { getSomesStruct } from "@beep/utils/Option"
+import * as Span from "@beep/observability/Span"
 
 import { BoxError, BoxErrorReason } from "../Box.errors.ts"
 import type { BoxMethodName } from "../generated/BoxModels.schema.ts"
 import type { BoxRunSdkCall } from "../generated/BoxOperations.rules.ts"
-import { boxSdkVersion } from "./boxConstants.ts"
 
 /** A property of an object, when the value is an object and the property is set. */
 const propertyOf = (read: { readonly value: unknown; readonly key: string }): O.Option<unknown> =>
@@ -41,18 +39,18 @@ const sdkFunctionOf = (call: {
   readonly method: BoxMethodName
 }): Effect.Effect<{ readonly receiver: unknown; readonly run: SdkMethod }, BoxError> => {
   const parts = Str.split(".")(call.method)
-  const receiver = O.flatMap(A.get(parts, 0), (key) => propertyOf({ value: call.client, key }))
-  const run = O.flatMap(O.all({ value: receiver, key: A.get(parts, 1) }), (found) =>
-    O.filter(propertyOf(found), isSdkMethod)
+  const receiver = A.get(parts, 0).pipe(O.flatMap((key) => propertyOf({ value: call.client, key })))
+  const run = O.all({ value: receiver, key: A.get(parts, 1) }).pipe(
+    O.flatMap((found) => O.filter(propertyOf(found), isSdkMethod))
   )
-  return O.match(O.all({ receiver, run }), {
-    onNone: () => Effect.fail(BoxError.fromReason(BoxErrorReason.Enum.SdkShape, { method: call.method })),
-    onSome: Effect.succeed
-  })
+  return Effect.fromOption(O.all({ receiver, run }), () =>
+    BoxError.fromReason(BoxErrorReason.Enum.SdkShape, { method: call.method })
+  )
 }
 
 /**
- * Calls an SDK method that answers with a promise.
+ * Calls an SDK method: what it throws, or the promise it answers with rejects, becomes a `BoxError`, and a promise is
+ * awaited while an answer given at once, such as the event stream, is kept as it is.
  *
  * @category programs
  */
@@ -60,42 +58,26 @@ export const invokeSdk = (call: {
   readonly client: unknown
   readonly method: BoxMethodName
   readonly args: ReadonlyArray<unknown>
-}): Effect.Effect<unknown, BoxError> =>
-  Effect.flatMap(sdkFunctionOf(call), ({ receiver, run }) =>
-    Effect.tryPromise({
-      try: () => Reflect.apply(run, receiver, call.args),
-      catch: (cause) => BoxError.fromUnknown({ method: call.method, cause })
-    })
+}): Effect.Effect<unknown, BoxError> => {
+  const failure = (cause: unknown) => BoxError.fromUnknown({ method: call.method, cause })
+  return sdkFunctionOf(call).pipe(
+    Effect.flatMap(({ receiver, run }) =>
+      Effect.try({ try: (): unknown => Reflect.apply(run, receiver, call.args), catch: failure })
+    ),
+    Effect.flatMap((answer) =>
+      P.isPromiseLike(answer) ? Effect.tryPromise({ try: () => answer, catch: failure }) : Effect.succeed(answer)
+    )
   )
-
-/**
- * Calls an SDK method that answers at once, such as the one that opens the event stream.
- *
- * @category programs
- */
-export const invokeSdkSync = (call: {
-  readonly client: unknown
-  readonly method: BoxMethodName
-  readonly args: ReadonlyArray<unknown>
-}): Effect.Effect<unknown, BoxError> =>
-  Effect.flatMap(sdkFunctionOf(call), ({ receiver, run }) =>
-    Effect.try({
-      try: (): unknown => Reflect.apply(run, receiver, call.args),
-      catch: (cause) => BoxError.fromUnknown({ method: call.method, cause })
-    })
-  )
+}
 
 /** The caller's cancellation joined to the driver's: either one aborts the call. */
 const joinedSignal = (signals: { readonly caller: O.Option<unknown>; readonly driver: AbortSignal }): AbortSignal =>
-  O.match(
-    O.filter(
-      signals.caller,
-      (caller): caller is AbortSignal => caller instanceof AbortSignal && caller !== signals.driver
-    ),
-    {
+  signals.caller.pipe(
+    O.filter((caller): caller is AbortSignal => caller instanceof AbortSignal && caller !== signals.driver),
+    O.match({
       onNone: () => signals.driver,
       onSome: (caller) => AbortSignal.any([caller, signals.driver])
-    }
+    })
   )
 
 /**
@@ -146,24 +128,46 @@ export const decodeWith = <Out>(decoding: {
   )
 
 /**
- * Runs one SDK call inside its own `AbortController`: the payload decoded first, the controller released with the
- * call's exit.
+ * Logs a failure of the driver at debug level, with its classification only.
  *
  * @category programs
  */
-export const withSdkCall = <Payload, Out>(call: {
+export const logDriverFailure = (error: BoxError): Effect.Effect<void> =>
+  Effect.logDebug("Box driver call failed").pipe(
+    Span.logAnnotations({ "error.type": "BoxError", "error.kind": error.reason })
+  )
+
+/**
+ * One SDK call as the driver makes it: its method, its payload and how the SDK is called with the decoded payload.
+ *
+ * @category models
+ */
+export interface SdkCall<Payload> {
   readonly method: BoxMethodName
   readonly payloadSchema: S.ConstraintDecoder<Payload>
   readonly payload: unknown
-  readonly use: (held: {
+  readonly invoke: (held: {
     readonly decoded: Payload
-    readonly controller: AbortController
-  }) => Effect.Effect<Out, BoxError>
-  readonly release: (held: {
-    readonly controller: AbortController
-    readonly exit: Exit.Exit<Out, BoxError>
-  }) => Effect.Effect<void>
-}): Effect.Effect<Out, BoxError> =>
+    readonly signal: AbortSignal
+  }) => Effect.Effect<unknown, BoxError>
+}
+
+/**
+ * Runs one SDK call in its span and its own `AbortController`: the payload decoded, the SDK called and its answer
+ * read. The controller is aborted when the call ends or, when `keepOpen` holds, only when it fails, so a stream it
+ * answered can still be read.
+ *
+ * @category programs
+ */
+export const runSdkCall = <Payload, Out>(
+  call: SdkCall<Payload> & {
+    readonly keepOpen: boolean
+    readonly answer: (held: {
+      readonly value: unknown
+      readonly controller: AbortController
+    }) => Effect.Effect<Out, BoxError>
+  }
+): Effect.Effect<Out, BoxError> =>
   Effect.acquireUseRelease(
     Effect.sync(() => new AbortController()),
     (controller) =>
@@ -172,35 +176,35 @@ export const withSdkCall = <Payload, Out>(call: {
         value: call.payload,
         method: call.method,
         reason: BoxErrorReason.Enum.RequestEncoding
-      }).pipe(Effect.flatMap((decoded) => call.use({ decoded, controller }))),
-    (controller, exit) => call.release({ controller, exit })
+      }).pipe(
+        Effect.flatMap((decoded) => call.invoke({ decoded, signal: controller.signal })),
+        Effect.flatMap((value) => call.answer({ value, controller })),
+        Effect.tapError(logDriverFailure),
+        Span.outcome(),
+        Effect.withSpan(`Box.${call.method}`)
+      ),
+    (controller, exit) => (call.keepOpen && Exit.isSuccess(exit) ? Effect.void : Effect.sync(() => controller.abort()))
   )
 
 /**
- * Logs a failure of the driver at debug level, with its classifications only.
+ * Runs one SDK call whose answer is a record, decoded by `successSchema`.
  *
  * @category programs
  */
-export const logDriverFailure =
-  (event: string) =>
-  (error: BoxError): Effect.Effect<void> =>
-    Effect.logDebug({
-      event,
-      provider: "box",
-      reason: error.reason,
-      sdkVersion: error.sdkVersion,
-      ...getSomesStruct({ method: error.method, status: error.status })
-    })
-
-/**
- * The span attributes of one SDK call.
- *
- * @category getters
- */
-export const spanAttributes = (method: BoxMethodName) => ({
-  "box.method": method,
-  "box.sdk.version": boxSdkVersion
-})
+export const runRecordCall = <Payload, Success>(
+  call: SdkCall<Payload> & { readonly successSchema: S.ConstraintDecoder<Success> }
+): Effect.Effect<Success, BoxError> =>
+  runSdkCall({
+    ...call,
+    keepOpen: false,
+    answer: ({ value }) =>
+      decodeWith({
+        schema: call.successSchema,
+        value,
+        method: call.method,
+        reason: BoxErrorReason.Enum.ResponseDecoding
+      })
+  })
 
 /**
  * The runner every generated operation goes through, bound to one SDK client.
@@ -210,27 +214,15 @@ export const spanAttributes = (method: BoxMethodName) => ({
 export const makeRunSdkCall =
   (client: unknown): BoxRunSdkCall =>
   (call) =>
-    withSdkCall({
+    runRecordCall({
       method: call.method,
       payloadSchema: call.payloadSchema,
+      successSchema: call.successSchema,
       payload: call.payload,
-      use: ({ decoded, controller }) =>
-        pipe(
-          invokeSdk({
-            client,
-            method: call.method,
-            args: argumentsOf({ decoded, parameters: call.parameters, signal: controller.signal })
-          }),
-          Effect.flatMap((value) =>
-            decodeWith({
-              schema: call.successSchema,
-              value,
-              method: call.method,
-              reason: BoxErrorReason.Enum.ResponseDecoding
-            })
-          ),
-          Effect.tapError(logDriverFailure("box.driver_failure")),
-          Effect.withSpan("Box.invoke", { attributes: spanAttributes(call.method) })
-        ),
-      release: ({ controller }) => Effect.sync(() => controller.abort())
+      invoke: ({ decoded, signal }) =>
+        invokeSdk({
+          client,
+          method: call.method,
+          args: argumentsOf({ decoded, parameters: call.parameters, signal })
+        })
     })

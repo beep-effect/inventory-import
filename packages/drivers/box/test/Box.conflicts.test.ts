@@ -57,7 +57,7 @@ const encodeConflict = S.encodeEffect(BoxApiFailureConflict)
 const contextOf = Effect.fnUntraced(function* (
   error: BoxError
 ): Effect.fn.Return<O.Option<BoxApiFailureContext.Encoded>, S.SchemaError> {
-  return yield* Effect.transposeOption(O.map(error.context, encodeContext))
+  return yield* error.context.pipe(O.map(encodeContext), Effect.transposeOption)
 })
 
 describe("BoxError conflict detail", () => {
@@ -69,7 +69,8 @@ describe("BoxError conflict detail", () => {
       assertSome(error.status, 409)
       assertSome(error.code, "item_name_in_use")
       assertSome(error.requestId, "abcdef123456")
-      assertSome(yield* contextOf(error), { conflictCount: 1, conflicts: [{ id: "11446498", type: "folder" }] })
+      const context = yield* contextOf(error)
+      assertSome(context, { conflictCount: 1, conflicts: [{ id: "11446498", type: "folder" }] })
     })
   )
 
@@ -78,7 +79,8 @@ describe("BoxError conflict detail", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const error = BoxError.fromUnknown({ method: "uploads.uploadFile", cause: sdkFailure(fileConflict) })
 
-      assertSome(yield* contextOf(error), {
+      const context = yield* contextOf(error)
+      assertSome(context, {
         conflictCount: 1,
         conflicts: [{ id: "987654321", sha1: emptySha1, size: 629644, type: "file" }]
       })
@@ -100,7 +102,8 @@ describe("BoxError conflict detail", () => {
         ])
       })
 
-      assertSome(yield* contextOf(error), {
+      const context = yield* contextOf(error)
+      assertSome(context, {
         conflictCount: 6,
         conflicts: [
           { id: "1", type: "file" },
@@ -121,11 +124,14 @@ describe("BoxError conflict detail", () => {
         BoxError.fromUnknown({ method: "uploads.uploadFile", cause: sdkFailure(conflicts) })
       )
 
-      yield* Effect.forEach(errors, (error) =>
-        Effect.sync(() => {
-          assertNone(error.context)
-          assertSome(error.status, 409)
-        })
+      yield* Effect.forEach(
+        errors,
+        (error) =>
+          Effect.sync(() => {
+            assertNone(error.context)
+            assertSome(error.status, 409)
+          }),
+        { concurrency: 1 }
       )
     })
   )
@@ -148,7 +154,8 @@ describe("BoxError conflict detail", () => {
         ])
       })
 
-      assertSome(yield* contextOf(error), { conflictCount: 9, conflicts: [{ id: "13", type: "folder" }] })
+      const context = yield* contextOf(error)
+      assertSome(context, { conflictCount: 9, conflicts: [{ id: "13", type: "folder" }] })
     })
   )
 
@@ -158,8 +165,10 @@ describe("BoxError conflict detail", () => {
       const single = BoxError.fromUnknown({ method: "uploads.uploadFile", cause: sdkFailure({}) })
       const empty = BoxError.fromUnknown({ method: "uploads.uploadFile", cause: sdkFailure([]) })
 
-      assertSome(yield* contextOf(single), { conflictCount: 1, conflicts: [] })
-      assertSome(yield* contextOf(empty), { conflictCount: 0, conflicts: [] })
+      const singleContext = yield* contextOf(single)
+      const emptyContext = yield* contextOf(empty)
+      assertSome(singleContext, { conflictCount: 1, conflicts: [] })
+      assertSome(emptyContext, { conflictCount: 0, conflicts: [] })
     })
   )
 
@@ -172,7 +181,8 @@ describe("BoxError conflict detail", () => {
       })
       const error = BoxError.fromUnknown({ method: "uploads.uploadFile", cause: sdkFailure(hostile) })
 
-      assertSome(yield* contextOf(error), { conflictCount: 1, conflicts: [] })
+      const context = yield* contextOf(error)
+      assertSome(context, { conflictCount: 1, conflicts: [] })
     })
   )
 
@@ -192,7 +202,9 @@ describe("BoxError conflict detail", () => {
       const errors = A.map([folderConflicts, fileConflict], (conflicts) =>
         BoxError.fromUnknown({ method: "uploads.uploadFile", cause: sdkFailure(conflicts) })
       )
-      const encoded = yield* Effect.forEach(errors, (error) => BoxError.FromJson.encodeEffect(error))
+      const encoded = yield* Effect.forEach(errors, (error) => BoxError.FromJson.encodeEffect(error), {
+        concurrency: 1
+      })
       const rendered = A.appendAll(
         encoded,
         A.flatMap(errors, (error) => [String(error), error.message])
@@ -213,17 +225,19 @@ describe("BoxError conflict detail", () => {
         type: "file"
       })
 
-      deepStrictEqual(yield* encodeConflict(withDetail), { id: "987654321", sha1: emptySha1, size: 0, type: "file" })
-      deepStrictEqual(yield* encodeConflict(BoxApiFailureConflict.make({ id: "1", type: "folder" })), {
-        id: "1",
-        type: "folder"
-      })
-      assertTrue(
-        yield* Effect.isFailure(S.decodeUnknownEffect(BoxApiFailureConflict)({ id: "1", sha1: itemName, type: "file" }))
+      const detailed = yield* encodeConflict(withDetail)
+      const bare = yield* encodeConflict(BoxApiFailureConflict.make({ id: "1", type: "folder" }))
+      const unsafeHash = yield* Effect.isFailure(
+        S.decodeEffect(BoxApiFailureConflict)({ id: "1", sha1: itemName, type: "file" })
       )
-      assertTrue(
-        yield* Effect.isFailure(S.decodeUnknownEffect(BoxApiFailureConflict)({ id: "1", size: -1, type: "file" }))
+      const unsafeSize = yield* Effect.isFailure(
+        S.decodeEffect(BoxApiFailureConflict)({ id: "1", size: -1, type: "file" })
       )
+
+      deepStrictEqual(detailed, { id: "987654321", sha1: emptySha1, size: 0, type: "file" })
+      deepStrictEqual(bare, { id: "1", type: "folder" })
+      assertTrue(unsafeHash)
+      assertTrue(unsafeSize)
     })
   )
 })

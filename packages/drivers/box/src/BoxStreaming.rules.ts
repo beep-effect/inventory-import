@@ -17,27 +17,20 @@ import * as NodeDns from "node:dns"
 import * as NodeStream from "@effect/platform-node-shared/NodeStream"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Struct from "effect/Struct"
 
-import { assertAllowedRemoteUrl, BlockedHostError } from "@beep/schema/SafeRemoteHost"
+import * as Span from "@beep/observability/Span"
+import { BlockedHostError, assertAllowedRemoteUrl } from "@beep/schema/SafeRemoteHost"
 import { HttpsUrl } from "@beep/schema/URL"
 
 import { BoxError, BoxErrorReason } from "./Box.errors.ts"
 import * as M from "./generated/BoxModels.schema.ts"
-import {
-  decodeWith,
-  invokeSdk,
-  invokeSdkSync,
-  logDriverFailure,
-  spanAttributes,
-  withCancellation,
-  withSdkCall
-} from "./internal/boxRuntime.ts"
+import type { SdkCall } from "./internal/boxRuntime.ts"
+import { decodeWith, invokeSdk, runRecordCall, runSdkCall, withCancellation } from "./internal/boxRuntime.ts"
 import { $I } from "./internal/identity.ts"
 
 const isNodeReadable = (value: unknown): value is NodeJS.ReadableStream =>
@@ -61,7 +54,7 @@ const BoxByteEffectStream = S.declare((value: unknown): value is Stream.Stream<U
 )
 
 /**
- * The bytes a Box upload sends: a `Uint8Array`, a Node readable or an Effect stream of byte chunks.
+ * The bytes a Box upload sends: a Uint8Array, a Node readable or an Effect stream of byte chunks.
  *
  * **Example** (Bytes in memory)
  *
@@ -81,11 +74,6 @@ export const BoxByteInput = S.Union([S.Uint8Array, BoxNodeReadable, BoxByteEffec
   })
 )
 
-/**
- * The bytes a Box upload sends.
- *
- * @category models
- */
 export type BoxByteInput = typeof BoxByteInput.Type
 
 export declare namespace BoxByteInput {
@@ -185,6 +173,38 @@ export declare namespace BoxCreateUserAvatarRequestBody {
 }
 
 /**
+ * The bytes of a file a Box upload sends, with the file name and content type sent beside them.
+ *
+ * @see {@link BoxFileBytes.Encoded} for the encoded shape a caller supplies.
+ * @category models
+ */
+export class BoxFileBytes extends S.Opaque<BoxFileBytes, { readonly brand: unique symbol }>()(
+  S.Struct({
+    file: BoxByteInput.annotateKey({ description: "The file's bytes." }),
+    fileContentType: S.String.pipe(S.optionalKey, S.annotateKey({ description: "The file's content type." })),
+    fileFileName: S.String.pipe(S.optionalKey, S.annotateKey({ description: "The file name sent with the bytes." }))
+  }).pipe(
+    $I.annotate("BoxFileBytes", {
+      description: "The bytes of a file a Box upload sends, with the file name and content type sent beside them."
+    })
+  )
+) {}
+
+export declare namespace BoxFileBytes {
+  /**
+   * Encoded representation of {@link BoxFileBytes}.
+   *
+   * @see {@link BoxFileBytes} for the schema that decodes and checks this encoded input.
+   * @category models
+   */
+  export interface Encoded {
+    readonly file: BoxByteInput.Encoded
+    readonly fileContentType?: string
+    readonly fileFileName?: string
+  }
+}
+
+/**
  * The body of a file upload: where it goes and the file's bytes.
  *
  * @see {@link BoxUploadFileRequestBody.Encoded} for the encoded shape a caller supplies.
@@ -195,9 +215,7 @@ export class BoxUploadFileRequestBody extends S.Opaque<BoxUploadFileRequestBody,
     attributes: M.UploadFileRequestBodyAttributesField.annotateKey({
       description: "The new file's name and folder."
     }),
-    file: BoxByteInput.annotateKey({ description: "The file's bytes." }),
-    fileContentType: S.String.pipe(S.optionalKey, S.annotateKey({ description: "The file's content type." })),
-    fileFileName: S.String.pipe(S.optionalKey, S.annotateKey({ description: "The file name sent with the bytes." }))
+    ...BoxFileBytes.fields
   }).pipe(
     $I.annotate("BoxUploadFileRequestBody", {
       description: "The body of a file upload: where it goes and the file's bytes."
@@ -212,11 +230,8 @@ export declare namespace BoxUploadFileRequestBody {
    * @see {@link BoxUploadFileRequestBody} for the schema that decodes and checks this encoded input.
    * @category models
    */
-  export interface Encoded {
+  export interface Encoded extends BoxFileBytes.Encoded {
     readonly attributes: M.UploadFileRequestBodyAttributesField.Encoded
-    readonly file: BoxByteInput.Encoded
-    readonly fileContentType?: string
-    readonly fileFileName?: string
   }
 }
 
@@ -234,9 +249,7 @@ export class BoxUploadFileVersionRequestBody extends S.Opaque<
     attributes: M.UploadFileVersionRequestBodyAttributesField.annotateKey({
       description: "The version's name and modification time."
     }),
-    file: BoxByteInput.annotateKey({ description: "The new bytes." }),
-    fileContentType: S.String.pipe(S.optionalKey, S.annotateKey({ description: "The file's content type." })),
-    fileFileName: S.String.pipe(S.optionalKey, S.annotateKey({ description: "The file name sent with the bytes." }))
+    ...BoxFileBytes.fields
   }).pipe(
     $I.annotate("BoxUploadFileVersionRequestBody", {
       description: "The body of a new version of a file: its attributes and the new bytes."
@@ -251,11 +264,8 @@ export declare namespace BoxUploadFileVersionRequestBody {
    * @see {@link BoxUploadFileVersionRequestBody} for the schema that decodes and checks this encoded input.
    * @category models
    */
-  export interface Encoded {
+  export interface Encoded extends BoxFileBytes.Encoded {
     readonly attributes: M.UploadFileVersionRequestBodyAttributesField.Encoded
-    readonly file: BoxByteInput.Encoded
-    readonly fileContentType?: string
-    readonly fileFileName?: string
   }
 }
 
@@ -273,9 +283,7 @@ export class BoxUploadWithPreflightCheckRequestBody extends S.Opaque<
     attributes: M.UploadWithPreflightCheckRequestBodyAttributesField.annotateKey({
       description: "The new file's name, folder and size."
     }),
-    file: BoxByteInput.annotateKey({ description: "The file's bytes." }),
-    fileContentType: S.String.pipe(S.optionalKey, S.annotateKey({ description: "The file's content type." })),
-    fileFileName: S.String.pipe(S.optionalKey, S.annotateKey({ description: "The file name sent with the bytes." }))
+    ...BoxFileBytes.fields
   }).pipe(
     $I.annotate("BoxUploadWithPreflightCheckRequestBody", {
       description: "The body of an upload that Box checks before it accepts the bytes."
@@ -290,16 +298,13 @@ export declare namespace BoxUploadWithPreflightCheckRequestBody {
    * @see {@link BoxUploadWithPreflightCheckRequestBody} for the schema that decodes and checks this encoded input.
    * @category models
    */
-  export interface Encoded {
+  export interface Encoded extends BoxFileBytes.Encoded {
     readonly attributes: M.UploadWithPreflightCheckRequestBodyAttributesField.Encoded
-    readonly file: BoxByteInput.Encoded
-    readonly fileContentType?: string
-    readonly fileFileName?: string
   }
 }
 
 /**
- * What a caller gives `avatars.createUserAvatar`.
+ * What a caller gives avatars.createUserAvatar.
  *
  * @see {@link BoxCreateUserAvatarPayload.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -334,7 +339,7 @@ export declare namespace BoxCreateUserAvatarPayload {
 }
 
 /**
- * What a caller gives `avatars.getUserAvatar`.
+ * What a caller gives avatars.getUserAvatar.
  *
  * @see {@link BoxGetUserAvatarPayload.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -364,7 +369,7 @@ export declare namespace BoxGetUserAvatarPayload {
 }
 
 /**
- * What a caller gives `downloads.downloadFile`.
+ * What a caller gives downloads.downloadFile.
  *
  * @see {@link BoxDownloadFilePayload.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -394,7 +399,7 @@ export declare namespace BoxDownloadFilePayload {
 }
 
 /**
- * What a caller gives `files.getFileThumbnailById`.
+ * What a caller gives files.getFileThumbnailById.
  *
  * @see {@link BoxGetFileThumbnailByIdPayload.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -429,7 +434,7 @@ export declare namespace BoxGetFileThumbnailByIdPayload {
 }
 
 /**
- * What a caller gives `uploads.uploadFile`.
+ * What a caller gives uploads.uploadFile.
  *
  * @see {@link BoxUploadFilePayload.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -459,7 +464,7 @@ export declare namespace BoxUploadFilePayload {
 }
 
 /**
- * What a caller gives `uploads.uploadFileVersion`.
+ * What a caller gives uploads.uploadFileVersion.
  *
  * @see {@link BoxUploadFileVersionPayload.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -494,7 +499,7 @@ export declare namespace BoxUploadFileVersionPayload {
 }
 
 /**
- * What a caller gives `uploads.uploadWithPreflightCheck`.
+ * What a caller gives uploads.uploadWithPreflightCheck.
  *
  * @see {@link BoxUploadWithPreflightCheckPayload.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -527,7 +532,7 @@ export declare namespace BoxUploadWithPreflightCheckPayload {
 }
 
 /**
- * What a caller gives `chunkedUploads.uploadFilePart`.
+ * What a caller gives chunkedUploads.uploadFilePart.
  *
  * @see {@link BoxUploadFilePartPayload.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -561,7 +566,7 @@ export declare namespace BoxUploadFilePartPayload {
 }
 
 /**
- * What a caller gives `chunkedUploads.uploadFilePartByUrl`.
+ * What a caller gives chunkedUploads.uploadFilePartByUrl.
  *
  * @see {@link BoxUploadFilePartByUrlPayload.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -598,7 +603,7 @@ export declare namespace BoxUploadFilePartByUrlPayload {
 }
 
 /**
- * What a caller gives `chunkedUploads.reducer` and `chunkedUploads.reducerForFileVersion`.
+ * What a caller gives chunkedUploads.reducer and chunkedUploads.reducerForFileVersion.
  *
  * @see {@link BoxChunkedUploadReducerPayload.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -631,7 +636,7 @@ export declare namespace BoxChunkedUploadReducerPayload {
 }
 
 /**
- * What a caller gives `chunkedUploads.uploadBigFile`.
+ * What a caller gives chunkedUploads.uploadBigFile.
  *
  * @see {@link BoxUploadBigFilePayload.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -665,7 +670,7 @@ export declare namespace BoxUploadBigFilePayload {
 }
 
 /**
- * What a caller gives `chunkedUploads.uploadBigFileVersion`.
+ * What a caller gives chunkedUploads.uploadBigFileVersion.
  *
  * @see {@link BoxUploadBigFileVersionPayload.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -702,7 +707,7 @@ export declare namespace BoxUploadBigFileVersionPayload {
 }
 
 /**
- * What a caller gives `events.getEventStream`.
+ * What a caller gives events.getEventStream.
  *
  * @see {@link BoxGetEventStreamPayload.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -732,7 +737,7 @@ export declare namespace BoxGetEventStreamPayload {
 }
 
 /**
- * What a caller gives `zipDownloads.getZipDownloadContent`.
+ * What a caller gives zipDownloads.getZipDownloadContent.
  *
  * @see {@link BoxGetZipDownloadContentPayload.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -765,7 +770,7 @@ export declare namespace BoxGetZipDownloadContentPayload {
 }
 
 /**
- * What a caller gives `zipDownloads.downloadZip`.
+ * What a caller gives zipDownloads.downloadZip.
  *
  * @see {@link BoxDownloadZipPayload.Encoded} for the encoded shape a caller supplies.
  * @category models
@@ -803,7 +808,7 @@ const MaybeFileFull = S.OptionFromUndefinedOr(M.FileFull).pipe(
 /**
  * The byte operations of the Box service, by SDK manager.
  *
- * @category services
+ * @category models
  */
 export interface BoxStreamingOperations {
   readonly avatars: {
@@ -885,114 +890,58 @@ const refuseInternalUrl = (target: {
     Effect.mapError((cause) => BoxError.fromReason(BoxErrorReason.Enum.Transport, { cause, method: target.method }))
   )
 
-/** The SDK's byte stream as an Effect stream that aborts the call when it ends. */
-const byteStreamOf = (answer: {
-  readonly method: M.BoxMethodName
-  readonly value: unknown
-  readonly controller: AbortController
-}): BoxByteStream => {
-  const release = Effect.sync(() => answer.controller.abort())
-  const value = answer.value
-  if (!isNodeReadable(value))
-    return Stream.fail(BoxError.fromReason(BoxErrorReason.Enum.Stream, { method: answer.method })).pipe(
-      Stream.ensuring(release)
-    )
-  return NodeStream.fromReadable<unknown, BoxError>({
-    evaluate: () => value,
-    onError: (cause) => BoxError.fromUnknown({ method: answer.method, cause })
-  }).pipe(Stream.mapEffect(chunkBytes(answer.method)), Stream.ensuring(release))
-}
+/**
+ * The SDK's stream as an Effect stream that aborts the call when it ends, each item it emits read by `itemOf`; an
+ * answer that is not a stream fails it.
+ */
+const sdkStreamOf =
+  <A>(itemOf: (method: M.BoxMethodName) => (item: unknown) => Effect.Effect<A, BoxError>) =>
+  (answer: {
+    readonly method: M.BoxMethodName
+    readonly value: unknown
+    readonly controller: AbortController
+  }): Stream.Stream<A, BoxError> => {
+    const release = Effect.sync(() => answer.controller.abort())
+    const value = answer.value
+    const items = isNodeReadable(value)
+      ? NodeStream.fromReadable<unknown, BoxError>({
+          evaluate: () => value,
+          onError: (cause) => BoxError.fromUnknown({ method: answer.method, cause })
+        }).pipe(Stream.mapEffect(itemOf(answer.method)))
+      : Stream.fail(BoxError.fromReason(BoxErrorReason.Enum.Stream, { method: answer.method }))
+    return Stream.ensuring(items, release)
+  }
 
-/** The SDK's event stream as an Effect stream of decoded events that aborts the call when it ends. */
-const eventStreamOf = (answer: {
-  readonly method: M.BoxMethodName
-  readonly value: unknown
-  readonly controller: AbortController
-}): Stream.Stream<M.Event, BoxError> => {
-  const release = Effect.sync(() => answer.controller.abort())
-  const value = answer.value
-  if (!isNodeReadable(value))
-    return Stream.fail(BoxError.fromReason(BoxErrorReason.Enum.Stream, { method: answer.method })).pipe(
-      Stream.ensuring(release)
-    )
-  return NodeStream.fromReadable<unknown, BoxError>({
-    evaluate: () => value,
-    onError: (cause) => BoxError.fromUnknown({ method: answer.method, cause })
-  }).pipe(
-    Stream.mapEffect((event) =>
-      S.decodeUnknownEffect(M.Event)(event).pipe(
-        Effect.mapError((cause) =>
-          BoxError.fromReason(BoxErrorReason.Enum.ResponseDecoding, { cause, method: answer.method })
-        )
-      )
-    ),
-    Stream.ensuring(release)
-  )
-}
+/** The SDK's byte stream as an Effect stream of byte chunks. */
+const byteStreamOf = sdkStreamOf(chunkBytes)
 
-/** One byte operation whose answer is a record: the payload decoded, the SDK called, the answer decoded. */
-const runRecordCall = <Payload, Success>(call: {
-  readonly method: M.BoxMethodName
-  readonly payloadSchema: S.ConstraintDecoder<Payload>
-  readonly successSchema: S.ConstraintDecoder<Success>
-  readonly payload: unknown
-  readonly invoke: (held: {
-    readonly decoded: Payload
-    readonly signal: AbortSignal
-  }) => Effect.Effect<unknown, BoxError>
-}): Effect.Effect<Success, BoxError> =>
-  withSdkCall({
-    method: call.method,
-    payloadSchema: call.payloadSchema,
-    payload: call.payload,
-    use: ({ decoded, controller }) =>
-      call.invoke({ decoded, signal: controller.signal }).pipe(
-        Effect.flatMap((value) =>
-          decodeWith({
-            schema: call.successSchema,
-            value,
-            method: call.method,
-            reason: BoxErrorReason.Enum.ResponseDecoding
-          })
-        ),
-        Effect.tapError(logDriverFailure("box.streaming_record_failure")),
-        Effect.withSpan("Box.streamRecord", { attributes: spanAttributes(call.method) })
-      ),
-    release: ({ controller }) => Effect.sync(() => controller.abort())
-  })
+/** The SDK's event stream as an Effect stream of decoded events. */
+const eventStreamOf = sdkStreamOf(
+  (method) =>
+    (event): Effect.Effect<M.Event, BoxError> =>
+      decodeWith({ schema: M.Event, value: event, method, reason: BoxErrorReason.Enum.ResponseDecoding })
+)
 
 /**
  * One operation whose answer is a stream: the call's controller stays open for the stream and is aborted when the
  * stream ends, or at once when the call fails.
  */
-const runStreamCall = <Payload, A>(call: {
-  readonly method: M.BoxMethodName
-  readonly payloadSchema: S.ConstraintDecoder<Payload>
-  readonly payload: unknown
-  readonly invoke: (held: {
-    readonly decoded: Payload
-    readonly signal: AbortSignal
-  }) => Effect.Effect<unknown, BoxError>
-  readonly streamOf: (answer: {
-    readonly method: M.BoxMethodName
-    readonly value: unknown
-    readonly controller: AbortController
-  }) => Stream.Stream<A, BoxError>
-}): Stream.Stream<A, BoxError> =>
+const runStreamCall = <Payload, A>(
+  call: SdkCall<Payload> & {
+    readonly streamOf: (answer: {
+      readonly method: M.BoxMethodName
+      readonly value: unknown
+      readonly controller: AbortController
+    }) => Stream.Stream<A, BoxError>
+  }
+): Stream.Stream<A, BoxError> =>
   Stream.unwrap(
-    withSdkCall({
-      method: call.method,
-      payloadSchema: call.payloadSchema,
-      payload: call.payload,
-      use: ({ decoded, controller }) =>
-        call.invoke({ decoded, signal: controller.signal }).pipe(
-          Effect.map((value) => call.streamOf({ method: call.method, value, controller })),
-          Effect.tapError(logDriverFailure("box.streaming_failure")),
-          Effect.withSpan("Box.streamOpen", { attributes: spanAttributes(call.method) })
-        ),
-      release: ({ controller, exit }) => (Exit.isSuccess(exit) ? Effect.void : Effect.sync(() => controller.abort()))
+    runSdkCall({
+      ...call,
+      keepOpen: true,
+      answer: ({ value, controller }) => Effect.succeed(call.streamOf({ method: call.method, value, controller }))
     })
-  ).pipe(Stream.withSpan("Box.stream", { attributes: spanAttributes(call.method) }))
+  )
 
 /**
  * The byte operations of the Box service, bound to one SDK client.
@@ -1153,7 +1102,7 @@ export const makeStreamingOperations = (client: unknown): BoxStreamingOperations
         payloadSchema: BoxGetEventStreamPayload,
         payload,
         invoke: ({ decoded, signal }) =>
-          invokeSdkSync({
+          invokeSdk({
             client,
             method: "events.getEventStream",
             args: [decoded.queryParams, decoded.headersInput, signal]

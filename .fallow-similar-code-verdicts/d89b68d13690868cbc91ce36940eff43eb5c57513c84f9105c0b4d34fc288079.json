@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d89b68d13690868cbc91ce36940eff43eb5c57513c84f9105c0b4d34fc288079",
+  "review_key": "similar-code:review:v1:b402847e788b622eba60ba772eb61d5e1b866eb806cabc6ab935dd018998d42b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "valueMember reads `M.Name` in an expression (a PropertyAccessExpression's name) and typeMember reads `M.Name` in a type (a QualifiedName's right side). The two TypeScript node kinds have different fields, so one function would need a branch per kind, which is what the two are."
+}

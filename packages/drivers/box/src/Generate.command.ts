@@ -1,13 +1,15 @@
 /**
  * The package's `generate` command: it reads the installed box-node-sdk and writes the generated models and
- * operations modules under `src/generated`, then formats them with the repository's oxfmt.
+ * operations modules, then formats them with the repository's oxfmt.
  *
  * **Details**
  *
  * What is wrapped is the surface the package names: whole managers, and single operations of other managers. The
- * models module keeps only the declarations those operations, and the hand-written modules, reach. The command says
- * how many it wrote, which managers it left out, which methods it skipped for naming a stream or being deprecated,
- * and which SDK types it could only read as unknown.
+ * models modules keep only the declarations those operations, and the hand-written modules, reach; a run of fields
+ * several models write alike is declared once, and the models are split into modules small enough to read, the first
+ * holding every model the hand-written modules read. The command says how many it wrote, which managers it left out,
+ * which methods it skipped for naming a stream or being deprecated, which SDK types it could only read as unknown, and
+ * which models module the package's exports do not name.
  *
  * @packageDocumentation
  */
@@ -18,7 +20,9 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
@@ -31,18 +35,21 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { generatedManagers, generatedOperations } from "./internal/boxSurface.ts"
 import { $I } from "./internal/identity.ts"
-import { modelsText } from "./internal/renderModels.ts"
+import { entriesOf, modelFiles, sharedRuns } from "./internal/modelPlan.ts"
+import { entryText, modelFilesText, modulesByName, preludeEntries } from "./internal/renderModels.ts"
 import { operationsText } from "./internal/renderOperations.ts"
-import { type GenerationState, streamingSignature } from "./internal/sdkSchema.ts"
+import type { GenerationState } from "./internal/sdkSchema.ts"
+import { streamingSignature } from "./internal/sdkSchema.ts"
+import type { ManagerMethod } from "./internal/sdkSurface.ts"
 import {
+  GeneratedDeclaration,
+  MethodDisposition,
   declarationFiles,
   declarationOf,
   exportedName,
   flattened,
   leftOut,
   managersOf,
-  type ManagerMethod,
-  MethodDisposition,
   methodsOf,
   modelsRead,
   reachedFrom,
@@ -70,7 +77,7 @@ export declare namespace GenerateRefused {
    * Encoded representation of {@link GenerateRefused}.
    *
    * @see {@link GenerateRefused} for the schema that decodes and checks this encoded input.
-   * @category errors
+   * @category models
    */
   export interface Encoded {
     readonly _tag: "GenerateRefused"
@@ -83,13 +90,13 @@ interface GeneratePaths {
   readonly repositoryRoot: string
   readonly packageRoot: string
   readonly sdkRoot: string
-  readonly modelsFile: string
+  readonly generatedFolder: string
   readonly operationsFile: string
 }
 
 const pathsOf = Effect.fn("BoxGenerate.pathsOf")(function* (): Effect.fn.Return<
   GeneratePaths,
-  GenerateRefused | PlatformError.PlatformError,
+  GenerateRefused | PlatformError.PlatformError | PlatformError.BadArgument,
   FileSystem.FileSystem | Path.Path
 > {
   const fs = yield* FileSystem.FileSystem
@@ -99,16 +106,16 @@ const pathsOf = Effect.fn("BoxGenerate.pathsOf")(function* (): Effect.fn.Return<
   const installedAt = yield* Effect.findFirst(ancestors, (folder) =>
     fs.exists(path.join(folder, "node_modules", "box-node-sdk", "lib", "client.d.ts"))
   )
-  const repositoryRoot = yield* O.match(installedAt, {
-    onNone: () =>
-      Effect.fail(GenerateRefused.make({ reason: "box-node-sdk is not installed above the package; run bun install" })),
-    onSome: Effect.succeed
-  })
+  const repositoryRoot = yield* Effect.fromOption(installedAt).pipe(
+    Effect.mapError(() =>
+      GenerateRefused.make({ reason: "box-node-sdk is not installed above the package; run bun install" })
+    )
+  )
   return {
     repositoryRoot,
     packageRoot,
     sdkRoot: path.join(repositoryRoot, "node_modules", "box-node-sdk"),
-    modelsFile: path.join(packageRoot, "src", "generated", "BoxModels.schema.ts"),
+    generatedFolder: path.join(packageRoot, "src", "generated"),
     operationsFile: path.join(packageRoot, "src", "generated", "BoxOperations.rules.ts")
   }
 })
@@ -169,30 +176,64 @@ const isAsked = (fullMethodName: string): boolean =>
 const listed = (names: ReadonlyArray<string>): string =>
   A.match(A.sort(names, Order.String), { onEmpty: () => "none", onNonEmpty: (sorted) => A.join(sorted, ", ") })
 
-/** Writes the generated modules from the installed SDK, formats them and says what it did. */
+/** The generated models modules already written, so a run that writes fewer leaves none behind. */
+const writtenModels = Effect.fn("BoxGenerate.writtenModels")(function* (
+  folder: string
+): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const exists = yield* fs.exists(folder)
+  const entries = exists ? yield* fs.readDirectory(folder) : A.empty<string>()
+  return A.map(
+    A.filter(entries, (entry) => Str.startsWith("BoxModels")(entry) && Str.endsWith(".schema.ts")(entry)),
+    (entry) => path.join(folder, entry)
+  )
+})
+
+/** The names of the methods with one disposition, among those the surface asks for. */
+const namedOf = (reading: {
+  readonly dispositions: ReadonlyArray<MethodDisposition>
+  readonly tag: "Deprecated" | "Skipped"
+}): ReadonlyArray<string> =>
+  A.filter(
+    A.getSomes(
+      A.map(reading.dispositions, (disposition) =>
+        MethodDisposition.$is(reading.tag)(disposition) ? O.some(disposition.name) : O.none<string>()
+      )
+    ),
+    isAsked
+  )
+
+/**
+ * Writes the generated modules from the installed SDK, formats them and says what it did.
+ *
+ * @category programs
+ */
 export const generate = Effect.fn("BoxGenerate.generate")(function* (): Effect.fn.Return<
   void,
-  GenerateRefused | PlatformError.PlatformError,
+  GenerateRefused | PlatformError.PlatformError | PlatformError.BadArgument,
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const paths = yield* pathsOf()
-  const schemaFiles = A.flatten(
-    yield* Effect.forEach(
-      [path.join(paths.sdkRoot, "lib", "schemas"), path.join(paths.sdkRoot, "lib", "managers")],
-      declarationFiles
-    )
+  const schemaFolders = yield* Effect.forEach(
+    [path.join(paths.sdkRoot, "lib", "schemas"), path.join(paths.sdkRoot, "lib", "managers")],
+    declarationFiles,
+    { concurrency: 1 }
   )
+  const schemaFiles = A.flatten(schemaFolders)
   const names = yield* namesOf(schemaFiles)
   const state: GenerationState = {
     declarationNames: names.declared,
     nonJsonDeclarationNames: names.streaming,
-    constrainedTypes: MutableHashSet.empty<string>()
+    constrainedTypes: MutableHashSet.empty<string>(),
+    owner: MutableRef.make(""),
+    kits: MutableHashMap.empty()
   }
   const sources = yield* Effect.forEach(schemaFiles, sourceFileOf, { concurrency: 16 })
-  const declarations = flattened(
+  const declared = flattened(
     A.getSomes(A.flatMap(sources, (source) => A.map(source.statements, (node) => declarationOf({ node, state }))))
   )
 
@@ -204,20 +245,19 @@ export const generate = Effect.fn("BoxGenerate.generate")(function* (): Effect.f
       (asked) => asked === manager.managerName || Str.startsWith(`${manager.managerName}.`)(asked)
     )
   )
-  const dispositions = A.flatten(
-    yield* Effect.forEach(
-      managers,
-      Effect.fnUntraced(function* (manager): Effect.fn.Return<
-        ReadonlyArray<MethodDisposition>,
-        PlatformError.PlatformError,
-        FileSystem.FileSystem
-      > {
-        const file = yield* sourceFileOf(path.join(paths.sdkRoot, "lib", "managers", `${manager.managerName}.d.ts`))
-        return methodsOf({ manager, file, state })
-      }),
-      { concurrency: 16 }
-    )
+  const managerDispositions = yield* Effect.forEach(
+    managers,
+    Effect.fnUntraced(function* (manager): Effect.fn.Return<
+      ReadonlyArray<MethodDisposition>,
+      PlatformError.PlatformError,
+      FileSystem.FileSystem
+    > {
+      const file = yield* sourceFileOf(path.join(paths.sdkRoot, "lib", "managers", `${manager.managerName}.d.ts`))
+      return methodsOf({ manager, file, state })
+    }),
+    { concurrency: 1 }
   )
+  const dispositions = A.flatten(managerDispositions)
   const methods = A.sort(
     A.filter(
       A.getSomes(
@@ -229,15 +269,8 @@ export const generate = Effect.fn("BoxGenerate.generate")(function* (): Effect.f
     ),
     Order.mapInput(Order.String, (method: ManagerMethod) => method.fullMethodName)
   )
-  const namedOf = (tag: "Deprecated" | "Skipped"): ReadonlyArray<string> =>
-    A.filter(
-      A.getSomes(
-        A.map(dispositions, (disposition) => (disposition._tag === tag ? O.some(disposition.name) : O.none<string>()))
-      ),
-      isAsked
-    )
-  const deprecated = namedOf("Deprecated")
-  const skipped = namedOf("Skipped")
+  const deprecated = namedOf({ dispositions, tag: "Deprecated" })
+  const skipped = namedOf({ dispositions, tag: "Skipped" })
   const methodNames = A.sort(
     A.appendAll(
       A.map(methods, (method) => method.fullMethodName),
@@ -245,11 +278,18 @@ export const generate = Effect.fn("BoxGenerate.generate")(function* (): Effect.f
     ),
     Order.String
   )
+  const declarations = A.appendAll(
+    declared,
+    A.map(A.fromIterable(MutableHashMap.values(state.kits)), (kit) =>
+      GeneratedDeclaration.Kit({ name: kit.name, values: kit.values, owner: O.some(kit.owner) })
+    )
+  )
 
   const handWritten = yield* handWrittenFiles(paths.packageRoot)
   const handWrittenSources = yield* Effect.forEach(handWritten, sourceFileOf, { concurrency: 16 })
+  const handRoots = A.flatMap(handWrittenSources, modelsRead)
   const roots = A.appendAll(
-    A.flatMap(handWrittenSources, modelsRead),
+    handRoots,
     A.flatMap(methods, (method) =>
       A.appendAll(
         method.success.refs,
@@ -262,14 +302,32 @@ export const generate = Effect.fn("BoxGenerate.generate")(function* (): Effect.f
     A.filter(declarations, (declaration) => HashSet.has(reached, declaration.name)),
     Order.mapInput(Order.String, (declaration: { readonly name: string }) => declaration.name)
   )
+  const prelude = preludeEntries(methodNames)
+  const entries = sharedRuns(entriesOf({ prelude, declarations: kept, methods }))
+  const files = modelFiles({
+    entries,
+    roots: A.appendAll(
+      A.map(prelude, (entry) => entry.name),
+      handRoots
+    ),
+    sizeOf: (entry) => entryText(entry).length
+  })
+  const texts = modelFilesText(files)
+  const written = A.map(texts, (file) => path.join(paths.generatedFolder, `${file.name}.schema.ts`))
 
-  yield* fs.makeDirectory(path.dirname(paths.modelsFile), { recursive: true })
-  yield* fs.writeFileString(paths.modelsFile, modelsText({ declarations: kept, methods, methodNames }))
-  yield* fs.writeFileString(paths.operationsFile, operationsText(methods))
+  yield* fs.makeDirectory(paths.generatedFolder, { recursive: true })
+  const stale = yield* writtenModels(paths.generatedFolder)
+  yield* Effect.forEach(stale, (file) => fs.remove(file), { concurrency: 1, discard: true })
+  yield* Effect.forEach(
+    texts,
+    (file) => fs.writeFileString(path.join(paths.generatedFolder, `${file.name}.schema.ts`), file.text),
+    { concurrency: 1, discard: true }
+  )
+  yield* fs.writeFileString(paths.operationsFile, operationsText({ methods, modules: modulesByName(files) }))
   const formatted = yield* spawner.exitCode(
     ChildProcess.make(
       path.join(paths.repositoryRoot, "node_modules", ".bin", "oxfmt"),
-      ["-c", path.join(paths.repositoryRoot, ".oxfmtrc.json"), paths.modelsFile, paths.operationsFile],
+      A.appendAll(["-c", path.join(paths.repositoryRoot, ".oxfmtrc.json"), paths.operationsFile], written),
       { cwd: paths.repositoryRoot }
     )
   )
@@ -277,6 +335,8 @@ export const generate = Effect.fn("BoxGenerate.generate")(function* (): Effect.f
     return yield* GenerateRefused.make({ reason: `oxfmt refused the generated modules (exit code ${formatted})` })
   }
 
+  const manifest = yield* fs.readFileString(path.join(paths.packageRoot, "package.json"))
+  const unexported = A.filter(texts, (file) => !Str.includes(`"./src/generated/${file.name}.schema.ts"`)(manifest))
   const unknownManagers = A.filter(
     generatedManagers,
     (managerName) => !A.some(allManagers, (manager) => manager.managerName === managerName)
@@ -286,8 +346,9 @@ export const generate = Effect.fn("BoxGenerate.generate")(function* (): Effect.f
     A.appendAll(deprecated, skipped)
   )
   const unknownOperations = A.filter(generatedOperations, (operation) => !A.contains(discovered, operation))
+  const constrained = state.constrainedTypes.pipe(A.fromIterable)
   yield* Console.log(
-    `Wrote ${kept.length} Box models (of ${declarations.length} declared) and ${methods.length} operations.`
+    `Wrote ${entries.length} Box models in ${files.length} modules (of ${declarations.length} declared) and ${methods.length} operations.`
   )
   yield* Console.log(
     `Wrapped ${managers.length} of ${allManagers.length} SDK managers; left out: ${listed(
@@ -299,10 +360,17 @@ export const generate = Effect.fn("BoxGenerate.generate")(function* (): Effect.f
   )
   yield* Console.log(`Skipped for a byte or event stream: ${listed(skipped)}.`)
   yield* Console.log(`Skipped as deprecated: ${listed(deprecated)}.`)
-  yield* Console.log(`Read as unknown: ${listed(A.fromIterable(state.constrainedTypes))}.`)
+  yield* Console.log(`Read as unknown: ${listed(constrained)}.`)
   yield* A.match(A.appendAll(unknownManagers, unknownOperations), {
     onEmpty: () => Effect.void,
-    onNonEmpty: (names) => Console.error(`The surface names what the SDK does not declare: ${listed(names)}.`)
+    onNonEmpty: (missing) => Console.error(`The surface names what the SDK does not declare: ${listed(missing)}.`)
+  })
+  yield* A.match(unexported, {
+    onEmpty: () => Effect.void,
+    onNonEmpty: (missing) =>
+      Console.error(
+        `The package's exports do not name these models modules: ${listed(A.map(missing, (file) => file.name))}.`
+      )
   })
 })
 
@@ -313,6 +381,6 @@ export const generate = Effect.fn("BoxGenerate.generate")(function* (): Effect.f
  */
 export const generateCommand = Command.make("generate", {}, () => generate()).pipe(
   Command.withDescription(
-    "Write src/generated from the installed box-node-sdk: the models and operations of the surface the package names"
+    "Write the generated modules from the installed box-node-sdk: the models and operations of the surface the package names"
   )
 )
