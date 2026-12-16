@@ -60,8 +60,13 @@ export const PeopleListMemory: Layer.Layer<PeopleList, never, MemberRowsMemory> 
       organization: OrganizationId
     ): Effect.fn.Return<ReadonlyArray<Person>> {
       const state = yield* Ref.get(ref)
-      const rows = A.filter(HashMap.toEntries(state.members), ([at]) => at.organizationId === organization)
-      return A.sort(A.getSomes(A.map(rows, personOf)), byName)
+      return state.members.pipe(
+        HashMap.toEntries,
+        A.filter(([at]) => at.organizationId === organization),
+        A.map(personOf),
+        A.getSomes,
+        A.sort(byName)
+      )
     })
     return PeopleList.of({ list })
   })

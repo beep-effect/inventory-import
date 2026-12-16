@@ -15,12 +15,14 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { dual, pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 
 import * as English from "@beep/locale/English"
+import type { WordsShape } from "@beep/locale/Words"
 
 import { Activity } from "@inventory/kernel/Activity"
 import { activityActionCode, sayActivity } from "@inventory/kernel/ActivityCatalog"
@@ -33,9 +35,12 @@ import { AuditTrailStore } from "./AuditTrailStore.port.ts"
 
 const newestFirst = Order.flip(Order.mapInput(DateTime.Order, (line: Activity) => line.createdAt))
 
-/** A people line as the reader reads it, worded in English as the D1 store words a fact with no reader's words. */
-const activityOf = (line: PeopleLine): Activity => {
-  const { action: actionLabel, detail } = sayActivity(English.words)(line.fact)
+/** A people line as the reader reads it, in the reader's words. */
+const activityOf: {
+  (words: WordsShape): (line: PeopleLine) => Activity
+  (line: PeopleLine, words: WordsShape): Activity
+} = dual(2, (line: PeopleLine, words: WordsShape): Activity => {
+  const { action: actionLabel, detail } = sayActivity(words)(line.fact)
   return Activity.make({
     id: line.id,
     organizationId: line.organizationId,
@@ -49,7 +54,7 @@ const activityOf = (line: PeopleLine): Activity => {
     reference: O.none(),
     createdAt: line.at
   })
-}
+})
 
 /**
  * `AuditTrailStore` over the lines `MemberRowsMemory` holds: an organization's newest 500 people lines, newest first,
@@ -70,10 +75,11 @@ export const AuditTrailStoreOverMemberRows: Layer.Layer<AuditTrailStore, never, 
     const recent: AuditTrailStoreShape["recent"] = Effect.fn("AuditTrail.recent")(function* (
       query: Parameters<AuditTrailStoreShape["recent"]>[0]
     ): Effect.fn.Return<ReadonlyArray<Activity>> {
-      const organization = typeof query === "string" ? query : query.organization
+      // English where the query names no reader's words, as the D1 store words it.
+      const { organization, words } = typeof query === "string" ? { organization: query, words: English.words } : query
       const lines = yield* linesOf(organization)
       // Newest first by the line's own time; a tie puts the later-written line first, as the people twin does.
-      return A.take(A.sort(A.map(A.reverse(lines), activityOf), newestFirst), 500)
+      return pipe(lines, A.reverse, A.map(activityOf(words)), A.sort(newestFirst), A.take(500))
     })
     const count: AuditTrailStoreShape["count"] = Effect.fn("AuditTrail.count")(function* (
       organization: OrganizationId

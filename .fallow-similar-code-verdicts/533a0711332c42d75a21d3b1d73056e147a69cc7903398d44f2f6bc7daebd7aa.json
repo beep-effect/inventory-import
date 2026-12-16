@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:533a0711332c42d75a21d3b1d73056e147a69cc7903398d44f2f6bc7daebd7aa",
+  "review_key": "similar-code:review:v1:b0d7159591a1ea0e25dddd3a32030dee9f3032cef9991317afbddf58378acc91",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "servicesWith composes the app's services over access, the models and the session lookup; makeApp composes the whole app over the database, identity and those services. Their options overlap because makeApp passes some through, and the bodies build different Layers."
+}

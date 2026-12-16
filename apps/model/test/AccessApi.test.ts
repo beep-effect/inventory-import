@@ -144,18 +144,20 @@ describe("the access model on the model's Worker", () => {
       const receipt = yield* member.ChangeRole(ivyMadeAdmin, as(hal)).pipe(Effect.orDie)
       // Nothing is delivered until the host is drained, so a read that waits for the change is still waiting when
       // the test clock passes its window.
+      // The change commits to the member and to its organization: the read waits for every commit of the receipt.
       const early = yield* member
-        .People({}, { ...as(hal), atLeast: receipt })
+        .People({}, { ...as(hal), atLeast: receipt.commits })
         .pipe(Effect.timeoutOption("200 millis"), Effect.orDie, Effect.forkChild)
       yield* TestClock.adjust("200 millis")
-      assertNone(yield* Fiber.join(early))
+      const answered = yield* Fiber.join(early)
+      assertNone(answered)
       yield* control.drain
-      const people = yield* member.People({}, { ...as(hal), atLeast: receipt }).pipe(Effect.orDie)
+      const people = yield* member.People({}, { ...as(hal), atLeast: receipt.commits }).pipe(Effect.orDie)
       expect(A.map(people, (person) => [person.memberId, person.role])).toEqual([
         [hal.memberId, "admin"],
         [ivy.memberId, "admin"]
       ])
-      const trail = yield* member.AuditTrail({}, { ...as(hal), atLeast: receipt }).pipe(Effect.orDie)
+      const trail = yield* member.AuditTrail({}, { ...as(hal), atLeast: receipt.commits }).pipe(Effect.orDie)
       expect(A.head(trail).pipe(O.map((line) => line.action))).toEqual(O.some("ChangedRole"))
     })
   )

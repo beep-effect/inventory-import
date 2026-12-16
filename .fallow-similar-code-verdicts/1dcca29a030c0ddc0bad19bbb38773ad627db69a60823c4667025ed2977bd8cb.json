@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1dcca29a030c0ddc0bad19bbb38773ad627db69a60823c4667025ed2977bd8cb",
+  "review_key": "similar-code:review:v1:4a673368cc8e85f3d7637cd0c79b5280cb0451874ea36482707e392a9900c0b2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "markerOf is the condition that picks one marker row (organization, projection, stream, seq); unmarked is a NOT EXISTS subquery over that same condition, used to make a statement conditional. unmarked already calls markerOf; what is alike is the two parameter lists, which name the same marker."
+}
