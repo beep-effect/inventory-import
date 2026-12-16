@@ -7,7 +7,10 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./Tesseract": "./src/Tesseract.service.ts",
+    "./TesseractModels": "./src/TesseractModels.schema.ts",
+    "./TesseractOutput": "./src/TesseractOutput.rules.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -20,6 +23,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@beep/commands": "workspace:*",
     "@beep/file-processing": "workspace:*",
     "@beep/identity": "workspace:*",
     "@beep/schema": "workspace:*",
@@ -27,6 +31,8 @@
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@beep/memory-file-system": "workspace:*",
+    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:"

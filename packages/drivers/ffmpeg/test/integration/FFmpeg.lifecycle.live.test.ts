@@ -1,0 +1,99 @@
+/**
+ * Interrupting a probe stops the native child it started: every command the service spawns is replaced by a
+ * long-running `sleep`, and the case skips when no `sleep` executable is installed.
+ *
+ * @packageDocumentation
+ */
+
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { describe, it } from "@effect/vitest"
+import { assertFalse, assertTrue } from "@effect/vitest/utils"
+import type * as Cause from "effect/Cause"
+import * as Deferred from "effect/Deferred"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import type * as Scope from "effect/Scope"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import type { TestContext } from "vitest"
+
+import { FFmpeg } from "@beep/ffmpeg/FFmpeg"
+import type { FFmpegError } from "@beep/ffmpeg/FFmpegError"
+import type { VideoProbe } from "@beep/ffmpeg/FFmpegModels"
+import { ProbeVideoRequest } from "@beep/ffmpeg/FFmpegModels"
+
+const SKIP_MESSAGE = "The sleep executable was not found."
+
+type LifecycleRequirements = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path | Scope.Scope
+
+/** Whether a failure is the platform's report that the executable does not exist. */
+const isNotFound = (error: PlatformError.PlatformError): boolean =>
+  Match.value(error.reason).pipe(
+    Match.tag("NotFound", () => true),
+    Match.orElse(() => false)
+  )
+
+/** Whether a `sleep` executable runs here; only its absence answers false. */
+const sleepAvailable = Effect.fnUntraced(function* (
+  spawner: ChildProcessSpawner.ChildProcessSpawner["Service"]
+): Effect.fn.Return<boolean, PlatformError.PlatformError, Scope.Scope> {
+  return yield* spawner.spawn(ChildProcess.make("sleep", ["0"], { stdin: "ignore" })).pipe(
+    Effect.flatMap((handle) => handle.exitCode),
+    Effect.map((exitCode) => exitCode === 0),
+    Effect.catchIf(isNotFound, () => Effect.succeed(false))
+  )
+})
+
+/** A probe of one video through the service in context. */
+const probeOf = Effect.fnUntraced(function* (videoPath: string): Effect.fn.Return<VideoProbe, FFmpegError, FFmpeg> {
+  const driver = yield* FFmpeg
+  return yield* driver.probeVideo(ProbeVideoRequest.make({ videoPath }))
+})
+
+/** Interrupts a probe of a placeholder video and checks the child it started is no longer running. */
+const interruptedProbe = Effect.fnUntraced(function* (
+  context: TestContext
+): Effect.fn.Return<void, PlatformError.PlatformError | Cause.TimeoutError, LifecycleRequirements> {
+  const native = yield* ChildProcessSpawner.ChildProcessSpawner
+  if (!(yield* sleepAvailable(native))) {
+    return yield* Effect.sync(() => context.skip(SKIP_MESSAGE))
+  }
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const started = yield* Deferred.make<ChildProcessSpawner.ChildProcessHandle>()
+  const sleeping = ChildProcessSpawner.make((command) =>
+    native
+      .spawn(ChildProcess.isStandardCommand(command) ? ChildProcess.make("sleep", ["30"], command.options) : command)
+      .pipe(Effect.tap((handle) => Deferred.succeed(started, handle)))
+  )
+  const driverLayer = FFmpeg.makeLayer({ forceKillAfterMillis: 100 }).pipe(
+    Layer.provide(Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, sleeping))
+  )
+  const directory = yield* fs.makeTempDirectoryScoped()
+  const videoPath = path.join(directory, "input.mp4")
+  yield* fs.writeFileString(videoPath, "lifecycle fixture")
+
+  const probe = yield* probeOf(videoPath).pipe(Effect.provide(driverLayer), Effect.forkChild)
+  const handle = yield* Deferred.await(started).pipe(Effect.timeout("5 seconds"))
+  yield* Effect.addFinalizer(() => handle.kill({ killSignal: "SIGKILL" }).pipe(Effect.ignore))
+  assertTrue(yield* handle.isRunning)
+
+  yield* Fiber.interrupt(probe).pipe(Effect.timeout("5 seconds"))
+  assertTrue(Exit.hasInterrupts(yield* Fiber.await(probe)))
+  assertFalse(yield* handle.isRunning)
+})
+
+describe("@beep/ffmpeg native process lifetime", () => {
+  it.layer(NodeServices.layer, { excludeTestServices: true, timeout: "20 seconds" })("a probe", (it) => {
+    it.effect("waits for its native child to stop when interrupted", (context) =>
+      Effect.scoped(interruptedProbe(context))
+    )
+  })
+})
