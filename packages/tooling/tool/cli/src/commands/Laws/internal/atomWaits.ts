@@ -147,7 +147,9 @@ const assignmentTarget = (node: Node) => {
   return undefined
 }
 
-const inlineFunction = (node: Node | undefined) =>
+type InlineFunction = Node & { readonly type: "ArrowFunctionExpression" | "FunctionExpression" }
+
+const inlineFunction = (node: Node | undefined): node is InlineFunction =>
   node !== undefined && (node.type === "ArrowFunctionExpression" || node.type === "FunctionExpression")
 
 const assignedInBlock = (assignment: Node) => {
