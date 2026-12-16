@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4b36355e7980a0897a3e774c618163a190124ab7fd2c9787e32032e75e4a6991",
+  "review_key": "similar-code:review:v1:5da3e59d355ecdf15430f158a84358dbe9fffc30584554fe0dd52bb30abd5e30",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reversesClaim checks whether the probe result justifies switching between Blocked and Cleared. challengesClaim verifies the target revision, support, reason and correction kind before calling reversesClaim. A valid reversal can target the wrong revision, so the caller needs both checks and already shares the reversal logic."
+}

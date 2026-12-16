@@ -1971,6 +1971,7 @@
       "name": "@inventory/knowledge-domain",
       "version": "0.0.0",
       "dependencies": {
+        "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
         "@beep/identity": "workspace:*",
         "@beep/jsonc": "workspace:*",
         "@beep/schema": "workspace:*",

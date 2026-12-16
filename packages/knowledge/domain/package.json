@@ -11,7 +11,14 @@
     "./*.rules": "./src/*.rules.ts",
     "./*.state": "./src/*.state.ts",
     "./*.value": "./src/*.value.ts",
-    "./internal/*": null
+    "./internal/*": null,
+    "./*.aggregate": "./src/*.aggregate.ts",
+    "./*.command": "./src/*.command.ts",
+    "./*.context": "./src/*.context.ts",
+    "./*.event": "./src/*.event.ts",
+    "./*.middleware": "./src/*.middleware.ts",
+    "./*.model": "./src/*.model.ts",
+    "./*.rejection": "./src/*.rejection.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -24,6 +31,7 @@
     "test": "vitest run --project fast"
   },
   "dependencies": {
+    "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
     "@beep/identity": "workspace:*",
     "@beep/jsonc": "workspace:*",
     "@beep/schema": "workspace:*",

@@ -7,22 +7,15 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
-import * as HashSet from "effect/HashSet"
-import * as Order from "effect/Order"
 
 import { englishWorkItemAnswer } from "@inventory/knowledge-contract/WorkItemAnswer.catalog"
-import { Correction } from "@inventory/knowledge-contract/values/Correction.value"
 import { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
 
+import { latestClaim, unrefuted } from "./Correction.rules.ts"
 import type { Published } from "./WorkItem.state.ts"
 import { WorkItemState } from "./WorkItem.state.ts"
 
 type PublishedVersion = Published["versions"][number]
-
-const byStart = Order.combine(
-  Order.mapInput(DateTime.Order, (version: PublishedVersion) => version.validFrom),
-  Order.mapInput(Order.Number, (version: PublishedVersion) => version.revision)
-)
 
 const notKnown = WorkItemAnswer.cases.NotKnown.make({ sentence: englishWorkItemAnswer("NotKnown") })
 const withdrawn = WorkItemAnswer.cases.Withdrawn.make({ sentence: englishWorkItemAnswer("Withdrawn") })
@@ -83,12 +76,6 @@ export const answerAt: {
   if (WorkItemState.guards.Unpublished(state)) return notKnown
 
   const known = A.filter(state.versions, (v) => DateTime.isLessThanOrEqualTo(v.recordedAt, knownAt))
-  // Collect every known refutation before filtering by start time. Refuting a correction cannot revive its target.
-  const corrections = A.getSomes(A.map(known, (v) => v.correction))
-  const refuted = HashSet.fromIterable(A.map(A.filter(corrections, Correction.guards.Refuted), (c) => c.refutes))
-  const applicable = A.filter(
-    known,
-    (v) => !HashSet.has(refuted, v.revision) && DateTime.isLessThanOrEqualTo(v.validFrom, validAt)
-  )
-  return A.isArrayNonEmpty(applicable) ? answered(A.max(applicable, byStart)) : notKnown
+  const applicable = A.filter(unrefuted(known), (v) => DateTime.isLessThanOrEqualTo(v.validFrom, validAt))
+  return A.isArrayNonEmpty(applicable) ? answered(latestClaim(applicable)) : notKnown
 })

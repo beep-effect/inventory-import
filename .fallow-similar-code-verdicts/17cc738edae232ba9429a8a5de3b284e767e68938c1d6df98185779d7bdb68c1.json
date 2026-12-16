@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:17cc738edae232ba9429a8a5de3b284e767e68938c1d6df98185779d7bdb68c1",
+  "review_key": "similar-code:review:v1:f65208e56fcf3ae201d4e37480a361c0d1a4a1eef1802c8d3b6ab532d7c816a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Submission adds a pending proposal and records any challenge. Settlement removes that pending entry and permanently reserves its identifier. Combining the two updates would conflate opposite stages of review."
+}
