@@ -12,7 +12,6 @@ import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import * as Formatter from "effect/Formatter"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -29,6 +28,8 @@ import { App } from "../../App.service.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 import { examples } from "../../Door.data.ts"
 import { accessRoute } from "./AccessRoute.task.ts"
+import type { Checkpoint } from "./Evidence.task.ts"
+import { beginEvidence, captureFailure } from "./Evidence.task.ts"
 import type { Seen } from "./ImportSample.rules.ts"
 import {
   countsOf,
@@ -44,7 +45,6 @@ import {
 } from "./ImportSample.rules.ts"
 import type { BrowserMissing, StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
-import { threwLine } from "./Journey.rules.ts"
 import { Journey } from "./Journey.service.ts"
 import { baselineOn, itemsLine, step, stepLimit, writeSample } from "./Sample.task.ts"
 import { noBrowser } from "./TwoReviewers.rules.ts"
@@ -66,6 +66,7 @@ export const play = Effect.fn("journey.importSample.play")(function* (input: {
   readonly page: Page
   readonly origin: string
   readonly folder: string
+  readonly mark: Checkpoint
   readonly problems: MutableRef.MutableRef<ReadonlyArray<string>>
   readonly upload?: {
     readonly expected: number
@@ -78,6 +79,7 @@ export const play = Effect.fn("journey.importSample.play")(function* (input: {
   yield* step(() => page.goto(input.origin))
   yield* step(() => page.getByText(sampleFile.firstScreen).first().waitFor({ timeout: stepLimit }))
   yield* shot({ page, folder, name: "01-first-screen.png" })
+  yield* input.mark("First screen")
 
   const upload = input.upload
   const resultTitle = upload === undefined ? sampleFile.result : `Imported ${upload.name}`
@@ -93,6 +95,7 @@ export const play = Effect.fn("journey.importSample.play")(function* (input: {
     page.getByRole("group", { name: "Show", exact: true }).getByRole("button").allInnerTexts()
   ).pipe(Effect.map(countsOf))
   yield* shot({ page, folder, name: "02-review.png" })
+  yield* input.mark("Review")
   const nothing = reviewRefusal({ review, expected: upload?.expected })
   if (O.isSome(nothing)) return yield* JourneyFailed.make({ message: nothing.value })
 
@@ -107,6 +110,7 @@ export const play = Effect.fn("journey.importSample.play")(function* (input: {
   yield* step(() => confirm.waitFor({ timeout: stepLimit }))
   const confirmWords = yield* step(() => confirm.innerText()).pipe(Effect.map(spaced))
   yield* shot({ page, folder, name: "03-confirm.png" })
+  yield* input.mark("Confirmation dialog")
   if (upload !== undefined) {
     if (!O.contains(firstNumber(confirmWords), upload.expected))
       return yield* JourneyFailed.make({
@@ -115,6 +119,7 @@ export const play = Effect.fn("journey.importSample.play")(function* (input: {
     yield* upload.beforeConfirm()
   }
   yield* step(() => confirm.click())
+  yield* input.mark("Import confirmation submitted")
 
   yield* step(() => page.getByRole("heading", { name: resultTitle, exact: true }).waitFor({ timeout: stepLimit }))
   const resultLine = yield* step(() =>
@@ -124,6 +129,7 @@ export const play = Effect.fn("journey.importSample.play")(function* (input: {
     page.getByRole("group", { name: "Rows to show" }).getByRole("button").allInnerTexts()
   ).pipe(Effect.map(countsOf))
   yield* shot({ page, folder, name: "04-result.png" })
+  yield* input.mark("Import result")
   return {
     readLine: readText,
     rowsRead: firstNumber(readText),
@@ -249,6 +255,7 @@ export interface Opened {
   readonly fs: FileSystem.FileSystem
   readonly pages: BrowserContext
   readonly page: Page
+  readonly mark: Checkpoint
   readonly problems: MutableRef.MutableRef<ReadonlyArray<string>>
   readonly headers: Readonly<Record<string, string>>
 }
@@ -287,11 +294,12 @@ export const opened = Effect.fn("journey.opened")(function* (input: {
   const fs = yield* FileSystem.FileSystem
   const executable = yield* journey.browser
   const folder = yield* runEvidence(input.folder)
+  const mark = yield* beginEvidence(folder)
   const browser = yield* journey.launched(executable)
   const pages = yield* step(() => browser.newContext({ viewport: { width: 1440, height: 900 } }))
   const page = yield* step(() => pages.newPage())
   const problems: MutableRef.MutableRef<ReadonlyArray<string>> = MutableRef.make([])
-  page.on("pageerror", (error) => MutableRef.update(problems, A.append(threwLine(error))))
+  page.on("pageerror", () => MutableRef.update(problems, A.append("The import page reported an error.")))
   const version = browser.version()
   yield* Console.log(`${input.name}  ${executable} ${version}, ${input.origin}, evidence in ${folder}`)
   yield* input.gate.pipe(
@@ -301,11 +309,13 @@ export const opened = Effect.fn("journey.opened")(function* (input: {
       discard: true
     })
   )
+  yield* captureFailure({ page, folder })
+  yield* mark("Browser ready")
   const headers = input.gate.pipe(
     O.map(accessHeaders),
     O.getOrElse((): Readonly<Record<string, string>> => ({}))
   )
-  return { fs, pages, page, problems, headers, folder }
+  return { fs, pages, page, problems, headers, folder, mark }
 })
 
 /** A separate upload leaves the existing inventory in place and checks what the Items page gained. */
@@ -314,6 +324,7 @@ const repeatImport = Effect.fn("journey.importSample.repeat")(function* (input: 
   readonly origin: string
   readonly folder: string
   readonly samplePath: string
+  readonly mark: Checkpoint
   readonly problems: MutableRef.MutableRef<ReadonlyArray<string>>
 }): Effect.fn.Return<Seen, StepThrew | JourneyFailed, FileSystem.FileSystem> {
   const { page, folder, origin } = input
@@ -322,6 +333,7 @@ const repeatImport = Effect.fn("journey.importSample.repeat")(function* (input: 
   const readBaseline = baselineOn(page)
   const baseline = yield* readBaseline()
   yield* shot({ page, folder, name: "00-items-before.png" })
+  yield* input.mark("Starting inventory")
   const run = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe())
   const name = `import-sample-${run}.csv`
   const file = yield* writeSample({ folder, samplePath: input.samplePath, name, run })
@@ -329,6 +341,7 @@ const repeatImport = Effect.fn("journey.importSample.repeat")(function* (input: 
   yield* step(() => page.goto(origin))
   const after = yield* itemsLine({ page, expected: baseline + file.expected })
   yield* shot({ page, folder, name: "05-items-after.png" })
+  yield* input.mark("Final inventory")
   return {
     ...seen,
     problems: MutableRef.get(input.problems),
@@ -349,10 +362,10 @@ const played = Effect.fn("journey.importSample.played")(function* (input: {
   readonly folder: string
   readonly gate: O.Option<PreviewGate>
 }): Effect.fn.Return<Seen, StepThrew | JourneyFailed | BrowserMissing, Journey | FileSystem.FileSystem | Scope.Scope> {
-  const { fs, page, problems, folder } = yield* opened({ name: "import-sample", ...input })
+  const { fs, page, problems, folder, mark } = yield* opened({ name: "import-sample", ...input })
   const seen = yield* input.repeatable
-    ? repeatImport({ ...input, page, problems, folder })
-    : play({ page, origin: input.origin, folder, problems })
+    ? repeatImport({ ...input, page, problems, folder, mark })
+    : play({ page, origin: input.origin, folder, problems, mark })
   const record = A.join([...seenLines(seen), ...differences(seen)], "\n")
   yield* fs
     .writeFileString(`${folder}/record.json`, recordJson({ origin: input.origin, seen }))
@@ -397,7 +410,7 @@ export const judged = Effect.fn("journey.judged")(function* <A>(input: {
   ).pipe(
     Effect.catchTags({
       BrowserMissing: (error) => Effect.fail(failLine(noBrowser(error.places))),
-      StepThrew: (error) => Effect.fail(failLine(Formatter.format(error.thrown))),
+      StepThrew: () => Effect.fail(failLine("A browser step failed. Check the run evidence.")),
       JourneyFailed: (error) => Effect.fail(failLine(error.message))
     })
   )

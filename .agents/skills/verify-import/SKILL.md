@@ -125,6 +125,11 @@ The journey writes to `.scratch/shots/verify-import/run-*/` (git-ignored; from t
 | `record.txt` | One line a step of what was read, then every disagreement |
 | `record.json` | The same as data, with the origin and the verdict |
 
+While the run is incomplete the records say `INTERRUPTED` and name the last completed checkpoint.
+A handled failure leaves `FAIL`. After sign-in the browser also tries to save `failure.png` with form
+fields masked. A missing screenshot can mean the browser was already closed. Keep any pending take-back
+receipt in the parent directory when retrying.
+
 Then **look at it** (`CLAUDE.md`, "Look at it"): open `02-review.png` and `04-result.png` with your image reader, and
 write in your report what you read on them, in the form "Review: Needs a decision 24, Cannot import 21, Ready 155, All
 200; confirm: Import 155 items; Result: Not imported 45, Imported 155, Already there 0, All 200". Quote
