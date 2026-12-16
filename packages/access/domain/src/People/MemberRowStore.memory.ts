@@ -40,7 +40,7 @@ import { Role } from "@inventory/kernel/Role"
 
 import { $I } from "../internal/identity.ts"
 import type { MemberRowStoreShape } from "./MemberRowStore.port.ts"
-import { MemberRowStore } from "./MemberRowStore.port.ts"
+import { adoptable, MemberRowStore } from "./MemberRowStore.port.ts"
 import { lineIdOf, MemberRowWrite } from "./values/MemberRowWrite.value.ts"
 import { MemberRowsMark } from "./values/MemberRowsMark.value.ts"
 
@@ -279,14 +279,7 @@ const joinedRow = Effect.fnUntraced(function* ({
       adopted: false
     }
   }
-  if (O.exists(stored.value.account, (linked) => linked !== account)) {
-    return yield* Effect.die(
-      Invariant.make({ message: "MemberRowStore.write: the stored row is linked to another account" })
-    )
-  }
-  if (O.isSome(stored.value.removedAt)) {
-    return yield* Effect.die(Invariant.make({ message: "MemberRowStore.write: the stored row was removed" }))
-  }
+  yield* adoptable({ linked: stored.value.account, removed: O.isSome(stored.value.removedAt), account })
   return {
     members: HashMap.set(
       state.members,

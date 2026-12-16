@@ -47,7 +47,7 @@ import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 import { markerKey, markerOf, unmarked } from "@beep/d1/ProjectionMarker"
 
 import type { MemberRowStoreShape } from "@inventory/access-domain/People/MemberRowStore.port"
-import { MemberRowStore } from "@inventory/access-domain/People/MemberRowStore.port"
+import { adoptable, MemberRowStore } from "@inventory/access-domain/People/MemberRowStore.port"
 import { lineIdOf, MemberRowWrite } from "@inventory/access-domain/People/values/MemberRowWrite.value"
 import { MemberRowsMark } from "@inventory/access-domain/People/values/MemberRowsMark.value"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
@@ -308,14 +308,11 @@ export const MemberRowStoreD1: Layer.Layer<MemberRowStore, never, BetterAuth | D
     > {
       const stored = yield* storedMember(joined)
       if (O.isSome(stored)) {
-        if (O.exists(stored.value.userId, (linked) => linked !== joined.account)) {
-          return yield* Effect.die(
-            Invariant.make({ message: "MemberRowStore.write: the stored row is linked to another account" })
-          )
-        }
-        if (O.isSome(stored.value.removedAt)) {
-          return yield* Effect.die(Invariant.make({ message: "MemberRowStore.write: the stored row was removed" }))
-        }
+        yield* adoptable({
+          linked: stored.value.userId,
+          removed: O.isSome(stored.value.removedAt),
+          account: joined.account
+        })
         return { statement: adopt(joined), adopted: true }
       }
       const name = yield* accountName(joined.account)

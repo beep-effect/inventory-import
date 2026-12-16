@@ -8,8 +8,11 @@
  */
 
 import * as Context from "effect/Context"
-import type * as Effect from "effect/Effect"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 
+import type { UserId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
@@ -60,3 +63,33 @@ export interface MemberRowStoreShape {
  * @category services
  */
 export class MemberRowStore extends Context.Service<MemberRowStore, MemberRowStoreShape>()($I.id("MemberRowStore")) {}
+
+/**
+ * Stops a write that would adopt a stored row it may not.
+ *
+ * **Details**
+ *
+ * An add adopts a stored row only when the row was never removed and is linked to no account or to the account
+ * added. Any other stored row is a defect: the write dies, so nothing of it is stored. The memory twin and D1's
+ * adapter both ask here, so the two refuse the same rows.
+ *
+ * @category programs
+ */
+export const adoptable = Effect.fnUntraced(function* ({
+  linked,
+  removed,
+  account
+}: {
+  readonly linked: O.Option<UserId>
+  readonly removed: boolean
+  readonly account: UserId
+}): Effect.fn.Return<void> {
+  if (O.exists(linked, (held) => held !== account)) {
+    return yield* Effect.die(
+      Invariant.make({ message: "MemberRowStore.write: the stored row is linked to another account" })
+    )
+  }
+  if (removed) {
+    return yield* Effect.die(Invariant.make({ message: "MemberRowStore.write: the stored row was removed" }))
+  }
+})

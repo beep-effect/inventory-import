@@ -14,6 +14,7 @@ import { WritePlace } from "@inventory/kernel/EventPlace"
 import { ActivityId, MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 
+import * as RoleChangeCounted from "../../Organization/events/RoleChangeCounted.event.ts"
 import { OrganizationName } from "../../Organization/values/OrganizationName.value.ts"
 import { $I } from "../../internal/identity.ts"
 
@@ -74,13 +75,7 @@ export const MemberRowWrite = S.TaggedUnion({
     role: Role.pipe(S.annotateKey({ description: "The role they joined with" })),
     by: MemberId.pipe(S.annotateKey({ description: "The admin who added them" }))
   },
-  RoleChanged: {
-    ...placed,
-    memberId: MemberId.pipe(S.annotateKey({ description: "The member whose role changed" })),
-    from: Role.pipe(S.annotateKey({ description: "Their role before" })),
-    to: Role.pipe(S.annotateKey({ description: "Their role after" })),
-    by: MemberId.pipe(S.annotateKey({ description: "The admin who changed it" }))
-  },
+  RoleChanged: { ...placed, ...RoleChangeCounted.change },
   Removed: {
     ...placed,
     memberId: MemberId.pipe(S.annotateKey({ description: "The member removed" })),
