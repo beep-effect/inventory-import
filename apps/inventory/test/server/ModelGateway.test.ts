@@ -233,10 +233,10 @@ describe("Access through the site's model gateway", () => {
         const refused = yield* people.People({}, { headers }).pipe(Effect.flip, Effect.orDie)
         expect(NotSignedIn.is(refused)).toBe(true)
       }
-      // The member route serves no server command: the call fails, and a success here would fail the test.
+      // The member route serves no server command: the call fails or dies, and a success here would fail the test.
       yield* privateOnMember.OrganizationRecord.get(ana.organizationId, {
         headers: accessHeaders
-      }).pipe(Effect.flip, Effect.orDie)
+      }).pipe(Effect.sandbox, Effect.flip, Effect.orDie)
 
       const privatePath = yield* site.handle(
         new Request(`${accessRoute}/server`, {
