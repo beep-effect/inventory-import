@@ -456,9 +456,15 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           })
         const commands = MemberCommands.of({
           founded: foundedAlready,
-          add: (command, commandId) => record({ command, commandId }),
-          remove: (command, commandId) => record({ command, commandId }),
-          changeRole: (command, commandId) => record({ command, commandId }),
+          add: Effect.fn("MemberCommands.add")(function* (command: unknown, commandId?: string) {
+            return yield* record({ command, commandId })
+          }),
+          remove: Effect.fn("MemberCommands.remove")(function* (command: unknown, commandId?: string) {
+            return yield* record({ command, commandId })
+          }),
+          changeRole: Effect.fn("MemberCommands.changeRole")(function* (command: unknown, commandId?: string) {
+            return yield* record({ command, commandId })
+          }),
           people: nobodyListed
         })
         const asAdmin = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
