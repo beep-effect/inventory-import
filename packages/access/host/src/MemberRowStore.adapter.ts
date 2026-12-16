@@ -17,6 +17,8 @@
  *
  * decision: 2026-12-16-a-stored-member-row-is-adopted-with-no-new-line
  *
+ * decision: 2026-12-16-an-add-adopts-a-stored-row-only-when-unlinked-or-the-same-account
+ *
  * decision: 2026-12-16-founding-writes-no-activity-line
  *
  * decision: 2026-12-16-a-members-name-is-copied-at-join
@@ -47,9 +49,9 @@ import { markerKey, markerOf, unmarked } from "@beep/d1/ProjectionMarker"
 import type { MemberRowStoreShape } from "@inventory/access-domain/People/MemberRowStore.port"
 import { MemberRowStore } from "@inventory/access-domain/People/MemberRowStore.port"
 import { lineIdOf, MemberRowWrite } from "@inventory/access-domain/People/values/MemberRowWrite.value"
+import { MemberRowsMark } from "@inventory/access-domain/People/values/MemberRowsMark.value"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
-import { WritePlace } from "@inventory/kernel/EventPlace"
-import { ActivityId, MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { ActivityId, MemberId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Role } from "@inventory/kernel/Role"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -61,31 +63,16 @@ import { member } from "./Member.table.ts"
 import { organization } from "./Organization.table.ts"
 import type { StoredMember } from "./internal/authRead.ts"
 import { AuthModels, findAuthRow, resolveMemberName } from "./internal/authRead.ts"
-import { $I } from "./internal/identity.ts"
 import { readRefused, writeRefused } from "./internal/storage.ts"
 
 const projection = "MemberRows"
 
-/** Where a write of the projection is: its organization and the event it comes from. */
-class MarkAt extends S.Opaque<MarkAt, { readonly brand: unique symbol }>()(
-  S.Struct({ organizationId: OrganizationId, place: WritePlace }).pipe(
-    $I.annotate("MarkAt", { description: "Where a write of MemberRows is: its organization and its event's place" })
-  )
-) {}
-declare namespace MarkAt {
-  /** `MarkAt` as a statement binds it. */
-  export interface Encoded {
-    readonly organizationId: string
-    readonly place: WritePlace.Encoded
-  }
-}
-
 /** The row of `memberId` in the organization of `at`. */
-const rowOf = ({ at, memberId }: { readonly at: MarkAt.Encoded; readonly memberId: string }): SQL | undefined =>
+const rowOf = ({ at, memberId }: { readonly at: MemberRowsMark.Encoded; readonly memberId: string }): SQL | undefined =>
   and(eq(member.organizationId, at.organizationId), eq(member.id, memberId))
 
 /** Not written yet: no marker of `MemberRows` for the event. Every statement but the marker's is under it. */
-const fresh = ({ db, at }: { readonly db: DrizzleBuilders; readonly at: MarkAt.Encoded }): SQL =>
+const fresh = ({ db, at }: { readonly db: DrizzleBuilders; readonly at: MemberRowsMark.Encoded }): SQL =>
   unmarked({ db, table: accessProjectionMarker, projection, at })
 
 /** The id of the line a write adds, or a defect: a line is never written without one. */
@@ -109,6 +96,8 @@ const lineOf = (write: MemberRowWrite): Effect.Effect<ActivityId> =>
  * - A join of a member with no row stored under that id inserts the row with the account's name and writes its "Added
  *   a person" line; a row already stored is adopted (its account, its role, and not removed, taken from the event) and
  *   gets no line.
+ * - A row is adopted, by a founding or a join, only when it links no account or the account the event adds, and was
+ *   never removed: a removed member's id is never used again.
  * - A change of role writes its "Changed a role" line, naming the member as they are called now and the roles the
  *   event names, and sets the row's role.
  * - A removal writes its "Removed a person" line, naming the row's own name, then unlinks the row's account and dates
@@ -116,11 +105,16 @@ const lineOf = (write: MemberRowWrite): Effect.Effect<ActivityId> =>
  *
  * **Gotchas**
  *
- * A member with no row, for a change of role or a removal, an admin who acted with no row, and an account that cannot
- * be read for a founding or a join die before any statement runs. A batch D1 refuses (a member id another
+ * A member with no row, for a change of role or a removal, an admin who acted with no row, a stored row that was
+ * removed or is linked to another account than the one a founding or a join adds, and an account that cannot be read
+ * for a founding or a join die before any statement runs. A batch D1 refuses (a member id another
  * organization holds, an account another row of the organization holds, a row stored between the read and the batch)
  * writes nothing and fails. Either way the event is handed again, and the organization's rows stop there until the
  * cause is repaired: nothing is skipped.
+ *
+ * Which row is adopted is judged on the read, not in the batch. A row another writer links to an account, or
+ * restores, between that read and the batch is adopted all the same, and its account overwritten: Better Auth's member
+ * routes and the directory's handoff (`relinkRemoved`) still write member rows until the hosted slices close them.
  *
  * @category layers
  */
@@ -133,7 +127,7 @@ export const MemberRowStoreD1: Layer.Layer<MemberRowStore, never, BetterAuth | D
 
     // The organization's row; one already there keeps what it holds.
     const anchor = yield* Drizzle.statement({
-      Request: S.Struct({ at: MarkAt, name: S.String, createdAt: D1Instant }),
+      Request: S.Struct({ at: MemberRowsMark, name: S.String, createdAt: D1Instant }),
       Result: NoRows,
       build: ({ request: { at, name, createdAt }, db }) =>
         db
@@ -153,7 +147,7 @@ export const MemberRowStoreD1: Layer.Layer<MemberRowStore, never, BetterAuth | D
     })
     // A row already stored under the member's id is adopted: linked to the account, at the role, not removed.
     const adopt = yield* Drizzle.statement({
-      Request: S.Struct({ at: MarkAt, memberId: MemberId, account: UserId, role: Role }),
+      Request: S.Struct({ at: MemberRowsMark, memberId: MemberId, account: UserId, role: Role }),
       Result: NoRows,
       build: ({ request: { at, memberId, account, role }, db }) =>
         db
@@ -165,7 +159,7 @@ export const MemberRowStoreD1: Layer.Layer<MemberRowStore, never, BetterAuth | D
     // holds, or a row stored since the read, is refused by the key, and the batch with it.
     const insertMember = yield* Drizzle.statement({
       Request: S.Struct({
-        at: MarkAt,
+        at: MemberRowsMark,
         memberId: MemberId,
         account: UserId,
         name: S.String,
@@ -191,7 +185,7 @@ export const MemberRowStoreD1: Layer.Layer<MemberRowStore, never, BetterAuth | D
     // A people line, its fact encoded from what the write read; its action is the fact's own tag.
     const line = yield* Drizzle.statement({
       Request: S.Struct({
-        at: MarkAt,
+        at: MemberRowsMark,
         id: ActivityId,
         actorId: MemberId,
         actorName: S.String,
@@ -220,7 +214,7 @@ export const MemberRowStoreD1: Layer.Layer<MemberRowStore, never, BetterAuth | D
           .onConflictDoNothing({ target: [activity.organizationId, activity.id] })
     })
     const setRole = yield* Drizzle.statement({
-      Request: S.Struct({ at: MarkAt, memberId: MemberId, to: Role }),
+      Request: S.Struct({ at: MemberRowsMark, memberId: MemberId, to: Role }),
       Result: NoRows,
       build: ({ request: { at, memberId, to }, db }) =>
         db
@@ -230,7 +224,7 @@ export const MemberRowStoreD1: Layer.Layer<MemberRowStore, never, BetterAuth | D
     })
     // The row is kept, unlinked and dated: activity and imports refer to its id. A row already unlinked keeps its date.
     const unlink = yield* Drizzle.statement({
-      Request: S.Struct({ at: MarkAt, memberId: MemberId, removedAt: D1Instant }),
+      Request: S.Struct({ at: MemberRowsMark, memberId: MemberId, removedAt: D1Instant }),
       Result: NoRows,
       build: ({ request: { at, memberId, removedAt }, db }) =>
         db
@@ -239,7 +233,7 @@ export const MemberRowStoreD1: Layer.Layer<MemberRowStore, never, BetterAuth | D
           .where(and(rowOf({ at, memberId }), isNull(member.removedAt), fresh({ db, at })))
     })
     const mark = yield* Drizzle.statement({
-      Request: MarkAt,
+      Request: MemberRowsMark,
       Result: NoRows,
       build: ({ request: at, db }) =>
         db
@@ -249,7 +243,7 @@ export const MemberRowStoreD1: Layer.Layer<MemberRowStore, never, BetterAuth | D
     })
 
     // Whether the event's marker is stored: an event already written reads nothing more.
-    const written = (at: MarkAt) =>
+    const written = (at: MemberRowsMark) =>
       query((db) =>
         db
           .select({ one: sql<number>`1`.as("one") })
@@ -257,7 +251,7 @@ export const MemberRowStoreD1: Layer.Layer<MemberRowStore, never, BetterAuth | D
           .where(markerOf({ table: accessProjectionMarker, projection, at }))
       ).pipe(Effect.map(A.isReadonlyArrayNonEmpty))
     // The stored row of a member in an organization, read as Better Auth's adapter reads it.
-    const storedMember = ({ at, memberId }: { readonly at: MarkAt; readonly memberId: MemberId }) =>
+    const storedMember = ({ at, memberId }: { readonly at: MemberRowsMark; readonly memberId: MemberId }) =>
       findAuthRow({
         adapter,
         spec: AuthModels.member,
@@ -274,7 +268,7 @@ export const MemberRowStoreD1: Layer.Layer<MemberRowStore, never, BetterAuth | D
       memberId,
       why
     }: {
-      readonly at: MarkAt
+      readonly at: MemberRowsMark
       readonly memberId: MemberId
       readonly why: string
     }): Effect.fn.Return<StoredMember, BetterAuthError | S.SchemaError> {
@@ -299,9 +293,11 @@ export const MemberRowStoreD1: Layer.Layer<MemberRowStore, never, BetterAuth | D
       }
       return found.value.name
     })
-    // The row of a member who joins or founds: the stored one adopted, else a new one with the account's name.
+    // The row of a member who joins or founds: the stored one adopted when it links no account or the same one and was
+    // never removed, else a new one with the account's name. A stored row linked to another account, or removed, stops
+    // the write: it is never relinked, and a removed member's id is never used again.
     const joinedRow = Effect.fnUntraced(function* (joined: {
-      readonly at: MarkAt
+      readonly at: MemberRowsMark
       readonly memberId: MemberId
       readonly account: UserId
       readonly role: Role
@@ -311,7 +307,17 @@ export const MemberRowStoreD1: Layer.Layer<MemberRowStore, never, BetterAuth | D
       BetterAuthError | S.SchemaError
     > {
       const stored = yield* storedMember(joined)
-      if (O.isSome(stored)) return { statement: adopt(joined), adopted: true }
+      if (O.isSome(stored)) {
+        if (O.exists(stored.value.userId, (linked) => linked !== joined.account)) {
+          return yield* Effect.die(
+            Invariant.make({ message: "MemberRowStore.write: the stored row is linked to another account" })
+          )
+        }
+        if (O.isSome(stored.value.removedAt)) {
+          return yield* Effect.die(Invariant.make({ message: "MemberRowStore.write: the stored row was removed" }))
+        }
+        return { statement: adopt(joined), adopted: true }
+      }
       const name = yield* accountName(joined.account)
       return { statement: insertMember({ ...joined, name }), adopted: false }
     })
@@ -319,7 +325,7 @@ export const MemberRowStoreD1: Layer.Layer<MemberRowStore, never, BetterAuth | D
     const statementsOf = Effect.fnUntraced(function* (
       write: MemberRowWrite
     ): Effect.fn.Return<ReadonlyArray<Pending<NoRows>>, BetterAuthError | S.SchemaError> {
-      const at = MarkAt.make({ organizationId: write.organizationId, place: write.place })
+      const at = MemberRowsMark.make({ organizationId: write.organizationId, place: write.place })
       if (MemberRowWrite.guards.Founded(write)) {
         const founder = yield* joinedRow({
           at,
@@ -374,7 +380,7 @@ export const MemberRowStoreD1: Layer.Layer<MemberRowStore, never, BetterAuth | D
     const write: MemberRowStoreShape["write"] = Effect.fn("MemberRowStore.write")(function* (
       self: MemberRowWrite
     ): Effect.fn.Return<void, StorageUnavailable> {
-      const at = MarkAt.make({ organizationId: self.organizationId, place: self.place })
+      const at = MemberRowsMark.make({ organizationId: self.organizationId, place: self.place })
       const done = yield* written(at).pipe(readRefused("MemberRowStore.write"))
       if (done) return
       const statements = yield* statementsOf(self).pipe(readRefused("MemberRowStore.write"))

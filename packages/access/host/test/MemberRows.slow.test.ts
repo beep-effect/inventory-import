@@ -1,10 +1,10 @@
 /**
  * `MemberRowStoreD1` on the application's D1 migrations and seeded memberships: each write of `MemberRows` handed
  * twice is made once, even after a later write changed the row; a founding writes the organization and its first
- * admin with no line, and adopts a seeded one; a join of a member whose row is stored adopts the row with no new line;
- * a change of role names the member as they are called now and the roles the event names; a removal keeps the row
- * unlinked and dated; and a change for a member with no row, or a batch D1 refuses, stops the write with nothing
- * written.
+ * admin with no line, and adopts a seeded one; a join of a member whose row is stored never linked or under the same
+ * account adopts the row with no new line; a change of role names the member as they are called now and the roles the
+ * event names; a removal keeps the row unlinked and dated; and a change for a member with no row, an add whose stored
+ * row is linked to another account or was removed, or a batch D1 refuses, stops the write with nothing written.
  *
  * @packageDocumentation
  */
@@ -228,7 +228,7 @@ layer(store, { buildPerTest: true })("MemberRows on D1", (it) => {
   )
 
   it.effect(
-    "a join of a member whose row is stored adopts the row, keeps its name and writes no line",
+    "a join of a member whose row is stored under the same account adopts the row, keeps its name and writes no line",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, MemberRowStore | SqlClient.SqlClient> {
       const rows = yield* MemberRowStore
       yield* rows.write(joinedAs({ seq: 12, memberId: "mem_priya", account: "usr_priya", role: "editor" }))
@@ -236,6 +236,85 @@ layer(store, { buildPerTest: true })("MemberRows on D1", (it) => {
       expect(row).toEqual([{ userId: "usr_priya", name: "Priya Raman", role: "editor", removedAt: null }])
       const lines = yield* linesOf({ organizationId: prairie, action: "PersonAdded" })
       expect(lines).toEqual([{ n: 0 }])
+    })
+  )
+
+  it.effect(
+    "a join of a member whose stored row was never linked adopts the row, keeps its name and writes no line",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, MemberRowStore | SqlClient.SqlClient> {
+      const rows = yield* MemberRowStore
+      const sql = yield* SqlClient.SqlClient
+      yield* addNadia()
+      yield* sql`UPDATE member SET userId = NULL WHERE organizationId = ${prairie} AND id = 'mem_priya'`.pipe(
+        Effect.orDie
+      )
+      yield* rows.write(joinedAs({ seq: 12, memberId: "mem_priya", account: "usr_new", role: "editor" }))
+      const row = yield* memberRow({ organizationId: prairie, memberId: "mem_priya" })
+      expect(row).toEqual([{ userId: "usr_new", name: "Priya Raman", role: "editor", removedAt: null }])
+      const written = yield* writtenIn(prairie)
+      expect(written).toEqual([{ lines: 0, marks: 1 }])
+    })
+  )
+
+  it.effect(
+    "a join of a member whose stored row was removed stops the write and writes nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberRowStore | SqlClient.SqlClient> {
+      const rows = yield* MemberRowStore
+      const sql = yield* SqlClient.SqlClient
+      yield* addNadia()
+      yield* sql`UPDATE member SET userId = NULL, removedAt = '2026-12-01T00:00:00.000Z'
+        WHERE organizationId = ${prairie} AND id = 'mem_priya'`.pipe(Effect.orDie)
+      const before = yield* memberRow({ organizationId: prairie, memberId: "mem_priya" })
+      const exit = yield* Effect.exit(
+        rows.write(joinedAs({ seq: 12, memberId: "mem_priya", account: "usr_new", role: "editor" }))
+      )
+      assertTrue(Exit.isFailure(exit) && Cause.hasDies(exit.cause))
+      const row = yield* memberRow({ organizationId: prairie, memberId: "mem_priya" })
+      expect(row).toEqual(before)
+      const written = yield* writtenIn(prairie)
+      expect(written).toEqual([{ lines: 0, marks: 0 }])
+    })
+  )
+
+  it.effect(
+    "a join of a member whose stored row is linked to another account stops the write and writes nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberRowStore | SqlClient.SqlClient> {
+      const rows = yield* MemberRowStore
+      yield* addNadia()
+      const before = yield* memberRow({ organizationId: prairie, memberId: "mem_priya" })
+      const exit = yield* Effect.exit(
+        rows.write(joinedAs({ seq: 12, memberId: "mem_priya", account: "usr_new", role: "editor" }))
+      )
+      assertTrue(Exit.isFailure(exit) && Cause.hasDies(exit.cause))
+      const row = yield* memberRow({ organizationId: prairie, memberId: "mem_priya" })
+      expect(row).toEqual(before)
+      const written = yield* writtenIn(prairie)
+      expect(written).toEqual([{ lines: 0, marks: 0 }])
+    })
+  )
+
+  it.effect(
+    "a founding whose founder's stored row is linked to another account stops the write and writes nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, MemberRowStore | SqlClient.SqlClient> {
+      const rows = yield* MemberRowStore
+      const before = yield* memberRow({ organizationId: prairie, memberId: dana })
+      const exit = yield* Effect.exit(
+        rows.write(
+          MemberRowWrite.cases.Founded.make({
+            place: place(1),
+            at,
+            organizationId: prairie,
+            name: "Prairie Supply",
+            founder: dana,
+            account: UserId.make("usr_marcus")
+          })
+        )
+      )
+      assertTrue(Exit.isFailure(exit) && Cause.hasDies(exit.cause))
+      const row = yield* memberRow({ organizationId: prairie, memberId: dana })
+      expect(row).toEqual(before)
+      const written = yield* writtenIn(prairie)
+      expect(written).toEqual([{ lines: 0, marks: 0 }])
     })
   )
 

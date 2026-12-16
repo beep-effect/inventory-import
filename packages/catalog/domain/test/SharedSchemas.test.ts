@@ -26,6 +26,7 @@ import {
 } from "@inventory/catalog-domain/Import/values/ConfirmPlanHistory.value"
 import { CreateVersion, CreatedRow } from "@inventory/catalog-domain/Item/values/CreateVersion.value"
 import { ItemInstanceId } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
+import { WriteMark } from "@inventory/catalog-domain/Item/values/WritePlace.value"
 import {
   ActStanding,
   ActStandingFromUndoneAt,
@@ -52,7 +53,7 @@ import {
   NoLevel
 } from "@inventory/catalog-domain/values/LevelState.value"
 import { optionalPart, splitPartOf } from "@inventory/catalog-domain/values/SplitPart.value"
-import { WriteMark, WritePlace } from "@inventory/kernel/EventPlace"
+import { WritePlace } from "@inventory/kernel/EventPlace"
 
 import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
 

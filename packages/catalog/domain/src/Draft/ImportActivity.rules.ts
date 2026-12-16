@@ -9,13 +9,14 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
+import { nameUuidOf } from "@beep/text/NameUuid"
+
 import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fieldLabels, fields } from "@inventory/catalog-contract/values/Field.value"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { ActivityFact, MatchCount, MatchPart } from "@inventory/kernel/ActivityCatalog"
-import { nameUuidOf } from "@inventory/kernel/EventPlace"
 
 import { takenBackWords } from "../Import/Rematch.rules.ts"
 import type { FieldColumns } from "../Import/values/FieldColumns.value.ts"

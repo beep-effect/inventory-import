@@ -15,6 +15,8 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import { nameUuidOf } from "@beep/text/NameUuid"
+
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { englishFailure } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
@@ -22,7 +24,6 @@ import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKi
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
-import { nameUuidOf } from "@inventory/kernel/EventPlace"
 
 import type { ItemWriteTotals } from "../Import/values/ItemWriteTotals.value.ts"
 import { ItemWriteSkipReason } from "../Import/values/ItemWriteTotals.value.ts"

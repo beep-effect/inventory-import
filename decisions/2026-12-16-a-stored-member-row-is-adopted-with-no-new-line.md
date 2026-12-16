@@ -14,6 +14,8 @@ answer: "Adopt it, no new line"
 decides: goals/alchemy-domain-uptake#6
 governs:
   - packages/access/host/src/MemberRowStore.adapter.ts
+superseded_by:
+  - "decisions/2026-12-16-an-add-adopts-a-stored-row-only-when-unlinked-or-the-same-account#it adopts the row"
 ---
 
 **Decision:** the model can add a member whose row is already stored under the same member id in that organization:

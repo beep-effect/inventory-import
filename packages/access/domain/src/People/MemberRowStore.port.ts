@@ -28,15 +28,16 @@ export interface MemberRowStoreShape {
    *
    * A founding writes the organization's row and the first admin's member row, and no line. A join writes the
    * member's row with the account's name and an "Added a person" line; a member row already stored under the same id
-   * in the organization is adopted (its account, role and standing taken from the event) and gets no new line. A
+   * in the organization, linked to no account or to the account added, is adopted (its account, role and standing
+   * taken from the event) and gets no new line; the founder's row is adopted the same way. A
    * change of role writes the row's role and a "Changed a role" line; a removal unlinks the row's account, dates its
    * removal, and writes a "Removed a person" line. Every change the record holds writes its line, a row already at the
    * role or already unlinked included; a row already unlinked keeps the date of its first removal.
    *
    * **Gotchas**
    *
-   * A change of role or a removal of a member whose row is gone, and any write but a founding whose admin has no row,
-   * dies: the write is handed again, and the organization's rows stop there until the row is repaired, so no change is
+   * A change of role or a removal of a member whose row is gone, a founding or a join whose stored row is linked to
+   * another account, and any write but a founding whose admin has no row, dies: the write is handed again, and the organization's rows stop there until the row is repaired, so no change is
    * stored without its line.
    */
   readonly write: (write: MemberRowWrite) => Effect.Effect<void, StorageUnavailable>
@@ -53,8 +54,8 @@ export interface MemberRowStoreShape {
  * **Gotchas**
  *
  * It fails only when storage is unreachable, which `MemberRows` turns into a defect so the host hands the event again
- * (decision 19). An account that cannot be read for a founding or a join, a member row that is gone for a change of
- * role or a removal, and an id the store cannot make for a line are defects too.
+ * (decision 19). An account that cannot be read for a founding or a join, a stored row linked to another account than
+ * the one a founding or a join adds, a member row that is gone for a change of role or a removal, and an id the store cannot make for a line are defects too.
  *
  * @category services
  */

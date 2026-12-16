@@ -1,12 +1,15 @@
 {
-  "dialect": "sqlite",
   "version": "7",
-  "id": "22cb8ff1-60af-49dd-88f6-0ef4303b8b9c",
+  "dialect": "sqlite",
+  "id": "ecc166ac-f830-49c7-96e8-af292063f638",
   "prevIds": [
     "de22e999-ef92-409c-b860-d8b258f5e0ce"
   ],
-  "renames": [],
   "ddl": [
+    {
+      "name": "accessProjectionMarker",
+      "entityType": "tables"
+    },
     {
       "name": "account",
       "entityType": "tables"
@@ -204,8 +207,44 @@
       "entityType": "tables"
     },
     {
-      "name": "accessProjectionMarker",
-      "entityType": "tables"
+      "table": "accessProjectionMarker",
+      "name": "organizationId",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "accessProjectionMarker",
+      "name": "projection",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "accessProjectionMarker",
+      "name": "stream",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "accessProjectionMarker",
+      "name": "seq",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
     },
     {
       "table": "account",
@@ -5858,46 +5897,6 @@
       "entityType": "columns"
     },
     {
-      "table": "accessProjectionMarker",
-      "name": "organizationId",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "accessProjectionMarker",
-      "name": "projection",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "accessProjectionMarker",
-      "name": "stream",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "accessProjectionMarker",
-      "name": "seq",
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
       "table": "account",
       "name": "account_userId_idx",
       "columns": [
@@ -6964,6 +6963,21 @@
       "where": null,
       "origin": "manual",
       "entityType": "indexes"
+    },
+    {
+      "table": "accessProjectionMarker",
+      "name": "fk_accessProjectionMarker_organizationId_organization_id_fk",
+      "columns": [
+        "organizationId"
+      ],
+      "tableTo": "organization",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
     },
     {
       "table": "account",
@@ -8120,18 +8134,15 @@
     },
     {
       "table": "accessProjectionMarker",
-      "name": "fk_accessProjectionMarker_organizationId_organization_id_fk",
+      "name": "accessProjectionMarker_pk",
       "columns": [
-        "organizationId"
+        "organizationId",
+        "projection",
+        "stream",
+        "seq"
       ],
-      "tableTo": "organization",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
       "nameExplicit": false,
-      "entityType": "fks"
+      "entityType": "pks"
     },
     {
       "table": "activity",
@@ -8629,18 +8640,6 @@
       "entityType": "pks"
     },
     {
-      "table": "accessProjectionMarker",
-      "name": "accessProjectionMarker_pk",
-      "columns": [
-        "organizationId",
-        "projection",
-        "stream",
-        "seq"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
       "table": "member",
       "name": "member_organizationId_id_unique",
       "columns": [
@@ -8754,6 +8753,30 @@
       ],
       "nameExplicit": false,
       "entityType": "uniques"
+    },
+    {
+      "table": "accessProjectionMarker",
+      "name": "accessProjectionMarker_organizationId_encoded",
+      "value": "typeof(\"organizationId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "accessProjectionMarker",
+      "name": "accessProjectionMarker_projection_encoded",
+      "value": "typeof(\"projection\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "accessProjectionMarker",
+      "name": "accessProjectionMarker_stream_encoded",
+      "value": "typeof(\"stream\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "accessProjectionMarker",
+      "name": "accessProjectionMarker_seq_encoded",
+      "value": "typeof(\"seq\") = 'integer'",
+      "entityType": "checks"
     },
     {
       "table": "account",
@@ -12438,30 +12461,7 @@
       "name": "projectionMarker_importId_encoded",
       "value": "typeof(\"importId\") = 'text'",
       "entityType": "checks"
-    },
-    {
-      "table": "accessProjectionMarker",
-      "name": "accessProjectionMarker_organizationId_encoded",
-      "value": "typeof(\"organizationId\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "accessProjectionMarker",
-      "name": "accessProjectionMarker_projection_encoded",
-      "value": "typeof(\"projection\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "accessProjectionMarker",
-      "name": "accessProjectionMarker_stream_encoded",
-      "value": "typeof(\"stream\") = 'text'",
-      "entityType": "checks"
-    },
-    {
-      "table": "accessProjectionMarker",
-      "name": "accessProjectionMarker_seq_encoded",
-      "value": "typeof(\"seq\") = 'integer'",
-      "entityType": "checks"
     }
-  ]
+  ],
+  "renames": []
 }

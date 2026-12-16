@@ -1,7 +1,7 @@
 /**
  * `MemberRowStore` in memory: the twin a story, Verify and a test run `MemberRows` on. One state holds what D1's
  * `organization`, `member` and `activity` tables would, and a write is one step from a state to the next, as one
- * event's batch on D1 is one atomic batch. The one thing not to break: a write whose place is among the marks writes
+ * event's batch on D1 is one atomic batch. The one thing not to break: a write whose mark is among the marks writes
  * nothing, as the D1 batch's statements are conditional on its marker row, and every write that is made leaves its
  * mark.
  *
@@ -34,7 +34,6 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
-import { WritePlace } from "@inventory/kernel/EventPlace"
 import { ActivityId, MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Role } from "@inventory/kernel/Role"
@@ -43,9 +42,12 @@ import { $I } from "../internal/identity.ts"
 import type { MemberRowStoreShape } from "./MemberRowStore.port.ts"
 import { MemberRowStore } from "./MemberRowStore.port.ts"
 import { lineIdOf, MemberRowWrite } from "./values/MemberRowWrite.value.ts"
+import { MemberRowsMark } from "./values/MemberRowsMark.value.ts"
 
 /**
  * Where a member's row is: their organization and their member id there.
+ *
+ * @see {@link MemberAt.Encoded} for the organization and member id it is written with.
  *
  * @category models
  */
@@ -59,6 +61,8 @@ export declare namespace MemberAt {
   /**
    * The `MemberAt` shape as it is encoded.
    *
+   * @see {@link MemberAt} for the schema that reads this input.
+   *
    * @category models
    */
   export interface Encoded {
@@ -69,6 +73,8 @@ export declare namespace MemberAt {
 
 /**
  * An organization's stored row, as `organization` holds what `MemberRows` writes of it.
+ *
+ * @see {@link StoredOrganization.Encoded} for the organization's row as it is written.
  *
  * @category models
  */
@@ -82,6 +88,8 @@ export declare namespace StoredOrganization {
   /**
    * The `StoredOrganization` shape as it is encoded.
    *
+   * @see {@link StoredOrganization} for the schema that reads this input.
+   *
    * @category models
    */
   export interface Encoded {
@@ -92,6 +100,8 @@ export declare namespace StoredOrganization {
 
 /**
  * A member's stored row, as `member` holds what `MemberRows` writes of it.
+ *
+ * @see {@link StoredMember.Encoded} for the member's row as it is written.
  *
  * @category models
  */
@@ -108,6 +118,8 @@ export declare namespace StoredMember {
   /**
    * The `StoredMember` shape as it is encoded.
    *
+   * @see {@link StoredMember} for the schema that reads this input.
+   *
    * @category models
    */
   export interface Encoded {
@@ -121,6 +133,8 @@ export declare namespace StoredMember {
 
 /**
  * A people line, as `activity` holds what `MemberRows` writes of it.
+ *
+ * @see {@link PeopleLine.Encoded} for the line as it is written.
  *
  * @category models
  */
@@ -138,6 +152,8 @@ export declare namespace PeopleLine {
   /**
    * The `PeopleLine` shape as it is encoded.
    *
+   * @see {@link PeopleLine} for the schema that reads this input.
+   *
    * @category models
    */
   export interface Encoded {
@@ -154,6 +170,8 @@ export declare namespace PeopleLine {
  * What the twin holds: the organizations' rows, the members' rows, the people lines in the order written, and the
  * marks of the events written.
  *
+ * @see {@link MemberRowsState.Encoded} for the rows, lines and marks the twin is given.
+ *
  * @category models
  */
 export class MemberRowsState extends S.Opaque<MemberRowsState, { readonly brand: unique symbol }>()(
@@ -163,12 +181,14 @@ export class MemberRowsState extends S.Opaque<MemberRowsState, { readonly brand:
     ),
     members: S.HashMap(MemberAt, StoredMember).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
     lines: S.Array(PeopleLine).pipe(S.withConstructorDefault(Effect.sync(A.empty<PeopleLine>))),
-    marks: S.HashSet(WritePlace).pipe(S.withConstructorDefault(Effect.sync(HashSet.empty)))
+    marks: S.HashSet(MemberRowsMark).pipe(S.withConstructorDefault(Effect.sync(HashSet.empty)))
   }).pipe($I.annotate("MemberRowsState", { description: "The member projection's in-memory rows, lines and marks" }))
 ) {}
 export declare namespace MemberRowsState {
   /**
    * The `MemberRowsState` shape as it is encoded.
+   *
+   * @see {@link MemberRowsState} for the schema that reads this input.
    *
    * @category models
    */
@@ -176,7 +196,7 @@ export declare namespace MemberRowsState {
     readonly organizations: HashMap.HashMap<string, StoredOrganization.Encoded>
     readonly members: HashMap.HashMap<MemberAt.Encoded, StoredMember.Encoded>
     readonly lines: ReadonlyArray<PeopleLine.Encoded>
-    readonly marks: HashSet.HashSet<WritePlace.Encoded>
+    readonly marks: HashSet.HashSet<MemberRowsMark.Encoded>
   }
 }
 
@@ -224,8 +244,12 @@ const lineOf = Effect.fnUntraced(function* ({
   })
 })
 
-/** A member row made, or one already there adopted: linked to the account, at the role, not removed. */
-const joinedRow = ({
+/**
+ * A member row made, or one already there adopted: linked to the account, at the role, not removed. A row already
+ * there is adopted only when it links no account or the same one and was never removed; one linked to another account,
+ * or removed, is a defect, as D1's adapter dies on it too: a removed member's id is never used again.
+ */
+const joinedRow = Effect.fnUntraced(function* ({
   state,
   at,
   account,
@@ -237,9 +261,10 @@ const joinedRow = ({
   readonly account: UserId
   readonly role: Role
   readonly when: DateTime.Utc
-}): { readonly members: MemberRowsState["members"]; readonly adopted: boolean } =>
-  O.match(HashMap.get(state.members, at), {
-    onNone: () => ({
+}): Effect.fn.Return<{ readonly members: MemberRowsState["members"]; readonly adopted: boolean }> {
+  const stored = HashMap.get(state.members, at)
+  if (O.isNone(stored)) {
+    return {
       members: HashMap.set(
         state.members,
         at,
@@ -252,16 +277,25 @@ const joinedRow = ({
         })
       ),
       adopted: false
-    }),
-    onSome: (row) => ({
-      members: HashMap.set(
-        state.members,
-        at,
-        StoredMember.make(Struct.assign(row, { account: O.some(account), role, removedAt: O.none() }))
-      ),
-      adopted: true
-    })
-  })
+    }
+  }
+  if (O.exists(stored.value.account, (linked) => linked !== account)) {
+    return yield* Effect.die(
+      Invariant.make({ message: "MemberRowStore.write: the stored row is linked to another account" })
+    )
+  }
+  if (O.isSome(stored.value.removedAt)) {
+    return yield* Effect.die(Invariant.make({ message: "MemberRowStore.write: the stored row was removed" }))
+  }
+  return {
+    members: HashMap.set(
+      state.members,
+      at,
+      StoredMember.make(Struct.assign(stored.value, { account: O.some(account), role, removedAt: O.none() }))
+    ),
+    adopted: true
+  }
+})
 
 /** One write made on the state, as its statements are on D1. */
 const applied = Effect.fnUntraced(function* ({
@@ -277,7 +311,7 @@ const applied = Effect.fnUntraced(function* ({
     return shownName(row)
   })
   if (MemberRowWrite.guards.Founded(write)) {
-    const founder = joinedRow({
+    const founder = yield* joinedRow({
       state,
       at: where(write.founder),
       account: write.account,
@@ -300,7 +334,7 @@ const applied = Effect.fnUntraced(function* ({
   // Every other write names the admin who acted, whose row must be there, as D1 reads it before its batch.
   const actorName = yield* nameOf(write.by)
   if (MemberRowWrite.guards.Joined(write)) {
-    const joined = joinedRow({
+    const joined = yield* joinedRow({
       state,
       at: where(write.memberId),
       account: write.account,
@@ -357,7 +391,7 @@ const applied = Effect.fnUntraced(function* ({
 })
 
 /**
- * The state after a write, made once: a write whose place is already marked leaves the state as it is.
+ * The state after a write, made once: a write whose mark is already kept leaves the state as it is.
  *
  * **Example** (A join handed twice writes one row and one line)
  *
@@ -409,10 +443,11 @@ export const writeOnce = Effect.fnUntraced(function* ({
   readonly state: MemberRowsState
   readonly write: MemberRowWrite
 }): Effect.fn.Return<MemberRowsState> {
-  // The mark a write leaves is its place: its event's stream and number, as the D1 marker row is keyed.
-  if (HashSet.has(state.marks, write.place)) return state
+  // The mark a write leaves: its organization and its event's place, as the D1 marker row is keyed.
+  const mark = MemberRowsMark.make({ organizationId: write.organizationId, place: write.place })
+  if (HashSet.has(state.marks, mark)) return state
   const after = yield* applied({ state, write })
-  return MemberRowsState.make(Struct.assign(after, { marks: HashSet.add(after.marks, write.place) }))
+  return MemberRowsState.make(Struct.assign(after, { marks: HashSet.add(after.marks, mark) }))
 })
 
 /**

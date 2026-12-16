@@ -8,7 +8,9 @@ import type * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { nameUuidOf, WritePlace } from "@inventory/kernel/EventPlace"
+import { nameUuidOf } from "@beep/text/NameUuid"
+
+import { WritePlace } from "@inventory/kernel/EventPlace"
 import { ActivityId, MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 
@@ -54,6 +56,8 @@ const placed = {
  * MemberRowWrite.guards.Joined(write) // => true
  * ```
  *
+ * @see {@link MemberRowWrite.Encoded} for each write as it is supplied.
+ *
  * @category models
  */
 export const MemberRowWrite = S.TaggedUnion({
@@ -90,6 +94,8 @@ export type MemberRowWrite = typeof MemberRowWrite.Type
 export declare namespace MemberRowWrite {
   /**
    * The `MemberRowWrite` shape as it is encoded.
+   *
+   * @see {@link MemberRowWrite} for the schema that reads this input.
    *
    * @category models
    */

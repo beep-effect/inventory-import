@@ -15,6 +15,7 @@ answer: "Held for an admin"
 supersedes:
   - "goals/better-auth-api/decisions/2026-12-10-directory-handoff-role-grant-stays-ours#the named directory-actor role write beside relinkRemoved"
   - "decisions/2026-12-05-a-reactivated-person-returns-with-the-directorys-current-grant#reactivation links the same membership again"
+  - "explorations/better-auth/decisions/2026-12-04-preserve-other-organization-sessions#Prairie access is refused as soon as the directory deactivates"
 ---
 
 Asked as move 6's third slice (`MemberRows` writing the member rows) was designed.
@@ -30,7 +31,11 @@ record says was removed. How does a directory change reach the model?
 
 - A directory change (a deactivation, a reactivation, the viewer grant) is held and shown to the organization's
   admins. An admin confirms it as their own act: the command is that admin's, and the Activity line names them.
-- Until an admin confirms, the person's membership and role are what the record says.
+- Until an admin confirms, the person's membership and role are what the record says: a person the directory
+  deactivates keeps their access there until then
+  ([preserve other organization sessions](../../better-auth/decisions/2026-12-04-preserve-other-organization-sessions.md)).
+  Benjamin confirmed the three parts this replaces
+  ([a held directory change replaces three decisions in part](2026-12-16-a-held-directory-change-replaces-three-decisions-in-part.md)).
 - The member rows keep one writer, `MemberRows`. `DirectoryHandoff.relinkRemoved` goes, and so does the named
   directory-actor role write
   ([directory handoff role grant stays ours](../../../goals/better-auth-api/decisions/2026-12-10-directory-handoff-role-grant-stays-ours.md)).

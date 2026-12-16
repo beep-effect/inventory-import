@@ -551,6 +551,10 @@ if it passes this test:
 - It names a thing of the business, or it names who acts.
 - Two or more contexts use that name.
 
+The kernel also holds the record's own terms that two or more contexts' projections write by: where an event is in its
+stream (`WritePlace`) and how a write to storage runs (`storageInBackground`)
+([the projections' shared code splits by the kernel test](../explorations/alchemy-domain/decisions/2026-12-16-the-projections-shared-code-splits-by-the-kernel-test.md)).
+
 A technique that reads the same in another product fails the test. It goes to a foundation package:
 
 | Where | What it holds | Example |
