@@ -66,6 +66,11 @@ vi.mock("effect/http/FetchHttpClient", () => ({
     HttpClient.HttpClient,
     HttpClient.make((request) =>
       Effect.callback<HttpClientResponse.HttpClientResponse, HttpClientError.HttpClientError>((resume) => {
+        // This capability request has no session payload. Keep it out of the queue of identity reads.
+        if (new URL(request.url, "http://localhost").pathname === "/api/purchasing/available") {
+          const response = new Response(null, { status: 204, headers: { "x-purchasing": "available" } })
+          return resume(Effect.succeed(HttpClientResponse.fromWeb(request, response)))
+        }
         MutableRef.get(open)?.({
           headers: request.headers,
           answer: dual(2, (body: string, status: number): void =>

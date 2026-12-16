@@ -43,7 +43,7 @@ const waitForNavigation = Effect.callback<void>((resume) => {
 })
 
 const leaving = Effect.try({
-  try: () => window.location.assign("/purchasing/#lineage/RQ-1042"),
+  try: () => window.location.assign("/qualification#lineage/RQ-1042"),
   catch: () => "NavigationRefused"
 }).pipe(
   Effect.andThen(waitForNavigation),

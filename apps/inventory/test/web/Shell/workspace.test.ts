@@ -23,7 +23,7 @@ import { vi } from "vitest"
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
 import { answerAt, failAt, openPage, pageStart, signedInAs } from "../support/page.ts"
-import { openRoot, settle } from "../support/root.ts"
+import { openRoot, settle, until } from "../support/root.ts"
 
 // Drawn on a server, where no effect runs: what a component mounts is told as it is drawn.
 const mounted: Array<unknown> = []
@@ -113,6 +113,21 @@ const pages = {
 }
 
 describe("the workspace", () => {
+  it.effect(
+    "offers the five supplier pages without consuming a session read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* load("/items", {})
+      const { purchasingChecking } = yield* Effect.promise(() => import("@inventory/client/Purchasing.atoms"))
+      t.registry.mount(purchasingChecking)
+      yield* until(() => !t.registry.get(purchasingChecking))
+      const html = yield* t.drawn
+      for (const view of ["knowledge", "ontology", "purchasing", "lineage", "log"]) {
+        expect(html).toContain(`href="/qualification#${view}/RQ-1042"`)
+      }
+      expect(t.page.asked).toHaveLength(1)
+    })
+  )
+
   it.effect(
     "says what became of the member's unsaved decisions above every page, and nothing when there is nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {

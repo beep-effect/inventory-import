@@ -57,7 +57,9 @@ const pageCode: {
     "/items": () => [() => import("@inventory/catalog-web/Items/ItemsPage.screen")],
     "/activity": () => [() => import("@/Activity/ActivityPage.screen")],
     "/people": () => [() => import("@inventory/access-web/People/PeoplePage.screen")],
-    "/model-calls": () => [() => import("@/Usage/ModelCallsPage.screen")]
+    "/model-calls": () => [() => import("@/Usage/ModelCallsPage.screen")],
+    // The website advertises the exercise before the signed-in page requests its code.
+    "/qualification": () => []
   })
 )
 
