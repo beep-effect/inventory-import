@@ -27,13 +27,13 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as O from "@beep/utils/Option"
 
+import { BackendFailureFields } from "./ActionCache.service.ts"
 import type { ActionEnvironment } from "./ActionEnvironment.service.ts"
 import type { BlobTransferError, FileBlobTransfer } from "./BlobTransfer.errors.ts"
 import type { BackendIds } from "./internal/actionsResults.ts"
 import { misconfiguredDetail, resultsBackend } from "./internal/actionsResults.ts"
 import { unzipCommand, zipCommand, zipManifest } from "./internal/archiveCommands.ts"
 import { azureFileTransfer } from "./internal/azureBlob.ts"
-import { backendFailureFields } from "./internal/backendFailureFields.ts"
 import { digestFileHex } from "./internal/digest.ts"
 import { $I } from "./internal/identity.ts"
 import { detailText, framed, statusText } from "./internal/messageText.ts"
@@ -45,12 +45,12 @@ import type { TwirpResult } from "./internal/twirp.ts"
 import { CONFLICT, field, isOk, stringField, twirpCall, twirpFailureFields } from "./internal/twirp.ts"
 
 const QuotedPath = S.fromJsonString(S.String).pipe(
-  $I.annotate("ArtifactQuotedPath", { description: "A path written as a JSON string, to quote it in a message" })
+  $I.annotate("QuotedPath", { description: "A path written as a JSON string, to quote it in a message" })
 )
 
 const Trimmed = S.String.pipe(
   S.decode(SchemaTransformation.trim()),
-  $I.annotate("ArtifactStderr", { description: "An archiver's complaint without its edge whitespace." })
+  $I.annotate("Trimmed", { description: "An archiver's complaint without its edge whitespace." })
 )
 
 const trimEdges = (text: string): string => A.join(A.getSomes([S.decodeOption(Trimmed)(text)]), "")
@@ -107,7 +107,7 @@ export declare namespace ArtifactErrorReason {
 }
 
 /**
- * An artifact cannot be uploaded, listed, downloaded or removed.
+ * Raised when an artifact cannot be uploaded, listed, downloaded or removed.
  *
  * **Example** (Describe a missing artifact)
  *
@@ -139,7 +139,7 @@ export class ArtifactError extends S.TaggedError<ArtifactError, { readonly brand
         description: "`zip`'s own complaint, which is the only useful part of an archive failure."
       })
     ),
-    ...backendFailureFields
+    ...BackendFailureFields.fields
   },
   { description: "Raised when an artifact cannot be uploaded, listed, downloaded or removed." }
 ) {
@@ -248,7 +248,7 @@ export declare namespace ArtifactItem {
 }
 
 /**
- * How to pack an upload.
+ * Plain-object options for artifact retention and compression.
  *
  * **Details**
  *
@@ -334,7 +334,11 @@ export class UploadResult extends S.Opaque<UploadResult, { readonly brand: uniqu
     id: S.Finite.pipe(S.annotateKey({ description: "The new artifact's database id, which download takes." })),
     /** The size of the uploaded zip, in bytes. */
     size: S.Finite.pipe(S.annotateKey({ description: "The size of the uploaded zip, in bytes." }))
-  }).pipe($I.annotate("UploadResult", { description: "What an upload produced." }))
+  }).pipe(
+    $I.annotate("UploadResult", {
+      description: "What an upload produced: the new artifact's database id and the size of its zip."
+    })
+  )
 ) {}
 
 export declare namespace UploadResult {
@@ -351,7 +355,7 @@ export declare namespace UploadResult {
 }
 
 /**
- * Where a download lands.
+ * Plain-object options specifying where an artifact download lands.
  *
  * **Example** (Validate a download destination)
  *
@@ -394,7 +398,7 @@ export declare namespace DownloadOptions {
 }
 
 /**
- * What a download produced.
+ * The plain-object result naming an artifact's extraction directory.
  *
  * **Example** (Validate a download result)
  *
@@ -437,7 +441,7 @@ export declare namespace DownloadResult {
 }
 
 /**
- * The id of an artifact that `remove` removed.
+ * The id of an artifact that remove removed.
  *
  * **Example** (Admit a removal result)
  *
@@ -499,9 +503,12 @@ export interface ArtifactShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ArtifactShape } from "@beep/github-actions/Artifact"
      * import { Artifact } from "@beep/github-actions/Artifact"
      *
-     * const program = Effect.flatMap(Artifact, (artifacts) => artifacts.download(42, { path: "/work/output" }))
+     * const program = Effect.flatMap(Artifact, (artifacts: ArtifactShape) =>
+     *   artifacts.download(42, { path: "/work/output" })
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -514,9 +521,10 @@ export interface ArtifactShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ArtifactShape } from "@beep/github-actions/Artifact"
      * import { Artifact } from "@beep/github-actions/Artifact"
      *
-     * const program = Effect.flatMap(Artifact, (artifacts) => artifacts.download({})(42))
+     * const program = Effect.flatMap(Artifact, (artifacts: ArtifactShape) => artifacts.download({})(42))
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -547,9 +555,10 @@ export interface ArtifactShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ArtifactShape } from "@beep/github-actions/Artifact"
      * import { Artifact } from "@beep/github-actions/Artifact"
      *
-     * const program = Effect.flatMap(Artifact, (artifacts) =>
+     * const program = Effect.flatMap(Artifact, (artifacts: ArtifactShape) =>
      *   artifacts.upload("logs", ["/tmp/build/log.txt"], "/tmp/build", {})
      * )
      * Effect.isEffect(program) // => true
@@ -569,9 +578,10 @@ export interface ArtifactShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ArtifactShape } from "@beep/github-actions/Artifact"
      * import { Artifact } from "@beep/github-actions/Artifact"
      *
-     * const program = Effect.flatMap(Artifact, (artifacts) =>
+     * const program = Effect.flatMap(Artifact, (artifacts: ArtifactShape) =>
      *   artifacts.upload(["/tmp/build/log.txt"], "/tmp/build", { retentionDays: 7 })("logs")
      * )
      * Effect.isEffect(program) // => true
@@ -1079,9 +1089,10 @@ const unstubbedMembers: ArtifactShape = {
  * ```ts
  * import * as Effect from "effect/Effect"
  *
+ * import type { ArtifactShape } from "@beep/github-actions/Artifact"
  * import { Artifact } from "@beep/github-actions/Artifact"
  *
- * const program = Effect.flatMap(Artifact, (artifacts) =>
+ * const program = Effect.flatMap(Artifact, (artifacts: ArtifactShape) =>
  *   artifacts.upload("logs", ["/tmp/build/log.txt"], "/tmp/build", {})
  * )
  * Effect.isEffect(program) // => true
@@ -1186,9 +1197,10 @@ export class Artifact extends Context.Service<Artifact, ArtifactShape>()($I.id("
    * import * as Effect from "effect/Effect"
    * import * as Layer from "effect/Layer"
    *
+   * import type { ArtifactShape } from "@beep/github-actions/Artifact"
    * import { Artifact } from "@beep/github-actions/Artifact"
    *
-   * const program = Effect.flatMap(Artifact, (artifacts) => artifacts.list)
+   * const program = Effect.flatMap(Artifact, (artifacts: ArtifactShape) => artifacts.list)
    * const task = Effect.gen(function* () {
    *   const services = yield* Layer.build(Artifact.layerTest({ list: Effect.succeed([]) }))
    *   return yield* program.pipe(Effect.provideContext(services))

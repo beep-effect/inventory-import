@@ -19,7 +19,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 import { $I } from "./identity.ts"
 
 /**
- * Whether a token's framing or its payload decoding failed.
+ * Whether token framing or payload decoding failed.
  *
  * **Example** (Recognise a framing failure)
  *
@@ -66,7 +66,11 @@ export class JwtSegmentsFailure extends S.Opaque<JwtSegmentsFailure, { readonly 
   S.Struct({
     kind: S.tag(JwtPayloadFailureKind.Enum.Segments).pipe(S.annotateKey({ description: "Invalid token framing." })),
     detail: S.String.pipe(S.annotateKey({ description: "Why the token payload could not be read." }))
-  }).pipe($I.annotate("JwtSegmentsFailure", { description: "A JWT whose segment framing is invalid." }))
+  }).pipe(
+    $I.annotate("JwtSegmentsFailure", {
+      description: "A token whose framing is wrong: not three segments, or an empty payload."
+    })
+  )
 ) {}
 
 export declare namespace JwtSegmentsFailure {
@@ -103,7 +107,11 @@ export class JwtCodecFailure extends S.Opaque<JwtCodecFailure, { readonly brand:
     ),
     detail: S.String.pipe(S.annotateKey({ description: "Why the token payload could not be read." })),
     cause: S.Unknown.pipe(S.annotateKey({ description: "The underlying codec failure, including explicit undefined." }))
-  }).pipe($I.annotate("JwtCodecFailure", { description: "A JWT whose payload is not base64url JSON." }))
+  }).pipe(
+    $I.annotate("JwtCodecFailure", {
+      description: "A token whose payload segment is not base64url JSON, with the codec failure."
+    })
+  )
 ) {}
 
 export declare namespace JwtCodecFailure {
@@ -140,7 +148,9 @@ export const JwtPayloadFailure = JwtPayloadFailureKind.mapMembers(() =>
   Tuple.make(JwtSegmentsFailure, JwtCodecFailure)
 ).pipe(
   S.toTaggedUnion("kind"),
-  $I.annotate("JwtPayloadFailure", { description: "A JWT failure with a cause required only for payload failures." })
+  $I.annotate("JwtPayloadFailure", {
+    description: "Why a token's payload could not be read: its framing, or its payload codec."
+  })
 )
 
 export type JwtPayloadFailure = typeof JwtPayloadFailure.Type

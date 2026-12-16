@@ -37,10 +37,10 @@ import { escapesRoot, realDestination, typeAt } from "./internal/fsProbe.ts"
 import { $I } from "./internal/identity.ts"
 import { detailText, framed } from "./internal/messageText.ts"
 import {
+  PNPM_EXE_PREFIX,
   caselessEquals,
   detectMusl,
   isNodeScript,
-  PNPM_EXE_PREFIX,
   pnpmExeTarget,
   strongestSri
 } from "./internal/pnpmExe.ts"
@@ -49,7 +49,7 @@ import { unstubbed } from "./internal/testDouble.ts"
 
 const BinName = S.String.check(
   S.isPattern(/^(?!\.{1,2}$)[^/\\:\x00]+$/, {
-    message: "Package manager bin name",
+    title: "Package manager bin name",
     description: "A nonempty filename component without path separators, drive prefixes or NUL bytes."
   })
 ).pipe(
@@ -59,7 +59,7 @@ const BinName = S.String.check(
 
 const WindowsDeviceName = S.String.check(
   S.isPattern(/^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i, {
-    message: "Windows reserved device name",
+    title: "Windows reserved device name",
     description: "A reserved Win32 device stem, including names with extensions."
   })
 ).pipe(
@@ -69,7 +69,7 @@ const WindowsDeviceName = S.String.check(
 
 const WindowsShimTarget = S.String.check(
   S.isPattern(/^[^"%!\x00-\x1f\x7f]+$/, {
-    message: "Literal Windows shim target",
+    title: "Literal Windows shim target",
     description:
       "A complete target without quotes, cmd expansion markers or control bytes; path separators are allowed."
   })
@@ -253,6 +253,10 @@ export declare namespace PackageManagerInstallerError {
 }
 
 /**
+ * Structural provisioning options; absent fields stay absent and an explicit undefined is rejected.
+ *
+ * **Details**
+ *
  * How {@link PackageManagerInstallerShape.install} should behave.
  *
  * **Example** (Validate install options)
@@ -590,8 +594,8 @@ export interface PackageManagerInstallerShape {
    * preferring either. A malformed supplied option is could-not-verify IntegrityMismatch without expected/actual,
    * rather than incorrectly reporting IntegrityMissing.
    *
-   * Package roots must be real directories. Bin links may resolve only inside them: a ../../payload.js manifest target
-   * must not escape into a file the archive never owned for existence checks, chmod, shim execution or published bin
+   * Package roots must be real directories. Bin links may resolve only inside them: a manifest target that climbs out of the package
+   * root must not escape into a file the archive never owned for existence checks, chmod, shim execution or published bin
    * paths. Preflight every target, shim directory and destination before writing any shim, including literal .cmd
    * representability on Windows, so a later hostile bin leaves no partial shim set.
    *
@@ -606,8 +610,8 @@ export interface PackageManagerInstallerShape {
    *
    * Bun has no corepack integrity authority: its checksum covers the downloaded platform zip and is inherently
    * platform-specific. npm, pnpm and Yarn 1 corepack pins cover registry tarball bytes; Yarn 2 and later pins cover
-   * standalone repo.yarnpkg.com yarn.js, byte-identical to bin/yarn.js inside cli-dist, so verify that extracted file
-   * instead.
+   * the standalone yarn script from repo.yarnpkg.com, byte-identical to the yarn script in the bin folder of
+   * cli-dist, so verify that extracted file instead.
    *
    * Prefer the runner npm only when it already matches the pin; a failed probe falls through to distribution install
    * rather than failing. allowAmbient=false suppresses the probe entirely when replacing node, because the current
@@ -622,11 +626,12 @@ export interface PackageManagerInstallerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { PackageManagerInstallerShape } from "@beep/github-actions/PackageManagerInstaller"
      * import { PackageManagerInstaller } from "@beep/github-actions/PackageManagerInstaller"
      * import { PackageManagerPin } from "@beep/npm-spec/PackageManagerPin"
      *
      * const program = Effect.gen(function* () {
-     *   const installer = yield* PackageManagerInstaller
+     *   const installer: PackageManagerInstallerShape = yield* PackageManagerInstaller
      *   const pin = yield* PackageManagerPin.parse("pnpm@10.13.1")
      *   return yield* installer.install({ requireIntegrity: false })(pin)
      * })
@@ -644,11 +649,12 @@ export interface PackageManagerInstallerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { PackageManagerInstallerShape } from "@beep/github-actions/PackageManagerInstaller"
      * import { PackageManagerInstaller } from "@beep/github-actions/PackageManagerInstaller"
      * import { PackageManagerPin } from "@beep/npm-spec/PackageManagerPin"
      *
      * const program = Effect.gen(function* () {
-     *   const installer = yield* PackageManagerInstaller
+     *   const installer: PackageManagerInstallerShape = yield* PackageManagerInstaller
      *   const pin = yield* PackageManagerPin.parse("pnpm@10.13.1")
      *   return yield* installer.install(pin, {})
      * })
@@ -977,7 +983,7 @@ const make = Effect.fn("PackageManagerInstaller.make")(function* (): Effect.fn.R
    * **Details**
    *
    * Read from the artifact rather than hardcoded per manager, because the layouts genuinely move: corepack's own table
-   * has pnpm's entry at `bin/pnpm.cjs` through v10 and `bin/pnpm.mjs` from v11, and from v12 the `pnpm` bin is a
+   * has pnpm's entry as a CommonJS script in its bin folder through v10 and as an ES module script from v11, and from v12 the `pnpm` bin is a
    * placeholder for a native binary shipped as a separate package. Both maps are attacker-supplied bytes and are
    * normalized to string to string before anything downstream reads them.
    */

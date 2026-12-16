@@ -84,6 +84,10 @@ const TRUE = HashSet.fromIterable<string>(["true", "True", "TRUE"])
 const FALSE = HashSet.fromIterable<string>(["false", "False", "FALSE"])
 
 /**
+ * Options controlling empty-value acceptance when reading action input pairs.
+ *
+ * **Details**
+ *
  * How {@link ActionInput.pairs} treats a pair whose value is empty.
  *
  * **Example** (Reject empty pair values)

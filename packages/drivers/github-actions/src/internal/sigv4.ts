@@ -7,7 +7,8 @@
  * obtain it. Signing is a specified algorithm over strings and HMACs; the SDK around it exists to manage credentials,
  * retries and a service catalogue this package does not want.
  *
- * Native HMAC supplies the synchronous signing primitive; incremental hashing is centralized in `internal/digest.ts`.
+ * Native HMAC supplies the synchronous signing primitive; incremental hashing is centralized in `sha256` and
+ * `digestFile`.
  *
  * @packageDocumentation
  */
@@ -34,7 +35,7 @@ const ALGORITHM = "AWS4-HMAC-SHA256"
 
 const LowerCased = S.String.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
-  $I.annotate("SigV4LowerCased", { description: "A header name in lower case, as SigV4 canonicalizes it." })
+  $I.annotate("LowerCased", { description: "A header name in lower case, as SigV4 canonicalizes it." })
 )
 
 const Trimmed = S.String.pipe(

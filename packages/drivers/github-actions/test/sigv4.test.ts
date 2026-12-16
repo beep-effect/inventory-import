@@ -9,7 +9,7 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { canonicalize, SigV4Credentials, SigV4Request, sign } from "../src/internal/sigv4.ts"
+import { SigV4Credentials, SigV4Request, canonicalize, sign } from "../src/internal/sigv4.ts"
 
 const credentials = {
   accessKeyId: "AK",

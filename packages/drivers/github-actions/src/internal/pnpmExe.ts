@@ -10,6 +10,7 @@ import { dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as Regex from "effect/RegExp"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Base64 from "effect/encoding/Base64"
@@ -53,26 +54,40 @@ const PNPM_EXE_TARGETS = HashSet.fromIterable<string>([
  * **Details**
  *
  * The runner spells its OS `Linux`, `macOS` or `Windows` and an SRI algorithm may arrive as `SHA256`; both are
- * compared to the lower-case word they stand for without rewriting either.
- *
- * **Example** (Compare a runner OS in any casing)
- *
- * ```ts
- * import { caselessEquals } from "./pnpmExe.ts"
- *
- * caselessEquals("macOS", "macos") // => true
- * caselessEquals("Linux", "windows") // => false
- * ```
+ * compared to the lower-case word they stand for without rewriting either. The match folds case the same way on
+ * every host, whatever its locale, so a Turkish dotless `ı` never stands for `i`.
  *
  * @category predicates
  */
 export const caselessEquals: {
+  /**
+   * Data-last: the word, giving a predicate of the text.
+   *
+   * **Example** (Find an algorithm in any casing)
+   *
+   * ```ts
+   * import * as A from "effect/Array"
+   *
+   * import { caselessEquals } from "./pnpmExe.ts"
+   *
+   * A.some(["sha512", "sha256"], caselessEquals("SHA256")) // => true
+   * ```
+   */
   (word: string): (text: string) => boolean
+  /**
+   * Data-first: the text and the word in one call.
+   *
+   * **Example** (Compare a runner OS in any casing)
+   *
+   * ```ts
+   * import { caselessEquals } from "./pnpmExe.ts"
+   *
+   * caselessEquals("macOS", "macos") // => true
+   * caselessEquals("Linux", "windows") // => false
+   * ```
+   */
   (text: string, word: string): boolean
-} = dual(
-  2,
-  (text: string, word: string): boolean => Str.localeCompare(text, word, ["en"], { sensitivity: "accent" }) === 0
-)
+} = dual(2, (text: string, word: string): boolean => new RegExp(`^${Regex.escape(word)}$`, "iu").test(text))
 
 const RUNNER_OS_TO_PLATFORM: ReadonlyArray<readonly [runnerOs: string, platform: string]> = [
   ["linux", "linux"],
@@ -94,21 +109,38 @@ const RUNNER_OS_TO_PLATFORM: ReadonlyArray<readonly [runnerOs: string, platform:
  * pnpm bin is a shebang-less placeholder normally overwritten by its lifecycle script; the installer runs no
  * lifecycle scripts and must overlay the host executable itself. Older layouts retain Node entry points.
  *
- * **Example** (Select a Linux musl executable)
- *
- * ```ts
- * import * as O from "effect/Option"
- *
- * import { pnpmExeTarget } from "./pnpmExe.ts"
- *
- * pnpmExeTarget("Linux", "x64", true) // => O.some("linux-x64-musl")
- * O.isNone(pnpmExeTarget("Linux", "riscv64", true)) // => true
- * ```
- *
  * @category converting
  */
 export const pnpmExeTarget: {
+  /**
+   * Data-last: the arch and libc, giving a function of the runner OS.
+   *
+   * **Example** (Select a macOS executable in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   *
+   * import { pnpmExeTarget } from "./pnpmExe.ts"
+   *
+   * pipe("macOS", pnpmExeTarget("arm64", false)) // => O.some("darwin-arm64")
+   * ```
+   */
   (arch: string, musl: boolean): (runnerOs: string) => O.Option<string>
+  /**
+   * Data-first: the runner OS, arch and libc in one call.
+   *
+   * **Example** (Select a Linux musl executable)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { pnpmExeTarget } from "./pnpmExe.ts"
+   *
+   * pnpmExeTarget("Linux", "x64", true) // => O.some("linux-x64-musl")
+   * O.isNone(pnpmExeTarget("Linux", "riscv64", true)) // => true
+   * ```
+   */
   (runnerOs: string, arch: string, musl: boolean): O.Option<string>
 } = dual(3, (runnerOs: string, arch: string, musl: boolean): O.Option<string> =>
   pipe(

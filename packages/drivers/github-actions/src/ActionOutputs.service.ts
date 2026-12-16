@@ -18,6 +18,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
 import * as S from "effect/Schema"
 
 import { CommandNeutralizer } from "@beep/github-commands/CommandNeutralizer"
@@ -32,6 +33,10 @@ import { heredocBlock, isUsableName } from "./internal/runnerFile.ts"
 import { unstubbed } from "./internal/testDouble.ts"
 
 /**
+ * Raised when an action cannot publish an output.
+ *
+ * **Details**
+ *
  * An action could not publish an output: the runner file's variable is not set.
  *
  * **Example** (Read the failure message)
@@ -95,7 +100,7 @@ export declare namespace RunnerFileUnavailableError {
 }
 
 /**
- * A runner file exists but could not be appended to.
+ * Raised when a runner file exists but could not be appended to.
  *
  * **Example** (Read the failure message)
  *
@@ -153,7 +158,7 @@ export declare namespace RunnerFileWriteError {
 }
 
 /**
- * A name would corrupt the runner file's block structure.
+ * Raised when a name would corrupt the runner file's block structure.
  *
  * **Example** (Read the failure message)
  *
@@ -216,6 +221,10 @@ export declare namespace InvalidOutputNameError {
 }
 
 /**
+ * Raised when a value did not satisfy its schema.
+ *
+ * **Details**
+ *
  * A value did not satisfy the schema it was published through.
  *
  * **Example** (Read the failure message)
@@ -276,6 +285,10 @@ export declare namespace OutputEncodeError {
 }
 
 /**
+ * Raised when an output member was called under ActionOutputs.layerDetached.
+ *
+ * **Details**
+ *
  * An output member was called under {@link ActionOutputs.layerDetached}.
  *
  * **Example** (Explain why a worker cannot publish)
@@ -427,6 +440,10 @@ const encodeJson: {
 )
 
 /**
+ * Which ActionOutputsShape member was called.
+ *
+ * **Details**
+ *
  * Which {@link ActionOutputsShape} member a {@link RecordedOutput} records.
  *
  * **Example** (Recognise a recorded step output)
@@ -464,7 +481,7 @@ export declare namespace RecordedOutputMember {
 }
 
 /**
- * One call an {@link ActionOutputs.recording} double observed.
+ * One call an ActionOutputs.recording double observed.
  *
  * **Details**
  *
@@ -544,25 +561,123 @@ export interface ActionOutputsShape {
   readonly addPath: (path: string) => Effect.Effect<void, ActionOutputError>
   /** Export an environment variable to **subsequent** steps. */
   readonly exportVariable: {
-    /** Data-first: the variable's name, then its value. */
+    /**
+     * Data-first: the variable's name, then its value.
+     *
+     * **Example** (Export a variable)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import type { ActionOutputsShape } from "@beep/github-actions/ActionOutputs"
+     * import { ActionOutputs } from "@beep/github-actions/ActionOutputs"
+     *
+     * const program = Effect.flatMap(ActionOutputs, (outputs: ActionOutputsShape) =>
+     *   outputs.exportVariable("NODE_ENV", "production")
+     * )
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     (self: string, value: string): Effect.Effect<void, ActionOutputError>
-    /** Data-last: the value first, for a pipe over the name. */
+    /**
+     * Data-last: the value first, for a pipe over the name.
+     *
+     * **Example** (Export a variable in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import type { ActionOutputsShape } from "@beep/github-actions/ActionOutputs"
+     * import { ActionOutputs } from "@beep/github-actions/ActionOutputs"
+     *
+     * const program = Effect.flatMap(ActionOutputs, (outputs: ActionOutputsShape) =>
+     *   outputs.exportVariable("production")("NODE_ENV")
+     * )
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     (value: string): (self: string) => Effect.Effect<void, ActionOutputError>
   }
   /** Publish a step output. */
   readonly set: {
-    /** Data-first: the output's name, then its value. */
+    /**
+     * Data-first: the output's name, then its value.
+     *
+     * **Example** (Publish a step output)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import type { ActionOutputsShape } from "@beep/github-actions/ActionOutputs"
+     * import { ActionOutputs } from "@beep/github-actions/ActionOutputs"
+     *
+     * const program = Effect.flatMap(ActionOutputs, (outputs: ActionOutputsShape) =>
+     *   outputs.set("version", "1.2.3")
+     * )
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     (self: string, value: string): Effect.Effect<void, ActionOutputError>
-    /** Data-last: the value first, for a pipe over the name. */
+    /**
+     * Data-last: the value first, for a pipe over the name.
+     *
+     * **Example** (Publish a step output in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import type { ActionOutputsShape } from "@beep/github-actions/ActionOutputs"
+     * import { ActionOutputs } from "@beep/github-actions/ActionOutputs"
+     *
+     * const program = Effect.flatMap(ActionOutputs, (outputs: ActionOutputsShape) =>
+     *   outputs.set("1.2.3")("version")
+     * )
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     (value: string): (self: string) => Effect.Effect<void, ActionOutputError>
   }
   /** Emit an error annotation. Does not itself set the exit code. */
   readonly setFailed: (message: string) => Effect.Effect<void>
   /** Publish a step output as JSON, encoded through a schema. */
   readonly setJson: {
-    /** Data-first: the output's name, the value and the schema it encodes through. */
+    /**
+     * Data-first: the output's name, the value and the schema it encodes through.
+     *
+     * **Example** (Publish a JSON step output)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as S from "effect/Schema"
+     *
+     * import type { ActionOutputsShape } from "@beep/github-actions/ActionOutputs"
+     * import { ActionOutputs } from "@beep/github-actions/ActionOutputs"
+     *
+     * const program = Effect.flatMap(ActionOutputs, (outputs: ActionOutputsShape) =>
+     *   outputs.setJson("packages", ["a", "b"], S.Array(S.String))
+     * )
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     <A, I>(self: string, value: A, schema: S.Codec<A, I>): Effect.Effect<void, ActionOutputError>
-    /** Data-last: the value and the schema first, for a pipe over the name. */
+    /**
+     * Data-last: the value and the schema first, for a pipe over the name.
+     *
+     * **Example** (Publish a JSON step output in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import * as S from "effect/Schema"
+     *
+     * import type { ActionOutputsShape } from "@beep/github-actions/ActionOutputs"
+     * import { ActionOutputs } from "@beep/github-actions/ActionOutputs"
+     *
+     * const program = Effect.flatMap(ActionOutputs, (outputs: ActionOutputsShape) =>
+     *   outputs.setJson(["a", "b"], S.Array(S.String))("packages")
+     * )
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     <A, I>(value: A, schema: S.Codec<A, I>): (self: string) => Effect.Effect<void, ActionOutputError>
   }
   /** Register a value for redaction in the runner log. */
@@ -892,10 +1007,10 @@ export class ActionOutputs extends Context.Service<ActionOutputs, ActionOutputsS
    * @category constructors
    */
   static readonly recording = (): RecordingOutputs => {
-    const journal: Array<RecordedOutput> = []
+    const journal = MutableRef.make<ReadonlyArray<RecordedOutput>>([])
     const record = (entry: RecordedOutput): Effect.Effect<void> =>
       Effect.sync(() => {
-        journal.push(entry)
+        MutableRef.update(journal, A.append(entry))
       })
     const layer = Layer.sync(ActionOutputs, () => {
       const set: ActionOutputsShape["set"] = dual(
@@ -933,7 +1048,7 @@ export class ActionOutputs extends Context.Service<ActionOutputs, ActionOutputsS
         record(RecordedOutput.make({ member: "setSecret", value }))
       return ActionOutputs.of({ addPath, exportVariable, set, setFailed, setJson, setSecret, summary })
     })
-    const entries = (): ReadonlyArray<RecordedOutput> => A.copy(journal)
+    const entries = (): ReadonlyArray<RecordedOutput> => MutableRef.get(journal)
     return { entries, layer }
   }
 }

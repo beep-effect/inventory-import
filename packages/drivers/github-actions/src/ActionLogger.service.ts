@@ -20,6 +20,7 @@ import * as Inspectable from "effect/Inspectable"
 import * as Layer from "effect/Layer"
 import * as LogLevel from "effect/LogLevel"
 import * as Logger from "effect/Logger"
+import * as MutableRef from "effect/MutableRef"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as References from "effect/References"
@@ -73,8 +74,6 @@ const readAnnotations = (record: Readonly<Record<string, unknown>>): AnnotationP
     endColumn: numericAnnotation(record, "endColumn")
   })
 
-const annotationRecord = (properties: AnnotationProperties.Encoded): Record<string, unknown> => ({ ...properties })
-
 // Messages are rendered without pretty-print indentation, because workflow commands escape newlines. Info is plain step
 // output rather than an annotation, so it is neutralized against injected commands; the command-rendered levels
 // escape their data instead.
@@ -92,15 +91,29 @@ const renderEntry: {
   return LogLevel.isGreaterThanOrEqualTo(level, "Info") ? CommandNeutralizer.text(text) : WorkflowCommand.debug(text)
 })
 
+/**
+ * The source fields {@link ActionLoggerShape.annotated} put on the current fiber's log lines.
+ *
+ * A `Context.Reference` rather than log annotations: the fields are GitHub's annotation names (`file`, `startLine`),
+ * not keys of the log-key registry, so they travel beside the log annotations and are merged in when a line is
+ * rendered.
+ */
+const ActiveSource = Context.Reference<AnnotationProperties.Encoded>($I.id("ActiveSource"), {
+  defaultValue: () => ({})
+})
+
 const renderLogger: Logger.Logger<unknown, string> = Logger.make((options) =>
-  renderEntry(options.logLevel, options.message, options.fiber.getRef(References.CurrentLogAnnotations))
+  renderEntry(options.logLevel, options.message, {
+    ...options.fiber.getRef(References.CurrentLogAnnotations),
+    ...options.fiber.getRef(ActiveSource)
+  })
 )
 
 const commandLogger: Logger.Logger<unknown, void> = Logger.withConsoleLog(renderLogger)
 
-/** A step's captured transcript. Mutable by design: a logger callback is synchronous. */
+/** A step's captured transcript. The lines sit in a `MutableRef`, because a logger callback is synchronous. */
 interface BufferState {
-  readonly entries: Array<string>
+  readonly entries: MutableRef.MutableRef<ReadonlyArray<string>>
   readonly label: string
 }
 
@@ -117,20 +130,21 @@ const ActiveBuffer = Context.Reference<O.Option<BufferState>>($I.id("ActiveBuffe
 
 const discard = (state: BufferState): Effect.Effect<void> =>
   Effect.sync(() => {
-    state.entries.length = 0
+    MutableRef.set(state.entries, [])
   })
 
 const flush = (state: BufferState): Effect.Effect<void> =>
   Effect.suspend(() => {
-    if (A.isReadonlyArrayEmpty(state.entries)) {
+    const entries = MutableRef.get(state.entries)
+    if (A.isReadonlyArrayEmpty(entries)) {
       return Effect.void
     }
     const body = [
       `--- Buffered output for "${state.label}" ---`,
-      ...state.entries,
+      ...entries,
       `--- End buffered output for "${state.label}" ---`
     ]
-    state.entries.length = 0
+    MutableRef.set(state.entries, [])
     return Effect.forEach(body, (line) => Console.log(CommandNeutralizer.text(line)), {
       concurrency: 1,
       discard: true
@@ -138,6 +152,10 @@ const flush = (state: BufferState): Effect.Effect<void> =>
   })
 
 /**
+ * Whether to replay or discard a successful step's buffered transcript.
+ *
+ * **Details**
+ *
  * What happens to a step's buffered transcript when the step succeeds: `Flush` replays it, `Discard` drops it.
  *
  * **Example** (Recognise the quiet policy)
@@ -170,9 +188,11 @@ export declare namespace BufferSuccessPolicy {
 }
 
 /**
- * Options for {@link ActionLoggerShape.withBuffer}.
+ * Plain-object options controlling successful buffered step transcripts.
  *
  * **Details**
+ *
+ * The options of {@link ActionLoggerShape.withBuffer}.
  *
  * `onSuccess` says what happens to the captured transcript when the step **succeeds**. `Flush`, the default, replays
  * it, so a clean run still prints what it did. `Discard` drops it, which keeps a green release log to one line per
@@ -218,9 +238,11 @@ export declare namespace WithBufferOptions {
 }
 
 /**
- * Options for {@link ActionLoggerShape.withStep}.
+ * Plain-object options customizing a successful action step's summary.
  *
  * **Details**
+ *
+ * The options of {@link ActionLoggerShape.withStep}.
  *
  * `summary` is the info line emitted when the step **succeeds**, `✅ <name>` when it is left out. This is the line the
  * buffered transcript is traded for: a green step reports that it happened and nothing else.
@@ -290,14 +312,29 @@ export interface ActionLoggerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ActionLoggerShape } from "@beep/github-actions/ActionLogger"
      * import { ActionLogger } from "@beep/github-actions/ActionLogger"
      *
-     * const logger = ActionLogger.makeTest()
+     * const logger: ActionLoggerShape = ActionLogger.makeTest()
      * Effect.runSync(logger.annotated({ file: "src/index.ts", startLine: 1 }, Effect.succeed(42))) // => 42
      * ```
      */
     <A, E, R>(self: AnnotationProperties.Encoded, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R>
-    /** Data-last: the effect first, for a pipe over the source fields. */
+    /**
+     * Data-last: the effect first, for a pipe over the source fields.
+     *
+     * **Example** (Attach source fields in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import type { ActionLoggerShape } from "@beep/github-actions/ActionLogger"
+     * import { ActionLogger } from "@beep/github-actions/ActionLogger"
+     *
+     * const logger: ActionLoggerShape = ActionLogger.makeTest()
+     * Effect.runSync(logger.annotated(Effect.succeed(42))({ file: "src/index.ts" })) // => 42
+     * ```
+     */
     <A, E, R>(effect: Effect.Effect<A, E, R>): (self: AnnotationProperties.Encoded) => Effect.Effect<A, E, R>
   }
   /**
@@ -317,13 +354,29 @@ export interface ActionLoggerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ActionLoggerShape } from "@beep/github-actions/ActionLogger"
      * import { ActionLogger } from "@beep/github-actions/ActionLogger"
      *
-     * Effect.runSync(ActionLogger.makeTest().group("install", Effect.succeed(42))) // => 42
+     * const logger: ActionLoggerShape = ActionLogger.makeTest()
+     * Effect.runSync(logger.group("install", Effect.succeed(42))) // => 42
      * ```
      */
     <A, E, R>(self: string, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R>
-    /** Data-last: the effect first, for a pipe over the group's name. */
+    /**
+     * Data-last: the effect first, for a pipe over the group's name.
+     *
+     * **Example** (Group an effect in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import type { ActionLoggerShape } from "@beep/github-actions/ActionLogger"
+     * import { ActionLogger } from "@beep/github-actions/ActionLogger"
+     *
+     * const logger: ActionLoggerShape = ActionLogger.makeTest()
+     * Effect.runSync(logger.group(Effect.succeed(42))("install")) // => 42
+     * ```
+     */
     <A, E, R>(effect: Effect.Effect<A, E, R>): (self: string) => Effect.Effect<A, E, R>
   }
   /**
@@ -343,13 +396,29 @@ export interface ActionLoggerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ActionLoggerShape } from "@beep/github-actions/ActionLogger"
      * import { ActionLogger } from "@beep/github-actions/ActionLogger"
      *
-     * Effect.isEffect(ActionLogger.makeTest().notice("Published", { title: "Release" })) // => true
+     * const logger: ActionLoggerShape = ActionLogger.makeTest()
+     * Effect.isEffect(logger.notice("Published", { title: "Release" })) // => true
      * ```
      */
     (self: string, properties?: AnnotationProperties.Encoded): Effect.Effect<void>
-    /** Data-last: the source fields first, for a pipe over the message. */
+    /**
+     * Data-last: the source fields first, for a pipe over the message.
+     *
+     * **Example** (Construct a notice in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import type { ActionLoggerShape } from "@beep/github-actions/ActionLogger"
+     * import { ActionLogger } from "@beep/github-actions/ActionLogger"
+     *
+     * const logger: ActionLoggerShape = ActionLogger.makeTest()
+     * Effect.isEffect(logger.notice({ title: "Release" })("Published")) // => true
+     * ```
+     */
     (properties?: AnnotationProperties.Encoded): (self: string) => Effect.Effect<void>
   }
   /**
@@ -382,14 +451,29 @@ export interface ActionLoggerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ActionLoggerShape } from "@beep/github-actions/ActionLogger"
      * import { ActionLogger } from "@beep/github-actions/ActionLogger"
      *
-     * const logger = ActionLogger.makeTest()
+     * const logger: ActionLoggerShape = ActionLogger.makeTest()
      * Effect.runSync(logger.withBuffer("install", Effect.succeed(42), { onSuccess: "Discard" })) // => 42
      * ```
      */
     <A, E, R>(self: string, effect: Effect.Effect<A, E, R>, options?: WithBufferOptions.Encoded): Effect.Effect<A, E, R>
-    /** Data-last: the effect and the options first, for a pipe over the label. */
+    /**
+     * Data-last: the effect and the options first, for a pipe over the label.
+     *
+     * **Example** (Buffer a step in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import type { ActionLoggerShape } from "@beep/github-actions/ActionLogger"
+     * import { ActionLogger } from "@beep/github-actions/ActionLogger"
+     *
+     * const logger: ActionLoggerShape = ActionLogger.makeTest()
+     * Effect.runSync(logger.withBuffer(Effect.succeed(42), { onSuccess: "Discard" })("install")) // => 42
+     * ```
+     */
     <A, E, R>(
       effect: Effect.Effect<A, E, R>,
       options?: WithBufferOptions.Encoded
@@ -430,14 +514,29 @@ export interface ActionLoggerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ActionLoggerShape } from "@beep/github-actions/ActionLogger"
      * import { ActionLogger } from "@beep/github-actions/ActionLogger"
      *
-     * const logger = ActionLogger.makeTest()
+     * const logger: ActionLoggerShape = ActionLogger.makeTest()
      * Effect.runSync(logger.withStep("install", Effect.succeed(42), { summary: "Installed" })) // => 42
      * ```
      */
     <A, E, R>(self: string, effect: Effect.Effect<A, E, R>, options?: WithStepOptions.Encoded): Effect.Effect<A, E, R>
-    /** Data-last: the effect and the options first, for a pipe over the name. */
+    /**
+     * Data-last: the effect and the options first, for a pipe over the name.
+     *
+     * **Example** (Run a named step in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import type { ActionLoggerShape } from "@beep/github-actions/ActionLogger"
+     * import { ActionLogger } from "@beep/github-actions/ActionLogger"
+     *
+     * const logger: ActionLoggerShape = ActionLogger.makeTest()
+     * Effect.runSync(logger.withStep(Effect.succeed(42), { summary: "Installed" })("install")) // => 42
+     * ```
+     */
     <A, E, R>(
       effect: Effect.Effect<A, E, R>,
       options?: WithStepOptions.Encoded
@@ -467,13 +566,13 @@ const make = Effect.gen(function* () {
       if (stepDebug || LogLevel.isLessThanOrEqualTo(minimum, "Debug")) {
         return yield* effect
       }
-      const state: BufferState = { label, entries: [] }
+      const state: BufferState = { label, entries: MutableRef.make<ReadonlyArray<string>>([]) }
       const buffering = Logger.make<unknown, void>((entry) => {
         if (LogLevel.isGreaterThanOrEqualTo(entry.logLevel, "Warn")) {
           commandLogger.log(entry)
           return
         }
-        state.entries.push(formatMessage(entry.message))
+        MutableRef.update(state.entries, A.append(formatMessage(entry.message)))
       })
       return yield* Effect.scopedWith((scope) =>
         Logger.layer([buffering, Logger.tracerLogger]).pipe(
@@ -511,6 +610,7 @@ const make = Effect.gen(function* () {
       options?: WithStepOptions.Encoded
     ): Effect.Effect<A, E, R> => {
       const summary = options?.summary
+      const line: string = P.isString(summary) ? summary : `✅ ${name}`
       return withBuffer(
         name,
         // Written through `Console` rather than `Effect.logError`, so it lands ahead of the flush instead of into the
@@ -521,7 +621,7 @@ const make = Effect.gen(function* () {
       ).pipe(
         // Outside the buffered region on purpose: a line emitted inside it is discarded with the transcript it was
         // meant to replace.
-        Effect.tap(() => Effect.logInfo(P.isString(summary) ? summary : `✅ ${name}`))
+        Effect.tap(() => Effect.logInfo(line))
       )
     }
   )
@@ -535,7 +635,9 @@ const make = Effect.gen(function* () {
   const annotated: ActionLoggerShape["annotated"] = dual(
     2,
     <A, E, R>(properties: AnnotationProperties.Encoded, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-      Effect.annotateLogs(effect, annotationRecord(properties))
+      Effect.flatMap(ActiveSource, (current) =>
+        effect.pipe(Effect.provideService(ActiveSource, { ...current, ...properties }))
+      )
   )
 
   return ActionLogger.of({ annotated, group, notice, withBuffer, withStep })

@@ -169,9 +169,11 @@ export const realDestination = (services: {
   const { fs, path } = services
   const resolve = Effect.fnUntraced(function* (file: string): Effect.fn.Return<string, PlatformError.PlatformError> {
     return yield* fs.realPath(file).pipe(
-      Effect.catchIf(
-        (error) => error.reason._tag === "NotFound",
+      Effect.catchReason(
+        "PlatformError",
+        "NotFound",
         Effect.fnUntraced(function* (
+          _reason: PlatformError.SystemError,
           error: PlatformError.PlatformError
         ): Effect.fn.Return<string, PlatformError.PlatformError> {
           const link = yield* Effect.option(fs.readLink(file))
@@ -235,9 +237,6 @@ export const statIfPresent: {
   ): Effect.Effect<O.Option<FileSystem.File.Info>, PlatformError.PlatformError> =>
     fs.stat(path).pipe(
       Effect.asSome,
-      Effect.catchIf(
-        (error) => error.reason._tag === "NotFound",
-        () => Effect.succeedNone
-      )
+      Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone)
     )
 )

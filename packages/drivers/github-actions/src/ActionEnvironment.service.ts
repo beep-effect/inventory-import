@@ -28,7 +28,7 @@ import { $I } from "./internal/identity.ts"
 import { detailText } from "./internal/messageText.ts"
 
 /**
- * Why the runner environment could not answer: the variable is missing, or it is there but unusable.
+ * Why the runner environment could not answer: the variable is missing, or present but unusable.
  *
  * **Details**
  *
@@ -66,7 +66,7 @@ export declare namespace ActionEnvironmentErrorReason {
 }
 
 /**
- * The runner environment does not say what an action needs.
+ * Raised when the runner environment does not say what an action needs.
  *
  * **Details**
  *
@@ -346,9 +346,41 @@ export interface ActionEnvironmentShape {
    * than the running one.
    */
   readonly withEnv: {
-    /** Data-first: the overrides, then the effect they apply to. */
+    /**
+     * Data-first: the overrides, then the effect they apply to.
+     *
+     * **Example** (Run an effect with one variable overridden)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import type { ActionEnvironmentShape } from "@beep/github-actions/ActionEnvironment"
+     * import { ActionEnvironment } from "@beep/github-actions/ActionEnvironment"
+     *
+     * const program = Effect.flatMap(ActionEnvironment, (env: ActionEnvironmentShape) =>
+     *   env.withEnv({ RUNNER_DEBUG: "1" }, env.isDebug)
+     * )
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     <A, E, R>(self: Readonly<Record<string, string>>, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R>
-    /** Data-last: the effect first, for a pipe over the overrides. */
+    /**
+     * Data-last: the effect first, for a pipe over the overrides.
+     *
+     * **Example** (Apply overrides in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import type { ActionEnvironmentShape } from "@beep/github-actions/ActionEnvironment"
+     * import { ActionEnvironment } from "@beep/github-actions/ActionEnvironment"
+     *
+     * const program = Effect.flatMap(ActionEnvironment, (env: ActionEnvironmentShape) =>
+     *   env.withEnv(env.isDebug)({ RUNNER_DEBUG: "1" })
+     * )
+     * Effect.isEffect(program) // => true
+     * ```
+     */
     <A, E, R>(effect: Effect.Effect<A, E, R>): (self: Readonly<Record<string, string>>) => Effect.Effect<A, E, R>
   }
 }

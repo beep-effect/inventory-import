@@ -31,7 +31,7 @@ import { Secret } from "./Secret.rules.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Why a persisted token cannot be used.
+ * Why a persisted installation token cannot be used.
  *
  * **Details**
  *
@@ -66,7 +66,7 @@ export declare namespace GitHubTokenErrorReason {
 }
 
 /**
- * The token an earlier phase persisted cannot be used.
+ * Raised when the token an earlier phase persisted cannot be used.
  *
  * **Example** (Identify an expired persisted token)
  *

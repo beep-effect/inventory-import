@@ -208,9 +208,10 @@ export interface BlobStoreShape {
      * import * as O from "effect/Option"
      * import * as S from "effect/Schema"
      *
+     * import type { BlobStoreShape } from "@beep/github-actions/BlobStore"
      * import { BlobStore } from "@beep/github-actions/BlobStore"
      *
-     * const program = Effect.flatMap(BlobStore, (store) => store.get("build/1", S.String))
+     * const program = Effect.flatMap(BlobStore, (store: BlobStoreShape) => store.get("build/1", S.String))
      * const task = Effect.provide(program, BlobStore.layerMemory)
      * task.pipe(Effect.runSync, O.isNone) // => true
      * ```
@@ -229,9 +230,10 @@ export interface BlobStoreShape {
      * import * as O from "effect/Option"
      * import * as S from "effect/Schema"
      *
+     * import type { BlobStoreShape } from "@beep/github-actions/BlobStore"
      * import { BlobStore } from "@beep/github-actions/BlobStore"
      *
-     * const program = Effect.flatMap(BlobStore, (store) => store.get(S.String)("build/1"))
+     * const program = Effect.flatMap(BlobStore, (store: BlobStoreShape) => store.get(S.String)("build/1"))
      * const task = Effect.provide(program, BlobStore.layerMemory)
      * task.pipe(Effect.runSync, O.isNone) // => true
      * ```
@@ -259,10 +261,11 @@ export interface BlobStoreShape {
      * import * as Effect from "effect/Effect"
      * import * as S from "effect/Schema"
      *
+     * import type { BlobStoreShape } from "@beep/github-actions/BlobStore"
      * import { BlobStore } from "@beep/github-actions/BlobStore"
      *
      * const program = Effect.gen(function* () {
-     *   const store = yield* BlobStore
+     *   const store: BlobStoreShape = yield* BlobStore
      *   yield* store.put("build/1", { metadata: "tag", body: new Uint8Array([1]) }, S.String)
      *   return yield* store.has("build/1")
      * })
@@ -284,10 +287,11 @@ export interface BlobStoreShape {
      * import * as Effect from "effect/Effect"
      * import * as S from "effect/Schema"
      *
+     * import type { BlobStoreShape } from "@beep/github-actions/BlobStore"
      * import { BlobStore } from "@beep/github-actions/BlobStore"
      *
      * const program = Effect.gen(function* () {
-     *   const store = yield* BlobStore
+     *   const store: BlobStoreShape = yield* BlobStore
      *   yield* store.put({ metadata: "tag", body: new Uint8Array([1]) }, S.String)("build/1")
      *   return yield* store.has("build/1")
      * })
@@ -413,10 +417,11 @@ const unstubbedMembers: BlobStoreShape = {
  * import * as O from "effect/Option"
  * import * as S from "effect/Schema"
  *
+ * import type { BlobStoreShape } from "@beep/github-actions/BlobStore"
  * import { BlobStore } from "@beep/github-actions/BlobStore"
  *
  * const program = Effect.gen(function* () {
- *   const store = yield* BlobStore
+ *   const store: BlobStoreShape = yield* BlobStore
  *   yield* store.put("build/1", { metadata: "x", body: new Uint8Array([1, 2, 3]) }, S.String)
  *   const stored = yield* store.get("build/1", S.String)
  *   return O.isSome(stored)
@@ -493,10 +498,11 @@ export class BlobStore extends Context.Service<BlobStore, BlobStoreShape>()($I.i
    * ```ts
    * import * as Effect from "effect/Effect"
    *
+   * import type { BlobStoreShape } from "@beep/github-actions/BlobStore"
    * import { BlobStore } from "@beep/github-actions/BlobStore"
    *
    * const layer = BlobStore.layerTest({ has: () => Effect.succeed(false) })
-   * const program = Effect.flatMap(BlobStore, (store) => store.has("build/1"))
+   * const program = Effect.flatMap(BlobStore, (store: BlobStoreShape) => store.has("build/1"))
    * const task = Effect.provide(program, layer)
    * Effect.runSync(task) // => false
    * ```
@@ -528,10 +534,11 @@ export class BlobStore extends Context.Service<BlobStore, BlobStoreShape>()($I.i
    * import * as O from "effect/Option"
    * import * as S from "effect/Schema"
    *
+   * import type { BlobStoreShape } from "@beep/github-actions/BlobStore"
    * import { BlobStore } from "@beep/github-actions/BlobStore"
    *
    * const program = Effect.gen(function* () {
-   *   const store = yield* BlobStore
+   *   const store: BlobStoreShape = yield* BlobStore
    *   yield* store.put("build/1", { metadata: "x", body: new Uint8Array([1, 2, 3]) }, S.String)
    *   const stored = yield* store.get("build/1", S.String)
    *   return O.map(stored, (blob) => blob.metadata)
@@ -607,7 +614,10 @@ const makeS3 = Effect.fn("makeS3")(function* (
   // Opened once, here, through the package's secret seam, which masks each value with the runner's log filter
   // first. Opening it per request would emit a workflow command per object; the signer only reads the opened values.
   const secretAccessKey = yield* Secret.forSigning(config.secretAccessKey)
-  const sessionToken = yield* O.fromUndefinedOr(config.sessionToken).pipe(O.map(Secret.forSigning), Effect.transposeOption)
+  const sessionToken = yield* O.fromUndefinedOr(config.sessionToken).pipe(
+    O.map(Secret.forSigning),
+    Effect.transposeOption
+  )
 
   const objectPath = (key: string): string =>
     A.join([config.bucket, ...O.toArray(O.fromUndefinedOr(config.prefix)), key], "/")

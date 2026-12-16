@@ -9,7 +9,7 @@ import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
-import { $I } from "./identity.ts"
+import { $I } from "./internal/identity.ts"
 
 // Every representation `Duration.Input` admits.
 const DurationInputShape = S.Union([
@@ -22,8 +22,12 @@ const DurationInputShape = S.Union([
 ]).pipe(withStatics((schema) => ({ is: S.is(schema) })))
 
 /**
- * An Effect `Duration.Input`, kept in the representation the caller wrote: a `Duration`, a millisecond count, a bigint
- * of nanoseconds, a `"5 seconds"` string, an `[seconds, nanos]` pair or a unit record.
+ * An Effect Duration.Input, kept in the representation the caller wrote.
+ *
+ * **Details**
+ *
+ * A `Duration`, a millisecond count, a bigint of nanoseconds, a `"5 seconds"` string, an `[seconds, nanos]` pair or a
+ * unit record. The decoded type is the same Effect `Duration.Input`, so an option bag keeps the budget as written.
  *
  * **Gotchas**
  *
@@ -35,7 +39,7 @@ const DurationInputShape = S.Union([
  * ```ts
  * import * as S from "effect/Schema"
  *
- * import { DurationInput } from "./durationInput.ts"
+ * import { DurationInput } from "@beep/github-actions/DurationInput"
  *
  * S.is(DurationInput)("150 millis") // => true
  * ```
@@ -51,11 +55,6 @@ export const DurationInput = S.declare<Duration.Input>((input): input is Duratio
   })
 )
 
-/**
- * The decoded {@link DurationInput}: an Effect `Duration.Input`.
- *
- * @category models
- */
 export type DurationInput = typeof DurationInput.Type
 
 export declare namespace DurationInput {

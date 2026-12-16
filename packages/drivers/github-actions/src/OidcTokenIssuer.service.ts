@@ -66,7 +66,7 @@ export declare namespace OidcTokenErrorReason {
 }
 
 /**
- * An OIDC token could not be issued or read.
+ * Raised when an OIDC token cannot be issued or read.
  *
  * **Example** (Inspect an unavailable token service)
  *

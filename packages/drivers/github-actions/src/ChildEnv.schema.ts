@@ -17,6 +17,10 @@ import { $I } from "./internal/identity.ts"
 const PATH_KEY = /^path$/iu
 
 /**
+ * Plain-object PATH additions paired with the required environment merge flag.
+ *
+ * **Details**
+ *
  * The environment additions {@link ChildEnv.prependPath} builds: exactly one entry, keyed by `PATH` on POSIX or the
  * base's own spelling on Windows.
  *
@@ -68,6 +72,10 @@ export declare namespace PathPrependEnv {
 }
 
 /**
+ * Plain-object inputs for constructing child PATH additions without ambient defaults.
+ *
+ * **Details**
+ *
  * What {@link ChildEnv.prependPath} derives the additions from.
  *
  * **Example** (Validate PathPrependOptions)

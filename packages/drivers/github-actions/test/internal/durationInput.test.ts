@@ -4,10 +4,9 @@ import * as Duration from "effect/Duration"
 import * as S from "effect/Schema"
 
 import { ReadinessOptions } from "@beep/github-actions/DetachedProcess"
+import { DurationInput } from "@beep/github-actions/DurationInput"
 import { ClientLayerOptions } from "@beep/github-actions/GitHubToken"
 import { ToolDownloadOptions } from "@beep/github-actions/ToolInstaller"
-
-import { DurationInput } from "../../src/internal/durationInput.ts"
 
 describe("internal/durationInput", () => {
   it("accepts every representation Effect reads as a Duration.Input", () => {

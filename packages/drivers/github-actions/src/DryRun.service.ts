@@ -27,7 +27,7 @@ export interface DryRunShape {
    *
    * The `label` is what a dry run reports instead of doing the work, so it
    * should name the mutation from the workflow author's point of view
-   * (`"publish @acme/thing@1.2.3"`), not the function that would have run it.
+   * (`"publish thing 1.2.3"`), not the function that would have run it.
    *
    * The fallback is required rather than optional on purpose: a mutation whose
    * result the caller uses must say what a rehearsal produces instead, and the
@@ -45,10 +45,11 @@ export interface DryRunShape {
      * import * as Effect from "effect/Effect"
      * import { pipe } from "effect/Function"
      *
+     * import type { DryRunShape } from "@beep/github-actions/DryRun"
      * import { DryRun } from "@beep/github-actions/DryRun"
      *
-     * const program = Effect.flatMap(DryRun, (dryRun) =>
-     *   pipe("publish @acme/thing@1.2.3", dryRun.guard(Effect.succeed("published"), "rehearsed"))
+     * const program = Effect.flatMap(DryRun, (dryRun: DryRunShape) =>
+     *   pipe("publish thing 1.2.3", dryRun.guard(Effect.succeed("published"), "rehearsed"))
      * )
      * Effect.runSync(program.pipe(Effect.provide(DryRun.layerFrom(true)))) // => "rehearsed"
      * ```
@@ -62,10 +63,11 @@ export interface DryRunShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { DryRunShape } from "@beep/github-actions/DryRun"
      * import { DryRun } from "@beep/github-actions/DryRun"
      *
-     * const program = Effect.flatMap(DryRun, (dryRun) =>
-     *   dryRun.guard("publish @acme/thing@1.2.3", Effect.succeed("published"), "rehearsed")
+     * const program = Effect.flatMap(DryRun, (dryRun: DryRunShape) =>
+     *   dryRun.guard("publish thing 1.2.3", Effect.succeed("published"), "rehearsed")
      * )
      * Effect.runSync(program.pipe(Effect.provide(DryRun.layerFrom(false)))) // => "published"
      * ```
@@ -111,12 +113,13 @@ const make = (enabled: boolean): DryRunShape => {
  * ```ts
  * import * as Effect from "effect/Effect"
  *
+ * import type { DryRunShape } from "@beep/github-actions/DryRun"
  * import { DryRun } from "@beep/github-actions/DryRun"
  *
  * const publish = Effect.succeed("published")
  * const program = Effect.gen(function* () {
- *   const dryRun = yield* DryRun
- *   return yield* dryRun.guard("publish @acme/thing@1.2.3", publish, "rehearsed")
+ *   const dryRun: DryRunShape = yield* DryRun
+ *   return yield* dryRun.guard("publish thing 1.2.3", publish, "rehearsed")
  * })
  * Effect.runSync(program.pipe(Effect.provide(DryRun.layerFrom(true)))) // => "rehearsed"
  * ```
@@ -189,9 +192,10 @@ export class DryRun extends Context.Service<DryRun, DryRunShape>()($I.id("DryRun
    * ```ts
    * import * as Effect from "effect/Effect"
    *
+   * import type { DryRunShape } from "@beep/github-actions/DryRun"
    * import { DryRun } from "@beep/github-actions/DryRun"
    *
-   * const program = Effect.flatMap(DryRun, (dryRun) => dryRun.isDryRun)
+   * const program = Effect.flatMap(DryRun, (dryRun: DryRunShape) => dryRun.isDryRun)
    * Effect.runSync(program.pipe(Effect.provide(DryRun.layerFrom(true)))) // => true
    * ```
    *
@@ -240,9 +244,10 @@ export class DryRun extends Context.Service<DryRun, DryRunShape>()($I.id("DryRun
    * ```ts
    * import * as Effect from "effect/Effect"
    *
+   * import type { DryRunShape } from "@beep/github-actions/DryRun"
    * import { DryRun } from "@beep/github-actions/DryRun"
    *
-   * const program = Effect.flatMap(DryRun, (dryRun) => dryRun.isDryRun)
+   * const program = Effect.flatMap(DryRun, (dryRun: DryRunShape) => dryRun.isDryRun)
    * Effect.runSync(program.pipe(Effect.provide(DryRun.layerTest()))) // => true
    * ```
    *

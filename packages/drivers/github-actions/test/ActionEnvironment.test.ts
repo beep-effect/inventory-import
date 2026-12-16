@@ -7,8 +7,7 @@ import * as Latch from "effect/Latch"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 
-import type { ActionEnvironmentError } from "@beep/github-actions/ActionEnvironment"
-import { ActionEnvironment } from "@beep/github-actions/ActionEnvironment"
+import { ActionEnvironment, ActionEnvironmentError } from "@beep/github-actions/ActionEnvironment"
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 
 const { env: processEnvironment } = NodeProcess
@@ -69,7 +68,7 @@ describe("ActionEnvironment", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, ActionEnvironment> {
           const env = yield* ActionEnvironment
           const error = yield* Effect.flip(env.get("NOPE"))
-          assert.strictEqual(error._tag, "ActionEnvironmentError")
+          assert.isTrue(S.is(ActionEnvironmentError)(error))
           assert.strictEqual(error.reason, "Missing")
           assert.strictEqual(error.variable, "NOPE")
           assert.include(error.message, "NOPE")

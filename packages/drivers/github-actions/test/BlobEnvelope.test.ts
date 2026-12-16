@@ -7,8 +7,16 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import type { BlobEnvelopeError } from "@beep/github-actions/BlobEnvelope"
-import { BlobEnvelope, UnsupportedBlobEnvelopeVersionError } from "@beep/github-actions/BlobEnvelope"
+import {
+  BlobEnvelope,
+  BlobMetadataDecodeError,
+  BlobMetadataEncodeError,
+  NotABlobEnvelopeError,
+  TruncatedBlobEnvelopeError,
+  UnsupportedBlobEnvelopeVersionError
+} from "@beep/github-actions/BlobEnvelope"
 import { deliberatelyInvalid } from "@beep/schema-tests/DeliberatelyInvalid"
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { $I } from "../src/internal/identity.ts"
 
@@ -25,6 +33,23 @@ class BlobEnvelopeTestOther extends S.Opaque<BlobEnvelopeTestOther, { readonly b
 ) {}
 
 const Meta = BlobEnvelopeTestMeta
+
+// Text that may be absent, with its JSON text view, as the envelope frames it.
+const OptionalText = S.OptionFromNullOr(S.String).pipe(
+  withStatics((codec) => ({
+    FromJson: S.fromJsonString(codec).pipe(withStatics((json) => ({ encodeResult: S.encodeResult(json) })))
+  }))
+)
+
+const isEnvelopeError = S.is(
+  S.Union([
+    NotABlobEnvelopeError,
+    TruncatedBlobEnvelopeError,
+    UnsupportedBlobEnvelopeVersionError,
+    BlobMetadataDecodeError,
+    BlobMetadataEncodeError
+  ])
+)
 
 const bytes = (...values: ReadonlyArray<number>): Uint8Array => Uint8Array.from(values)
 
@@ -97,15 +122,15 @@ describe("BlobEnvelope", () => {
 
   describe("legacy and version handling", () => {
     it("reports raw unframed bytes as NotABlobEnvelopeError, not as corrupt metadata", () => {
-      assert.strictEqual(
-        failure(bytes(1, 2, 3, 4, 5, 6, 7, 8, 9, 10))._tag,
-        "NotABlobEnvelopeError",
+      assert.instanceOf(
+        failure(bytes(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)),
+        NotABlobEnvelopeError,
         "a store holding pre-envelope entries must produce a clean miss, not a garbage read"
       )
     })
 
     it("reports an empty blob as NotABlobEnvelopeError", () => {
-      assert.strictEqual(failure(bytes())._tag, "NotABlobEnvelopeError")
+      assert.instanceOf(failure(bytes()), NotABlobEnvelopeError)
     })
 
     it("reports a future version as UnsupportedBlobEnvelopeVersionError, carrying the version", () => {
@@ -119,9 +144,9 @@ describe("BlobEnvelope", () => {
     it("keys stay stable across revisions: the version is in the blob, not the key", () => {
       const frame = encoded({ metadata: { tag: "t", durationMs: 1 }, body: bytes(1) })
       frame.set([2], 4)
-      assert.strictEqual(
-        failure(frame)._tag,
-        "UnsupportedBlobEnvelopeVersionError",
+      assert.instanceOf(
+        failure(frame),
+        UnsupportedBlobEnvelopeVersionError,
         "a revision is detected on read, so a consumer never namespaces keys by format version"
       )
     })
@@ -129,30 +154,30 @@ describe("BlobEnvelope", () => {
 
   describe("truncation", () => {
     it("reports a frame cut off inside the header", () => {
-      assert.strictEqual(
-        failure(encoded({ metadata: { tag: "t", durationMs: 1 }, body: bytes(1) }).subarray(0, 6))._tag,
-        "TruncatedBlobEnvelopeError"
+      assert.instanceOf(
+        failure(encoded({ metadata: { tag: "t", durationMs: 1 }, body: bytes(1) }).subarray(0, 6)),
+        TruncatedBlobEnvelopeError
       )
     })
 
     it("reports a frame cut off inside the metadata", () => {
       const frame = encoded({ metadata: { tag: "a-fairly-long-tag", durationMs: 1 }, body: bytes(1, 2, 3) })
-      assert.strictEqual(failure(frame.subarray(0, frame.length - 12))._tag, "TruncatedBlobEnvelopeError")
+      assert.instanceOf(failure(frame.subarray(0, frame.length - 12)), TruncatedBlobEnvelopeError)
     })
   })
 
   describe("schema mismatch", () => {
     it("refuses Option metadata that cannot decode after JSON serialization", () => {
       const error = failed(BlobEnvelope.encodeResult(O.some("hello"), bytes(42), S.Option(S.String)))
-      assert.strictEqual(error._tag, "BlobMetadataEncodeError")
+      assert.instanceOf(error, BlobMetadataEncodeError)
       assert.instanceOf(error.cause, S.SchemaError)
     })
 
     it("preserves OptionFromNullOr wire bytes and recovers Some and None", () => {
-      const codec = S.OptionFromNullOr(S.String)
+      const codec = OptionalText
       for (const metadata of [O.some("hello"), O.none<string>()]) {
         const frame = success(BlobEnvelope.encodeResult(metadata, bytes(42), codec))
-        const text = metadata.pipe(S.encodeResult(S.fromJsonString(codec)), success)
+        const text = success(codec.FromJson.encodeResult(metadata))
         const metaBytes = new TextEncoder().encode(text)
         assert.deepStrictEqual(listed(frame), [
           0x45,
@@ -175,15 +200,12 @@ describe("BlobEnvelope", () => {
 
     it("reports metadata that does not satisfy the caller's schema", () => {
       const frame = encoded({ metadata: { tag: "t", durationMs: 1 }, body: bytes(1) })
-      assert.strictEqual(
-        failed(BlobEnvelope.decodeResult(frame, BlobEnvelopeTestOther))._tag,
-        "BlobMetadataDecodeError"
-      )
+      assert.instanceOf(failed(BlobEnvelope.decodeResult(frame, BlobEnvelopeTestOther)), BlobMetadataDecodeError)
     })
 
     it("reports a value that cannot be encoded", () => {
       const error = failed(BlobEnvelope.encodeResult(deliberatelyInvalid<never>({ tag: 1 }), bytes(), Meta))
-      assert.strictEqual(error._tag, "BlobMetadataEncodeError")
+      assert.instanceOf(error, BlobMetadataEncodeError)
     })
   })
 
@@ -207,7 +229,7 @@ describe("BlobEnvelope", () => {
         const result = BlobEnvelope.decodeResult(input, Meta)
         assert.isTrue(
           Result.match(result, {
-            onFailure: (error) => P.isString(error._tag),
+            onFailure: isEnvelopeError,
             onSuccess: (blob) => P.isUint8Array(blob.body)
           })
         )

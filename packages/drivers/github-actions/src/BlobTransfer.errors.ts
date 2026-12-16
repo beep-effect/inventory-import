@@ -123,7 +123,7 @@ export declare namespace BlobTransferError {
  * A url is a plain string on purpose: it is a **credential** (the signature is in the query), and it is never logged,
  * annotated on a span, or carried on an error.
  *
- * @category services
+ * @category models
  */
 export interface FileBlobTransfer {
   /**
@@ -231,7 +231,7 @@ export interface FileBlobTransfer {
  * because the cache and artifact protocols only ever move files and the blob store only ever moves buffers: a single
  * four-member interface would make every implementation stub two members it can never be asked for.
  *
- * @category services
+ * @category models
  */
 export interface DataBlobTransfer {
   /** Download the url's contents. */

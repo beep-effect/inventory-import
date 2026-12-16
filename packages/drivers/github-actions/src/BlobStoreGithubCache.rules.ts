@@ -97,8 +97,8 @@ const make = Effect.fn("make")(function* (
  *
  * **Only reachable from a `uses:` step.** The runner injects `ACTIONS_RESULTS_URL` and `ACTIONS_RUNTIME_TOKEN` into
  * action execution contexts and not into `run:` shell steps, so a program that works when invoked from a bundled
- * action fails as `Misconfigured` when the same code is run by `node ./main.js` in a workflow step. The failure names
- * the variable for exactly that reason.
+ * action fails as `Misconfigured` when the same code is run by `node` from a plain `run:` workflow step. The failure
+ * names the variable for exactly that reason.
  *
  * The layer statics live here rather than on {@link BlobStore} because a static belongs to the module that owns the
  * dependency it needs: putting `BlobStore.layerGitHubCache` on the service class would make `@azure/storage-blob`

@@ -23,6 +23,10 @@ import { heredocBlock, isUsableName } from "./internal/runnerFile.ts"
 import { unstubbed } from "./internal/testDouble.ts"
 
 /**
+ * An invalid name cannot head an action-state runner-file entry.
+ *
+ * **Details**
+ *
  * A state key that cannot head a `GITHUB_STATE` entry.
  *
  * **Example** (Describe an invalid state key)
@@ -61,7 +65,7 @@ export declare namespace InvalidActionStateNameError {
 }
 
 /**
- * Why an action-state operation failed.
+ * Why an action-state operation failed: missing, malformed, not plain JSON, or a failed write.
  *
  * **Details**
  *
@@ -87,11 +91,6 @@ export const ActionStateReason = LiteralKit(["Missing", "Malformed", "NotPlainJs
   })
 )
 
-/**
- * The decoded {@link ActionStateReason}.
- *
- * @category models
- */
 export type ActionStateReason = typeof ActionStateReason.Type
 
 export declare namespace ActionStateReason {
@@ -200,9 +199,12 @@ export interface ActionStateShape {
      * import { pipe } from "effect/Function"
      * import * as S from "effect/Schema"
      *
+     * import type { ActionStateShape } from "@beep/github-actions/ActionState"
      * import { ActionState } from "@beep/github-actions/ActionState"
      *
-     * const program = Effect.flatMap(ActionState, (state) => pipe("server-pid", state.get(S.Finite)))
+     * const program = Effect.flatMap(ActionState, (state: ActionStateShape) =>
+     *   pipe("server-pid", state.get(S.Finite))
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -216,9 +218,12 @@ export interface ActionStateShape {
      * import * as Effect from "effect/Effect"
      * import * as S from "effect/Schema"
      *
+     * import type { ActionStateShape } from "@beep/github-actions/ActionState"
      * import { ActionState } from "@beep/github-actions/ActionState"
      *
-     * const program = Effect.flatMap(ActionState, (state) => state.get("server-pid", S.Finite))
+     * const program = Effect.flatMap(ActionState, (state: ActionStateShape) =>
+     *   state.get("server-pid", S.Finite)
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -236,9 +241,12 @@ export interface ActionStateShape {
      * import { pipe } from "effect/Function"
      * import * as S from "effect/Schema"
      *
+     * import type { ActionStateShape } from "@beep/github-actions/ActionState"
      * import { ActionState } from "@beep/github-actions/ActionState"
      *
-     * const program = Effect.flatMap(ActionState, (state) => pipe("server-pid", state.getOptional(S.Finite)))
+     * const program = Effect.flatMap(ActionState, (state: ActionStateShape) =>
+     *   pipe("server-pid", state.getOptional(S.Finite))
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -252,9 +260,12 @@ export interface ActionStateShape {
      * import * as Effect from "effect/Effect"
      * import * as S from "effect/Schema"
      *
+     * import type { ActionStateShape } from "@beep/github-actions/ActionState"
      * import { ActionState } from "@beep/github-actions/ActionState"
      *
-     * const program = Effect.flatMap(ActionState, (state) => state.getOptional("server-pid", S.Finite))
+     * const program = Effect.flatMap(ActionState, (state: ActionStateShape) =>
+     *   state.getOptional("server-pid", S.Finite)
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -286,9 +297,12 @@ export interface ActionStateShape {
      * import { pipe } from "effect/Function"
      * import * as S from "effect/Schema"
      *
+     * import type { ActionStateShape } from "@beep/github-actions/ActionState"
      * import { ActionState } from "@beep/github-actions/ActionState"
      *
-     * const program = Effect.flatMap(ActionState, (state) => pipe("server-pid", state.save(4242, S.Finite)))
+     * const program = Effect.flatMap(ActionState, (state: ActionStateShape) =>
+     *   pipe("server-pid", state.save(4242, S.Finite))
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -302,9 +316,12 @@ export interface ActionStateShape {
      * import * as Effect from "effect/Effect"
      * import * as S from "effect/Schema"
      *
+     * import type { ActionStateShape } from "@beep/github-actions/ActionState"
      * import { ActionState } from "@beep/github-actions/ActionState"
      *
-     * const program = Effect.flatMap(ActionState, (state) => state.save("server-pid", 4242, S.Finite))
+     * const program = Effect.flatMap(ActionState, (state: ActionStateShape) =>
+     *   state.save("server-pid", 4242, S.Finite)
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -328,9 +345,12 @@ export interface ActionStateShape {
      * import * as Effect from "effect/Effect"
      * import { pipe } from "effect/Function"
      *
+     * import type { ActionStateShape } from "@beep/github-actions/ActionState"
      * import { ActionState } from "@beep/github-actions/ActionState"
      *
-     * const program = Effect.flatMap(ActionState, (state) => pipe("gh-token", state.saveSecret("ghs_example")))
+     * const program = Effect.flatMap(ActionState, (state: ActionStateShape) =>
+     *   pipe("gh-token", state.saveSecret("ghs_example"))
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -343,9 +363,12 @@ export interface ActionStateShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ActionStateShape } from "@beep/github-actions/ActionState"
      * import { ActionState } from "@beep/github-actions/ActionState"
      *
-     * const program = Effect.flatMap(ActionState, (state) => state.saveSecret("gh-token", "ghs_example"))
+     * const program = Effect.flatMap(ActionState, (state: ActionStateShape) =>
+     *   state.saveSecret("gh-token", "ghs_example")
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */

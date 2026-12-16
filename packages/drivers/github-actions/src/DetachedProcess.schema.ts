@@ -17,7 +17,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { IeeeNumber } from "@beep/schema/IeeeNumber"
 import * as O from "@beep/utils/Option"
 
-import { DurationInput } from "./internal/durationInput.ts"
+import { DurationInput } from "./DurationInput.schema.ts"
 import { isErrno } from "./internal/fsProbe.ts"
 import { $I } from "./internal/identity.ts"
 import { unstubbed } from "./internal/testDouble.ts"
@@ -65,7 +65,7 @@ const { spawn: spawnChild } = process.getBuiltinModule("node:child_process")
 const { closeSync, openSync } = process.getBuiltinModule("node:fs")
 
 /**
- * The log file for a detached child's output could not be opened.
+ * Raised when the log file for a detached child's output cannot be opened.
  *
  * **Example** (Inspect DetachedLogUnavailableError message)
  *
@@ -128,7 +128,7 @@ export declare namespace DetachedLogUnavailableError {
 }
 
 /**
- * The detached child did not start.
+ * Raised when the detached child did not start.
  *
  * **Example** (Inspect DetachedSpawnFailedError message)
  *
@@ -186,7 +186,7 @@ export declare namespace DetachedSpawnFailedError {
 }
 
 /**
- * A non-positive pid was handed to {@link DetachedProcess.reap}.
+ * Raised when a non-positive pid was handed to DetachedProcess.reap.
  *
  * **Gotchas**
  *
@@ -253,7 +253,7 @@ export declare namespace InvalidPidError {
 }
 
 /**
- * A signal was refused, for example because the process belongs to another user.
+ * Raised when a signal was refused, e.g. the process belongs to another user.
  *
  * **Example** (Inspect DetachedSignalFailedError message)
  *
@@ -314,7 +314,7 @@ export declare namespace DetachedSignalFailedError {
 }
 
 /**
- * The readiness probe never held.
+ * Raised when the readiness probe never held.
  *
  * **Example** (Inspect DetachedNotReadyError message)
  *
@@ -389,6 +389,10 @@ export type DetachedProcessError =
   | DetachedNotReadyError
 
 /**
+ * A validated positive integer process id persisted across action phases.
+ *
+ * **Details**
+ *
  * The schema a pid crosses the phase boundary through.
  *
  * **Gotchas**
@@ -424,9 +428,7 @@ export const ProcessId = S.Number.check(
     (value: number) => Number.isInteger(value) && value > 0,
     {
       title: "Positive integer process id",
-      description: "A positive integer identifying a process rather than a process group.",
-      // A check's `message` annotation is rendered as the issue message, ahead of any string the predicate returns.
-      message: "Expected a positive integer process id"
+      description: "A positive integer identifying a process rather than a process group."
     },
     true
   ),
@@ -438,11 +440,6 @@ export const ProcessId = S.Number.check(
   })
 )
 
-/**
- * The decoded value of {@link ProcessId}.
- *
- * @category models
- */
 export type ProcessId = typeof ProcessId.Type
 
 export declare namespace ProcessId {
@@ -456,6 +453,10 @@ export declare namespace ProcessId {
 }
 
 /**
+ * Plain-object detached child launch options retaining optional and explicit-undefined inputs.
+ *
+ * **Details**
+ *
  * How a detached child is started.
  *
  * **Example** (Validate detached launch options)
@@ -626,9 +627,11 @@ export interface DetachedProcessOps {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { DetachedProcessOps } from "@beep/github-actions/DetachedProcess"
      * import { DetachedProcess } from "@beep/github-actions/DetachedProcess"
      *
-     * Effect.isEffect(DetachedProcess.ops.awaitReady({ attempts: 2 })(Effect.succeed(true))) // => true
+     * const ops: DetachedProcessOps = DetachedProcess.ops
+     * Effect.isEffect(ops.awaitReady({ attempts: 2 })(Effect.succeed(true))) // => true
      * ```
      */
     (
@@ -642,9 +645,11 @@ export interface DetachedProcessOps {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { DetachedProcessOps } from "@beep/github-actions/DetachedProcess"
      * import { DetachedProcess } from "@beep/github-actions/DetachedProcess"
      *
-     * Effect.isEffect(DetachedProcess.ops.awaitReady(Effect.succeed(true), {})) // => true
+     * const ops: DetachedProcessOps = DetachedProcess.ops
+     * Effect.isEffect(ops.awaitReady(Effect.succeed(true), {})) // => true
      * ```
      */
     <E, R>(
@@ -664,9 +669,11 @@ export interface DetachedProcessOps {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { DetachedProcessOps } from "@beep/github-actions/DetachedProcess"
      * import { DetachedProcess } from "@beep/github-actions/DetachedProcess"
      *
-     * Effect.isEffect(DetachedProcess.ops.reap("SIGTERM")(0)) // => true
+     * const ops: DetachedProcessOps = DetachedProcess.ops
+     * Effect.isEffect(ops.reap("SIGTERM")(0)) // => true
      * ```
      */
     (signal: NodeJS.Signals): (pid: number) => Effect.Effect<boolean, DetachedProcessError>
@@ -678,9 +685,11 @@ export interface DetachedProcessOps {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { DetachedProcessOps } from "@beep/github-actions/DetachedProcess"
      * import { DetachedProcess } from "@beep/github-actions/DetachedProcess"
      *
-     * Effect.isEffect(DetachedProcess.ops.reap(0, "SIGTERM")) // => true
+     * const ops: DetachedProcessOps = DetachedProcess.ops
+     * Effect.isEffect(ops.reap(0, "SIGTERM")) // => true
      * ```
      */
     (pid: number, signal: NodeJS.Signals): Effect.Effect<boolean, DetachedProcessError>

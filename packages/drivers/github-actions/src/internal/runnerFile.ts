@@ -46,14 +46,11 @@ const UNUSABLE_NAME = /[\r\n=]|<<|<$/u
  */
 // literal-case: the runner's own line-break bytes, written into its file as they are
 export const LineEnding = LiteralKit(["\n", "\r\n"]).pipe(
-  $I.annotate("LineEnding", { description: "The line ending a runner-file heredoc block is framed with." })
+  $I.annotate("LineEnding", {
+    description: "The line ending a heredoc block is framed with: CRLF on a Windows runner, LF elsewhere."
+  })
 )
 
-/**
- * The decoded {@link LineEnding}.
- *
- * @category models
- */
 export type LineEnding = typeof LineEnding.Type
 
 export declare namespace LineEnding {
@@ -85,7 +82,11 @@ export class HeredocBlock extends S.Opaque<HeredocBlock, { readonly brand: uniqu
     name: S.String.pipe(S.annotateKey({ description: "The entry's name, already checked with isUsableName." })),
     value: S.String.pipe(S.annotateKey({ description: "The entry's value, written byte for byte." })),
     lineEnding: LineEnding.pipe(S.annotateKey({ description: "CRLF on a Windows runner, LF elsewhere." }))
-  }).pipe($I.annotate("HeredocBlock", { description: "One runner-file heredoc block to frame." }))
+  }).pipe(
+    $I.annotate("HeredocBlock", {
+      description: "One heredoc block to frame: its name, its value and the line ending the runner expects."
+    })
+  )
 ) {}
 
 export declare namespace HeredocBlock {

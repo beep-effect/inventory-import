@@ -25,12 +25,12 @@ import type * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { currentHostArchitecture, HostProcessArchitecture } from "@beep/utils/HostProcess"
+import { HostProcessArchitecture, currentHostArchitecture } from "@beep/utils/HostProcess"
 import * as O from "@beep/utils/Option"
 
 import { ActionEnvironment } from "./ActionEnvironment.service.ts"
+import { DurationInput } from "./DurationInput.schema.ts"
 import { tarExtractCommand, unzipCommand } from "./internal/archiveCommands.ts"
-import { DurationInput } from "./internal/durationInput.ts"
 import { escapesRoot, isErrno, realDestination, typeAt } from "./internal/fsProbe.ts"
 import { $I } from "./internal/identity.ts"
 import { detailText, framed } from "./internal/messageText.ts"
@@ -39,7 +39,7 @@ import { spawnOnce } from "./internal/spawn.ts"
 import { unstubbed } from "./internal/testDouble.ts"
 
 /**
- * Why a tool could not be installed.
+ * Why a tool could not be downloaded, extracted or cached.
  *
  * **Details**
  *
@@ -61,11 +61,6 @@ export const ToolInstallerErrorReason = LiteralKit(["DownloadFailed", "ExtractFa
   $I.annotate("ToolInstallerErrorReason", { description: "Why a tool could not be downloaded, extracted or cached." })
 )
 
-/**
- * The decoded value of {@link ToolInstallerErrorReason}.
- *
- * @category models
- */
 export type ToolInstallerErrorReason = typeof ToolInstallerErrorReason.Type
 
 export declare namespace ToolInstallerErrorReason {
@@ -79,7 +74,7 @@ export declare namespace ToolInstallerErrorReason {
 }
 
 /**
- * A tool could not be downloaded, extracted or cached.
+ * Raised when a tool cannot be downloaded, extracted or cached.
  *
  * **Example** (Inspect a download failure)
  *
@@ -192,6 +187,10 @@ export declare namespace ToolInstallerError {
 }
 
 /**
+ * Structural archive extraction options; absent fields stay absent and an explicit undefined is rejected.
+ *
+ * **Details**
+ *
  * Where extraction should put its output.
  *
  * **Example** (Validate ExtractOptions input)
@@ -250,9 +249,11 @@ export declare namespace ExtractOptions {
 }
 
 /**
- * How a {@link ToolInstallerShape.download} should behave.
+ * How to bound one tool download attempt.
  *
  * **Details**
+ *
+ * How a {@link ToolInstallerShape.download} should behave.
  *
  * `timeout` is the overall time budget for ONE download attempt (request plus streaming the body to disk), five
  * minutes when left out. The usual budget is deliberately generous: toolchain archives run to hundreds of megabytes,
@@ -298,6 +299,10 @@ export declare namespace ToolDownloadOptions {
 }
 
 /**
+ * The tool, exact version, download URL and binary filename for single-file provisioning.
+ *
+ * **Details**
+ *
  * What {@link ToolInstallerShape.provisionFile} should provision.
  *
  * **Example** (Validate ProvisionFileOptions input)
@@ -350,9 +355,11 @@ export declare namespace ProvisionFileOptions {
 }
 
 /**
- * Where {@link ToolInstallerShape.provisionFile} put a single-binary tool.
+ * Structural paths to the published single-file tool entry and its executable directory.
  *
  * **Details**
+ *
+ * Where {@link ToolInstallerShape.provisionFile} put a single-binary tool.
  *
  * The same `directory`/`binDir` shape as `PackageManagerInstaller`'s `CachedPackageManager`, so a consumer publishes
  * either the same way. For a single binary the two coincide: the cached directory contains exactly the executable, so
@@ -431,6 +438,7 @@ export interface ToolInstallerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
      * const program = Effect.flatMap(ToolInstaller, (installer) => installer.cacheDir("node", "22.11.0")("/tmp/node"))
@@ -446,6 +454,7 @@ export interface ToolInstallerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
      * const program = Effect.flatMap(ToolInstaller, (installer) => installer.cacheDir("/tmp/node", "node", "22.11.0"))
@@ -466,6 +475,7 @@ export interface ToolInstallerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
      * const program = Effect.flatMap(ToolInstaller, (installer) =>
@@ -483,6 +493,7 @@ export interface ToolInstallerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
      * const program = Effect.flatMap(ToolInstaller, (installer) =>
@@ -513,9 +524,11 @@ export interface ToolInstallerShape {
      * ```ts
      * import * as Str from "effect/String"
      *
+     * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
-     * const entry = ToolInstaller.makeTest().cachePath("22.11.0")("node")
+     * const installer: ToolInstallerShape = ToolInstaller.makeTest()
+     * const entry = installer.cachePath("22.11.0")("node")
      * Str.endsWith(`/node/22.11.0/${process.arch}`)(entry) // => true
      * ```
      */
@@ -528,9 +541,11 @@ export interface ToolInstallerShape {
      * ```ts
      * import * as Str from "effect/String"
      *
+     * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
-     * const entry = ToolInstaller.makeTest().cachePath("node", "22.11.0")
+     * const installer: ToolInstallerShape = ToolInstaller.makeTest()
+     * const entry = installer.cachePath("node", "22.11.0")
      * Str.endsWith(`/node/22.11.0/${process.arch}`)(entry) // => true
      * ```
      */
@@ -548,6 +563,7 @@ export interface ToolInstallerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
      * const program = Effect.flatMap(ToolInstaller, (installer) => installer.download({})("https://example.com/tool"))
@@ -563,6 +579,7 @@ export interface ToolInstallerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
      * const program = Effect.flatMap(ToolInstaller, (installer) =>
@@ -585,6 +602,7 @@ export interface ToolInstallerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
      * const program = Effect.flatMap(ToolInstaller, (installer) => installer.extractTar({})("/tmp/node.tar.gz"))
@@ -600,6 +618,7 @@ export interface ToolInstallerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
      * const program = Effect.flatMap(ToolInstaller, (installer) =>
@@ -622,6 +641,7 @@ export interface ToolInstallerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
      * const program = Effect.flatMap(ToolInstaller, (installer) => installer.extractZip({})("/tmp/tool.zip"))
@@ -637,6 +657,7 @@ export interface ToolInstallerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
      * const program = Effect.flatMap(ToolInstaller, (installer) => installer.extractZip("/tmp/tool.zip", {}))
@@ -669,6 +690,7 @@ export interface ToolInstallerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
      * const program = Effect.flatMap(ToolInstaller, (installer) => installer.find("22.11.0")("node"))
@@ -684,6 +706,7 @@ export interface ToolInstallerShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
      * import { ToolInstaller } from "@beep/github-actions/ToolInstaller"
      *
      * const program = Effect.flatMap(ToolInstaller, (installer) => installer.find("node", "22.11.0"))
@@ -765,7 +788,7 @@ const make = Effect.gen(function* () {
 
   // Run an extraction command ONCE, keeping its stderr. `tar`'s exit code says only that it failed; its stderr says
   // why, and it is the difference between "this is not a gzip archive" and "tar is not installed". One spawn, not two,
-  // is load-bearing and spelled once in `internal/spawn.ts`: a second run fails on Windows because .NET's
+  // is load-bearing and spelled once in `spawnOnce`: a second run fails on Windows because .NET's
   // `ZipFile.ExtractToDirectory` refuses to overwrite.
   const extractWith: {
     (archive: string): (command: ChildProcess.Command) => Effect.Effect<void, ToolInstallerError>
@@ -1075,7 +1098,7 @@ const make = Effect.gen(function* () {
 
 const dies = unstubbed("ToolInstaller.makeTest")
 
-// The root that `make` resolves off a runner, where `RUNNER_TOOL_CACHE` is not set (`internal/runner.ts`).
+// The root that `make` resolves off a runner, where `RUNNER_TOOL_CACHE` is not set (`toolCacheRoot`).
 const OFF_RUNNER_ROOT = "/tmp/runner-tool-cache"
 
 const ambientRoot = Config.String("RUNNER_TOOL_CACHE").pipe(Config.withDefault(OFF_RUNNER_ROOT))
@@ -1212,7 +1235,7 @@ export class ToolInstaller extends Context.Service<ToolInstaller, ToolInstallerS
    *
    * `cachePath` is the one member with a starting answer rather than a death: it is pure and total, and a caller
    * composing it into shim contents would otherwise have to stub it in every test. It is the static layout over
-   * `RUNNER_TOOL_CACHE`, or the same off-runner root `make` resolves (`internal/runner.ts`). **That is a read of the
+   * `RUNNER_TOOL_CACHE`, or the same off-runner root `make` resolves (`toolCacheRoot`). **That is a read of the
    * ambient environment**, sanctioned here only because a double has no `ActionEnvironment` to ask, and limited to the
    * test double. Its POSIX off-runner root is `/tmp/runner-tool-cache`.
    *
@@ -1274,5 +1297,16 @@ export class ToolInstaller extends Context.Service<ToolInstaller, ToolInstallerS
    * @category layers
    */
   static readonly layerTest = (overrides?: Partial<ToolInstallerShape>): Layer.Layer<ToolInstaller> =>
-    Layer.sync(ToolInstaller, () => ToolInstaller.of(ToolInstaller.makeTest(overrides)))
+    Layer.sync(ToolInstaller, () => {
+      const shape = ToolInstaller.makeTest(overrides)
+      const cacheDir: ToolInstallerShape["cacheDir"] = shape.cacheDir
+      const cacheFile: ToolInstallerShape["cacheFile"] = shape.cacheFile
+      const cachePath: ToolInstallerShape["cachePath"] = shape.cachePath
+      const download: ToolInstallerShape["download"] = shape.download
+      const extractTar: ToolInstallerShape["extractTar"] = shape.extractTar
+      const extractZip: ToolInstallerShape["extractZip"] = shape.extractZip
+      const find: ToolInstallerShape["find"] = shape.find
+      const provisionFile: ToolInstallerShape["provisionFile"] = shape.provisionFile
+      return ToolInstaller.of({ cacheDir, cacheFile, cachePath, download, extractTar, extractZip, find, provisionFile })
+    })
 }

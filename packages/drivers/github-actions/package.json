@@ -25,6 +25,7 @@
     "./ChildEnv": "./src/ChildEnv.schema.ts",
     "./DetachedProcess": "./src/DetachedProcess.schema.ts",
     "./DryRun": "./src/DryRun.service.ts",
+    "./DurationInput": "./src/DurationInput.schema.ts",
     "./GitHubToken": "./src/GitHubToken.schema.ts",
     "./OidcTokenIssuer": "./src/OidcTokenIssuer.service.ts",
     "./PackageManagerInstaller": "./src/PackageManagerInstaller.service.ts",

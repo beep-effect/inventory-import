@@ -31,7 +31,6 @@ import type { BlobTransferError, FileBlobTransfer } from "./BlobTransfer.errors.
 import type { CacheKey } from "./CacheKey.schema.ts"
 import { misconfiguredDetail, resultsBackend } from "./internal/actionsResults.ts"
 import { azureFileTransfer } from "./internal/azureBlob.ts"
-import { backendFailureFields } from "./internal/backendFailureFields.ts"
 import { cacheServiceFor, finalizeUpload, lookupDownload, reserveUpload } from "./internal/cacheService.ts"
 import { sha256Hex } from "./internal/digest.ts"
 import { $I } from "./internal/identity.ts"
@@ -82,6 +81,57 @@ export declare namespace ActionCacheReason {
 }
 
 /**
+ * The status, detail and cause a results-backend failure records beside its reason.
+ *
+ * **When to use**
+ *
+ * Spread its fields into the fields of an error raised by a service that speaks the results backend's Twirp protocol,
+ * so the cache and the artifact store describe a failed exchange the same way.
+ *
+ * **Example** (Read the shared field names)
+ *
+ * ```ts
+ * import * as R from "effect/Record"
+ *
+ * import { BackendFailureFields } from "@beep/github-actions/ActionCache"
+ *
+ * R.keys(BackendFailureFields.fields) // => ["status", "detail", "cause"]
+ * ```
+ *
+ * @see {@link BackendFailureFields.Encoded} for the encoded shape a caller supplies.
+ * @category models
+ */
+export const BackendFailureFields = S.Struct({
+  status: S.optionalKey(S.Finite).pipe(S.annotateKey({ description: "The HTTP status, when the backend answered." })),
+  detail: S.optionalKey(S.String).pipe(
+    S.annotateKey({ description: "What went wrong, when the reason alone does not say." })
+  ),
+  cause: S.optionalKey(S.Defect()).pipe(
+    S.annotateKey({ description: "The underlying failure, preserved structurally." })
+  )
+}).pipe(
+  $I.annotate("BackendFailureFields", {
+    description: "The status, detail and cause a results-backend failure records beside its reason."
+  })
+)
+
+export type BackendFailureFields = typeof BackendFailureFields.Type
+
+export declare namespace BackendFailureFields {
+  /**
+   * {@link BackendFailureFields} as it is encoded.
+   *
+   * @see {@link BackendFailureFields} for the schema that decodes and checks this encoded input.
+   * @category models
+   */
+  export interface Encoded {
+    readonly status?: number
+    readonly detail?: string
+    readonly cause?: S.Json
+  }
+}
+
+/**
  * Raised when the runner's cache cannot be read or written.
  *
  * **Example** (Explain a refused cache request)
@@ -124,7 +174,7 @@ export class ActionCacheError extends S.TaggedError<ActionCacheError, { readonly
         description: "`tar`'s own complaint, which is the only useful part of an archive failure."
       })
     ),
-    ...backendFailureFields
+    ...BackendFailureFields.fields
   },
   { description: "Raised when the runner's cache cannot be read or written." }
 ) {
@@ -262,9 +312,12 @@ export interface ActionCacheShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ActionCacheShape } from "@beep/github-actions/ActionCache"
      * import { ActionCache } from "@beep/github-actions/ActionCache"
      *
-     * const program = Effect.flatMap(ActionCache, (cache) => cache.restore(["~/.pnpm-store"], "Linux-pnpm-abc"))
+     * const program = Effect.flatMap(ActionCache, (cache: ActionCacheShape) =>
+     *   cache.restore(["~/.pnpm-store"], "Linux-pnpm-abc")
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -277,9 +330,12 @@ export interface ActionCacheShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ActionCacheShape } from "@beep/github-actions/ActionCache"
      * import { ActionCache } from "@beep/github-actions/ActionCache"
      *
-     * const program = Effect.flatMap(ActionCache, (cache) => cache.restore("Linux-pnpm-abc")(["~/.pnpm-store"]))
+     * const program = Effect.flatMap(ActionCache, (cache: ActionCacheShape) =>
+     *   cache.restore("Linux-pnpm-abc")(["~/.pnpm-store"])
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -327,9 +383,12 @@ export interface ActionCacheShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ActionCacheShape } from "@beep/github-actions/ActionCache"
      * import { ActionCache } from "@beep/github-actions/ActionCache"
      *
-     * const program = Effect.flatMap(ActionCache, (cache) => cache.save(["~/.pnpm-store"], "Linux-pnpm-abc"))
+     * const program = Effect.flatMap(ActionCache, (cache: ActionCacheShape) =>
+     *   cache.save(["~/.pnpm-store"], "Linux-pnpm-abc")
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -342,9 +401,12 @@ export interface ActionCacheShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      *
+     * import type { ActionCacheShape } from "@beep/github-actions/ActionCache"
      * import { ActionCache } from "@beep/github-actions/ActionCache"
      *
-     * const program = Effect.flatMap(ActionCache, (cache) => cache.save("Linux-pnpm-abc")(["~/.pnpm-store"]))
+     * const program = Effect.flatMap(ActionCache, (cache: ActionCacheShape) =>
+     *   cache.save("Linux-pnpm-abc")(["~/.pnpm-store"])
+     * )
      * Effect.isEffect(program) // => true
      * ```
      */
@@ -383,7 +445,7 @@ const posixFor: {
 
 const TrimmedPattern = S.String.pipe(
   S.decode(SchemaTransformation.trim()),
-  $I.annotate("ActionCacheTrimmedPattern", {
+  $I.annotate("TrimmedPattern", {
     description: "A cache path pattern, or tar's stderr, without the whitespace at its edges."
   })
 )
@@ -757,8 +819,8 @@ const unstubbedMembers: ActionCacheShape = {
  *
  * Only reachable from a `uses:` step. The runner injects `ACTIONS_RESULTS_URL` and `ACTIONS_RUNTIME_TOKEN` into action
  * execution contexts and not into `run:` shell steps, so the identical code fails as `Misconfigured` when a workflow
- * invokes it with `node ./main.js`. The failure names the absent variable, because nothing else distinguishes the two
- * cases.
+ * invokes its built entry with `node`. The failure names the absent variable, because nothing else distinguishes
+ * the two cases.
  *
  * **Example** (Restore a pnpm store and save on a cache miss)
  *
@@ -766,11 +828,12 @@ const unstubbedMembers: ActionCacheShape = {
  * import * as Effect from "effect/Effect"
  * import * as O from "effect/Option"
  *
+ * import type { ActionCacheShape } from "@beep/github-actions/ActionCache"
  * import { ActionCache } from "@beep/github-actions/ActionCache"
  * import { CacheKey } from "@beep/github-actions/CacheKey"
  *
  * const program = Effect.gen(function* () {
- *   const cache = yield* ActionCache
+ *   const cache: ActionCacheShape = yield* ActionCache
  *   const key = CacheKey.of("Linux", "pnpm-store", "abc123")
  *   const hit = yield* cache.restore(["~/.pnpm-store"], key)
  *   if (O.isNone(hit)) {
@@ -888,9 +951,10 @@ export class ActionCache extends Context.Service<ActionCache, ActionCacheShape>(
    * import * as O from "effect/Option"
    *
    * import type { CacheTarget } from "@beep/github-actions/ActionCache"
+   * import type { ActionCacheShape } from "@beep/github-actions/ActionCache"
    * import { ActionCache } from "@beep/github-actions/ActionCache"
    *
-   * const program = Effect.flatMap(ActionCache, (cache) => cache.restore(["dist"], "build-v1"))
+   * const program = Effect.flatMap(ActionCache, (cache: ActionCacheShape) => cache.restore(["dist"], "build-v1"))
    * const testLayer = ActionCache.layerTest({
    *   restore: dual(2, (_paths: ReadonlyArray<string>, _key: CacheTarget) => Effect.succeedNone)
    * })

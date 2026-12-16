@@ -41,9 +41,45 @@ export const CACHE_SERVICE = "github.actions.results.api.v1.CacheService"
 export interface CacheServiceClient<E> {
   /** One RPC of the cache service, its failure already the caller's error. */
   readonly call: {
-    /** Data-first: the method and the JSON body. */
+    /**
+     * Data-first: the method and the JSON body.
+     *
+     * **Example** (Call an RPC)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { dual } from "effect/Function"
+     *
+     * import type { CacheServiceClient } from "./cacheService.ts"
+     * import { CONFLICT } from "./twirp.ts"
+     *
+     * const client: CacheServiceClient<string> = {
+     *   call: dual(2, (_method: string, _body: Record<string, unknown>) => Effect.succeed(CONFLICT)),
+     *   refused: (detail: string) => detail
+     * }
+     * client.call("CreateCacheEntry", { key: "tool", version: "v1" }).pipe(Effect.runSync) === CONFLICT // => true
+     * ```
+     */
     (method: string, body: Record<string, unknown>): Effect.Effect<TwirpResult<unknown>, E>
-    /** Data-last: the JSON body, giving a function of the method. */
+    /**
+     * Data-last: the JSON body, giving a function of the method.
+     *
+     * **Example** (Call an RPC in a pipe)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { dual } from "effect/Function"
+     *
+     * import type { CacheServiceClient } from "./cacheService.ts"
+     * import { CONFLICT } from "./twirp.ts"
+     *
+     * const client: CacheServiceClient<string> = {
+     *   call: dual(2, (_method: string, _body: Record<string, unknown>) => Effect.succeed(CONFLICT)),
+     *   refused: (detail: string) => detail
+     * }
+     * client.call({ key: "tool", version: "v1" })("CreateCacheEntry").pipe(Effect.runSync) === CONFLICT // => true
+     * ```
+     */
     (body: Record<string, unknown>): (method: string) => Effect.Effect<TwirpResult<unknown>, E>
   }
   /** The caller's error for an answer that refused what the RPC asked. */

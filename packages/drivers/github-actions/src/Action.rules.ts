@@ -147,7 +147,7 @@ export interface ActionRunOptions<R> {
    * **Details**
    *
    * Defaults to `true`. With step debugging on (`RUNNER_DEBUG=1`, read through
-   * {@link ActionEnvironmentShape.isDebug}), `Action.run` lowers core's
+   * `ActionEnvironmentShape.isDebug`), `Action.run` lowers core's
    * `References.MinimumLogLevel` — `Info` by default — to `Debug` for the whole
    * program, so `Effect.logDebug` calls reach the runner as `::debug::` lines
    * instead of being filtered before any logger sees them. It only ever
@@ -232,12 +232,14 @@ const describeError = (error: unknown): string => {
       P.hasProperty(tagged, "message") && P.isString(tagged.message) && Str.isNonEmpty(tagged.message)
         ? `: ${tagged.message}`
         : ""
-    return `[${String(tagged._tag)}]${detail}`
+    return `[${tagged._tag}]${detail}`
   }
   return P.isError(error) ? `[${error.name}]: ${error.message}` : `[unknown]: ${String(error)}`
 }
 
 /**
+ * The verdict Action.main fails with once it has reported a failed program.
+ *
  * **Details**
  *
  * It carries the two `effect/Runtime` markers a `runMain` reads off the
@@ -398,8 +400,8 @@ const reportFailure = Effect.fn("Action.reportFailure")(function* (
  * `[Tag]: message`, and the fiddly diagnostics — the full `Cause.pretty` render
  * with its span trace and stack — behind `::debug::`, which the runner shows
  * only when someone turns step debugging on. No JS stack is spliced into the
- * visible error, because in a bundled action it points at one line of
- * `dist/main.js`.
+ * visible error, because in a bundled action it points at one line of the
+ * bundled entry file.
  *
  * **Example** (Run an action with the cache layer)
  *

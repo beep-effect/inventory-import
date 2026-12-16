@@ -33,7 +33,9 @@ export class Frame extends S.Opaque<Frame, { readonly brand: unique symbol }>()(
       S.withConstructorDefault(Effect.succeed("")),
       S.withDecodingDefaultTypeKey(Effect.succeed(""))
     )
-  }).pipe($I.annotate("Frame", { description: "How a present message fragment is framed." }))
+  }).pipe(
+    $I.annotate("Frame", { description: "How a present value is framed: the text before it and the text after it." })
+  )
 ) {}
 
 export declare namespace Frame {

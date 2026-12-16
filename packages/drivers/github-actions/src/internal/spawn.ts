@@ -16,6 +16,10 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { $I } from "./identity.ts"
 
 /**
+ * The plain-object output and exit code collected from one spawn handle.
+ *
+ * **Details**
+ *
  * What one run produced: stdout and stderr interleaved, and the exit code.
  *
  * **Example** (Validate SpawnOnceResult input)

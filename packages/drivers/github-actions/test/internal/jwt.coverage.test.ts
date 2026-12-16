@@ -6,7 +6,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Base64Url from "effect/encoding/Base64Url"
 
-import { type JwtCodecFailure, JwtPayloadFailure, payloadOf, unsignedJwt } from "../../src/internal/jwt.ts"
+import type { JwtCodecFailure } from "../../src/internal/jwt.ts"
+import { JwtPayloadFailure, payloadOf, unsignedJwt } from "../../src/internal/jwt.ts"
 
 /** The payload-codec failure `token` is refused with; a framing failure or a success is none. */
 const payloadFailureOf = (token: string): O.Option<JwtCodecFailure> =>

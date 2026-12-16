@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
@@ -25,7 +26,8 @@ import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestClock from "effect/testing/TestClock"
@@ -34,33 +36,33 @@ import { ActionEnvironment } from "@beep/github-actions/ActionEnvironment"
 import type { ToolInstallerShape } from "@beep/github-actions/ToolInstaller"
 import {
   ExtractOptions,
-  ProvisionedFile,
   ProvisionFileOptions,
+  ProvisionedFile,
   ToolInstaller,
   ToolInstallerError
 } from "@beep/github-actions/ToolInstaller"
 import * as MemoryFileSystem from "@beep/memory-file-system/MemoryFileSystem"
 import { roundTrips } from "@beep/schema-tests/RoundTrips"
-import { currentHostArchitecture, HostProcessArchitecture } from "@beep/utils/HostProcess"
+import { HostProcessArchitecture, currentHostArchitecture } from "@beep/utils/HostProcess"
 
+import { $I } from "../src/internal/identity.ts"
 import { UnstubbedMemberError } from "../src/internal/testDouble.ts"
 import { commandArgs } from "./support/commandArgs.ts"
 import { nativePlatform } from "./support/host.ts"
 import { settle } from "./support/results.ts"
 
-const preconnect = (): void => undefined
+/** A client that answers every request with a fresh response from `respond`. */
+const answering = (respond: () => Response): HttpClient.HttpClient =>
+  HttpClient.make((request) => Effect.sync(() => HttpClientResponse.fromWeb(request, respond())))
 
-const fetchOf = (respond: () => Promise<Response>): typeof globalThis.fetch => Object.assign(respond, { preconnect })
+const alwaysFails = answering(() => new Response("no", { status: 500 }))
 
-const alwaysFails = fetchOf(() => Promise.resolve(new Response("no", { status: 500 })))
-
-const fetchLayer = (fetch: typeof globalThis.fetch) =>
-  FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch)(fetch)))
+const httpLayer = (http: HttpClient.HttpClient) => Layer.succeed(HttpClient.HttpClient, http)
 
 /** Where a live installer runs: its cache root, what its downloads fetch, and the rest of its runner environment. */
 interface LiveSite {
   readonly root: string
-  readonly fetch: typeof globalThis.fetch
+  readonly http: HttpClient.HttpClient
   readonly env: Readonly<Record<string, string>>
 }
 
@@ -70,12 +72,12 @@ const live = (site: LiveSite): Layer.Layer<ToolInstaller> =>
       Layer.mergeAll(
         ActionEnvironment.layerTest({ RUNNER_TOOL_CACHE: site.root, ...site.env }),
         nativePlatform,
-        fetchLayer(site.fetch)
+        httpLayer(site.http)
       )
     )
   )
 
-const liveAt = (root: string): Layer.Layer<ToolInstaller> => live({ root, fetch: alwaysFails, env: {} })
+const liveAt = (root: string): Layer.Layer<ToolInstaller> => live({ root, http: alwaysFails, env: {} })
 
 /** A live installer over the host filesystem changed by `mutate`. */
 interface LiveWithFileSystemSite extends LiveSite {
@@ -93,7 +95,7 @@ const liveWithFileSystem = (site: LiveWithFileSystemSite): Layer.Layer<ToolInsta
         ActionEnvironment.layerTest({ RUNNER_TOOL_CACHE: site.root, ...site.env }),
         nativePlatform,
         fileSystemOverrideMergedLast,
-        fetchLayer(site.fetch)
+        httpLayer(site.http)
       )
     )
   )
@@ -112,7 +114,7 @@ const liveWithSpawner = (site: LiveWithSpawnerSite): Layer.Layer<ToolInstaller> 
         ActionEnvironment.layerTest({ RUNNER_TOOL_CACHE: site.root }),
         MemoryFileSystem.layer,
         Path.layer,
-        fetchLayer(alwaysFails),
+        httpLayer(alwaysFails),
         site.spawner
       )
     )
@@ -163,7 +165,7 @@ const testLayer = (make: (site: LayerSite) => Layer.Layer<ToolInstaller>) =>
 
 const freshLayer = () => testLayer(({ root }) => liveAt(root))
 
-const fetchingLayer = (fetch: typeof globalThis.fetch) => testLayer(({ root }) => live({ root, fetch, env: {} }))
+const fetchingLayer = (http: HttpClient.HttpClient) => testLayer(({ root }) => live({ root, http, env: {} }))
 
 type Installed = TestRoot | ToolInstaller | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 
@@ -213,21 +215,26 @@ const makeZip = Effect.fn("ToolInstaller.test.makeZip")(function* (
   return archive
 })
 
+const { Exited } = Data.taggedEnum<ChildProcessSpawner.ExitStatus>()
+
+/** The platform failures a scripted filesystem answers with, each under the reason the platform names. */
+const SystemFailure = S.TaggedUnion({
+  Unknown: { module: S.String, method: S.String, pathOrDescriptor: S.String, syscall: S.String, cause: S.Unknown },
+  PermissionDenied: { module: S.String, method: S.String, pathOrDescriptor: S.String, cause: S.Unknown }
+}).pipe($I.annotate("SystemFailure", { description: "A platform failure a scripted filesystem answers with." }))
+
 const countingSpawner = (script: { readonly exitCode: number; readonly output: string }) => {
   let spawns = 0
   let argvs: ReadonlyArray<ReadonlyArray<string>> = []
   const service = ChildProcessSpawner.make((command) =>
     Effect.sync(() => {
       spawns += 1
-      if (command._tag === "StandardCommand") argvs = A.append(argvs, [command.command, ...commandArgs(command)])
+      if (ChildProcess.isStandardCommand(command)) argvs = A.append(argvs, [command.command, ...commandArgs(command)])
       const bytes = new TextEncoder().encode(script.output)
       return ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(4321),
         exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(script.exitCode)),
-        exitStatus: Effect.succeed<ChildProcessSpawner.ExitStatus>({
-          _tag: "Exited",
-          code: ChildProcessSpawner.ExitCode(script.exitCode)
-        }),
+        exitStatus: Effect.succeed(Exited({ code: ChildProcessSpawner.ExitCode(script.exitCode) })),
         isRunning: Effect.succeed(false),
         kill: () => Effect.void,
         stdin: Sink.drain,
@@ -254,26 +261,27 @@ interface CrossDeviceRename {
 }
 
 const exdev = (rename: CrossDeviceRename) =>
-  PlatformError.systemError({
-    _tag: "Unknown",
-    module: "FileSystem",
-    method: "rename",
-    pathOrDescriptor: rename.from,
-    syscall: "rename",
-    cause: {
-      code: "EXDEV",
+  PlatformError.systemError(
+    SystemFailure.cases.Unknown.make({
+      module: "FileSystem",
+      method: "rename",
+      pathOrDescriptor: rename.from,
       syscall: "rename",
-      message: `EXDEV: cross-device link not permitted, rename '${rename.from}' -> '${rename.to}'`
-    }
-  })
+      cause: {
+        code: "EXDEV",
+        syscall: "rename",
+        message: `EXDEV: cross-device link not permitted, rename '${rename.from}' -> '${rename.to}'`
+      }
+    })
+  )
 
 const countingFetch = (respond: () => Response) => {
   let count = 0
-  const fetch = fetchOf(() => {
+  const http = answering(() => {
     count += 1
-    return Promise.resolve(respond())
+    return respond()
   })
-  return { fetch, count: () => count }
+  return { http, count: () => count }
 }
 
 describe("ToolInstaller", () => {
@@ -311,7 +319,7 @@ describe("ToolInstaller", () => {
       testLayer(({ root }) =>
         liveWithFileSystem({
           root,
-          fetch: requests.fetch,
+          http: requests.http,
           env: {},
           mutate: (fs) => {
             const copyFile: FileSystem.FileSystem["copyFile"] = (source, destination) => {
@@ -405,7 +413,7 @@ describe("ToolInstaller", () => {
       testLayer(({ root, path }) =>
         liveWithFileSystem({
           root,
-          fetch: alwaysFails,
+          http: alwaysFails,
           env: {},
           mutate: (fs) => {
             const destination = ToolInstaller.cachePath({
@@ -641,7 +649,7 @@ describe("ToolInstaller", () => {
         testLayer(({ root, path }) =>
           liveWithFileSystem({
             root,
-            fetch: alwaysFails,
+            http: alwaysFails,
             env: {},
             mutate: (fs) => {
               const rename: FileSystem.FileSystem["rename"] = (from, to) =>
@@ -687,19 +695,20 @@ describe("ToolInstaller", () => {
       testLayer(({ root, path }) =>
         liveWithFileSystem({
           root,
-          fetch: alwaysFails,
+          http: alwaysFails,
           env: {},
           mutate: (fs) => {
             const rename: FileSystem.FileSystem["rename"] = (from, to) =>
               from === path.join(root, "src")
                 ? Effect.fail(
-                    PlatformError.systemError({
-                      _tag: "PermissionDenied",
-                      module: "FileSystem",
-                      method: "rename",
-                      pathOrDescriptor: from,
-                      cause: { code: "EACCES", message: `EACCES: permission denied, rename '${from}' -> '${to}'` }
-                    })
+                    PlatformError.systemError(
+                      SystemFailure.cases.PermissionDenied.make({
+                        module: "FileSystem",
+                        method: "rename",
+                        pathOrDescriptor: from,
+                        cause: { code: "EACCES", message: `EACCES: permission denied, rename '${from}' -> '${to}'` }
+                      })
+                    )
                   )
                 : fs.rename(from, to)
             return Struct.assign(fs, { rename })
@@ -981,7 +990,7 @@ describe("ToolInstaller", () => {
   })
 
   describe("download", () => {
-    it.layer(fetchingLayer(fetchOf(() => Promise.resolve(new Response("archive-bytes", { status: 200 })))), {
+    it.layer(fetchingLayer(answering(() => new Response("archive-bytes", { status: 200 }))), {
       timeout: "30 seconds"
     })((it) => {
       it.effect(
@@ -995,7 +1004,7 @@ describe("ToolInstaller", () => {
       )
     })
 
-    it.layer(fetchingLayer(fetchOf(() => Promise.resolve(new Response("gone", { status: 404 })))), {
+    it.layer(fetchingLayer(answering(() => new Response("gone", { status: 404 }))), {
       timeout: "30 seconds"
     })((it) => {
       it.effect(
@@ -1026,7 +1035,7 @@ describe("ToolInstaller", () => {
     })
 
     {
-      const stalled = fetchOf(() => Promise.withResolvers<Response>().promise)
+      const stalled = HttpClient.make(() => Effect.never)
       it.layer(fetchingLayer(stalled), { timeout: "30 seconds" })((it) => {
         it.effect(
           "a connection that stops moving times out typed, statusless, and retryable",
@@ -1051,7 +1060,7 @@ describe("ToolInstaller", () => {
   describe("provisionFile", () => {
     const options = { tool: "biome", version: "2.3.4", url: "https://example.test/biome", binary: "biome" }
     const binaryBody = "#!/bin/sh\necho biome\n"
-    const servesBinary = () => fetchOf(() => Promise.resolve(new Response(binaryBody, { status: 200 })))
+    const servesBinary = () => answering(() => new Response(binaryBody, { status: 200 }))
 
     it.layer(fetchingLayer(servesBinary()), { timeout: "30 seconds" })((it) => {
       it.effect(
@@ -1084,7 +1093,7 @@ describe("ToolInstaller", () => {
 
     {
       const counting = countingFetch(() => new Response(binaryBody, { status: 200 }))
-      it.layer(fetchingLayer(counting.fetch), { timeout: "30 seconds" })((it) => {
+      it.layer(fetchingLayer(counting.http), { timeout: "30 seconds" })((it) => {
         it.effect(
           "short-circuits on a cache hit carrying the binary, and the hit answers binDir too",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Installed> {
@@ -1112,7 +1121,7 @@ describe("ToolInstaller", () => {
 
     {
       const counting = countingFetch(() => new Response(binaryBody, { status: 200 }))
-      it.layer(fetchingLayer(counting.fetch), { timeout: "30 seconds" })((it) => {
+      it.layer(fetchingLayer(counting.http), { timeout: "30 seconds" })((it) => {
         it.effect(
           "reinstalls over a foreign hit that is MISSING the binary",
           Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Installed> {
@@ -1151,7 +1160,7 @@ describe("ToolInstaller", () => {
       }
       it.layer(
         testLayer(({ root }) =>
-          liveWithFileSystem({ root, mutate: spying, fetch: servesBinary(), env: { RUNNER_OS: "Windows" } })
+          liveWithFileSystem({ root, mutate: spying, http: servesBinary(), env: { RUNNER_OS: "Windows" } })
         ),
         { timeout: "30 seconds" }
       )((it) => {
@@ -1176,7 +1185,7 @@ describe("ToolInstaller", () => {
         return Struct.assign(fs, { chmod })
       }
       it.layer(
-        testLayer(({ root }) => liveWithFileSystem({ root, mutate: spying, fetch: servesBinary(), env: {} })),
+        testLayer(({ root }) => liveWithFileSystem({ root, mutate: spying, http: servesBinary(), env: {} })),
         { timeout: "30 seconds" }
       )((it) => {
         it.effect(
@@ -1200,7 +1209,7 @@ describe("ToolInstaller", () => {
         return Struct.assign(fs, { chmod })
       }
       it.layer(
-        testLayer(({ root }) => liveWithFileSystem({ root, mutate: failing, fetch: servesBinary(), env: {} })),
+        testLayer(({ root }) => liveWithFileSystem({ root, mutate: failing, http: servesBinary(), env: {} })),
         { timeout: "30 seconds" }
       )((it) => {
         it.effect(

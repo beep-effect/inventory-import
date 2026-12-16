@@ -210,30 +210,30 @@ const MAX_KEY_LENGTH = 512
 const Segment = S.String.check(
   S.isPattern(/^[^,\n\r]+$/u, {
     title: "SegmentPattern",
-    message: "Cache key segment pattern",
     description: "A nonempty cache-key segment without commas or newline delimiters."
   })
 )
 
 const Segments = S.NonEmptyArray(Segment).check(
-  S.makeFilter((values) => A.join(values, SEPARATOR).length <= MAX_KEY_LENGTH, {
-    title: "SegmentsLength",
-    message: `a cache key of at most ${MAX_KEY_LENGTH} characters`,
-    description: "The complete cache key, including segment separators, fits GitHub's 512-character limit."
-  })
+  S.makeFilter(
+    (values) =>
+      A.join(values, SEPARATOR).length <= MAX_KEY_LENGTH || `a cache key of at most ${MAX_KEY_LENGTH} characters`,
+    {
+      title: "SegmentsLength",
+      description: "The complete cache key, including segment separators, fits GitHub's 512-character limit."
+    }
+  )
 )
 
 const RestoreDepth = S.Finite.check(
   S.isInt({
     title: "RestoreDepthInteger",
-    message: "Integer restore depth",
     description: "A restore-key rung keeps a whole number of leading segments."
   }),
   S.isBetween(
     { minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
     {
       title: "RestoreDepthRange",
-      message: "Positive safe restore depth",
       description: "A restore depth is between one and the maximum safe integer, inclusive."
     }
   )
@@ -323,15 +323,14 @@ export class CacheKey extends S.Class<CacheKey, { readonly brand: unique symbol 
      */
     restoreDepths: S.optionalKey(RestoreDepths)
   }).check(
-    // effect renders a check's `message` annotation as the issue message, ahead of any string the predicate returns,
-    // so the described text lives there.
+    // The predicate words its own issue: a refused ladder names the bound it broke.
     S.makeFilter(
       (key) =>
-        P.isUndefined(key.restoreDepths) || A.every(key.restoreDepths, (depth) => depth <= key.segments.length - 1),
+        P.isUndefined(key.restoreDepths) ||
+        A.every(key.restoreDepths, (depth) => depth <= key.segments.length - 1) ||
+        "every restore depth must be between 1 and segments.length - 1 — a rung keeping every segment would just repeat the primary key",
       {
         title: "RestoreDepthWithinSegments",
-        message:
-          "every restore depth must be between 1 and segments.length - 1 — a rung keeping every segment would just repeat the primary key",
         description: "Each explicit restore depth keeps fewer segments than the primary cache key."
       }
     )
@@ -662,8 +661,8 @@ export class CacheKey extends S.Class<CacheKey, { readonly brand: unique symbol 
    * behind one non-stubbable call and changed the dialect, and a dialect divergence surfaces as a silent cache-key
    * difference, the worst failure mode a cache key has.
    *
-   * Candidates are matched by their path relative to the workspace, and a literal that climbs above it
-   * (`../lockfile`) is dropped lexically: no literal reaches outside the workspace through path text. The walk is
+   * Candidates are matched by their path relative to the workspace, and a literal that climbs above it (one that
+   * starts with `..`) is dropped lexically: no literal reaches outside the workspace through path text. The walk is
    * another matter: under `followSymlinks` a symlinked directory whose target lives outside the workspace is
    * descended, and its files do contribute to the key, as `@actions/glob` follows links out of the tree too.
    * Directories are excluded: a directory called `notes.txt` matches `**\/*.txt` and is not a file, and hashing it
@@ -738,7 +737,7 @@ export class CacheKey extends S.Class<CacheKey, { readonly brand: unique symbol 
    * import { CacheKey } from "@beep/github-actions/CacheKey"
    *
    * const hash = CacheKey.hashMatching({
-   *   workspace: "/home/runner/work/repo/repo",
+   *   workspace: "/work/repo",
    *   patterns: ["**\/pnpm-lock.yaml", "!**\/node_modules/**"]
    * })
    * Effect.isEffect(hash) // => true
@@ -763,7 +762,7 @@ export declare namespace CacheKey {
    * @category models
    */
   export interface Encoded {
-    readonly segments: readonly [string, ...Array<string>]
+    readonly segments: readonly [string, ...ReadonlyArray<string>]
     readonly restoreDepths?: ReadonlyArray<number>
   }
 }
