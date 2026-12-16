@@ -115,6 +115,28 @@ export const nextHead = (state: WorkItemState) => Revision.make(state.head + 1)
 export const recorded = (state: WorkItemState) => (at: DateTime.Utc) =>
   O.match(state.lastRecordedAt, { onNone: () => at, onSome: (last) => DateTime.max(last, at) })
 
+type TimedEvent<E> = {
+  readonly state: WorkItemState
+  readonly event: E
+  readonly envelope: { readonly at: DateTime.Utc }
+}
+
+/**
+ * Apply a recorded event at its envelope time while the publication is still open.
+ *
+ * @category combinators
+ */
+export const evolveOpen =
+  <E>(
+    apply: (input: {
+      readonly state: Published | Unpublished
+      readonly event: E
+      readonly at: DateTime.Utc
+    }) => WorkItemState
+  ) =>
+  ({ state, event, envelope }: TimedEvent<E>): WorkItemState =>
+    WorkItemState.guards.Withdrawn(state) ? state : apply({ state, event, at: envelope.at })
+
 /**
  * Remove the reviewed proposal and reserve its identifier permanently.
  *

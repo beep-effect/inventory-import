@@ -4,12 +4,12 @@
  * @packageDocumentation
  */
 
-import type * as DateTime from "effect/DateTime"
 import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
 import { $I } from "../../internal/identity.ts"
+import { evolveOpen } from "../Ruling.rules.ts"
 import { Withdrawn, WorkItemState } from "../WorkItem.state.ts"
 import { Withdrawal } from "../values/Withdrawal.value.ts"
 
@@ -29,20 +29,12 @@ export class Event extends Domain.Event(
  *
  * @category combinators
  */
-export const evolve = ({
-  state,
-  event,
-  envelope
-}: {
-  readonly state: WorkItemState
-  readonly event: Event
-  readonly envelope: { readonly at: DateTime.Utc }
-}): WorkItemState => {
+export const evolve = evolveOpen<Event>(({ state, event, at }) => {
   if (!WorkItemState.guards.Published(state)) return state
-  const withdrawal = Withdrawal.make(Struct.assign(event.withdrawal, { at: envelope.at }))
+  const withdrawal = Withdrawal.make(Struct.assign(event.withdrawal, { at }))
   return Withdrawn.make({
     ...Struct.pick(state, ["item", "organizationId", "versions", "ruled", "challenges", "lastRecordedAt"]),
     head: withdrawal.revision,
     withdrawal
   })
-}
+})
