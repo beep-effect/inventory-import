@@ -123,115 +123,120 @@ type HeldListener = {
   readonly once: boolean
 }
 
+type Listener = HeldListener["listener"]
+
+/**
+ * What the driver and the platform's Node readable reader touch on the readable box-node-sdk answers with.
+ *
+ * @category models
+ */
+export type StandInReadable = {
+  readonly readableEnded: boolean
+  readonly destroyed: boolean
+  readonly closed: boolean
+  readonly read: () => unknown
+  readonly pipe: () => StandInReadable
+  readonly on: (event: string, listener: Listener) => StandInReadable
+  readonly once: (event: string, listener: Listener) => StandInReadable
+  readonly off: (event: string, listener: Listener) => StandInReadable
+  readonly removeListener: (event: string, listener: Listener) => StandInReadable
+  readonly emit: (event: string, ...args: ReadonlyArray<unknown>) => boolean
+  readonly listenerCount: (event: string) => number
+  readonly destroy: () => StandInReadable
+}
+
 /**
  * A stand-in for the Node readable box-node-sdk answers with, built without Node's stream module: it gives `items`
  * in order and then ends, or stays open when `keepOpen` holds; `asked` opens each time it is read; `destroy` emits
  * `close` at once; and it keeps its listeners where a test can count them. It holds what the driver and the platform's
  * readable reader touch: `read`, `pipe`, `on`, `once`, `off`, `removeListener`, `emit`, `listenerCount`, `destroy`,
  * `readableEnded`, `destroyed` and `closed`.
- *
- * @category models
  */
-export class StandInReadable {
-  private readonly items: MutableRef.MutableRef<ReadonlyArray<unknown>>
-  private readonly keepOpen: boolean
-  private readonly asked: Latch.Latch
-  private readonly held = MutableRef.make<ReadonlyArray<HeldListener>>([])
-  private readonly ended = MutableRef.make(false)
-  private readonly wasDestroyed = MutableRef.make(false)
-
-  constructor(source: {
-    readonly items: ReadonlyArray<unknown>
-    readonly keepOpen: boolean
-    readonly asked: Latch.Latch
-  }) {
-    this.items = MutableRef.make(source.items)
-    this.keepOpen = source.keepOpen
-    this.asked = source.asked
+const makeStandInReadable = (source: {
+  readonly items: ReadonlyArray<unknown>
+  readonly keepOpen: boolean
+  readonly asked: Latch.Latch
+}): StandInReadable => {
+  const items = MutableRef.make(source.items)
+  const held = MutableRef.make<ReadonlyArray<HeldListener>>([])
+  const ended = MutableRef.make(false)
+  const wasDestroyed = MutableRef.make(false)
+  const listen = (entry: HeldListener): void => {
+    MutableRef.set(held, A.append(MutableRef.get(held), entry))
   }
-
-  get readableEnded(): boolean {
-    return MutableRef.get(this.ended)
-  }
-
-  get destroyed(): boolean {
-    return MutableRef.get(this.wasDestroyed)
-  }
-
-  get closed(): boolean {
-    return MutableRef.get(this.wasDestroyed)
-  }
-
-  /** The next item, or `null` when there is none yet; an ending readable emits `end` the first time it runs out. */
-  read(): unknown {
-    this.asked.openUnsafe()
-    const items = MutableRef.get(this.items)
-    return A.head(items).pipe(
-      O.match({
-        onNone: () => {
-          if (!this.keepOpen && !MutableRef.get(this.ended)) {
-            MutableRef.set(this.ended, true)
-            this.emit("end")
-          }
-          return null
-        },
-        onSome: (item) => {
-          MutableRef.set(this.items, A.drop(items, 1))
-          return item
-        }
-      })
-    )
-  }
-
-  pipe(): this {
-    return this
-  }
-
-  on(event: string, listener: (...args: ReadonlyArray<unknown>) => unknown): this {
-    MutableRef.set(this.held, A.append(MutableRef.get(this.held), { event, listener, once: false }))
-    return this
-  }
-
-  once(event: string, listener: (...args: ReadonlyArray<unknown>) => unknown): this {
-    MutableRef.set(this.held, A.append(MutableRef.get(this.held), { event, listener, once: true }))
-    return this
-  }
-
-  off(event: string, listener: (...args: ReadonlyArray<unknown>) => unknown): this {
-    const held = MutableRef.get(this.held)
+  const forget = (gone: Pick<HeldListener, "event" | "listener">): void => {
+    const now = MutableRef.get(held)
     MutableRef.set(
-      this.held,
-      A.findFirstIndex(held, (entry) => entry.event === event && entry.listener === listener).pipe(
-        O.match({ onNone: () => held, onSome: (index) => A.remove(held, index) })
+      held,
+      A.findFirstIndex(now, (entry) => entry.event === gone.event && entry.listener === gone.listener).pipe(
+        O.match({ onNone: () => now, onSome: (index) => A.remove(now, index) })
       )
     )
-    return this
   }
-
-  removeListener(event: string, listener: (...args: ReadonlyArray<unknown>) => unknown): this {
-    return this.off(event, listener)
-  }
-
-  emit(event: string, ...args: ReadonlyArray<unknown>): boolean {
-    const held = MutableRef.get(this.held)
-    const called = A.filter(held, (entry) => entry.event === event)
+  const emit = (event: string, ...args: ReadonlyArray<unknown>): boolean => {
+    const now = MutableRef.get(held)
+    const called = A.filter(now, (entry) => entry.event === event)
     MutableRef.set(
-      this.held,
-      A.filter(held, (entry) => entry.event !== event || !entry.once)
+      held,
+      A.filter(now, (entry) => entry.event !== event || !entry.once)
     )
     for (const entry of called) entry.listener(...args)
     return A.isReadonlyArrayNonEmpty(called)
   }
-
-  listenerCount(event: string): number {
-    return A.filter(MutableRef.get(this.held), (entry) => entry.event === event).length
+  const removeListener = (event: string, listener: Listener): StandInReadable => {
+    forget({ event, listener })
+    return readable
   }
-
-  destroy(): this {
-    MutableRef.set(this.wasDestroyed, true)
-    this.emit("close")
-    return this
+  const readable: StandInReadable = {
+    get readableEnded(): boolean {
+      return MutableRef.get(ended)
+    },
+    get destroyed(): boolean {
+      return MutableRef.get(wasDestroyed)
+    },
+    get closed(): boolean {
+      return MutableRef.get(wasDestroyed)
+    },
+    /** The next item, or `null` when there is none yet; an ending readable emits `end` the first time it runs out. */
+    read: (): unknown => {
+      source.asked.openUnsafe()
+      const now = MutableRef.get(items)
+      return A.head(now).pipe(
+        O.match({
+          onNone: () => {
+            if (!source.keepOpen && !MutableRef.get(ended)) {
+              MutableRef.set(ended, true)
+              emit("end")
+            }
+            return null
+          },
+          onSome: (item) => {
+            MutableRef.set(items, A.drop(now, 1))
+            return item
+          }
+        })
+      )
+    },
+    pipe: () => readable,
+    on: (event, listener) => {
+      listen({ event, listener, once: false })
+      return readable
+    },
+    once: (event, listener) => {
+      listen({ event, listener, once: true })
+      return readable
+    },
+    off: removeListener,
+    removeListener,
+    emit,
+    listenerCount: (event) => A.filter(MutableRef.get(held), (entry) => entry.event === event).length,
+    destroy: () => {
+      MutableRef.set(wasDestroyed, true)
+      emit("close")
+      return readable
+    }
   }
+  return readable
 }
 
 /**
@@ -240,7 +245,7 @@ export class StandInReadable {
  * @category constructors
  */
 export const endingReadable = (items: ReadonlyArray<unknown>): StandInReadable =>
-  new StandInReadable({ items, keepOpen: false, asked: Latch.makeUnsafe(false) })
+  makeStandInReadable({ items, keepOpen: false, asked: Latch.makeUnsafe(false) })
 
 /**
  * A readable that gives `items` and then stays open; `asked` opens each time the readable is asked for more.
@@ -250,7 +255,7 @@ export const endingReadable = (items: ReadonlyArray<unknown>): StandInReadable =
 export const openReadable = (open: {
   readonly items: ReadonlyArray<unknown>
   readonly asked: Latch.Latch
-}): StandInReadable => new StandInReadable({ items: open.items, keepOpen: true, asked: open.asked })
+}): StandInReadable => makeStandInReadable({ items: open.items, keepOpen: true, asked: open.asked })
 
 /**
  * Waits until `readable` has emitted `close`, at once when it already has.
