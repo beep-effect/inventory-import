@@ -171,7 +171,7 @@ describe("@beep/m365 service", () => {
       status: 429,
       url: `${GRAPH_BASE_URL}/me/drives`
     })
-    deepStrictEqual(Struct.omit(M365Error.encodeResult(throttled).pipe(Result.getOrThrow), ["_tag"]), {
+    deepStrictEqual(Struct.omit(throttled.pipe(M365Error.encodeResult, Result.getOrThrow), ["_tag"]), {
       reason: "Throttled",
       resource: "drives",
       retryAfterSeconds: 12,

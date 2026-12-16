@@ -479,7 +479,7 @@ export declare namespace M365Error {
     readonly itemId?: string
     readonly resource?: string
     readonly retryAfterSeconds?: number
-    readonly status?: number
+    readonly status?: M365HttpStatus
     readonly url?: string
   }
 }

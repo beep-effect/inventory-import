@@ -97,7 +97,7 @@ const engineOver = Effect.fnUntraced(function* (setup: {
   readonly config: TesseractConfig
   readonly files: typeof memoryFiles
 }): Effect.fn.Return<TesseractEngineShape, PageOcrError, Scope.Scope> {
-  const services = yield* Layer.build(Layer.merge(setup.spawner.layer, setup.files))
+  const services = yield* Layer.build(setup.spawner.layer.pipe(Layer.merge(setup.files)))
   return yield* makeTesseractPageOcrEngine(setup.config).pipe(Effect.provideContext(services))
 })
 

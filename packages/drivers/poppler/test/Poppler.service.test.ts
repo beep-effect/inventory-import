@@ -45,7 +45,7 @@ const rasterizerOver = Effect.fnUntraced(function* (setup: {
   readonly script: SpawnScript
   readonly config: PopplerConfig
 }): Effect.fn.Return<PopplerRasterizerShape, never, Scope.Scope> {
-  const services = yield* Layer.build(Layer.merge(ScriptedSpawner.make(setup.script).layer, memoryFiles))
+  const services = yield* Layer.build(ScriptedSpawner.make(setup.script).layer.pipe(Layer.merge(memoryFiles)))
   return yield* makePopplerRasterizer(setup.config).pipe(Effect.provideContext(services))
 })
 

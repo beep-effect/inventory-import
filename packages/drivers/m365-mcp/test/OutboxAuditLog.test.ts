@@ -252,7 +252,8 @@ describe("@beep/m365-mcp outbox audit log", () => {
             return [auditId, nextAuditId]
           })
         })
-        const names = pipe(yield* fs.readDirectory(directory), A.sort(Order.String))
+        const entries = yield* fs.readDirectory(directory)
+        const names = A.sort(entries, Order.String)
         const lines = yield* Effect.forEach(
           names,
           (name) => fs.readFileString(path.join(directory, name)).pipe(Effect.map(Str.split("\n"))),

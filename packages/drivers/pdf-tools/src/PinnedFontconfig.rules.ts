@@ -93,13 +93,14 @@ export const pinnedFontconfig = (request: PinnedFontconfigRequest): Effect.Effec
   return Stream.fromIterable(Xml.toEvents(root)).pipe(
     Stream.pipeThroughChannel(Xml.encodeString()),
     Stream.mkString,
-    Effect.map((body) => `${FONTCONFIG_PROLOG}${body}\n`),
-    Effect.mapError((cause) =>
-      PdfToolsError.fromUnknown({
-        reason: "InvalidRequest",
-        message: "The pinned fonts do not form a fontconfig document.",
-        cause
-      })
-    )
+    Effect.mapBoth({
+      onFailure: (cause) =>
+        PdfToolsError.fromUnknown({
+          reason: "InvalidRequest",
+          message: "The pinned fonts do not form a fontconfig document.",
+          cause
+        }),
+      onSuccess: (body) => `${FONTCONFIG_PROLOG}${body}\n`
+    })
   )
 }

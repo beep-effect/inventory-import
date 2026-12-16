@@ -61,7 +61,7 @@ const started = Deferred.makeUnsafe<ChildProcessSpawner.ChildProcessHandle>()
 /** A spawner that replaces every command with a long-running `sleep` and records the handle it started. */
 const sleepingSpawner = Layer.effect(
   ChildProcessSpawner.ChildProcessSpawner,
-  Effect.service(ChildProcessSpawner.ChildProcessSpawner).pipe(
+  ChildProcessSpawner.ChildProcessSpawner.pipe(
     Effect.map((native) =>
       ChildProcessSpawner.make((command) =>
         native
@@ -103,7 +103,7 @@ const interruptedProbe = Effect.fnUntraced(function* (
 
   yield* Fiber.interrupt(probe).pipe(Effect.timeout("5 seconds"))
   const exit = yield* Fiber.await(probe)
-  assertTrue(Exit.hasInterrupts(exit))
+  assertTrue(exit.pipe(Exit.hasInterrupts))
   const runningAfter = yield* handle.isRunning
   assertFalse(runningAfter)
 })

@@ -2568,15 +2568,15 @@ export interface M365Shape {
   ) => Effect.Effect<GraphMessage, M365Error>
 }
 
-const decodeRequest = <A, RD>({
+const decodeRequest = <Sch extends S.Top>({
   rawRequest,
   resource,
   schema
 }: {
   readonly rawRequest: unknown
   readonly resource: string
-  readonly schema: S.Decoder<A, RD>
-}): Effect.Effect<A, M365Error, RD> =>
+  readonly schema: Sch
+}): Effect.Effect<Sch["Type"], M365Error, Sch["DecodingServices"]> =>
   S.is(schema)(rawRequest)
     ? Effect.succeed(rawRequest)
     : S.decodeEffect(schema)(rawRequest).pipe(
@@ -2769,7 +2769,7 @@ const executeWithRetry = Effect.fnUntraced(function* (
   )
 })
 
-const decodeJsonResponse = Effect.fnUntraced(function* <A, RD>({
+const decodeJsonResponse = Effect.fnUntraced(function* <Sch extends S.Top>({
   resource,
   response,
   schema,
@@ -2777,9 +2777,9 @@ const decodeJsonResponse = Effect.fnUntraced(function* <A, RD>({
 }: {
   readonly resource: string
   readonly response: HttpClientResponse.HttpClientResponse
-  readonly schema: S.Decoder<A, RD>
+  readonly schema: Sch
   readonly url: string
-}): Effect.fn.Return<A, M365Error, RD> {
+}): Effect.fn.Return<Sch["Type"], M365Error, Sch["DecodingServices"]> {
   const body = yield* response.json.pipe(
     Effect.mapError((cause) =>
       M365Error.fromReason("ResponseDecoding", { cause, resource, status: response.status, url })
@@ -2846,20 +2846,20 @@ const executeBodilessWrite = ({
     runtime
   })
 
-const executeJsonWrite = Effect.fnUntraced(function* <A, RD>({
+const executeJsonWrite = Effect.fnUntraced(function* <Sch extends S.Top>({
   call,
   runtime,
   schema
 }: {
   readonly call: M365WriteCall
   readonly runtime: M365Runtime
-  readonly schema: S.Decoder<A, RD>
-}): Effect.fn.Return<A, M365Error, RD> {
+  readonly schema: Sch
+}): Effect.fn.Return<Sch["Type"], M365Error, Sch["DecodingServices"]> {
   const response = yield* executeWrite({ call, runtime })
   return yield* decodeJsonResponse({ resource: call.resource, response, schema, url: call.url })
 })
 
-const executeJson = Effect.fnUntraced(function* <A, RD>({
+const executeJson = Effect.fnUntraced(function* <Sch extends S.Top>({
   headers,
   resource,
   runtime,
@@ -2869,9 +2869,9 @@ const executeJson = Effect.fnUntraced(function* <A, RD>({
   readonly headers: RequestHeaders
   readonly resource: string
   readonly runtime: M365Runtime
-  readonly schema: S.Decoder<A, RD>
+  readonly schema: Sch
   readonly url: string
-}): Effect.fn.Return<A, M365Error, RD> {
+}): Effect.fn.Return<Sch["Type"], M365Error, Sch["DecodingServices"]> {
   const response = yield* executeWithRetry({
     client: runtime.client,
     isRetryable: isThrottled,
@@ -3382,7 +3382,7 @@ const contactPageUrl = Effect.fnUntraced(function* ({
 })
 
 // A contact create is never replayed: a decode failure after the write may hide a created contact.
-const createContactResource = Effect.fnUntraced(function* <A, RD>({
+const createContactResource = Effect.fnUntraced(function* <Sch extends S.Top>({
   body,
   runtime,
   schema,
@@ -3390,9 +3390,9 @@ const createContactResource = Effect.fnUntraced(function* <A, RD>({
 }: {
   readonly body: unknown
   readonly runtime: M365Runtime
-  readonly schema: S.Decoder<A, RD>
+  readonly schema: Sch
   readonly url: string
-}): Effect.fn.Return<A, M365Error, RD> {
+}): Effect.fn.Return<Sch["Type"], M365Error, Sch["DecodingServices"]> {
   const noReplay = M365Runtime.make({
     auth: runtime.auth,
     client: runtime.client,
