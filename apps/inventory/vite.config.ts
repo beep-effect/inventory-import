@@ -263,8 +263,8 @@ const workerPlugins = ({
  * screen's chunk. Without the last group, the modules the first load shares with lazy screens became files of their own:
  * 41 on the first load, 31 kB more brotli.
  *
- * The API's contract and the catalog's domain are not on the first load: the browser's runtime asks for its clients as
- * it is built (`src/web/Runtime/Api.runtime.ts`), so they arrive while the first screen is drawn.
+ * The API's contract and the catalog's domain are not on the first load: the browser's runtime (`appRuntime`) asks for
+ * its clients as it is built, so they arrive while the first screen is drawn.
  *
  * The warning limit is the budget for every chunk of the browser's build, set just above the largest: the runtime's
  * clients at 407 kB, then Effect's at 390 kB on the first load, where the app's own is 332 kB. A chunk that grows past
