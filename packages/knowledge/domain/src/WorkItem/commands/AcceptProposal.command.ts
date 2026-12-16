@@ -105,7 +105,7 @@ export const decide = Effect.fn("WorkItem.AcceptProposal")(function* ({
     ruledBy: cmd.ruler.memberId,
     signedWith: keyId
   })
-  const duplicates = A.filter(HashMap.values(state.pending), matchingClaims(proposal))
+  const duplicates = state.pending.pipe(HashMap.values, A.filter(matchingClaims(proposal)))
   const closed = A.map(duplicates, (other) =>
     ProposalRejected.Event.make({
       proposalId: other.proposalId,

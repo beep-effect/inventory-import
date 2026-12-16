@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -42,9 +43,9 @@ export class GetReviewMeasures extends Domain.Query(
       until: S.DateTimeUtcFromString.annotateKey({ description: "Exclusive period end." })
     },
     success: S.Struct({
-      oldestMinutes: S.Number.annotateKey({ description: "Oldest pending age." }),
-      medianMinutes: S.Number.annotateKey({ description: "Median pending age." }),
-      minutesPerRuling: S.Number.annotateKey({ description: "Mean human review time." }),
+      oldestMinutes: S.Finite.annotateKey({ description: "Oldest pending age." }),
+      medianMinutes: S.Finite.annotateKey({ description: "Median pending age." }),
+      minutesPerRuling: S.Finite.annotateKey({ description: "Mean human review time." }),
       groups: S.Array(
         S.Struct({
           harness: S.String.annotateKey({ description: "Reporting harness." }),
@@ -128,9 +129,7 @@ export const GetReviewMeasuresLive = GetReviewMeasures.toLayer(
         medianMinutes: A.isArrayNonEmpty(ages)
           ? (A.getUnsafe(ages, middle) + A.getUnsafe(ages, Math.floor((ages.length - 1) / 2))) / 2
           : 0,
-        minutesPerRuling: A.isArrayNonEmpty(durations)
-          ? A.reduce(durations, 0, (total, n) => total + n) / durations.length
-          : 0
+        minutesPerRuling: A.isArrayNonEmpty(durations) ? Num.sumAll(durations) / durations.length : 0
       }
     })
   })

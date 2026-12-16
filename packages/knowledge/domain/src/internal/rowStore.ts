@@ -30,17 +30,28 @@ export interface RowStore<T> {
  * @category constructors
  */
 export const makeRows = <T>(): Effect.Effect<RowStore<T>> =>
-  Effect.map(Ref.make(HashMap.empty<string, { readonly seq: number; readonly value: T }>()), (data): RowStore<T> => {
-    return {
-      write: ({ stream, seq, update }) =>
-        Ref.update(data, (rows) => {
-          const old = HashMap.get(rows, stream)
-          if (O.exists(old, (x) => x.seq >= seq)) return rows
-          return HashMap.set(rows, stream, { seq, value: update(O.map(old, (x) => x.value)) })
-        }),
-      rows: Ref.get(data).pipe(Effect.map((rows) => A.map(HashMap.values(rows), (x) => x.value)))
-    }
-  })
+  HashMap.empty<string, { readonly seq: number; readonly value: T }>().pipe(
+    Ref.make,
+    Effect.map((data): RowStore<T> => {
+      return {
+        write: ({ stream, seq, update }) =>
+          Ref.update(data, (rows) => {
+            const old = HashMap.get(rows, stream)
+            if (O.exists(old, (x) => x.seq >= seq)) return rows
+            return HashMap.set(rows, stream, { seq, value: update(O.map(old, (x) => x.value)) })
+          }),
+        rows: Ref.get(data).pipe(
+          Effect.map((rows) =>
+            rows.pipe(
+              HashMap.values,
+              A.fromIterable,
+              A.map((x) => x.value)
+            )
+          )
+        )
+      }
+    })
+  )
 
 /**
  * Write one ordered projection batch using stream sequence numbers for replay safety.

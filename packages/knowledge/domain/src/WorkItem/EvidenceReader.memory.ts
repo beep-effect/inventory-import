@@ -26,12 +26,13 @@ export const EvidenceReaderMemory = (
   Layer.succeed(
     EvidenceReader,
     EvidenceReader.of({
-      open: (request) =>
+      open: Effect.fn("EvidenceReader.open")((request) =>
         Effect.succeed(
           A.findFirst(
             fixtures,
             (x) => x.organizationId === request.organizationId && Eq.equals(x.pointer, request.pointer)
           )
         )
+      )
     })
   )

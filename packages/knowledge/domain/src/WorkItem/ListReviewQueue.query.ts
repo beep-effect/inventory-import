@@ -45,7 +45,7 @@ export class ListReviewQueue extends Domain.Query(
       sessions: S.Natural.annotateKey({ description: "Distinct reporting sessions." }),
       sources: S.Natural.annotateKey({ description: "Distinct source locations." }),
       independentSources: S.Natural.annotateKey({ description: "Independently authored locations." }),
-      oldestSubmittedAt: S.Number.annotateKey({ description: "Earliest submission in epoch milliseconds." }),
+      oldestSubmittedAt: S.Finite.annotateKey({ description: "Earliest submission in epoch milliseconds." }),
       answers: S.Array(ProbeAnswer.annotateKey({ description: "One observation." })).annotateKey({
         description: "Probe answers."
       }),

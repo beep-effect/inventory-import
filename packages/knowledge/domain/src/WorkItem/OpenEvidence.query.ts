@@ -7,7 +7,6 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
-import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -21,7 +20,7 @@ import { $I } from "../internal/identity.ts"
 import { EvidenceReader } from "./EvidenceReader.port.ts"
 import { ProposalRows } from "./ProposalRows.port.ts"
 import { ProposalRowsProjection } from "./ProposalRows.projection.ts"
-import { reviewer } from "./Reading.rules.ts"
+import { proposalsOf, reviewer } from "./Reading.rules.ts"
 import { NotPermitted, EvidenceNotFound } from "./WorkItem.rejection.ts"
 import { Proposal } from "./values/Proposal.value.ts"
 
@@ -66,17 +65,10 @@ export const OpenEvidenceLive = OpenEvidence.toLayer(
     > {
       const actor = yield* reviewer
       const streams = yield* store.rows
-      const rows = A.flatMap(
-        A.filter(streams, (s) => s.organizationId === actor.organizationId),
-        (s) => O.toArray(HashMap.get(s.proposals, input.proposalId))
-      )
-      const source = A.findFirst(
-        A.flatMap(
-          A.filter(rows, (r) => r.proposal.item === input.item),
-          (r) => r.proposal.support
-        ),
-        (ref) => Eq.equals(ref.pointer, input.pointer)
-      )
+      const rows = proposalsOf(actor.organizationId)(streams)
+      const row = A.findFirst(rows, (r) => r.proposal.item === input.item && r.proposal.proposalId === input.proposalId)
+      if (O.isNone(row)) return yield* EvidenceNotFound.make({})
+      const source = A.findFirst(row.value.proposal.support, (ref) => Eq.equals(ref.pointer, input.pointer))
       if (O.isNone(source)) return yield* EvidenceNotFound.make({})
       const found = yield* reader.open({ organizationId: actor.organizationId, pointer: input.pointer })
       if (O.isNone(found)) return yield* EvidenceNotFound.make({})

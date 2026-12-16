@@ -24,12 +24,13 @@ export const PlanStepsMemory = (
   Layer.succeed(
     PlanSteps,
     PlanSteps.of({
-      list: (org) =>
+      list: Effect.fn("PlanSteps.list")((org) =>
         Effect.succeed(
           A.map(
             A.filter(fixtures, (x) => x.organizationId === org),
             (x) => x.item
           )
         )
+      )
     })
   )

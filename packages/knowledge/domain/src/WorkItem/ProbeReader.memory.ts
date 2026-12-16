@@ -21,5 +21,9 @@ import { ProbeReader } from "./ProbeReader.port.ts"
 export const ProbeReaderMemory = (fixtures: ReadonlyArray<ProbeResult>) =>
   Layer.succeed(
     ProbeReader,
-    ProbeReader.of({ observe: (probe) => Effect.succeed(A.findFirst(fixtures, (x) => Eq.equals(x.probe, probe))) })
+    ProbeReader.of({
+      observe: Effect.fn("ProbeReader.observe")((probe) =>
+        Effect.succeed(A.findFirst(fixtures, (x) => Eq.equals(x.probe, probe)))
+      )
+    })
   )

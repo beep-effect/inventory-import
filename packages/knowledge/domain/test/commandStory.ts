@@ -385,6 +385,6 @@ export const openHost = Effect.gen(function* () {
       ruled: A.fromIterable(state.ruled)
     }
   })
-  return { model, send, drain: memory.drain, receipts: () => receipts }
+  return { model, send, drain: memory.control.drain, receipts: () => receipts }
 })
 export const openStory = Effect.map(openHost, (host) => host.send)

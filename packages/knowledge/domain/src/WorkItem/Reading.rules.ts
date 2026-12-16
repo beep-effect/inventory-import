@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -40,15 +41,21 @@ export const reviewer = Effect.gen(function* () {
  * @category getters
  */
 export const proposalsOf = (organization: OrganizationId) => (streams: ReadonlyArray<ReviewStream>) =>
-  A.flatMap(
-    A.filter(streams, (s) => s.organizationId === organization),
-    (s) =>
-      A.map(HashMap.values(s.proposals), (row) => ({
-        ...row,
-        head: s.head,
-        withdrawnAt: s.withdrawnAt,
-        itemWithdrawn: O.isSome(s.withdrawnAt)
-      }))
+  pipe(
+    streams,
+    A.filter((s) => s.organizationId === organization),
+    A.flatMap((s) =>
+      s.proposals.pipe(
+        HashMap.values,
+        A.fromIterable,
+        A.map((row) => ({
+          ...row,
+          head: s.head,
+          withdrawnAt: s.withdrawnAt,
+          itemWithdrawn: O.isSome(s.withdrawnAt)
+        }))
+      )
+    )
   )
 
 /**
