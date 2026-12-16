@@ -18,7 +18,10 @@ const origin = "https://checkout.stripe.com"
 it("keeps Stripe's query and fragment on both hosted payment paths", () => {
   for (const path of ["c", "g"]) {
     const url = `${origin}/${path}/pay/${id}?locale=en#checkout`
-    assertSome(O.map(decode({ id, url }), (session) => session.url.href), url)
+    assertSome(
+      O.map(decode({ id, url }), (session) => session.url.href),
+      url
+    )
   }
 })
 
