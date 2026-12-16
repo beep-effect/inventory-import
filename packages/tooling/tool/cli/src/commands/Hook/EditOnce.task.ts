@@ -396,7 +396,7 @@ const elsewhere = Effect.fn("EditOnce.elsewhere")(function* (input: {
     return { answer, child: childRecord(settled.value) }
   }
   yield* formatHook(input.payload)
-  const answer = yield* withinDeadline(lawHooksAnswerOn(input))
+  const answer = yield* withinDeadline(lawHooksAnswerOn({ ...input, relay: false }))
   return { answer, child: O.none() }
 })
 
@@ -460,6 +460,7 @@ const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (input: {
   readonly here: string
   readonly fixes: EditFixes
   readonly started: number
+  readonly recipient: Recipient
 }): Effect.fn.Return<EditCall, RepoError, Repo | Platform> {
   const edited = yield* editedIn({ payload: input.payload, endings: formatted })
   if (O.isNone(edited)) return skipped
@@ -472,7 +473,7 @@ const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (input: {
   const done = yield* writtenOnce({ edited: edited.value, fixes: input.fixes })
   if (EditWrite.is.ChangedUnder(done.written)) return { ...skipped, done: O.some(done), ending }
   const left = yield* timeLeft(input.started)
-  const said = yield* lawHooksAnswerOn(judged).pipe(Effect.timeoutOption(left))
+  const said = yield* lawHooksAnswerOn({ ...judged, relay: input.recipient.relay }).pipe(Effect.timeoutOption(left))
   const answer = withNotice({ answer: O.flatten(said), done })
   const outcome = O.isNone(said) ? "Skipped" : judgedAs(answer)
   return { child: O.none(), answer, done: O.some(done), ending, outcome }
