@@ -24,7 +24,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestClock from "effect/testing/TestClock"
 
 import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import { LastAdmin, ListBehind, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
@@ -106,7 +106,7 @@ const add: {
     role: Role
   ): Effect.Effect<
     Result.Result<Person, AddPersonProblem>,
-    Forbidden | S.SchemaError | StorageUnavailable,
+    Forbidden | ListBehind | S.SchemaError | StorageUnavailable,
     CurrentActor | PeopleStore | SecureRandom.SecureRandom
   > => Effect.flatMap(AddPerson.decodeEffect({ email, role }), addPerson)
 )
@@ -525,7 +525,15 @@ describe("people", () => {
       "cannot be demoted or removed; with a second admin the first steps down",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        void | Cause.NoSuchElementError | Forbidden | LastAdmin | PersonNotFound | Person | Member | StorageUnavailable,
+        | void
+        | Cause.NoSuchElementError
+        | Forbidden
+        | LastAdmin
+        | ListBehind
+        | PersonNotFound
+        | Person
+        | Member
+        | StorageUnavailable,
         MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom | AccessMemoryRef
       > {
         const role = (role: Role) => ChangeRole.make({ role })
@@ -700,7 +708,7 @@ describe("people", () => {
       "lets one linked admin leave while another remains and records one removal",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Forbidden | PersonNotFound | LastAdmin | Cause.NoSuchElementError | StorageUnavailable,
+        Forbidden | PersonNotFound | LastAdmin | ListBehind | Cause.NoSuchElementError | StorageUnavailable,
         MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         yield* changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "admin" }) }).pipe(as(dana))
@@ -737,6 +745,9 @@ describe("people", () => {
   const racedStore = Layer.sync(PeopleStore, () => {
     const list: PeopleStoreShape["list"] = Effect.fn("TestPeopleStore.list")(() => Effect.succeed([person]))
     const find: PeopleStoreShape["find"] = Effect.fn("TestPeopleStore.find")(() => Effect.succeedSome(person))
+    const accountOf: PeopleStoreShape["accountOf"] = Effect.fn("TestPeopleStore.accountOf")(() =>
+      Effect.succeedSome(samAccount.userId)
+    )
     const accountByEmail: PeopleStoreShape["accountByEmail"] = Effect.fn("TestPeopleStore.accountByEmail")(() =>
       Effect.succeed(Account.makeOption({ userId: samAccount.userId, name: samAccount.name }))
     )
@@ -749,7 +760,7 @@ describe("people", () => {
     const remove: PeopleStoreShape["remove"] = Effect.fn("TestPeopleStore.remove")(() =>
       Effect.succeed(RemoveWrite.cases.Missing.make({}))
     )
-    return PeopleStore.of({ list, find, accountByEmail, add, setRole, remove })
+    return PeopleStore.of({ list, find, accountOf, accountByEmail, add, setRole, remove })
   }).pipe(Layer.provideMerge(App))
 
   layer(racedStore)("writes that race with membership changes", (it) => {

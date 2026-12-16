@@ -6,6 +6,11 @@ state: answered
 chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#6
+governs:
+  - packages/access/domain/src/Organization/OrganizationRecord.view.ts
+  - packages/access/domain/src/People/MemberCommands.port.ts
+  - packages/access/domain/src/People/People.handler.ts
+  - apps/inventory/src/server/Models.service.ts
 options:
   - "Per organization, at founding"
   - "A stage setting, after the seed"

@@ -23,7 +23,7 @@ import { AuditTrail } from "./Activity/AuditTrail.read.ts"
 import { AddTeamMember, CreateTeam, DefineRole, GrantDefinedRole, RenameTeam } from "./People/Groups.payload.ts"
 import { DefinedRoleRefused, GroupNotFound, TeamMemberRefused } from "./People/Groups.rejection.ts"
 import { AddPerson, AddPersonOutcome, ChangeRole } from "./People/People.payload.ts"
-import { LastAdmin, PersonNotFound } from "./People/People.rejection.ts"
+import { LastAdmin, ListBehind, PersonNotFound } from "./People/People.rejection.ts"
 import { DefinedRole, DefinedRoleGrant } from "./People/values/DefinedRole.value.ts"
 import { Person } from "./People/values/Person.value.ts"
 import { Team, TeamId } from "./People/values/Team.value.ts"
@@ -133,7 +133,7 @@ export class PeopleApi extends HttpApiGroup.make("people")
     HttpApiEndpoint.post("add", "/", {
       payload: AddPerson,
       success: AddPersonOutcome,
-      error: [Forbidden, StorageUnavailable]
+      error: [Forbidden, ListBehind, StorageUnavailable]
     })
       .annotate(OpenApi.Summary, "Add a person who has signed up, with a role")
       .annotate(
@@ -145,7 +145,7 @@ export class PeopleApi extends HttpApiGroup.make("people")
       params: memberId,
       payload: ChangeRole,
       success: Person,
-      error: [Forbidden, PersonNotFound, LastAdmin, StorageUnavailable]
+      error: [Forbidden, PersonNotFound, LastAdmin, ListBehind, StorageUnavailable]
     })
       .annotate(OpenApi.Summary, "Change a person's role")
       .annotate(
@@ -156,7 +156,7 @@ export class PeopleApi extends HttpApiGroup.make("people")
     HttpApiEndpoint.delete("remove", "/:memberId", {
       params: memberId,
       success: HttpApiSchema.NoContent,
-      error: [Forbidden, PersonNotFound, LastAdmin, StorageUnavailable]
+      error: [Forbidden, PersonNotFound, LastAdmin, ListBehind, StorageUnavailable]
     })
       .annotate(OpenApi.Summary, "Remove a person from the organization")
       .annotate(

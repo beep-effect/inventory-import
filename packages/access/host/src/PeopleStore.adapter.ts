@@ -281,6 +281,21 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
       }).pipe(Effect.flatMap(hydratePerson), readRefused("People.one"))
     })
 
+    const accountOf: PeopleStoreShape["accountOf"] = Effect.fn("People.accountOf")(function* (scope: {
+      readonly organization: OrganizationId
+      readonly member: MemberId
+    }): Effect.fn.Return<O.Option<UserId>, StorageUnavailable> {
+      return yield* findAuthRow({
+        adapter: auth.adapter,
+        spec: AuthModels.member,
+        where: [
+          { field: "organizationId", value: scope.organization },
+          { field: "id", value: scope.member },
+          { field: "removedAt", value: null }
+        ]
+      }).pipe(Effect.map(O.flatMap((row) => row.userId)), readRefused("People.accountOf"))
+    })
+
     // The People page's list is the one `PeopleList` reads, which the access model's `People` query reads too.
     const list: PeopleStoreShape["list"] = Effect.fn("People.list")(function* (
       organization: OrganizationId
@@ -452,6 +467,6 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
       const still = yield* find({ organization: org, member: write.member })
       return O.isSome(still) ? RemoveWrite.cases.LastAdmin.make({}) : RemoveWrite.cases.Missing.make({})
     })
-    return PeopleStore.of({ find, list, accountByEmail, add, setRole, remove })
+    return PeopleStore.of({ find, list, accountOf, accountByEmail, add, setRole, remove })
   })
 ).pipe(Layer.provide(Drizzle.layer), Layer.provide(PeopleListD1))

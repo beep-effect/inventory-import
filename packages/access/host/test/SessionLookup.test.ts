@@ -1,13 +1,15 @@
 /**
  * The one session lookup every model's `Session` middleware is to rest on, over the in-memory twins and Better Auth's
  * stand-ins: who a session acts as, the page that names somebody else, the minute a verdict is trusted for, and
- * whether a member is still in the organization a guarded read asks about.
+ * whether a member is still in the organization a guarded read asks about, and whether the person signed in is a named
+ * operator, which the model's Worker reads before an operator's founding.
  *
  * @packageDocumentation
  */
 
 import { expect, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -217,3 +219,42 @@ layer(lookupOver(BetterAuthTest.signedIn(danaSession(DateTime.makeUnsafe("1970-0
     )
   }
 )
+
+const operatorOf = (headers: Headers.Headers) =>
+  Effect.flatMap(SessionLookup, (sessions) => sessions.operatorOf(headers))
+
+/** The lookup over Dana's session, with the operator list the Worker is bound to. */
+const lookupNaming = (operators: string) =>
+  lookupOver(danaSignedIn).pipe(
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ AUTH_OPERATOR_EMAILS: operators })))
+  )
+
+layer(lookupNaming(danaAccount.email))("Dana signed in, and named on the operator list", (it) => {
+  it.effect(
+    "is an operator, as her account",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
+      const operator = yield* operatorOf(Headers.empty)
+      assertSome(operator, UserId.make(danaAccount.userId))
+    })
+  )
+})
+
+layer(lookupNaming("someone.else@example.com"))("Dana signed in, and not on the operator list", (it) => {
+  it.effect(
+    "is no operator",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
+      const operator = yield* operatorOf(Headers.empty)
+      assertNone(operator)
+    })
+  )
+})
+
+layer(lookupOver(BetterAuthTest.signedOut))("nobody signed in, asked for an operator", (it) => {
+  it.effect(
+    "is refused with the sentence to sign in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, O.Option<UserId>, SessionLookup> {
+      const refused = yield* Effect.flip(operatorOf(Headers.empty))
+      expect(refused).toEqual(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
+    })
+  )
+})

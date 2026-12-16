@@ -19,7 +19,7 @@ import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
-import { Forbidden } from "@inventory/kernel/AccessError"
+import { AccessReason, Forbidden, sayAccessReason } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { CurrentAgent, asAgent } from "@inventory/kernel/Agent"
@@ -412,4 +412,18 @@ describe("Activity", () => {
       expect(issues).toMatchObject([{ path: [field] }])
     })
   )
+})
+
+describe("a refusal that reads the record's role", () => {
+  it("names the role the person holds now and the organization, and who to ask", () => {
+    expect(sayAccessReason(AccessReason.cases.RoleNow.make({ held: "editor", organization: "Prairie Supply" }))).toBe(
+      "You are now an editor in Prairie Supply. This needs the admin role: ask an admin there."
+    )
+  })
+
+  it("says the person is no longer a member when the record holds no role for them", () => {
+    expect(sayAccessReason(AccessReason.cases.LeftNow.make({ organization: "Prairie Supply" }))).toBe(
+      "You are no longer a member of Prairie Supply, so this was not done."
+    )
+  })
 })

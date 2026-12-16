@@ -90,3 +90,24 @@ export const hasRole: {
 } = dual(2, (role: Role, minimum: Role): boolean =>
   O.zipWith(rank(role), rank(minimum), (actual, required) => actual >= required).pipe(O.contains(true))
 )
+
+/**
+ * A role as a sentence names it, with its article: "a viewer", "an editor", "an admin".
+ *
+ * **Example** (Naming the role a member holds now)
+ *
+ * ```ts
+ * import { roleWithArticle } from "@inventory/kernel/Role"
+ *
+ * roleWithArticle("editor")
+ * // => "an editor"
+ * ```
+ *
+ * @category formatting
+ */
+export const roleWithArticle = (role: Role): string =>
+  Role.match(role, {
+    viewer: () => "a viewer",
+    editor: () => "an editor",
+    admin: () => "an admin"
+  })

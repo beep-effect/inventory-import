@@ -6,8 +6,9 @@
  * the Api after it. The site's Worker forwards a page's call to a member address only (host-04, host-14); a server
  * address is reached by the site's own code over the service binding. The one thing not to break: a path under a
  * member address never reaches an Api that serves a command a browser may not send, and a name that is not hosted
- * reaches no Api at all. The access model is served at two fixed addresses of its own, `/access/member` and
- * `/access/server`, which no route of the site forwards to yet.
+ * reaches no Api at all. The access model is served at three fixed addresses of its own: `/access/member`,
+ * `/access/server`, and `/access/admin`, what a named operator's own session may send, which the site forwards only
+ * for a session the operator list names.
  *
  * @packageDocumentation
  */
@@ -37,7 +38,7 @@ import { serveMemberRequest, serveMemberRequestAt } from "./Session.layer.ts"
 export type ServedApis = { readonly [segment in ApiSegment]: ApiServer }
 
 /**
- * The two APIs for each hosted model, the private API for the username registry, and the access model's two.
+ * The two APIs for each hosted model, the private API for the username registry, and the access model's three.
  *
  * @category models
  */
@@ -45,6 +46,7 @@ export type HostedApis = { readonly [model in HostedModel]: ServedApis } & {
   readonly usernameServer: ApiServer
   readonly accessMember: ApiServer
   readonly accessServer: ApiServer
+  readonly accessAdmin: ApiServer
 }
 
 /**
@@ -60,6 +62,14 @@ export const accessMemberPath = "/access/member"
  * @category constants
  */
 export const accessServerPath = "/access/server"
+
+/**
+ * Where the access model's admin Api is served: what a named operator's own session may send, judged by the Worker's
+ * `AdminSession`.
+ *
+ * @category constants
+ */
+export const accessAdminPath = "/access/admin"
 
 /**
  * The Worker's `fetch`: the Api of the hosted model its path names, and a 404 with no body for any other path, so
@@ -82,6 +92,7 @@ export const routeByModel = Effect.fnUntraced(function* (
   if (at(accessMemberPath))
     return yield* serveMemberRequestAt({ path: accessMemberPath, fetch: hosted.accessMember.fetch })
   if (at(accessServerPath)) return yield* hosted.accessServer.fetch
+  if (at(accessAdminPath)) return yield* hosted.accessAdmin.fetch
   const served = O.flatMap(url, (url) => ModelAddress.decodeOption(url.pathname))
   if (O.isNone(served)) return HttpServerResponse.empty({ status: 404 })
   const { model, api } = served.value

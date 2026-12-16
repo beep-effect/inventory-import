@@ -20,7 +20,7 @@ import * as Struct from "effect/Struct"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { Activity } from "@inventory/kernel/Activity"
-import type { OrganizationId } from "@inventory/kernel/Ids"
+import type { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
@@ -266,6 +266,14 @@ export interface PeopleStoreShape {
     readonly organization: OrganizationId
     readonly member: MemberId
   }) => Effect.Effect<O.Option<Person>, StorageUnavailable>
+  /**
+   * The account a current member of the organization signs in with; none when they are not in it, or when no account
+   * is linked to them. What a removal sent to the access model names, so the account it held is released.
+   */
+  readonly accountOf: (scope: {
+    readonly organization: OrganizationId
+    readonly member: MemberId
+  }) => Effect.Effect<O.Option<UserId>, StorageUnavailable>
   /** The account that signed up with this email, matched whatever its case (the email given is lower-cased). */
   readonly accountByEmail: (email: AccountEmail) => Effect.Effect<O.Option<Account>, StorageUnavailable>
   /** Adds the account as `member` with `role`; the audit line is written only if the member is. */
@@ -345,6 +353,12 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
         const state = yield* Ref.get(ref)
         return O.map(found(state, scope.organization, scope.member), (row) => personOf(state, row))
       })
+      const accountOf: PeopleStoreShape["accountOf"] = Effect.fn("People.accountOf")(
+        function* (scope): Effect.fn.Return<O.Option<UserId>> {
+          const state = yield* Ref.get(ref)
+          return O.flatMap(found(state, scope.organization, scope.member), MemoryMembership.userOf)
+        }
+      )
       const accountByEmail: PeopleStoreShape["accountByEmail"] = Effect.fn("People.accountByEmail")(function* (
         email: AccountEmail
       ): Effect.fn.Return<O.Option<Account>> {
@@ -442,7 +456,7 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
           })
         }
       )
-      return PeopleStore.of({ list, find, accountByEmail, add, setRole, remove })
+      return PeopleStore.of({ list, find, accountOf, accountByEmail, add, setRole, remove })
     })
   )
 }

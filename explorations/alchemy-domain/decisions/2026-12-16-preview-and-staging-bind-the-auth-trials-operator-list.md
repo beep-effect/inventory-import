@@ -6,6 +6,8 @@ state: answered
 chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#6
+governs:
+  - packages/infra/src/internal/authIntegration.ts
 options:
   - "The auth trial's list"
   - "A seeded test operator"

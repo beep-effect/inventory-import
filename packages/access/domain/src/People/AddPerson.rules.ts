@@ -46,3 +46,16 @@ export const alreadyMember = (found: {
     ),
     todo: "Change their role in the list instead."
   })
+
+/**
+ * Another admin had just added the account, and that member was removed before this add was sent again under their
+ * id: nothing is added, and the admin decides whether to add them again, which makes a member of them afresh.
+ *
+ * @category constructors
+ */
+export const removedMeanwhile = (name: DisplayName): AddPersonProblem =>
+  AddPersonProblem.make({
+    kind: "RemovedMeanwhile",
+    problem: Redacted.make(`${name} was removed a moment ago.`),
+    todo: "Add them again?"
+  })

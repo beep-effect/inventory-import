@@ -6,6 +6,8 @@ state: answered
 chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#6
+governs:
+  - packages/access/domain/src/People/ListBehind.rules.ts
 options:
   - "Say it was recorded"
   - "Today's storage words"

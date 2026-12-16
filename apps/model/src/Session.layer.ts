@@ -26,6 +26,9 @@ import * as Domain from "@alchemy.run/domain"
 import * as Span from "@beep/observability/Span"
 
 import * as AccessActor from "@inventory/access-domain/Actor/Actor.context"
+import * as AdminSessionMiddleware from "@inventory/access-domain/Actor/AdminSession.middleware"
+import { CurrentOperator, Operator } from "@inventory/access-domain/Actor/Operator.context"
+import { NotAnOperator } from "@inventory/access-domain/Actor/Operator.rejection"
 import * as AccessSessionMiddleware from "@inventory/access-domain/Actor/Session.middleware"
 import * as CatalogActor from "@inventory/catalog-domain/Actor/Actor.context"
 import * as CatalogSessionMiddleware from "@inventory/catalog-domain/Actor/Session.middleware"
@@ -130,14 +133,15 @@ export const asSessionMember: {
    * ```ts
    * import * as Effect from "effect/Effect"
    * import * as Headers from "effect/http/Headers"
-   * import { SessionLookup } from "@inventory/kernel/SessionLookup"
+   * import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
    * import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
    * import { asSessionMember } from "./Session.layer.ts"
    *
    * const refusal = NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
    * const lookup = SessionLookup.of({
    *   verdictOf: Effect.fn("SessionLookup.verdictOf")(() => Effect.fail(refusal)),
-   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
+   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone),
+   *   operatorOf: noOperator
    * })
    * const operation = Effect.succeed("allowed").pipe(asSessionMember(Headers.empty))
    * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
@@ -157,14 +161,15 @@ export const asSessionMember: {
    * ```ts
    * import * as Effect from "effect/Effect"
    * import * as Headers from "effect/http/Headers"
-   * import { SessionLookup } from "@inventory/kernel/SessionLookup"
+   * import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
    * import { StorageUnavailable } from "@inventory/kernel/Storage"
    * import { asSessionMember } from "./Session.layer.ts"
    *
    * const refusal = StorageUnavailable.make({ during: "Read" })
    * const lookup = SessionLookup.of({
    *   verdictOf: Effect.fn("SessionLookup.verdictOf")(() => Effect.fail(refusal)),
-   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
+   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone),
+   *   operatorOf: noOperator
    * })
    * const operation = asSessionMember(Effect.succeed("allowed"), Headers.empty)
    * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
@@ -239,14 +244,15 @@ export const asCatalogMember: {
    * ```ts
    * import * as Effect from "effect/Effect"
    * import * as Headers from "effect/http/Headers"
-   * import { SessionLookup } from "@inventory/kernel/SessionLookup"
+   * import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
    * import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
    * import { asCatalogMember } from "./Session.layer.ts"
    *
    * const refusal = NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
    * const lookup = SessionLookup.of({
    *   verdictOf: Effect.fn("SessionLookup.verdictOf")(() => Effect.fail(refusal)),
-   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
+   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone),
+   *   operatorOf: noOperator
    * })
    * const operation = Effect.succeed("allowed").pipe(asCatalogMember(Headers.empty))
    * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
@@ -262,14 +268,15 @@ export const asCatalogMember: {
    * ```ts
    * import * as Effect from "effect/Effect"
    * import * as Headers from "effect/http/Headers"
-   * import { SessionLookup } from "@inventory/kernel/SessionLookup"
+   * import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
    * import { StorageUnavailable } from "@inventory/kernel/Storage"
    * import { asCatalogMember } from "./Session.layer.ts"
    *
    * const refusal = StorageUnavailable.make({ during: "Read" })
    * const lookup = SessionLookup.of({
    *   verdictOf: Effect.fn("SessionLookup.verdictOf")(() => Effect.fail(refusal)),
-   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
+   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone),
+   *   operatorOf: noOperator
    * })
    * const operation = asCatalogMember(Effect.succeed("allowed"), Headers.empty)
    * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
@@ -351,9 +358,8 @@ const operatorIn = (verdict: SessionVerdict): AccessActor.OperatorPresence =>
  *
  * **Gotchas**
  *
- * No operator list is bound to the model's Worker, so its lookup never says `operator`: a named operator acting under
- * their own membership reads here as `None`, and the site's own refusal of an operator is the check until the Worker
- * knows its operators.
+ * The model's Worker reads the operator list (`AUTH_OPERATOR_EMAILS`) as the site does, so a named operator acting
+ * under their own membership reads here as `Named`, and the access model refuses them a membership change itself.
  *
  * @category combinators
  */
@@ -366,14 +372,15 @@ export const asAccessMember: {
    * ```ts
    * import * as Effect from "effect/Effect"
    * import * as Headers from "effect/http/Headers"
-   * import { SessionLookup } from "@inventory/kernel/SessionLookup"
+   * import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
    * import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
    * import { asAccessMember } from "./Session.layer.ts"
    *
    * const refusal = NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
    * const lookup = SessionLookup.of({
    *   verdictOf: Effect.fn("SessionLookup.verdictOf")(() => Effect.fail(refusal)),
-   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
+   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone),
+   *   operatorOf: noOperator
    * })
    * const operation = Effect.succeed("allowed").pipe(asAccessMember(Headers.empty))
    * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
@@ -389,14 +396,15 @@ export const asAccessMember: {
    * ```ts
    * import * as Effect from "effect/Effect"
    * import * as Headers from "effect/http/Headers"
-   * import { SessionLookup } from "@inventory/kernel/SessionLookup"
+   * import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
    * import { StorageUnavailable } from "@inventory/kernel/Storage"
    * import { asAccessMember } from "./Session.layer.ts"
    *
    * const refusal = StorageUnavailable.make({ during: "Read" })
    * const lookup = SessionLookup.of({
    *   verdictOf: Effect.fn("SessionLookup.verdictOf")(() => Effect.fail(refusal)),
-   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
+   *   memberNow: Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone),
+   *   operatorOf: noOperator
    * })
    * const operation = asAccessMember(Effect.succeed("allowed"), Headers.empty)
    * const failure = await Effect.runPromise(operation.pipe(Effect.provideService(SessionLookup, lookup), Effect.flip))
@@ -440,6 +448,35 @@ export const AccessSession = Layer.effect(
     const sessions = yield* SessionLookup
     return AccessSessionMiddleware.Session.of((effect, { headers }) =>
       asAccessMember(effect, headers).pipe(Effect.provideService(SessionLookup, sessions))
+    )
+  })
+)
+
+/**
+ * The access model's `AdminSession` over `SessionLookup`: a call whose session is a named operator's own, signed in
+ * under their own name, runs as that operator (`CurrentOperator`); any other session is refused `NotAnOperator`, and no
+ * session at all `NotSignedIn`, before a command is decided.
+ *
+ * **Gotchas**
+ *
+ * The operator is read from the session alone, never from a header or a payload. An operator signed in as somebody
+ * else is that person here, so is refused.
+ *
+ * @category layers
+ */
+export const AccessAdminSession = Layer.effect(
+  AdminSessionMiddleware.AdminSession,
+  Effect.gen(function* () {
+    const sessions = yield* SessionLookup
+    return AdminSessionMiddleware.AdminSession.of((effect, { headers }) =>
+      sessions.operatorOf(headers).pipe(
+        Effect.flatMap(
+          O.match({
+            onNone: () => Effect.fail(NotAnOperator.make({})),
+            onSome: (userId) => effect.pipe(Effect.provideService(CurrentOperator, Operator.make({ userId })))
+          })
+        )
+      )
     )
   })
 )

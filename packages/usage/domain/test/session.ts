@@ -24,7 +24,7 @@ import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 import { Session, SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import { AllowanceDaysLive } from "@inventory/usage-domain/Allowance/AllowanceDays.view"
@@ -136,7 +136,8 @@ export const SessionLookupTest = Layer.effect(
         )
       }
     )
-    return SessionLookup.of({ verdictOf, memberNow })
+    const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+    return SessionLookup.of({ verdictOf, memberNow, operatorOf })
   })
 )
 
@@ -152,7 +153,8 @@ export const EveryoneStillIn = Layer.sync(SessionLookup, () => {
       return yield* Effect.succeedSome(recordOf({ ...asked, role: "admin" }))
     }
   )
-  return SessionLookup.of({ verdictOf, memberNow })
+  const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+  return SessionLookup.of({ verdictOf, memberNow, operatorOf })
 })
 
 /** Both views' `validate`, on a member record where everyone is still in: what a story and Verify are given. */

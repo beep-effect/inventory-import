@@ -84,7 +84,7 @@ import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, SessionVerdict, noOperator } from "@inventory/kernel/SessionLookup"
 import { HostedModel } from "@inventory/model-app/HostedModel"
 import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 import { saidPerCall } from "@inventory/model-app/TestBinding"
@@ -366,7 +366,8 @@ const sessionsOverSite = (url: string) => {
           )
         }
       )
-      return SessionLookup.of({ verdictOf, memberNow })
+      const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+      return SessionLookup.of({ verdictOf, memberNow, operatorOf })
     })
   )
 }

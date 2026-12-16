@@ -4,7 +4,9 @@
  * `/api/model/<model>/member?member=<member id>`. Older pages may still use a path suffix for the member. The library
  * puts the read itself in `read`. Each is handed to the member Api of the model it names (`Models.member`),
  * and to nothing else: a name the model's Worker does not host (`HostedModel`) is not found, and no path here reaches a
- * server Api, which only the site's own code holds (`Models.usageServer`).
+ * server Api, which only the site's own code holds (`Models.usageServer`). One more address, `/api/model/access/admin`,
+ * reaches the access model's admin Api, and only for a session the operator list names: any other is not found, so a
+ * page is not told the address is there.
  *
  * **Details**
  *
@@ -29,6 +31,7 @@ import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { HostedModel } from "@inventory/model-app/HostedModel"
 
 import { modelLiveMemberParam, modelRoutePrefix } from "../api/Model.contract.ts"
@@ -43,6 +46,14 @@ import { logRefused, requestSourceOf } from "./SameOrigin.layer.ts"
  * @category constants
  */
 export const memberRoute = `${modelRoutePrefix}/:model/member`
+
+/**
+ * Where a named operator's own session sends what only an operator may send to the access model:
+ * `/api/model/access/admin`.
+ *
+ * @category constants
+ */
+export const adminRoute = `${modelRoutePrefix}/access/admin`
 
 /** True for a WebSocket upgrade: a live read. */
 const isUpgrade = (request: HttpServerRequest.HttpServerRequest): boolean =>
@@ -117,11 +128,8 @@ const forward = (models: Models["Service"]) =>
     const request = yield* HttpServerRequest.HttpServerRequest
     const upgrade = isUpgrade(request)
     if (request.method !== (upgrade ? "GET" : "POST")) return HttpServerResponse.empty({ status: 405 })
-    const source = requestSourceOf({ request, asWrite: true })
-    if (!RequestSource.allows(source)) {
-      yield* logRefused(source)
-      return yield* refusedAsCrossSite
-    }
+    const refused = yield* crossSiteRefusal(request)
+    if (O.isSome(refused)) return refused.value
     // Judged first, so a page of another site is not told which models there are.
     const named: O.Option<HostedModel> = O.flatMap(addressed.model, HostedModel.decodeUnknownOption)
     if (O.isNone(named)) return HttpServerResponse.empty({ status: 404 })
@@ -133,19 +141,58 @@ const forward = (models: Models["Service"]) =>
     return yield* models.member({ model, request, addressedMember: member })
   })
 
+/** The cross-site refusal, or none: judged first on every request, before anything is read or forwarded. */
+const crossSiteRefusal = Effect.fnUntraced(function* (
+  request: HttpServerRequest.HttpServerRequest
+): Effect.fn.Return<O.Option<HttpServerResponse.HttpServerResponse>> {
+  const source = requestSourceOf({ request, asWrite: true })
+  if (RequestSource.allows(source)) return O.none()
+  yield* logRefused(source)
+  const refusal = yield* refusedAsCrossSite
+  return O.some(refusal)
+})
+
+/**
+ * A call to the access model's admin Api, judged before forwarding: a POST from this site, from a session the operator
+ * list names. Anything else is not found, with no body, so nobody else learns the address is there; the model's Worker
+ * judges the session again.
+ */
+const forwardAdmin = ({
+  models,
+  sessions
+}: {
+  readonly models: Models["Service"]
+  readonly sessions: SessionLookup["Service"]
+}) =>
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    HttpServerResponse.HttpServerResponse,
+    never,
+    HttpServerRequest.HttpServerRequest
+  > {
+    const request = yield* HttpServerRequest.HttpServerRequest
+    if (request.method !== "POST") return HttpServerResponse.empty({ status: 405 })
+    const refused = yield* crossSiteRefusal(request)
+    if (O.isSome(refused)) return refused.value
+    const operator = yield* sessions.operatorOf(request.headers).pipe(Effect.orElseSucceed(() => O.none()))
+    if (O.isNone(operator)) return HttpServerResponse.empty({ status: 404 })
+    return yield* models.accessAdmin(request)
+  })
+
 // The alias distinguishes router registration from a React hook.
 const withRouter = HttpRouter.use
 
 /**
  * The route on the app's router. Calls and upgrades reach `/api/model/:model/member`. A legacy address can still
- * supply the member as a suffix.
+ * supply the member as a suffix. A named operator's calls reach `/api/model/access/admin`.
  *
  * @category layers
  */
 export const ModelRoute = withRouter(
-  Effect.fnUntraced(function* (router): Effect.fn.Return<void, never, Models> {
+  Effect.fnUntraced(function* (router): Effect.fn.Return<void, never, Models | SessionLookup> {
     const models = yield* Models
+    const sessions = yield* SessionLookup
     const answer = forward(models)
+    yield* router.add("*", adminRoute, forwardAdmin({ models, sessions })())
     yield* router.add("*", memberRoute, Effect.flatMap(addressedNow, answer))
     yield* router.add("*", `${memberRoute}/:member`, Effect.flatMap(addressedNow, answer))
   })

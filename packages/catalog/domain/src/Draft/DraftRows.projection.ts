@@ -284,7 +284,7 @@ const ownUndone = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, num
  * import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
  * import { Invariant } from "@inventory/kernel/Invariant"
  * import { Member } from "@inventory/kernel/Member"
- * import { SessionLookup } from "@inventory/kernel/SessionLookup"
+ * import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
  *
  * const memory = InMemory.make({ manual: true })
  * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
@@ -295,7 +295,8 @@ const ownUndone = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, num
  *   ),
  *   memberNow: Effect.fn("SessionLookup.memberNow")(({ id, organizationId }) =>
  *     Effect.succeedSome(Member.make({ id, organizationId, organizationName: "Workshop", name: "Ana", role: "editor" }))
- *   )
+ *   ),
+ *   operatorOf: noOperator
  * }))
  * const program = Effect.gen(function* () {
  *   const drafts = yield* Layer.build(draftRowsMemory)

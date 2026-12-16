@@ -56,6 +56,7 @@ import type { Models } from "./Models.service.ts"
 import {
   ImportCommandsOverCatalog,
   ItemCommandsOverCatalog,
+  MemberCommandsOverAccess,
   ModelAllowanceOverUsage,
   StageUploadOverCatalog,
   UploadCommandsOverCatalog
@@ -229,6 +230,8 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
     gateway,
     StageUploadOverCatalog.pipe(Layer.provide(reach)),
     UploadCommandsOverCatalog.pipe(Layer.provide(reach)),
+    // An organization the access model holds as founded has its people acts sent to the model.
+    MemberCommandsOverAccess.pipe(Layer.provide(reach)),
     catalog,
     mcpItems,
     commands,

@@ -94,6 +94,9 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
           const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")((member) =>
             Context.get(current(), SessionLookup).memberNow(member)
           )
+          const operatorOf: SessionLookupShape["operatorOf"] = Effect.fn("SessionLookup.operatorOf")((headers) =>
+            Context.get(current(), SessionLookup).operatorOf(headers)
+          )
           const write: MemberRowStoreShape["write"] = Effect.fn("MemberRowStore.write")((change) =>
             Context.get(current(), MemberRowStore).write(change)
           )
@@ -106,7 +109,7 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
           const count: AuditTrailStoreShape["count"] = Effect.fn("AuditTrailStore.count")((organization) =>
             Context.get(current(), AuditTrailStore).count(organization)
           )
-          return Context.make(SessionLookup, SessionLookup.of({ verdictOf, memberNow })).pipe(
+          return Context.make(SessionLookup, SessionLookup.of({ verdictOf, memberNow, operatorOf })).pipe(
             Context.add(MemberRowStore, MemberRowStore.of({ write })),
             Context.add(PeopleList, PeopleList.of({ list })),
             Context.add(AuditTrailStore, AuditTrailStore.of({ recent, count }))

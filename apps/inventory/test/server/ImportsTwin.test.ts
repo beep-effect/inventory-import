@@ -95,7 +95,7 @@ import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import type { CrossSiteRequest, Forbidden } from "@inventory/kernel/AccessError"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
@@ -368,7 +368,8 @@ it.effect(
     const verdictOf: SessionLookupShape["verdictOf"] = () =>
       Effect.fail(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
     const memberNow: SessionLookupShape["memberNow"] = () => Effect.succeedSome(marcus)
-    const directory = Layer.succeed(SessionLookup, SessionLookup.of({ verdictOf, memberNow }))
+    const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+    const directory = Layer.succeed(SessionLookup, SessionLookup.of({ verdictOf, memberNow, operatorOf }))
     const services = yield* Layer.build(
       Catalog.layer(CatalogHandlers).pipe(
         Layer.provide(memory.layer),

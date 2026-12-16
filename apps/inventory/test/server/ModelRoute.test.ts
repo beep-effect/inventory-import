@@ -17,11 +17,15 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import type * as S from "effect/Schema"
+import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
+import { UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noVerdict } from "@inventory/kernel/SessionLookup"
 
 import { ModelRoute } from "../../src/server/Model.route.ts"
 import type { ModelsShape } from "../../src/server/Models.service.ts"
@@ -56,10 +60,36 @@ const RecordingModels = Layer.sync(Models, () => {
   const catalogMember: ModelsShape["catalogMember"] = Effect.die(
     Invariant.make({ message: "The route never builds a catalog client." })
   )
-  return Models.of({ usageServer, catalogServer, catalogMember, member })
+  const accessServer: ModelsShape["accessServer"] = Effect.die(
+    Invariant.make({ message: "The route never builds an access client." })
+  )
+  const accessMember: ModelsShape["accessMember"] = Effect.die(
+    Invariant.make({ message: "The route never builds an access client." })
+  )
+  const accessAdmin: ModelsShape["accessAdmin"] = Effect.fnUntraced(function* (
+    request: HttpServerRequest.HttpServerRequest
+  ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
+    const path = O.match(HttpServerRequest.toURL(request), { onNone: () => "", onSome: (url) => url.pathname })
+    MutableRef.update(forwarded, (all) => [...all, { model: "access/admin", path, addressedMember: O.none() }])
+    return yield* Effect.succeed(HttpServerResponse.empty({ status: 204 }))
+  })
+  return Models.of({ usageServer, catalogServer, catalogMember, member, accessServer, accessMember, accessAdmin })
 })
 
-const App = TestFetch.layer(ModelRoute.pipe(Layer.provide(RecordingModels)))
+/** The header a test names the signed-in operator by: the lookup reads it as the operator list's answer. */
+const operatorHeader = "x-test-operator"
+
+/** A lookup with no member session, whose operator is the one `operatorHeader` names, if any. */
+const OperatorLookup = Layer.sync(SessionLookup, () => {
+  const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(() => Effect.succeedNone)
+  const operatorOf: SessionLookupShape["operatorOf"] = Effect.fn("SessionLookup.operatorOf")((headers) =>
+    Effect.succeed(O.map(Headers.get(headers, operatorHeader), UserId.make))
+  )
+  const verdictOf: SessionLookupShape["verdictOf"] = noVerdict
+  return SessionLookup.of({ verdictOf, memberNow, operatorOf })
+})
+
+const App = TestFetch.layer(ModelRoute.pipe(Layer.provide(Layer.merge(RecordingModels, OperatorLookup))))
 
 /** A request as a page of `from` sends it: `Sec-Fetch-Site` and `Origin` as a browser sets them. */
 const from = (site: "Own" | "Other") =>
@@ -238,6 +268,34 @@ layer(App)("the route a page reaches the models by", (it) => {
         })
         expect([read.status, read.forwarded]).toEqual([404, []])
       }
+    })
+  )
+
+  it.effect(
+    "forwards a named operator's own call to the access model's admin Api, and nobody else's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
+      const operator = { [operatorHeader]: "user_operator" }
+      const call = yield* sent("/api/model/access/admin", { method: "POST", headers: { ...from("Own"), ...operator } })
+      expect([call.status, call.forwarded]).toEqual([
+        204,
+        [{ model: "access/admin", path: "/api/model/access/admin", addressedMember: O.none() }]
+      ])
+      // A member who is no operator is told nothing: the address is not found.
+      const member = yield* sent("/api/model/access/admin", { method: "POST", headers: from("Own") })
+      expect([member.status, member.forwarded]).toEqual([404, []])
+      // Another site is refused before the session is read, an operator's included.
+      const other = yield* sent("/api/model/access/admin", {
+        method: "POST",
+        headers: { ...from("Other"), ...operator }
+      })
+      expect([other.status, other.forwarded]).toEqual([403, []])
+      const refusal = yield* CrossSiteRequest.decodeUnknownEffect(other.body)
+      expect(refusal).toEqual(CrossSiteRequest.make({}))
+      const plainGet = yield* sent("/api/model/access/admin", {
+        method: "GET",
+        headers: { ...from("Own"), ...operator }
+      })
+      expect([plainGet.status, plainGet.forwarded]).toEqual([405, []])
     })
   )
 

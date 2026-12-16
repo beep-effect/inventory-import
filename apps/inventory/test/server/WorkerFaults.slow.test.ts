@@ -104,7 +104,18 @@ const FailingModels = Layer.effect(
     }))
     const catalogMember: ModelsShape["catalogMember"] = real.catalogMember
     const member: ModelsShape["member"] = real.member
-    return Models.of({ usageServer, catalogServer, catalogMember, member })
+    const accessServer: ModelsShape["accessServer"] = real.accessServer
+    const accessMember: ModelsShape["accessMember"] = real.accessMember
+    const accessAdmin: ModelsShape["accessAdmin"] = real.accessAdmin
+    return Models.of({
+      usageServer,
+      catalogServer,
+      catalogMember,
+      member,
+      accessServer,
+      accessMember,
+      accessAdmin
+    })
   })
 ).pipe(Layer.provide(ModelsInMemory))
 

@@ -1,12 +1,15 @@
 /**
  * Names the database and sign-in settings the infrastructure stack binds to the model Worker. Both Workers use the
  * same database and signing secret, and agree on whether cookies require HTTPS. The dedicated authentication trial
- * also receives an uncached Hyperdrive binding. Bundled Workers read their bindings from the execution environment.
+ * also receives an uncached Hyperdrive binding. Where the stack names operators, both Workers read the same operator
+ * list, so the model's Worker knows a named operator's own session. Bundled Workers read their bindings from the
+ * execution environment.
  * In local development both Workers receive the same OTLP endpoint and headers.
  *
  * **Details**
  *
  * decision: 2026-11-27-model-database-declaration
+ * decision: 2026-12-16-the-models-worker-reads-the-operator-list-itself
  *
  * @packageDocumentation
  */
@@ -55,6 +58,14 @@ export const receiptKeyBinding = "RECEIPT_KEY"
 export const secureCookiesBinding = "BETTER_AUTH_SECURE_COOKIES"
 
 /**
+ * The setting the stage's named operators are under: a comma-separated list of emails, the same list the site's
+ * Worker reads, so the access model's `AdminSession` finds the operators the site does.
+ *
+ * @category constants
+ */
+export const operatorsBinding = "AUTH_OPERATOR_EMAILS"
+
+/**
  * The bindings the stack hands this Worker, under the names this Worker reads: the stack gives the values, never the
  * names, so a binding cannot be renamed on one side only.
  *
@@ -75,6 +86,7 @@ export const modelWorkerEnv = (bound: {
   readonly receiptKey: Cloudflare.WorkerBindingResource
   readonly secureCookies: boolean
   readonly authDatabase?: Cloudflare.Hyperdrive.Connection
+  readonly operators?: Redacted.Redacted<string>
   readonly localTelemetry?: {
     readonly endpoint: Redacted.Redacted<string>
     readonly headers?: Redacted.Redacted<string>
@@ -95,6 +107,7 @@ export const modelWorkerEnv = (bound: {
     })
   }),
   ...R.getSomes({ AUTH_DATABASE: O.fromUndefinedOr(bound.authDatabase) }),
+  ...R.getSomes({ [operatorsBinding]: O.fromUndefinedOr(bound.operators) }),
   ...O.match(O.fromUndefinedOr(bound.localTelemetry), {
     onNone: () => ({}),
     onSome: ({ endpoint, headers }) => ({

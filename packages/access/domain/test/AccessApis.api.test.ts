@@ -1,6 +1,6 @@
 /**
  * The access model's three Apis, as declared: a member's screen may send the change of a role and the removal of a
- * member and read the organization's people and audit trail, the site's server the add of a person, an operator the
+ * member and read the organization's people and audit trail, the site's server the add of a person and whether an organization was founded, an operator the
  * founding, and together they serve every command of the model once. No Api a browser reaches serves the founding.
  *
  * @packageDocumentation
@@ -14,6 +14,7 @@ import { Access } from "@inventory/access-domain/Access.model"
 import { AccessAdminApi } from "@inventory/access-domain/AccessAdmin.api"
 import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
+import { OrganizationRecord } from "@inventory/access-domain/Organization/OrganizationRecord.view"
 
 /** The tags of a list of commands, in order. */
 const tagsOf = (commands: ReadonlyArray<{ readonly tag: string }>): ReadonlyArray<string> =>
@@ -45,10 +46,15 @@ it("an operator may send the founding, and nothing else", () => {
   expect(AccessAdminApi.serves).toHaveLength(AccessAdminApi.commands.length)
 })
 
-it("the site's server may send the add of a person, and nothing else", () => {
+it("the site's server may send the add of a person and read whether an organization was founded, and nothing else", () => {
   expect(tagsOf(AccessServerApi.commands)).toEqual(["AddMember"])
-  // What it serves is that command alone: no view, stream or query.
-  expect(AccessServerApi.serves).toHaveLength(AccessServerApi.commands.length)
+  expect(AccessServerApi.serves).toContain(OrganizationRecord)
+  // What it serves is that command and that view alone: no other view, no stream or query.
+  expect(AccessServerApi.serves).toHaveLength(AccessServerApi.commands.length + 1)
+})
+
+it("no Api a browser reaches serves whether an organization was founded", () => {
+  expect(AccessMemberApi.serves).not.toContain(OrganizationRecord)
 })
 
 it("no Api a browser reaches serves the founding", () => {
