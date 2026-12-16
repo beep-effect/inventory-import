@@ -141,7 +141,7 @@ const hostSeen = (seen: MutableRef.MutableRef<ReadonlyArray<Seen>>) =>
 const bindingTo = Effect.fnUntraced(function* (
   seen: MutableRef.MutableRef<ReadonlyArray<Seen>>
 ): Effect.fn.Return<ModelBinding, never, Scope.Scope> {
-  const hosted = yield* Layer.build(hostSeen(seen))
+  const hosted = yield* seen.pipe(hostSeen, Layer.build)
   const worker = yield* Effect.provideContext(modelsWorker, hosted)
   return answeredBy(worker.fetch)
 })
@@ -210,10 +210,9 @@ describe("Access through the site's model gateway", () => {
     "serves only the member API with the page's session over $mode",
     Effect.fnUntraced(function* ({ mode }): Effect.fn.Return<void, never, Scope.Scope> {
       const seen = MutableRef.make<ReadonlyArray<Seen>>([])
-      const models =
-        mode === "Binding"
-          ? Models.overBinding(yield* bindingTo(seen))
-          : Models.overHosted().pipe(Layer.provide(hostSeen(seen)))
+      const models = yield* mode === "Binding"
+        ? bindingTo(seen).pipe(Effect.map(Models.overBinding))
+        : Effect.succeed(Models.overHosted().pipe(Layer.provide(hostSeen(seen))))
       const context = yield* Layer.build(
         TestFetch.layer(ModelRoute.pipe(Layer.provide(Layer.mergeAll(models, lookupSeeing(seen), noFounders))))
       )
@@ -226,7 +225,8 @@ describe("Access through the site's model gateway", () => {
         Effect.provideService(HttpClient.HttpClient, http)
       )
 
-      expect(yield* people.People({}, { headers: accessHeaders }).pipe(Effect.orDie)).toEqual([])
+      const listed = yield* people.People({}, { headers: accessHeaders }).pipe(Effect.orDie)
+      expect(listed).toEqual([])
       const wrongPage = Headers.set(accessHeaders, pageMemberHeader, "mem_marcus/org_prairie")
       const wrongCookie = Headers.set(accessHeaders, "cookie", "session=unknown")
       for (const headers of [wrongPage, wrongCookie]) {

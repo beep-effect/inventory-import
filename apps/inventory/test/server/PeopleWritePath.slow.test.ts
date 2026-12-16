@@ -50,11 +50,14 @@ const AccessRecordFixture = Layer.effect(
     const get: AccessServer["OrganizationRecord"]["get"] = (organization) =>
       Effect.suspend(() => {
         MutableRef.update(recordReads, A.append(organization))
-        return O.match(MutableRef.get(recordFounding), {
-          onNone: () => Effect.fail(unreachable),
-          onSome: (founded): Effect.Effect<Founded | Unfounded> =>
-            Effect.succeed(founded && organization === prairie ? Founded.make({ admins: 1 }) : Unfounded.make({}))
-        })
+        return recordFounding.pipe(
+          MutableRef.get,
+          O.match({
+            onNone: () => Effect.fail(unreachable),
+            onSome: (founded): Effect.Effect<Founded | Unfounded> =>
+              Effect.succeed(founded && organization === prairie ? Founded.make({ admins: 1 }) : Unfounded.make({}))
+          })
+        )
       })
     const accessServer: ModelsShape["accessServer"] = Effect.map(real.accessServer, (client) =>
       Struct.assign(client, { OrganizationRecord: Struct.assign(client.OrganizationRecord, { get }) })
