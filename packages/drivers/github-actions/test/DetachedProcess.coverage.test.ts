@@ -6,6 +6,7 @@ import * as Layer from "effect/Layer"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
+import type { DetachedProcessError } from "@beep/github-actions/DetachedProcess"
 import {
   DetachedLogUnavailableError,
   DetachedNotReadyError,
@@ -36,13 +37,13 @@ describe("DetachedProcess coverage", () => {
     "all unstubbed ops die with their own operation name",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const ops = DetachedProcess.makeTestOps()
-      const operations: ReadonlyArray<readonly [string, Effect.Effect<unknown, unknown>]> = [
+      const operations: ReadonlyArray<readonly [string, Effect.Effect<unknown, DetachedProcessError>]> = [
         ["spawn", ops.spawn({ command: "unused", logFile: "/unused" })],
         ["awaitReady", ops.awaitReady(Effect.succeed(true), {})],
         ["reap", ops.reap(42, "SIGTERM")]
       ]
       for (const [name, operation] of operations) {
-        const exit = yield* Effect.exit(operation)
+        const exit = yield* operation.pipe(Effect.exit)
         assertExitFailure(
           exit,
           Cause.die(

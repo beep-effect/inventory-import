@@ -203,11 +203,13 @@ export declare namespace ArtifactError {
  * **Example** (Decode an artifact listing row)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  *
  * import { ArtifactItem } from "@beep/github-actions/Artifact"
  *
- * S.decodeUnknownSync(ArtifactItem)({ id: 42, name: "logs", size: 128 }).name // => "logs"
+ * const item = S.decodeEffect(ArtifactItem)({ id: 42, name: "logs", size: 128 })
+ * Effect.runSync(item).name // => "logs"
  * ```
  *
  * @see {@link ArtifactItem.Encoded} for the encoded shape a caller supplies.
@@ -1182,12 +1184,16 @@ export class Artifact extends Context.Service<Artifact, ArtifactShape>()($I.id("
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    *
    * import { Artifact } from "@beep/github-actions/Artifact"
    *
    * const program = Effect.flatMap(Artifact, (artifacts) => artifacts.list)
-   * const layer = Artifact.layerTest({ list: Effect.succeed([]) })
-   * Effect.runSync(Effect.provide(program, layer)).length // => 0
+   * const task = Effect.gen(function* () {
+   *   const services = yield* Layer.build(Artifact.layerTest({ list: Effect.succeed([]) }))
+   *   return yield* program.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
+   * Effect.runSync(task).length // => 0
    * ```
    *
    * @category layers

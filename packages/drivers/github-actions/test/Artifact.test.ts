@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -55,7 +56,10 @@ type LiveR = ProtocolR | Digest.Digest
 type TransferFor = (fs: FileSystem.FileSystem) => FileBlobTransfer
 
 const artifactLayer = (transfer: TransferFor) =>
-  Layer.unwrap(Effect.map(FileSystem.FileSystem, (fs) => Artifact.layerWith(transfer(fs))))
+  FileSystem.FileSystem.pipe(
+    Effect.map((fs) => Artifact.layerWith(transfer(fs))),
+    Layer.unwrap
+  )
 
 interface Setup {
   readonly fetch: typeof globalThis.fetch
@@ -89,17 +93,18 @@ const protocol = (setup: Setup & { readonly spawner: Layer.Layer<ChildProcessSpa
     )
   )
 
-const fakeZipSpawner = Layer.effect(
-  ChildProcessSpawner.ChildProcessSpawner,
-  Effect.map(FileSystem.FileSystem, (fs) =>
+const fakeZipSpawner = FileSystem.FileSystem.pipe(
+  Effect.map((fs) =>
     ChildProcessSpawner.make(
       Effect.fnUntraced(function* (
         command: ChildProcess.Command
-      ): Effect.fn.Return<ChildProcessSpawner.ChildProcessHandle, PlatformError.PlatformError> {
-        const destination = yield* Effect.fromOption(
-          "args" in command ? A.get(commandArgs(command), 2) : O.none<string>()
-        ).pipe(Effect.orDie)
-        yield* fs.writeFileString(destination, "archive bytes").pipe(Effect.orDie)
+      ): Effect.fn.Return<
+        ChildProcessSpawner.ChildProcessHandle,
+        Cause.NoSuchElementError | PlatformError.PlatformError
+      > {
+        const zipped = "args" in command ? command.pipe(commandArgs, A.get(2)) : O.none<string>()
+        const destination = yield* Effect.fromOption(zipped)
+        yield* fs.writeFileString(destination, "archive bytes")
         return ChildProcessSpawner.makeHandle({
           pid: ChildProcessSpawner.ProcessId(42),
           exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
@@ -117,10 +122,12 @@ const fakeZipSpawner = Layer.effect(
           getOutputFd: () => Stream.empty,
           unref: Effect.succeed(Effect.void)
         })
-      })
+      }, Effect.orDie)
     )
-  )
-).pipe(Layer.provide(MemoryFileSystem.layer))
+  ),
+  Layer.effect(ChildProcessSpawner.ChildProcessSpawner),
+  Layer.provide(MemoryFileSystem.layer)
+)
 
 const uploadable = {
   CreateArtifact: () => json({ ok: true, signedUploadUrl: "https://blob.example/artifact?sig=abc" }),
@@ -151,7 +158,10 @@ const finalizeCall = (calls: ReadonlyArray<Rpc>): O.Option<Rpc> =>
 const textOf = (value: O.Option<string>): string => A.join(A.getSomes([value]), "")
 
 const captured = (match: RegExpExecArray | null): string =>
-  textOf(O.flatMap(O.fromNullishOr(match), (groups) => A.get(groups, 1)))
+  O.fromNullishOr(match).pipe(
+    O.flatMap((groups) => A.get(groups, 1)),
+    textOf
+  )
 
 describe("Artifact", () => {
   it.effect(
@@ -192,9 +202,8 @@ describe("Artifact", () => {
     let scratches = 0
     let archives = 0
     let transfers = 0
-    const fsLayer = Layer.effect(
-      FileSystem.FileSystem,
-      Effect.map(FileSystem.FileSystem, (fs) =>
+    const fsLayer = FileSystem.FileSystem.pipe(
+      Effect.map((fs) =>
         Struct.assign(fs, {
           makeTempDirectory: Effect.fnUntraced(function* (
             ...args: Parameters<typeof fs.makeTempDirectory>
@@ -203,8 +212,10 @@ describe("Artifact", () => {
             return yield* fs.makeTempDirectory(...args)
           })
         })
-      )
-    ).pipe(Layer.provide(MemoryFileSystem.layer))
+      ),
+      Layer.effect(FileSystem.FileSystem),
+      Layer.provide(MemoryFileSystem.layer)
+    )
     const spawner = Layer.mock(ChildProcessSpawner.ChildProcessSpawner, {
       spawn: Effect.fnUntraced(function* (): Effect.fn.Return<never> {
         archives += 1
@@ -357,7 +368,8 @@ describe("Artifact", () => {
             artifacts.upload("logs", [join(root, "nested", "log.txt")], root, {})
           )
 
-          const uploaded = yield* Effect.fromOption(MutableHashMap.get(blobs, "https://blob.example/artifact?sig=abc"))
+          const stored = MutableHashMap.get(blobs, "https://blob.example/artifact?sig=abc")
+          const uploaded = yield* Effect.fromOption(stored)
           assert.deepStrictEqual(
             A.fromIterable(uploaded.subarray(0, 4)),
             [0x50, 0x4b, 0x03, 0x04],
@@ -457,7 +469,10 @@ describe("Artifact", () => {
       it.effect(
         "reports a runtime token with no Actions.Results scope as a misconfiguration",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Artifact> {
-          const error = yield* Effect.flip(Effect.flatMap(Artifact, (artifacts) => artifacts.list))
+          const error = yield* Artifact.pipe(
+            Effect.flatMap((artifacts) => artifacts.list),
+            Effect.flip
+          )
           assert.instanceOf(error, ArtifactError)
           assert.strictEqual(error.reason, "Misconfigured")
           assert.include(error.message, "Actions.Results")
@@ -513,7 +528,10 @@ describe("Artifact", () => {
             it.effect(
               `rejects malformed ${numericField} ${malformed} in a ${idField} listing`,
               Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Artifact> {
-                const error = yield* Effect.flip(Effect.flatMap(Artifact, (artifacts) => artifacts.list))
+                const error = yield* Artifact.pipe(
+                  Effect.flatMap((artifacts) => artifacts.list),
+                  Effect.flip
+                )
                 assert.instanceOf(error, ArtifactError)
                 assert.strictEqual(error.reason, "Unreachable")
                 assert.strictEqual(error.artifact, "*")
@@ -562,8 +580,9 @@ describe("Artifact", () => {
           const root = yield* fs.makeTempDirectoryScoped({ prefix: "effected-artifact-test-" })
           yield* fs.writeFileString(join(root, "a.txt"), "x")
 
-          const error = yield* Effect.flip(
-            Effect.flatMap(Artifact, (artifacts) => artifacts.upload("logs", [join(root, "a.txt")], root, {}))
+          const error = yield* Artifact.pipe(
+            Effect.flatMap((artifacts) => artifacts.upload("logs", [join(root, "a.txt")], root, {})),
+            Effect.flip
           )
           assert.strictEqual(
             error.reason,
@@ -588,15 +607,15 @@ describe("Artifact", () => {
           const root = yield* fs.makeTempDirectoryScoped({ prefix: "effected-artifact-test-" })
           yield* fs.writeFileString(join(root, "a.txt"), "x")
 
-          const retention = yield* Effect.flip(
-            Effect.flatMap(Artifact, (artifacts) =>
-              artifacts.upload("logs", [join(root, "a.txt")], root, { retentionDays: 0 })
-            )
+          const retention = yield* Artifact.pipe(
+            Effect.flatMap((artifacts) => artifacts.upload("logs", [join(root, "a.txt")], root, { retentionDays: 0 })),
+            Effect.flip
           )
           assert.strictEqual(retention.reason, "InvalidOptions")
 
-          const empty = yield* Effect.flip(
-            Effect.flatMap(Artifact, (artifacts) => artifacts.upload("logs", [], root, {}))
+          const empty = yield* Artifact.pipe(
+            Effect.flatMap((artifacts) => artifacts.upload("logs", [], root, {})),
+            Effect.flip
           )
           assert.strictEqual(empty.reason, "InvalidOptions")
           assert.lengthOf(calls, 0, "neither reserved a name for an upload that will never happen")
@@ -618,8 +637,9 @@ describe("Artifact", () => {
           const broken = join(root, "a\nb.txt")
           yield* fs.writeFileString(broken, "x")
 
-          const error = yield* Effect.flip(
-            Effect.flatMap(Artifact, (artifacts) => artifacts.upload("logs", [broken], root, {}))
+          const error = yield* Artifact.pipe(
+            Effect.flatMap((artifacts) => artifacts.upload("logs", [broken], root, {})),
+            Effect.flip
           )
           assert.strictEqual(
             error.reason,
@@ -641,9 +661,8 @@ describe("Artifact", () => {
       readonly args: ReadonlyArray<string>
       readonly manifest: Buffer
     }> = []
-    const spy = Layer.effect(
-      ChildProcessSpawner.ChildProcessSpawner,
-      Effect.map(FileSystem.FileSystem, (fs) =>
+    const spy = FileSystem.FileSystem.pipe(
+      Effect.map((fs) =>
         ChildProcessSpawner.make(
           Effect.fnUntraced(function* (
             command: ChildProcess.Command
@@ -679,7 +698,8 @@ describe("Artifact", () => {
             })
           })
         )
-      )
+      ),
+      Layer.effect(ChildProcessSpawner.ChildProcessSpawner)
     )
     const layer = artifactLayer(transfer).pipe(
       Layer.provide(spy),
@@ -702,10 +722,11 @@ describe("Artifact", () => {
           yield* fs.writeFileString(join(root, "a.txt"), "a")
           yield* fs.writeFileString(join(root, "dir", "b.txt"), "b")
 
-          const error = yield* Effect.flip(
-            Effect.flatMap(Artifact, (artifacts) =>
+          const error = yield* Artifact.pipe(
+            Effect.flatMap((artifacts) =>
               artifacts.upload("logs", [join(root, "a.txt"), join(root, "dir", "b.txt")], root, {})
-            )
+            ),
+            Effect.flip
           )
           assert.strictEqual(error.reason, "ArchiveFailed")
           assert.strictEqual(error.stderr, "System.IO.IOException: disk full")
@@ -798,9 +819,15 @@ describe("Artifact", () => {
       it.effect(
         "fails typed when an id or a name is not in this run",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Artifact> {
-          const download = yield* Effect.flip(Effect.flatMap(Artifact, (artifacts) => artifacts.download(99, {})))
+          const download = yield* Artifact.pipe(
+            Effect.flatMap((artifacts) => artifacts.download(99, {})),
+            Effect.flip
+          )
           assert.strictEqual(download.reason, "NotFound")
-          const removal = yield* Effect.flip(Effect.flatMap(Artifact, (artifacts) => artifacts.remove("absent")))
+          const removal = yield* Artifact.pipe(
+            Effect.flatMap((artifacts) => artifacts.remove("absent")),
+            Effect.flip
+          )
           assert.strictEqual(removal.reason, "NotFound")
         })
       )
@@ -837,7 +864,10 @@ describe("Artifact", () => {
       it.effect(
         "names the missing variable outside a `uses:` step",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Artifact> {
-          const error = yield* Effect.flip(Effect.flatMap(Artifact, (artifacts) => artifacts.list))
+          const error = yield* Artifact.pipe(
+            Effect.flatMap((artifacts) => artifacts.list),
+            Effect.flip
+          )
           assert.strictEqual(error.reason, "Misconfigured")
           assert.include(error.message, "ACTIONS_RESULTS_URL")
         })
@@ -849,7 +879,10 @@ describe("Artifact", () => {
     it.effect(
       "an unstubbed member dies rather than reporting an empty run",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Artifact> {
-        const exit = yield* Effect.exit(Effect.flatMap(Artifact, (artifacts) => artifacts.list))
+        const exit = yield* Artifact.pipe(
+          Effect.flatMap((artifacts) => artifacts.list),
+          Effect.exit
+        )
         assert.isTrue(Exit.hasDies(exit), "expected the unstubbed member to die")
       })
     )

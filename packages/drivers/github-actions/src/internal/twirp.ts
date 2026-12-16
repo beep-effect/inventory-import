@@ -103,12 +103,15 @@ export type TwirpResult<T> = T | typeof CONFLICT
  * **Example** (Classify an unsupported HTTP status)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  *
  * import { TwirpFailure } from "./twirp.ts"
  *
- * const failure = S.decodeUnknownSync(TwirpFailure)({ kind: "Status", method: "CreateCacheEntry", status: 503 })
- * failure.status // => 503
+ * const status = S.decodeEffect(TwirpFailure)({ kind: "Status", method: "CreateCacheEntry", status: 503 }).pipe(
+ *   Effect.map((failure) => failure.status)
+ * )
+ * Effect.runSync(status) // => 503
  * ```
  *
  * @see {@link TwirpFailure.Encoded} for the encoded shape a caller supplies.
@@ -143,12 +146,25 @@ export declare namespace TwirpFailure {
    * @see {@link TwirpFailure} for the schema that decodes and checks this encoded input.
    * @category models
    */
-  export type Encoded = {
-    readonly kind: TwirpFailureKind.Encoded
-    readonly method: string
-    readonly status?: number
-    readonly cause?: unknown
-  }
+  export type Encoded =
+    | {
+        readonly kind: "Transport"
+        readonly method: string
+        readonly status?: number
+        readonly cause?: unknown
+      }
+    | {
+        readonly kind: "Status"
+        readonly method: string
+        readonly status?: number
+        readonly cause?: unknown
+      }
+    | {
+        readonly kind: "Malformed"
+        readonly method: string
+        readonly status?: number
+        readonly cause?: unknown
+      }
 }
 
 /**
@@ -180,7 +196,9 @@ export const twirpFailureFields = (
       : { reason: "Unreachable", detail, cause: unanswered.cause }
   }
   return TwirpFailure.match(failure, {
-    Status: (refused): { readonly reason: "Refused"; readonly detail: string; readonly status?: number } =>
+    Status: (
+      refused: TwirpFailure
+    ): { readonly reason: "Refused"; readonly detail: string; readonly status?: number } =>
       P.isUndefined(refused.status)
         ? { reason: "Refused", detail: refused.method }
         : { reason: "Refused", detail: refused.method, status: refused.status },
@@ -213,7 +231,8 @@ export const isRetryable = (failure: TwirpFailure): boolean =>
   TwirpFailure.match(failure, {
     Transport: () => true,
     Malformed: () => false,
-    Status: ({ status }) => P.isNotUndefined(status) && (status >= 500 || status === 408 || status === 429)
+    Status: ({ status }: TwirpFailure) =>
+      P.isNotUndefined(status) && (status >= 500 || status === 408 || status === 429)
   })
 
 // Retries after the first attempt, on the exponential schedule below.
@@ -225,9 +244,11 @@ const RETRIES = 4
  * **Example** (List a request's fields)
  *
  * ```ts
+ * import * as R from "effect/Record"
+ *
  * import { TwirpCall } from "./twirp.ts"
  *
- * Object.keys(TwirpCall.fields) // => ["http", "baseUrl", "service", "token", "method", "body"]
+ * R.keys(TwirpCall.fields) // => ["http", "baseUrl", "service", "token", "method", "body"]
  * ```
  *
  * @see {@link TwirpCall.Encoded} for the encoded shape a caller supplies.

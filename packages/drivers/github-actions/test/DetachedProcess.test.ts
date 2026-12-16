@@ -83,7 +83,7 @@ class KillSpy extends Context.Service<KillSpy, KillSpyShape>()(
 ) {}
 
 // `process.kill` replaced by `fake` while the layer is held, restored after.
-const spiedKill = (fake: () => boolean): Layer.Layer<KillSpy> =>
+const spiedKill = (fake: () => true): Layer.Layer<KillSpy> =>
   Layer.effect(
     KillSpy,
     Effect.gen(function* () {
@@ -232,11 +232,11 @@ describe("DetachedProcess", () => {
   describe("ProcessId", () => {
     it("refuses the zero a truncated state file decodes to", () => {
       assertTrue(
-        Exit.isFailure(S.decodeExit(ProcessId)(0)),
+        S.decodeExit(ProcessId)(0).pipe(Exit.isFailure),
         "the first of both defenses: the bad value never leaves ActionState, so it never reaches reap"
       )
-      assertTrue(Exit.isFailure(S.decodeExit(ProcessId)(-1)))
-      assertTrue(Exit.isFailure(S.decodeExit(ProcessId)(1.5)))
+      assertTrue(S.decodeExit(ProcessId)(-1).pipe(Exit.isFailure))
+      assertTrue(S.decodeExit(ProcessId)(1.5).pipe(Exit.isFailure))
     })
 
     it.effect(
@@ -333,7 +333,7 @@ describe("DetachedProcess", () => {
         ServerUrl,
         Effect.gen(function* () {
           const server = yield* Layer.build(NodeHttpServer.layerTest)
-          yield* HttpServer.serveEffect()(Effect.succeed(response)).pipe(Effect.provideContext(server))
+          yield* Effect.succeed(response).pipe(HttpServer.serveEffect(), Effect.provideContext(server))
           const origin = yield* HttpServer.addressFormattedWith(Effect.succeed).pipe(Effect.provideContext(server))
           const url: ServerUrlShape["url"] = `${origin}/status`
           return ServerUrl.of({ url })

@@ -1,6 +1,7 @@
 import { assert, it } from "@effect/vitest"
 import { assertExitSuccess, assertFailure } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
+import * as Num from "effect/Number"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -8,6 +9,7 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
+import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -35,11 +37,21 @@ const readCall = (http: HttpClient.HttpClient) =>
     body: {}
   })
 
-// A client whose every answer is `{` with status 200, its reported status replaced by `status`.
-const malformedAnswer = (status: number): HttpClient.HttpClient =>
-  HttpClient.make((request) =>
-    Effect.succeed(Struct.assign(HttpClientResponse.fromWeb(request, new Response("{", { status: 200 })), { status }))
-  )
+// The answer `{` with status 200, which is not JSON.
+const malformedBody = (request: HttpClientRequest.HttpClientRequest): HttpClientResponse.HttpClientResponse =>
+  HttpClientResponse.fromWeb(request, new Response("{", { status: 200 }))
+
+// A client whose every answer is built by `respond`.
+const answering = (
+  respond: (request: HttpClientRequest.HttpClientRequest) => HttpClientResponse.HttpClientResponse
+): HttpClient.HttpClient => HttpClient.make((request) => Effect.succeed(respond(request)))
+
+// The malformed answer, its reported status replaced by an informational one. The copy keeps only the response's own
+// fields, so it is used only where the body is never read.
+const informational = answering((request) => Struct.assign(malformedBody(request), { status: 199 }))
+
+// The malformed answer as it is.
+const malformedJson = answering(malformedBody)
 
 it.effect(
   "Twirp field readers handle absent, primitive, snake-case, and empty values",
@@ -72,8 +84,10 @@ it.effect(
         { method: "", kind },
         { method: "Read", kind, status: 503, cause: { message: "failure" } }
       ] satisfies ReadonlyArray<TwirpFailure.Encoded>) {
-        assert.deepStrictEqual(yield* S.decodeEffect(TwirpFailure)(failure), failure)
-        assert.deepStrictEqual(yield* S.encodeEffect(TwirpFailure)(failure), failure)
+        const decoded = yield* S.decodeEffect(TwirpFailure)(failure)
+        assert.deepStrictEqual(decoded, failure)
+        const encoded = yield* S.encodeEffect(TwirpFailure)(failure)
+        assert.deepStrictEqual(encoded, failure)
       }
       assert.isFalse(
         S.is(TwirpFailure)({ method: "Read", kind, status: undefined }),
@@ -96,12 +110,13 @@ it.effect(
 it.effect(
   "Twirp maps malformed JSON and informational statuses without retry",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    assertFailure(yield* Effect.result(readCall(malformedAnswer(199))), {
+    const refused = yield* readCall(informational).pipe(Effect.result)
+    assertFailure(refused, {
       method: "Read",
       kind: "Status",
       status: 199
     })
-    const malformed = yield* Effect.result(readCall(malformedAnswer(200)))
+    const malformed = yield* readCall(malformedJson).pipe(Effect.result)
     assertFailure(
       Result.mapError(malformed, (failure) => ({ kind: failure.kind, method: failure.method })),
       { kind: "Malformed", method: "Read" }
@@ -114,9 +129,9 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const calls = yield* Ref.make(0)
     const http = HttpClient.make((request) =>
-      Effect.flatMap(
-        Ref.updateAndGet(calls, (count) => count + 1),
-        (count) =>
+      calls.pipe(
+        Ref.updateAndGet(Num.increment),
+        Effect.flatMap((count) =>
           count === 1
             ? Effect.fail(
                 new HttpClientError.HttpClientError({
@@ -124,11 +139,13 @@ it.effect(
                 })
               )
             : Effect.succeed(HttpClientResponse.fromWeb(request, new Response('{"recovered":true}')))
+        )
       )
     )
     assert.isTrue(isRetryable({ method: "Read", kind: "Transport" }))
-    const exit = yield* settle(readCall(http), TestClock.adjust("3 seconds"))
+    const exit = yield* readCall(http).pipe(settle(TestClock.adjust("3 seconds")))
     assertExitSuccess(exit, { recovered: true })
-    assert.strictEqual(yield* Ref.get(calls), 2)
+    const made = yield* Ref.get(calls)
+    assert.strictEqual(made, 2)
   })
 )

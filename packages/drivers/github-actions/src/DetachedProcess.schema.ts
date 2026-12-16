@@ -773,14 +773,10 @@ export abstract class DetachedProcess {
       },
       catch: (cause) => DetachedSpawnFailedError.make({ cause })
     }).pipe(
-      Effect.flatMap((spawned) =>
-        P.isUndefined(spawned)
-          ? Effect.fail(
-              DetachedSpawnFailedError.make({
-                cause: MissingProcessIdError.make({ message: `"${options.command}" produced no process id` })
-              })
-            )
-          : Effect.succeed(spawned)
+      Effect.filterOrFail(P.isNotUndefined, () =>
+        DetachedSpawnFailedError.make({
+          cause: MissingProcessIdError.make({ message: `"${options.command}" produced no process id` })
+        })
       ),
       Effect.ensuring(Effect.sync(() => closeSync(descriptor)))
     )
@@ -813,7 +809,7 @@ export abstract class DetachedProcess {
      *
      * import { DetachedProcess } from "@beep/github-actions/DetachedProcess"
      *
-     * Effect.runSync(Effect.as(DetachedProcess.awaitReady({ attempts: 2 })(Effect.succeed(true)), "ready"))
+     * Effect.succeed(true).pipe(DetachedProcess.awaitReady({ attempts: 2 }), Effect.as("ready"), Effect.runSync)
      * // => "ready"
      * ```
      */
@@ -830,7 +826,8 @@ export abstract class DetachedProcess {
      *
      * import { DetachedProcess } from "@beep/github-actions/DetachedProcess"
      *
-     * Effect.runSync(Effect.as(DetachedProcess.awaitReady(Effect.succeed(true), {}), "ready")) // => "ready"
+     * const waited = DetachedProcess.awaitReady(Effect.succeed(true), {})
+     * waited.pipe(Effect.as("ready"), Effect.runSync) // => "ready"
      * ```
      */
     <E, R>(

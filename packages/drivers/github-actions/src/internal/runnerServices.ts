@@ -41,7 +41,7 @@ export interface RunnerServices {
   /** Path joining for the runner's platform. */
   readonly path: Path.Path
   /** The child-process spawner. */
-  readonly spawner: ChildProcessSpawner.ChildProcessSpawner
+  readonly spawner: ChildProcessSpawner.ChildProcessSpawner["Service"]
   /** Whether the runner is Windows. */
   readonly windows: boolean
 }

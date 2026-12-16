@@ -58,12 +58,13 @@ const fixture = (options: FixtureOptions) => {
   const mutate = options.fs
   const fsLayer = P.isUndefined(mutate)
     ? MemoryFileSystem.layer
-    : Layer.effect(FileSystem.FileSystem, Effect.map(FileSystem.FileSystem, mutate)).pipe(
+    : FileSystem.FileSystem.pipe(
+        Effect.map(mutate),
+        Layer.effect(FileSystem.FileSystem),
         Layer.provide(MemoryFileSystem.layer)
       )
-  const spawner = Layer.effect(
-    ChildProcessSpawner.ChildProcessSpawner,
-    Effect.map(FileSystem.FileSystem, (fs) =>
+  const spawner = FileSystem.FileSystem.pipe(
+    Effect.map((fs) =>
       ChildProcessSpawner.make(
         Effect.fnUntraced(function* (
           command: ChildProcess.Command
@@ -72,7 +73,8 @@ const fixture = (options: FixtureOptions) => {
             return yield* fault
           }
           if ("args" in command && command.command === "zip") {
-            const destination = yield* Effect.fromOption(A.get(commandArgs(command), 2)).pipe(Effect.orDie)
+            const zipped = command.pipe(commandArgs, A.get(2))
+            const destination = yield* Effect.fromOption(zipped).pipe(Effect.orDie)
             yield* fs.writeFileString(destination, "archive bytes")
           }
           return ChildProcessSpawner.makeHandle({
@@ -94,13 +96,15 @@ const fixture = (options: FixtureOptions) => {
           })
         })
       )
-    )
-  ).pipe(Layer.provide(fsLayer))
+    ),
+    Layer.effect(ChildProcessSpawner.ChildProcessSpawner),
+    Layer.provide(fsLayer)
+  )
   const artifact =
     options.azure === true
       ? Artifact.layer
-      : Layer.unwrap(
-          Effect.map(FileSystem.FileSystem, (fs) => {
+      : FileSystem.FileSystem.pipe(
+          Effect.map((fs) => {
             const transfer: FileBlobTransfer = {
               uploadFile: dual(2, (_url: string, _file: string) =>
                 options.transferFails === true
@@ -116,7 +120,8 @@ const fixture = (options: FixtureOptions) => {
               )
             }
             return Artifact.layerWith(transfer)
-          })
+          }),
+          Layer.unwrap
         )
   return artifact.pipe(
     Layer.provideMerge(
@@ -329,7 +334,11 @@ describe("Artifact uncovered protocol outcomes", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Artifact> {
         const uploadSpy = vi.spyOn(BlockBlobClient.prototype, "uploadFile").mockRejectedValue("upload refused")
         const downloadSpy = vi.spyOn(BlobClient.prototype, "downloadToFile").mockRejectedValue("download refused")
-        const exercise = Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Artifact> {
+        const exercise = Effect.fnUntraced(function* (): Effect.fn.Return<
+          void,
+          UploadResult | DownloadResult,
+          Artifact
+        > {
           const artifact = yield* Artifact
           assert.strictEqual((yield* Effect.flip(upload(artifact))).reason, "TransferFailed")
           assert.strictEqual((yield* Effect.flip(artifact.download(7, {}))).reason, "TransferFailed")

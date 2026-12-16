@@ -67,7 +67,8 @@ it.effect.prop(
   "backend scope parsing preserves both IDs and is stable through canonical serialization",
   [identifier, identifier],
   Effect.fnUntraced(function* ([run, job]): Effect.fn.Return<void, S.SchemaError> {
-    const parsed = backendIdsFrom(yield* tokenFor({ run, job }))
+    const token = yield* tokenFor({ run, job })
+    const parsed = backendIdsFrom(token)
     assertSuccess(parsed, BackendIds.make({ workflowRunBackendId: run, workflowJobRunBackendId: job }))
     const ids = Result.getOrThrow(parsed)
     const again = yield* tokenFor({ run: ids.workflowRunBackendId, job: ids.workflowJobRunBackendId })
@@ -117,13 +118,15 @@ it.effect.prop(
     const parsed = yield* parseDiagnostic(text)
     assert.deepStrictEqual(
       parsed,
-      { variable, service },
+      DiagnosticFields.make({ variable, service }),
       "base64url identifiers hold neither sentence delimiter, so parsing the real renderer output inverts it"
     )
     const reformatted = formatDiagnostic(parsed)
     assert.strictEqual(reformatted, text)
-    assert.strictEqual(formatDiagnostic(yield* parseDiagnostic(reformatted)), reformatted)
-    assert.deepStrictEqual(yield* parseDiagnostic(reformatted), parsed)
+    const reparsed = yield* parseDiagnostic(reformatted)
+    assert.strictEqual(formatDiagnostic(reparsed), reformatted)
+    const parsedAgain = yield* parseDiagnostic(reformatted)
+    assert.deepStrictEqual(parsedAgain, parsed)
   }),
   runs
 )
