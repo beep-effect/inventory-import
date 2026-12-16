@@ -8,16 +8,17 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import type { ExtractFramesManifestSummary, VideoProbe } from "./FFmpegModels.schema.ts"
 import {
-  FrameExtractionRequestFields,
-  FrameExtractionResultFields,
+  ExtractFramesManifest,
+  ExtractFramesRequest,
+  ExtractFramesResult,
   FrameIndex,
-  FrameManifestFields,
   NonNegativeSeconds,
   PositiveFrameRate,
   SafeFramePrefix,
@@ -453,7 +454,7 @@ export declare namespace TimestampedFrame {
  */
 export class ExtractFramesAtRequest extends S.Opaque<ExtractFramesAtRequest, { readonly brand: unique symbol }>()(
   S.Struct({
-    ...FrameExtractionRequestFields,
+    ...Struct.pick(ExtractFramesRequest.fields, ["manifestPath", "outDir", "overwrite", "prefix", "videoPath"]),
     maxWidth: S.Option(VideoDimension).pipe(
       S.withConstructorDefault(Effect.succeed(O.none<VideoDimension>())),
       S.annotateKey({
@@ -548,7 +549,13 @@ export declare namespace ExtractFramesAtManifestOptions {
  */
 export class ExtractFramesAtManifest extends S.Opaque<ExtractFramesAtManifest, { readonly brand: unique symbol }>()(
   S.Struct({
-    ...FrameManifestFields,
+    ...Struct.pick(ExtractFramesManifest.fields, [
+      "manifestPath",
+      "outputDirectory",
+      "probe",
+      "sourceVideo",
+      "summary"
+    ]),
     frames: S.Array(TimestampedFrame).pipe(S.annotateKey({ description: "Committed timestamped frame records." })),
     options: ExtractFramesAtManifestOptions.pipe(
       S.annotateKey({ description: "Extraction options recorded for reproducibility." })
@@ -598,7 +605,7 @@ export declare namespace ExtractFramesAtManifest {
  */
 export class ExtractFramesAtResult extends S.Opaque<ExtractFramesAtResult, { readonly brand: unique symbol }>()(
   S.Struct({
-    ...FrameExtractionResultFields,
+    ...Struct.pick(ExtractFramesResult.fields, ["frameCount", "outDir", "videoPath"]),
     frames: S.Array(TimestampedFrame).pipe(S.annotateKey({ description: "Committed timestamped frame records." })),
     manifestPath: S.String.pipe(S.annotateKey({ description: "Path to the committed extract-frames-at manifest." }))
   }).pipe(

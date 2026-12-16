@@ -9,7 +9,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Struct from "effect/Struct"
 
 import type { M365Shape } from "@beep/m365/M365"
 import {
@@ -33,7 +32,6 @@ import {
 } from "@beep/m365/M365Graph"
 
 import { $I } from "../../src/internal/identity.ts"
-import { everyVerb } from "./M365Verbs.ts"
 
 class NotExposedByMcp extends S.TaggedError<NotExposedByMcp, { readonly brand: unique symbol }>(
   $I.id("NotExposedByMcp")
@@ -86,6 +84,29 @@ const listEvents: M365Shape["listEvents"] = () => Effect.succeed(M365EventCollec
 const listMessages: M365Shape["listMessages"] = () => Effect.succeed(M365MessageCollection.make({ value: [message] }))
 const listSites: M365Shape["listSites"] = () => Effect.succeed(M365SiteCollection.make({ value: [site] }))
 
+const addMessageAttachment: M365Shape["addMessageAttachment"] = notExposedByMcp
+const createContact: M365Shape["createContact"] = notExposedByMcp
+const createContactFolder: M365Shape["createContactFolder"] = notExposedByMcp
+const createDraftMessage: M365Shape["createDraftMessage"] = notExposedByMcp
+const createEvent: M365Shape["createEvent"] = notExposedByMcp
+const createMasterCategory: M365Shape["createMasterCategory"] = notExposedByMcp
+const deleteContact: M365Shape["deleteContact"] = notExposedByMcp
+const deleteContactFolder: M365Shape["deleteContactFolder"] = notExposedByMcp
+const deleteDraftMessage: M365Shape["deleteDraftMessage"] = notExposedByMcp
+const deleteEvent: M365Shape["deleteEvent"] = notExposedByMcp
+const downloadMessageAttachment: M365Shape["downloadMessageAttachment"] = notExposedByMcp
+const ensureMasterCategories: M365Shape["ensureMasterCategories"] = notExposedByMcp
+const findEventsByIdempotencyKey: M365Shape["findEventsByIdempotencyKey"] = notExposedByMcp
+const getMailFolder: M365Shape["getMailFolder"] = notExposedByMcp
+const getMessageAuthoredText: M365Shape["getMessageAuthoredText"] = notExposedByMcp
+const listContactFolders: M365Shape["listContactFolders"] = notExposedByMcp
+const listContacts: M365Shape["listContacts"] = notExposedByMcp
+const listMasterCategories: M365Shape["listMasterCategories"] = notExposedByMcp
+const listMessageAttachments: M365Shape["listMessageAttachments"] = notExposedByMcp
+const sendDraftMessage: M365Shape["sendDraftMessage"] = notExposedByMcp
+const updateEvent: M365Shape["updateEvent"] = notExposedByMcp
+const updateMessageCategories: M365Shape["updateMessageCategories"] = notExposedByMcp
+
 /**
  * The driver double as a layer.
  *
@@ -93,19 +114,39 @@ const listSites: M365Shape["listSites"] = () => Effect.succeed(M365SiteCollectio
  */
 export const ReadOnlyM365Layer: Layer.Layer<M365> = Layer.succeed(
   M365,
-  M365.of(
-    Struct.assign(everyVerb(notExposedByMcp), {
-      deltaDriveItems,
-      downloadDriveItemContent,
-      getEvent,
-      getListItem,
-      getMessage,
-      getSite,
-      listDriveItemVersions,
-      listDrives,
-      listEvents,
-      listMessages,
-      listSites
-    })
-  )
+  M365.of({
+    deltaDriveItems,
+    downloadDriveItemContent,
+    getEvent,
+    getListItem,
+    getMessage,
+    getSite,
+    listDriveItemVersions,
+    listDrives,
+    listEvents,
+    listMessages,
+    listSites,
+    addMessageAttachment,
+    createContact,
+    createContactFolder,
+    createDraftMessage,
+    createEvent,
+    createMasterCategory,
+    deleteContact,
+    deleteContactFolder,
+    deleteDraftMessage,
+    deleteEvent,
+    downloadMessageAttachment,
+    ensureMasterCategories,
+    findEventsByIdempotencyKey,
+    getMailFolder,
+    getMessageAuthoredText,
+    listContactFolders,
+    listContacts,
+    listMasterCategories,
+    listMessageAttachments,
+    sendDraftMessage,
+    updateEvent,
+    updateMessageCategories
+  })
 )

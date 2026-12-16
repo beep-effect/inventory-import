@@ -22,7 +22,7 @@ commits. Upstream is beep-effect at `4ea81404b8e`.
 | 6 | Wave C, the six: `commands`, `exiftool`, `github`, `libpff`, `n3`, `wink`, `nlp-mcp` | done [history](history/2026-12-15-wave-c.md) |
 | 7 | Wave D, core drivers: `doc-text`, `tika`, `firecrawl`, `git`, `oxigraph`, `shacl`, `rdf-canonize`, `anthropic`, `openai` | done [history](history/2026-12-16-wave-d.md) |
 | 8 | Wave E: `github-actions` | done [history](history/2026-12-16-wave-e.md) |
-| 9 | Wave F, connectors: `tesseract`, `poppler`, `pdf-tools`, `ffmpeg`, `m365`, `m365-mcp`, `hubspot`, `box`, `phoenix` | doing [box decision](../../explorations/ideal-architecture/decisions/2026-12-16-box-ports-through-a-generator-command.md) |
+| 9 | Wave F, connectors: `tesseract`, `poppler`, `pdf-tools`, `ffmpeg`, `m365`, `m365-mcp`, `hubspot`, `box`, `phoenix` | doing [history](history/2026-12-16-wave-f.md) |
 | 10 | Every law green on #1509's head in hosted CI with no new exception | todo |
 | 11 | Close: SPEC `status: done`, the Acceptance boxes and the closing note, on #1509; #1509 merged through the gate | todo |
 
@@ -56,16 +56,10 @@ These steps are asked with the ask tool, and the step waits on the answer:
 ## Current blocker
 
 None. Wave E merged on 2026-12-16 ([PR #1992](https://github.com/beep-effect/inventory-import/pull/1992),
-`69e083714b`). Step 9, Wave F, is under way: the eight connectors other than box are in their first pull request, and
-box follows in its own, after its generator is ported as a command.
+`69e083714b`); step 9, Wave F, is next.
 
 ## Choices made
 
-- 2026-12-16: Benjamin chose, by dialog, that box ports through its generator rewritten as an `effect/cli` command, in
-  its own pull request after the other eight connectors
-  ([decision](../../explorations/ideal-architecture/decisions/2026-12-16-box-ports-through-a-generator-command.md)),
-  and that m365's MSAL token-cache plugin is a Promise entry point
-  ([decision](../../explorations/ideal-architecture/decisions/2026-12-16-m365-token-cache-plugin-is-a-promise-entry-point.md)).
 - 2026-12-09: the route and the scope, by four decisions asked in one round (see SPEC, Decisions). The goal takes
   the whole brief, against the recommendation to move the nine connectors to a later goal.
 - 2026-12-09: the plan first had seven pull requests, the packet and one for each wave; Benjamin chose a single
