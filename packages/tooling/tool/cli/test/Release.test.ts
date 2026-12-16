@@ -242,9 +242,9 @@ describe("release", () => {
         const repo = yield* Repo
         const notes = yield* repo.text(repo.join(repo.root, "CHANGELOG.md"))
         const tag = yield* git("for-each-ref", "--format=%(contents)", "refs/tags/v0.7.0")
-        const summary =
-          "## v0.7.0 — 2026-11-29\n\nAdded\n\n- import three ingredients\n\nUpkeep\n\n- carry forward prior records"
-        expect(notes).toBe(`# Releases\n\n${summary}\n`)
+        const summary = "Added\n\n- import three ingredients\n\nUpkeep\n\n- carry forward prior records"
+        expect(notes).toBe(`# Releases\n\n## v0.7.0 — 2026-11-29\n\n${summary}\n`)
+        // Git strips the Markdown heading as a comment from the annotated tag.
         expect(tag).toBe(`v0.7.0\n\n${summary}`)
       })
     )
