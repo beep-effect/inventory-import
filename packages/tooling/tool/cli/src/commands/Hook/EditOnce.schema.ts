@@ -342,7 +342,7 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
         S.OptionFromOptionalKey
       )
     }).pipe(
-      S.annotateKey({ description: "Delivery measured for a local refusal, absent on old or forwarded records" }),
+      S.annotateKey({ description: "Delivery of a complete refusal to the harness, absent when unconfirmed" }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),

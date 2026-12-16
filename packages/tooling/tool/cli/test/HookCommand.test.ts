@@ -40,6 +40,7 @@ import { vi } from "vitest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { HookRefused } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { relayHarness } from "../src/commands/Hook/EditHook.task.ts"
 import { EditRecord } from "../src/commands/Hook/EditOnce.schema.ts"
 import { CursorEditReply, cursorContextLimit } from "../src/commands/Hook/EditPayload.schema.ts"
 import { EditRecords } from "../src/commands/Hook/EditRecords.service.ts"
@@ -758,6 +759,28 @@ const countsOf = (line: EditRecord) =>
   A.map(line.laws, ({ law, fixed, refusedLines }) => [law, fixed, refusedLines] as const)
 
 layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and record", (it) => {
+  it.effect(
+    "delivers a refusal with unknown timing when a child returns an unreadable record",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Services | Scope.Scope
+    > {
+      const path = yield* Path.Path
+      const other = yield* otherCheckoutWithEdit(
+        `console.log("${relayHarness} invalid")\nconsole.error("refused in child")\nprocess.exit(2)\n`
+      )
+      const record = yield* recordFile()
+      const reply = yield* hooked({ hook: "edit", stdin: edit(path.join(other, "packages/x/src/a.ts")) }).pipe(
+        recordedAt(record)
+      )
+      assertFailure(reply.ended, HookRefused.make({}))
+      expect([reply.err, reply.out]).toEqual([["refused in child"], ""])
+      const { lines } = yield* recordsIn(record)
+      expect(A.map(lines, (line) => [line.outcome, line.diagnostic])).toEqual([["Refused", O.none()]])
+    }, Effect.scoped)
+  )
+
   it.effect(
     "writes the hazards law's fix and the formatting once, tells the agent, and records the counts and no path",
     Effect.fnUntraced(function* (): Effect.fn.Return<
