@@ -27,8 +27,9 @@ import * as ChangeRole from "./commands/ChangeRole.command.ts"
  *
  * **Details**
  *
- * It reads the organization, the member changed and the sender, both members keyed `<organizationId>/<memberId>`. An
- * admin changing their own role names one instance twice, and both names read its one state.
+ * It reads the {@link Organization} and two {@link Member} records, one for the person whose role changes and
+ * one for the sender. Both use the key `<organizationId>/<memberId>`. An admin changing their own role names
+ * one instance twice, and both names read its one state.
  *
  * @see {@link ChangeRole.decide} for the checks and events for this decision
  * @category models

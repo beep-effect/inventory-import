@@ -110,6 +110,10 @@ export declare namespace MemoryAccount {
 /**
  * A seeded account, preserving its email and deriving its normalized lookup key
  *
+ * **Details**
+ *
+ * Decoding yields a {@link MemoryAccount}, which checks that the lookup key matches the email address.
+ *
  * @see {@link SeedAccount.Encoded} for the fields to supply when seeding an account
  * @category models
  */
@@ -281,7 +285,7 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
     })
   )
 
-  /** The membership as the last-admin rule weighs it: its role, and whether anyone signs in as it. */
+  /** The {@link AdminCandidate} the last-admin rule checks for role and sign-in eligibility. */
   static readonly toAdminCandidate = (row: MemoryMembership): AdminCandidate =>
     AdminCandidate.make({
       memberId: row.member.id,
