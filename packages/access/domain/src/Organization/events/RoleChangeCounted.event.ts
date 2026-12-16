@@ -16,22 +16,6 @@ import { $I } from "../../internal/identity.ts"
 import * as OrganizationState from "../Organization.state.ts"
 
 /**
- * The fields of a change of role: whose, from which role to which, and by which admin.
- *
- * **Details**
- *
- * The event and the write `MemberRows` makes from it both carry these, so they are declared once.
- *
- * @category constants
- */
-export const change = {
-  memberId: MemberId.pipe(S.annotateKey({ description: "The member whose role changed" })),
-  from: Role.pipe(S.annotateKey({ description: "Their role before" })),
-  to: Role.pipe(S.annotateKey({ description: "Their role after" })),
-  by: MemberId.pipe(S.annotateKey({ description: "The admin who changed it" }))
-}
-
-/**
  * A member's role changed, counted on their organization
  *
  * **Details**
@@ -43,7 +27,12 @@ export const change = {
  */
 export class Event extends Domain.Event(
   "RoleChangeCounted",
-  change,
+  {
+    memberId: MemberId.pipe(S.annotateKey({ description: "The member whose role changed" })),
+    from: Role.pipe(S.annotateKey({ description: "Their role before" })),
+    to: Role.pipe(S.annotateKey({ description: "Their role after" })),
+    by: MemberId.pipe(S.annotateKey({ description: "The admin who changed it" }))
+  },
   $I.named("RoleChangeCounted", { description: "A member's role changed, counted on their organization" })
 ) {}
 
