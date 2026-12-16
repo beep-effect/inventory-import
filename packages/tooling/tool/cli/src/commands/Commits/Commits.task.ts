@@ -363,7 +363,7 @@ export const record = Effect.fn("Commits.record")(function* (input: {
   const target = O.getOrElse(input.commit, () => "HEAD")
   const repo = yield* Repo
   const note = yield* repo.run("git", ["notes", "--ref=commit-record", "show", "--", target])
-  const stored = note.code === 0 ? S.decodeOption(CommitRecord.FromJson)(note.stdout) : O.none()
+  const stored = note.code === 0 ? CommitRecord.FromJson.decodeOption(note.stdout) : O.none()
   const rolled = O.isSome(stored) ? stored.value : yield* recordOfCommit(target)
   if (input.trailers) return A.map(trailerLinesOf(rolled), out)
   const json = yield* CommitRecord.FromJson.encodeEffect(rolled).pipe(
@@ -401,14 +401,13 @@ export const notes = Effect.fn("Commits.notes")(function* (): Effect.fn.Return<R
   const missing = A.filter(Str.split("\n")(merges), (sha) => Str.isNonEmpty(sha) && !HashSet.has(existing, sha))
   yield* Effect.forEach(
     missing,
-    (sha) =>
-      Effect.gen(function* () {
-        const value = yield* recordOfCommit(sha)
-        const json = yield* CommitRecord.FromJson.encodeEffect(value).pipe(
-          Effect.mapError((cause) => RepoError.make({ path: sha, message: cause.message }))
-        )
-        yield* notesGit(["notes", "--ref=commit-record", "add", "-m", json, sha])
-      }),
+    Effect.fnUntraced(function* (sha: string): Effect.fn.Return<void, RepoError, Repo> {
+      const value = yield* recordOfCommit(sha)
+      const json = yield* CommitRecord.FromJson.encodeEffect(value).pipe(
+        Effect.mapError((cause) => RepoError.make({ path: sha, message: cause.message }))
+      )
+      yield* notesGit(["notes", "--ref=commit-record", "add", "-m", json, sha])
+    }),
     { concurrency: 1, discard: true }
   )
   return [out(`Recorded ${A.length(missing)} merges in refs/notes/commit-record`)]
