@@ -7,14 +7,18 @@
 
 import { describe, it } from "@effect/vitest"
 import { assertFalse, assertNone, assertSome, assertTrue, deepStrictEqual } from "@effect/vitest/utils"
+import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { BoxApiFailureConflict, BoxApiFailureContext, BoxError } from "@beep/box/BoxError"
 import { throwInTest } from "@beep/test-throw"
+
+import { fcRuns, mentionsAny, renderedForms } from "./support/boxFakes.ts"
 
 const emptySha1 = "da39a3ee5e6b4b0d3255bfef95601890afd80709"
 const itemName = "Engagement Letter - Jane Doe.pdf"
@@ -202,17 +206,26 @@ describe("BoxError conflict detail", () => {
       const errors = A.map([folderConflicts, fileConflict], (conflicts) =>
         BoxError.fromUnknown({ method: "uploads.uploadFile", cause: sdkFailure(conflicts) })
       )
-      const encoded = yield* Effect.forEach(errors, (error) => BoxError.FromJson.encodeEffect(error), {
-        concurrency: 1
-      })
-      const rendered = A.appendAll(
-        encoded,
-        A.flatMap(errors, (error) => [String(error), error.message])
-      )
+      const texts = yield* renderedForms(errors)
 
-      assertFalse(A.some(rendered, (text) => A.some(sentinels, (sentinel) => Str.includes(sentinel)(text))))
-      assertTrue(A.some(encoded, Str.includes(`"sha1":"${emptySha1}","size":629644`)))
+      assertFalse(mentionsAny({ texts, sentinels }))
+      assertTrue(A.some(texts, Str.includes(`"sha1":"${emptySha1}","size":629644`)))
     })
+  )
+
+  it.effect.prop(
+    "round-trips any conflict and sheds an injected name on the way back out",
+    [Arbitrary.schema(BoxApiFailureConflict)],
+    Effect.fnUntraced(function* ([conflict]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* encodeConflict(conflict)
+      const decoded = yield* S.decodeEffect(BoxApiFailureConflict)(encoded)
+      const shed = yield* S.decodeEffect(BoxApiFailureConflict)(Struct.assign(encoded, { etag, name: itemName }))
+      const reencoded = yield* encodeConflict(shed)
+
+      deepStrictEqual(decoded, conflict)
+      deepStrictEqual(reencoded, encoded)
+    }),
+    { arbitrary: fcRuns(25) }
   )
 
   it.effect(
