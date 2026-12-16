@@ -481,9 +481,9 @@ describe("BlobStore", () => {
             )
             assert.strictEqual(seen[0]?.method, "PUT")
             assert.isTrue(
-              O.exists(
-                O.flatMap(A.head(seen), (entry) => entry.authorization),
-                Str.includes("AWS4-HMAC-SHA256 Credential=AKIAEXAMPLE/")
+              A.head(seen).pipe(
+                O.flatMap((entry) => entry.authorization),
+                O.exists(Str.includes("AWS4-HMAC-SHA256 Credential=AKIAEXAMPLE/"))
               )
             )
           })
