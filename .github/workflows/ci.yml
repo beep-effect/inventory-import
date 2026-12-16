@@ -79,26 +79,3 @@ jobs:
       relevance_since: ${{ inputs.relevance_since || '' }}
       relevance_until: ${{ inputs.relevance_until || '' }}
     secrets: inherit
-
-  ui-verification-proof:
-    name: Verify kit and Result controls in Chromium
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 2031 && github.event.pull_request.head.repo.full_name == github.repository }}
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .tool-versions
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-      - run: bun install --frozen-lockfile
-      - uses: ./.github/actions/setup-fleet-tools
-        with:
-          chrome: "true"
-      - run: bun run beep app journey ui-verification

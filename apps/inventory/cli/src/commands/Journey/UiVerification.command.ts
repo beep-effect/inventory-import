@@ -67,7 +67,7 @@ const bundle = (comparison: string) =>
               contents:
                 'import * as Atom from "effect/reactivity/Atom"; export const takeBackImport = Atom.make({waiting:false})'
             }))
-            if (comparison !== "")
+            if (Str.isNonEmpty(comparison))
               builder.onLoad({ filter: /\/ResultTakeBack\.component\.tsx$/ }, () => ({
                 contents: comparison,
                 loader: "tsx"
