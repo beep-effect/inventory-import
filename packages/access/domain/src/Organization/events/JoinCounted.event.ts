@@ -33,7 +33,9 @@ export class Event extends Domain.Event(
     by: MemberId.pipe(S.annotateKey({ description: "The admin who added them" }))
   },
   $I.named("JoinCounted", { description: "A person was added as a member, counted on their organization" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * What an organization is after `JoinCounted`: one admin more when the person added joined as an admin.

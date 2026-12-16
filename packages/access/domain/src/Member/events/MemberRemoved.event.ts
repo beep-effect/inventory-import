@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import * as S from "effect/Schema"
+
 import * as Domain from "@alchemy.run/domain"
 
 import { $I } from "../../internal/identity.ts"
@@ -23,7 +25,9 @@ export class Event extends Domain.Event(
   "MemberRemoved",
   {},
   $I.named("MemberRemoved", { description: "A member was removed from their organization" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * What a member is after `MemberRemoved`: removed, keeping the ids they were in under.
