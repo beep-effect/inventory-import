@@ -40,7 +40,8 @@ layer(NodeServices.layer)("Founding", (it) => {
         "TheFounderHoldsTheirAccountsClaim",
         "TheFounderIsNotTheOperator",
         "TheFounderIsTheAccountNamed",
-        "TheFounderIsTheOneAdmin"
+        "TheFounderIsTheOneAdmin",
+        "TheFoundingNamesItsFounder"
       ])
       // The rest of its report: the states it leaves, that it records, that it never dies, its paths, its checks.
       expect(decisionFailures(report), said).toEqual([])

@@ -26,7 +26,7 @@ export const accessRoute = Effect.fn("journey.accessRoute")(function* (input: {
   readonly headers: Readonly<Record<string, string>>
 }): Effect.fn.Return<void, StepThrew> {
   const { pages } = input
-  const host = new URL(input.origin).host
+  const socketOrigin = `wss://${new URL(input.origin).host}`
   const services = yield* Effect.context<never>()
   const run = Effect.runPromiseWith(services)
   const warned = Effect.ignore({ log: "Warn", message: "a request to another host than the preview's was not refused" })
@@ -34,9 +34,12 @@ export const accessRoute = Effect.fn("journey.accessRoute")(function* (input: {
     run(Effect.tryPromise({ try: () => route.abort("blockedbyclient"), catch: StepThrew.fromCause }).pipe(warned))
   const close: (socket: WebSocketRoute) => Promise<void> = (socket) =>
     run(Effect.tryPromise({ try: () => socket.close(), catch: StepThrew.fromCause }).pipe(warned))
-  yield* Effect.tryPromise({ try: () => pages.route((url) => url.host !== host, refuse), catch: StepThrew.fromCause })
   yield* Effect.tryPromise({
-    try: () => pages.routeWebSocket((url) => url.host !== host, close),
+    try: () => pages.route((url) => url.origin !== input.origin, refuse),
+    catch: StepThrew.fromCause
+  })
+  yield* Effect.tryPromise({
+    try: () => pages.routeWebSocket((url) => url.origin !== socketOrigin, close),
     catch: StepThrew.fromCause
   })
   yield* Effect.tryPromise({ try: () => pages.setExtraHTTPHeaders(input.headers), catch: StepThrew.fromCause })

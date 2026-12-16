@@ -14,13 +14,14 @@ import * as Result from "effect/Result"
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
+import { isPreviewOrigin } from "../src/commands/Journey/ImportSample.command.ts"
 import type { Seen } from "../src/commands/Journey/ImportSample.rules.ts"
 import {
   countOf,
   countsOf,
   differences,
   firstNumber,
-  nothingToImport,
+  reviewRefusal,
   readyForSample,
   seenLines
 } from "../src/commands/Journey/ImportSample.rules.ts"
@@ -53,7 +54,10 @@ describe("repeatable sample uploads", () => {
   const inventory = { fileName: "import-sample-run.csv", baseline: 27, expected: 155, after: "182 items" }
 
   it("rejects an overlap before confirming", () => {
-    expect(readyForSample({ review: seen.review, expected: 155 })).toBe(true)
+    expect(reviewRefusal({ review: seen.review, expected: 155 })).toEqual(O.none())
+    expect(reviewRefusal({ review: countsOf(["Ready 154"]), expected: 155 })).toEqual(
+      O.some("Expected 155 ready rows with fresh SKUs. No items were confirmed. Retry with another sample.")
+    )
     expect(readyForSample({ review: countsOf(["Ready 154", "Already there 1"]), expected: 155 })).toBe(false)
     expect(readyForSample({ review: countsOf(["Ready 155", "Already there 1"]), expected: 155 })).toBe(false)
   })
@@ -97,16 +101,59 @@ describe("how import-sample judges the import", () => {
   })
 
   it("says to launch a fresh Dev stack when the Review counts nothing Ready", () => {
-    expect(nothingToImport(countsOf(["Already there 155", "Cannot import 21", "All 200"]))).toEqual(
+    expect(
+      reviewRefusal({ review: countsOf(["Already there 155", "Cannot import 21", "All 200"]), expected: undefined })
+    ).toEqual(
       O.some(
         "the Review counts no row Ready (Already there 155): this app has imported items_messy.csv before. Launch a fresh Dev stack and run the journey again"
       )
     )
-    expect(nothingToImport(seen.review)).toEqual(O.none())
+    expect(reviewRefusal({ review: seen.review, expected: undefined })).toEqual(O.none())
   })
 })
 
 const journey = cliOf(journeyCommand)
+
+describe("preview credentials", () => {
+  const host = "inventory-website-pr-1761-4inr4qpljfrwifio.elpresidank.workers.dev"
+  it("accepts the deployed website origin only", () => {
+    expect(isPreviewOrigin(new URL(`https://${host}`))).toBe(true)
+    for (const url of [
+      `http://${host}`,
+      `https://${host}:8443`,
+      `https://${host}.example.org`,
+      `https://user@${host}`,
+      `https://${host}@example.org`,
+      `https://sub.${host}`,
+      "https://inventory-website-pr-1.elpresidank.workers.dev",
+      "https://inventory-website-staging.elpresidank.workers.dev",
+      "https://inventory-website-pr-1761-4inr4qpljfrwifio.example.workers.dev"
+    ])
+      expect(isPreviewOrigin(new URL(url))).toBe(false)
+  })
+
+  it.effect(
+    "refuses other sites before requesting credentials or a browser",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      for (const name of ["import-sample", "take-back"]) {
+        const ran = yield* ranIn({
+          tree: {},
+          run: journey(["journey", name, "--origin", "https://example.org", "--preview"]).pipe(built(Journey.layer)),
+          tools: noTools,
+          env: {}
+        })
+        expect(ran.result).toEqual(
+          Result.fail(
+            CommandFailed.make({
+              message:
+                "--preview requires the HTTPS origin of an inventory pull request preview on elpresidank.workers.dev"
+            })
+          )
+        )
+      }
+    })
+  )
+})
 
 describe("import-sample, run through its command line", () => {
   it.effect(

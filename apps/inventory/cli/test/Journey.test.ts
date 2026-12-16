@@ -19,10 +19,10 @@ import * as Str from "effect/String"
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
+import { runEvidence } from "../src/commands/Journey/ImportSample.command.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
 import type { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
 import { Journey } from "../src/commands/Journey/Journey.service.ts"
-import { keptEvidence } from "../src/commands/Journey/TakeBackKept.command.ts"
 import { differences } from "../src/commands/Journey/TwoReviewers.rules.ts"
 import { built, cliOf, noTools, ranIn } from "./support/folder.ts"
 
@@ -47,10 +47,10 @@ it.effect(
     const fs = yield* FileSystem.FileSystem
     const root = yield* fs.makeTempDirectoryScoped()
     const directory = `${root}/take-back-kept`
-    const first = yield* keptEvidence(directory)
+    const first = yield* runEvidence(directory)
     yield* fs.writeFileString(`${first}/record.txt`, "passed")
     yield* fs.writeFileString(`${first}/05-keep-confirm.png`, "first")
-    const retry = yield* keptEvidence(directory)
+    const retry = yield* runEvidence(directory)
     yield* fs.writeFileString(`${retry}/05-keep-confirm.png`, "retry")
     const files = yield* fs.readDirectory(retry)
     expect(files).toEqual(["05-keep-confirm.png"])
@@ -58,6 +58,10 @@ it.effect(
     expect(original).toBe("first")
     const record = yield* fs.readFileString(`${first}/record.txt`)
     expect(record).toBe("passed")
+    const last = yield* runEvidence(directory)
+    yield* fs.writeFileString(`${last}/record.txt`, "new result")
+    const partial = yield* fs.readDirectory(retry)
+    expect(partial).toEqual(["05-keep-confirm.png"])
   }, built(NodeServices.layer))
 )
 

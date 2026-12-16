@@ -11,9 +11,9 @@ import type * as SchemaAST from "effect/SchemaAST"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { PosInt } from "@beep/schema/PosInt"
 import { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
 
-import { PosInt } from "../PosInt/PosInt.schema.ts"
 import { $I } from "../internal/identity.ts"
 
 /**

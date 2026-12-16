@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:39f04228550f8491c4c8d0baa852d5c3bcb79d1b6c41521abf48b8b70b96fb2f",
+  "review_key": "similar-code:review:v1:3ebdd66cb16b5417faa156ae945d0d417e39f7e0d89d6c094d4057ad10d8cded",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fromOxigraphTerm reads a SPARQL binding, literals and the default graph included; fromOxigraphSubject reads only a named or blank node and refuses the rest as a subject."
+}

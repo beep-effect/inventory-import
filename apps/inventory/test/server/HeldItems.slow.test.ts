@@ -27,9 +27,9 @@ import { HeldByImport } from "@inventory/catalog-domain/Item/values/HeldByImport
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
-import { WritePlace } from "@inventory/catalog-domain/Item/values/WritePlace.value"
 import { HeldItemsD1 } from "@inventory/catalog-host/HeldItemsD1"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
+import { WritePlace } from "@inventory/kernel/EventPlace"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TestDatabase } from "./support/app.ts"

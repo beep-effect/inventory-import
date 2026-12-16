@@ -112,7 +112,7 @@ const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (i
   const { page, origin, headers, limit } = input
   const id = new URL(page.url()).searchParams.get("import")
   if (P.isNull(id)) return yield* JourneyFailed.make({ message: "the Result step's address names no import" })
-  const got = yield* step(() => page.request.get(`${origin}/api/v1/imports/${id}`, { headers }))
+  const got = yield* step(() => page.request.get(`${origin}/api/v1/imports/${id}`, { headers, maxRedirects: 0 }))
   const view: unknown = yield* step(() => got.json())
   const { press } = yield* S.decodeUnknownEffect(PressSeen)(view).pipe(JourneyFailed.mapError())
   const commandId = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe())
@@ -120,6 +120,7 @@ const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (i
     page.request.post(`${origin}/api/v1/imports/${id}/take-back`, {
       data: { seen: press.seen, commandId },
       headers: { ...headers, origin },
+      maxRedirects: 0,
       timeout: limit
     })
   ).pipe(
@@ -217,7 +218,7 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   StepThrew | JourneyFailed | BrowserMissing,
   Journey | FileSystem.FileSystem | Scope.Scope
 > {
-  const { fs, pages, page, problems, headers } = yield* opened({
+  const { fs, pages, page, problems, headers, folder } = yield* opened({
     name: "take-back",
     origin: input.origin,
     folder: input.folder,
@@ -226,17 +227,17 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   yield* step(() => page.goto(input.origin))
   yield* step(() => page.getByText(sampleFile.firstScreen).first().waitFor({ timeout: stepLimit }))
   const upload = yield* prepareSample({
-    ...recoverySite({ ...input, page, headers }),
+    ...recoverySite({ ...input, page, headers, folder }),
+    evidenceRoot: input.folder,
     samplePath: input.samplePath,
     readBaseline: baselineOn(page)
   })
-  const imported = yield* play({ page, origin: input.origin, folder: input.folder, problems, upload })
+  const imported = yield* play({ page, origin: input.origin, folder, problems, upload })
   const importWrong = differences(imported)
   if (A.isReadonlyArrayNonEmpty(importWrong))
     return yield* JourneyFailed.make({
       message: `the import disagreed before the take-back: ${A.join(importWrong, "; ")}`
     })
-  const { folder } = input
   const other = yield* step(() => pages.newPage())
   other.on("pageerror", (error) => MutableRef.update(problems, A.append(threwLine(error))))
   yield* step(() => other.goto(input.origin))

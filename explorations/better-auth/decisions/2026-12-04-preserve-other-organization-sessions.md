@@ -12,6 +12,8 @@ options:
 recommended: "Preserve Northline"
 answer: "Preserve Northline"
 decides: goals/auth-provider-foundations#4
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-16-a-directory-change-is-held-for-an-admin#Prairie access is refused as soon as the directory deactivates"
 ---
 
 # Keep the other organization's session after directory deactivation

@@ -35,9 +35,8 @@ import {
   differWords,
   differences,
   firstNumber,
-  nothingToImport,
   passedLine,
-  readyForSample,
+  reviewRefusal,
   recordJson,
   sampleFile,
   seenLines,
@@ -94,11 +93,7 @@ export const play = Effect.fn("journey.importSample.play")(function* (input: {
     page.getByRole("group", { name: "Show", exact: true }).getByRole("button").allInnerTexts()
   ).pipe(Effect.map(countsOf))
   yield* shot({ page, folder, name: "02-review.png" })
-  if (upload !== undefined && !readyForSample({ review, expected: upload.expected }))
-    return yield* JourneyFailed.make({
-      message: `Expected ${upload.expected} ready rows with fresh SKUs. No items were confirmed. Retry with another sample.`
-    })
-  const nothing = nothingToImport(review)
+  const nothing = reviewRefusal({ review, expected: upload?.expected })
   if (O.isSome(nothing)) return yield* JourneyFailed.make({ message: nothing.value })
 
   yield* step(() =>
@@ -179,8 +174,18 @@ export const previewGate: Effect.Effect<PreviewGate, CommandFailed> = Config.all
 )
 
 /**
- * The gate when `preview` asks for it, and none on a local app. A preview's origin must be https: the token and the
- * password never go in clear.
+ * Only the inventory website Worker of a pull request can receive preview credentials.
+ *
+ * @category predicates
+ */
+export const isPreviewOrigin = (url: URL): boolean =>
+  url.protocol === "https:" &&
+  url.username === "" &&
+  url.password === "" &&
+  /^https:\/\/inventory-website-pr-[1-9][0-9]*-[a-z0-9]{16}\.elpresidank\.workers\.dev$/.test(url.origin)
+
+/**
+ * Validate the destination before reading either secret. Local journeys need neither.
  *
  * @category constructors
  */
@@ -189,10 +194,10 @@ export const gateOf = (input: {
   readonly origin: URL
 }): Effect.Effect<O.Option<PreviewGate>, CommandFailed> => {
   if (!input.preview) return Effect.succeedNone
-  if (input.origin.protocol === "https:") return Effect.asSome(previewGate)
+  if (isPreviewOrigin(input.origin)) return Effect.asSome(previewGate)
   return Effect.fail(
     CommandFailed.make({
-      message: `--preview sends the Access token and the previews' password, so it takes an https:// origin, not ${input.origin.origin}`
+      message: "--preview requires the HTTPS origin of an inventory pull request preview on elpresidank.workers.dev"
     })
   )
 }
@@ -240,12 +245,26 @@ const gated = Effect.fn("journey.gated")(function* (input: {
  * @category models
  */
 export interface Opened {
+  readonly folder: string
   readonly fs: FileSystem.FileSystem
   readonly pages: BrowserContext
   readonly page: Page
   readonly problems: MutableRef.MutableRef<ReadonlyArray<string>>
   readonly headers: Readonly<Record<string, string>>
 }
+
+/**
+ * Allocate a permanent evidence directory for this invocation, including partial runs.
+ *
+ * @category programs
+ */
+export const runEvidence = Effect.fn("journey.runEvidence")(function* (
+  directory: string
+): Effect.fn.Return<string, JourneyFailed, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  yield* fs.makeDirectory(directory, { recursive: true }).pipe(JourneyFailed.mapError())
+  return yield* fs.makeTempDirectory({ directory, prefix: "run-" }).pipe(JourneyFailed.mapError())
+})
 
 /**
  * Chromium launched on the running app, its evidence folder made, and the first line said: `name`, the browser, the
@@ -267,17 +286,17 @@ export const opened = Effect.fn("journey.opened")(function* (input: {
   const journey = yield* Journey
   const fs = yield* FileSystem.FileSystem
   const executable = yield* journey.browser
-  yield* fs.makeDirectory(input.folder, { recursive: true }).pipe(JourneyFailed.mapError())
+  const folder = yield* runEvidence(input.folder)
   const browser = yield* journey.launched(executable)
   const pages = yield* step(() => browser.newContext({ viewport: { width: 1440, height: 900 } }))
   const page = yield* step(() => pages.newPage())
   const problems: MutableRef.MutableRef<ReadonlyArray<string>> = MutableRef.make([])
   page.on("pageerror", (error) => MutableRef.update(problems, A.append(threwLine(error))))
   const version = browser.version()
-  yield* Console.log(`${input.name}  ${executable} ${version}, ${input.origin}, evidence in ${input.folder}`)
+  yield* Console.log(`${input.name}  ${executable} ${version}, ${input.origin}, evidence in ${folder}`)
   yield* input.gate.pipe(
     O.toArray,
-    Effect.forEach((gate) => gated({ pages, page, origin: input.origin, folder: input.folder, gate }), {
+    Effect.forEach((gate) => gated({ pages, page, origin: input.origin, folder, gate }), {
       concurrency: 1,
       discard: true
     })
@@ -286,7 +305,7 @@ export const opened = Effect.fn("journey.opened")(function* (input: {
     O.map(accessHeaders),
     O.getOrElse((): Readonly<Record<string, string>> => ({}))
   )
-  return { fs, pages, page, problems, headers }
+  return { fs, pages, page, problems, headers, folder }
 })
 
 /** A separate upload leaves the existing inventory in place and checks what the Items page gained. */
@@ -330,15 +349,15 @@ const played = Effect.fn("journey.importSample.played")(function* (input: {
   readonly folder: string
   readonly gate: O.Option<PreviewGate>
 }): Effect.fn.Return<Seen, StepThrew | JourneyFailed | BrowserMissing, Journey | FileSystem.FileSystem | Scope.Scope> {
-  const { fs, page, problems } = yield* opened({ name: "import-sample", ...input })
+  const { fs, page, problems, folder } = yield* opened({ name: "import-sample", ...input })
   const seen = yield* input.repeatable
-    ? repeatImport({ ...input, page, problems })
-    : play({ page, origin: input.origin, folder: input.folder, problems })
+    ? repeatImport({ ...input, page, problems, folder })
+    : play({ page, origin: input.origin, folder, problems })
   const record = A.join([...seenLines(seen), ...differences(seen)], "\n")
   yield* fs
-    .writeFileString(`${input.folder}/record.json`, recordJson({ origin: input.origin, seen }))
+    .writeFileString(`${folder}/record.json`, recordJson({ origin: input.origin, seen }))
     .pipe(JourneyFailed.mapError())
-  yield* fs.writeFileString(`${input.folder}/record.txt`, `${record}\n`).pipe(JourneyFailed.mapError())
+  yield* fs.writeFileString(`${folder}/record.txt`, `${record}\n`).pipe(JourneyFailed.mapError())
   return seen
 })
 

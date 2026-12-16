@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cf7dc88562ac560a97b464115c41df780b4896944e39538eca338a7134ac0496",
+  "review_key": "similar-code:review:v1:08938c4d7074034502f215faa8015a5fe9246a986f2f0b9449d4ec4e6ef5b49d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "namedNodeLikeFromUnknown answers only named nodes; objectTermFromUnknown answers any object term. Both follow the same `term` and `ptr` wrappers, over different readers."
+}

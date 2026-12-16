@@ -21,7 +21,6 @@
     "./PathSafety/PathSafety": "./src/PathSafety/PathSafety.errors.ts",
     "./PathSafety/PathSafetyPolicy": "./src/PathSafety/PathSafetyPolicy.ts",
     "./PathSafety/PathSafetyService": "./src/PathSafety/PathSafetyService.ts",
-    "./PosInt/PosInt": "./src/PosInt/PosInt.schema.ts",
     "./SecretScrub/SecretScrub": "./src/SecretScrub/SecretScrub.schema.ts",
     "./SecretScrub/SecretScrubPolicy": "./src/SecretScrub/SecretScrubPolicy.ts",
     "./SecretScrub/SecretScrubService": "./src/SecretScrub/SecretScrubService.ts",

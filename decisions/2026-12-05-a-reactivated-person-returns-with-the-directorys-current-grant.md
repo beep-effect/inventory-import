@@ -13,6 +13,8 @@ options:
 recommended: "Directory's current grant"
 answer: "Directory's current grant"
 decides: goals/better-auth-plugins#14
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-16-a-directory-change-is-held-for-an-admin#reactivation links the same membership again"
 ---
 
 # A reactivated person returns with the directory's current grant

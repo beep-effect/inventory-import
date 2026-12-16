@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8e375cf59843b99beaf48c1a743ddd4772d62be768f528affef5fab0b8cb48ef",
+  "review_key": "similar-code:review:v1:8e6b78a37313bf2f9c327a2aeeb8476928fd80c59141fa4cca56d9194637cbf2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "toRdfJsLiteral writes a literal by its form; toRdfJsObject writes any object term and calls toRdfJsLiteral for the literal arm."
+}

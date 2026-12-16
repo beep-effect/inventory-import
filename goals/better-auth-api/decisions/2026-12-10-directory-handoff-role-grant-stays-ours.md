@@ -14,6 +14,8 @@ answer: "Keep PeopleStore.setRole strictly on api.updateMemberRole with acting h
 decides: goals/better-auth-api#4
 governs:
   - packages/access/host/src/DirectoryHandoff.adapter.ts
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-16-a-directory-change-is-held-for-an-admin#the named directory-actor role write beside relinkRemoved"
 ---
 
 # DirectoryHandoff keeps a named directory-actor role write beside relinkRemoved

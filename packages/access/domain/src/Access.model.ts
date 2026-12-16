@@ -30,6 +30,7 @@ import { Organization } from "./Organization/Organization.aggregate.ts"
 import { AddingMember } from "./People/AddingMember.decision.ts"
 import { ChangingRole } from "./People/ChangingRole.decision.ts"
 import { Founding } from "./People/Founding.decision.ts"
+import { MemberRows } from "./People/MemberRows.projection.ts"
 import { RemovingMember } from "./People/RemovingMember.decision.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -50,6 +51,7 @@ export class Access extends Domain.Model(
   {
     aggregates: [Organization, Member, MemberAccount],
     decisions: [Founding, AddingMember, ChangingRole, RemovingMember],
+    projections: [MemberRows],
     relations: {
       AMemberWhoIsInIsCounted: Domain.Relation({
         over: { organization: Organization, member: Member },

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:353028d5ef1d910afce5568bbfc79b213e80e3827f6a907ba7fc947eda26262d",
+  "review_key": "similar-code:review:v1:2c04bf0e135e2876a1bb21ced9f3d72d40895d119f2f2d7ca90ff9f94c9eec7f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "termFromUnknown reads one term by its termType; objectTermFromUnknown also follows the `term` and `ptr` wrappers the SHACL engine nests terms in, recursing into itself."
+}

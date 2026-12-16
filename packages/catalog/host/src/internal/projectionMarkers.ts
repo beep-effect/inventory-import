@@ -6,9 +6,9 @@
  */
 
 import type { SQL } from "drizzle-orm"
-import { and, eq, notExists, sql } from "drizzle-orm"
 
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
+import { markerKey, unmarked as unmarkedIn } from "@beep/d1/ProjectionMarker"
 
 import { projectionMarker } from "../ProjectionMarker.table.ts"
 
@@ -23,7 +23,8 @@ type MarkedEvent = {
 }
 
 /**
- * The condition that a projection has not yet applied an event: no marker of it for the event.
+ * The condition that a catalog projection has not yet applied an event: no marker of it for the event in
+ * `projectionMarker`.
  *
  * @category predicates
  */
@@ -35,20 +36,7 @@ export const unmarked = ({
   readonly db: DrizzleBuilders
   readonly projection: string
   readonly at: MarkedEvent
-}): SQL =>
-  notExists(
-    db
-      .select({ one: sql`1` })
-      .from(projectionMarker)
-      .where(
-        and(
-          eq(projectionMarker.organizationId, at.organizationId),
-          eq(projectionMarker.projection, projection),
-          eq(projectionMarker.stream, at.place.stream),
-          eq(projectionMarker.seq, at.place.seq)
-        )
-      )
-  )
+}): SQL => unmarkedIn({ db, table: projectionMarker, projection, at })
 
 /**
  * The insert of a projection's marker for an event, kept under `key` (the import or the item the event wrote); a
@@ -76,11 +64,4 @@ export const marking = ({
       seq: at.place.seq,
       importId: key
     })
-    .onConflictDoNothing({
-      target: [
-        projectionMarker.organizationId,
-        projectionMarker.projection,
-        projectionMarker.stream,
-        projectionMarker.seq
-      ]
-    })
+    .onConflictDoNothing({ target: markerKey(projectionMarker) })

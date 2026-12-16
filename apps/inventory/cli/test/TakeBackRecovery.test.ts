@@ -15,6 +15,7 @@ import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
 
+import { runEvidence } from "../src/commands/Journey/ImportSample.command.ts"
 import type { StepThrew } from "../src/commands/Journey/Journey.errors.ts"
 import { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
 import { settledItems } from "../src/commands/Journey/Sample.task.ts"
@@ -36,7 +37,8 @@ const pending = Effect.gen(function* () {
   const file = `${folder}/pending-take-back.json`
   yield* fs.writeFileString(samplePath, "Name,Qty,SKU\nBox,2,ABC-0001")
   const site = {
-    folder,
+    evidenceRoot: folder,
+    folder: yield* runEvidence(folder),
     samplePath,
     origin,
     url: () => `${origin}/?import=${id}`,
@@ -44,6 +46,7 @@ const pending = Effect.gen(function* () {
   }
   const upload = yield* prepareSample({
     ...site,
+    folder: yield* runEvidence(folder),
     read: () => Effect.die(JourneyFailed.make({ message: "Unexpected read" })),
     submitTakeBack: () => Effect.succeed(false)
   })
@@ -176,6 +179,7 @@ it.effect(
     const stillPending = yield* unchanged
     expect(stillPending).toBe(true)
     const next = yield* prepareSample({ ...site, read, readBaseline: (expected) => Effect.succeed(expected ?? 0) })
+    expect(next.path).toBe(`${site.folder}/${next.name}`)
     expect(next.baseline).toBe(27)
     expect(writes()).toBe(1)
     const kept = yield* exists

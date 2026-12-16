@@ -35,7 +35,9 @@ Preconditions:
   `Activity: Took back an import Dana Whitfield <file>: removed 155 items <when>` (`09-activity.png`, the
   **Events** view).
 
-Evidence goes to `.scratch/shots/verify-import/take-back/` unless `--evidence` names another folder.
+Each attempt prints a fresh `run-*` folder under `.scratch/shots/verify-import/take-back/` or the parent
+chosen with `--evidence`. Use that attempt’s screenshots and records together. Retry with the same parent
+directory, where the recovery receipt stays.
 
 ## Gotchas
 

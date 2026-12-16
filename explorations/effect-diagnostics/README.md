@@ -4,7 +4,7 @@ title: Effect diagnostics
 description: Which of seven Effect patterns can a checker prove, and where should each finding reach its author?
 status: graduated
 stage: graduated
-next: Verify the first law in local and hosted checks.
+next: Choose a separate goal before implementing another candidate.
 ---
 
 # Effect diagnostics
@@ -29,7 +29,7 @@ The [seven candidates](research/01-diagnostic-gaps.md) come from a comparison wi
 
 ## Goals
 
-The [first goal](../../goals/discarded-nested-effect/SPEC.md) is active. List linked goals with `bun run beep docs links explorations/effect-diagnostics` or search with `rg "from: explorations/effect-diagnostics" goals`.
+The [first goal](../../goals/discarded-nested-effect/SPEC.md) shipped one cached law in [PR #1963](https://github.com/beep-effect/inventory-import/pull/1963). List linked goals with `bun run beep docs links explorations/effect-diagnostics` or search with `rg "from: explorations/effect-diagnostics" goals`.
 
 [Enable one cached law](decisions/2026-12-15-enforce-discarded-nested-effect.md)
 

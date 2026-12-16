@@ -221,17 +221,27 @@ export const differences = (seen: Seen): ReadonlyArray<string> => [
 ]
 
 /**
- * Why there is nothing to confirm: the Review counted no row Ready, as on a Dev stack that has imported the sample
- * before. `O.none()` when there is something to import.
+ * Stop before confirmation when a generated upload overlaps inventory or the built-in sample has no ready rows.
  *
  * @category rules
  */
-export const nothingToImport = (review: ReadonlyArray<Count>): O.Option<string> =>
-  namedOrNone(countLabels.ready)(review) > 0
+export const reviewRefusal = ({
+  review,
+  expected
+}: {
+  readonly review: ReadonlyArray<Count>
+  readonly expected: number | undefined
+}): O.Option<string> => {
+  if (expected !== undefined)
+    return readyForSample({ review, expected })
+      ? O.none()
+      : O.some(`Expected ${expected} ready rows with fresh SKUs. No items were confirmed. Retry with another sample.`)
+  return namedOrNone(countLabels.ready)(review) > 0
     ? O.none()
     : O.some(
         `the Review counts no row Ready (Already there ${namedOrNone(countLabels.already)(review)}): this app has imported ${sampleFile.name} before. Launch a fresh Dev stack and run the journey again`
       )
+}
 
 /** A step's counts on one line, "Needs a decision 24 · Cannot import 21 · Ready 155 · All 200". */
 const countsLine = (counts: ReadonlyArray<Count>): string =>
