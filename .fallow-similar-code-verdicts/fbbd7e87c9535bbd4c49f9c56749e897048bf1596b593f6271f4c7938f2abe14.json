@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fbbd7e87c9535bbd4c49f9c56749e897048bf1596b593f6271f4c7938f2abe14",
+  "review_key": "similar-code:review:v1:2971cc48f6e3c23e95da169c9aaf3be8594fa0d455edfa4ae9238c75c1fb3447",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The memory twin's activityOf turns a people line into an Activity, worded in English; the D1 adapter's lineOf turns an Activity into the table's columns. Opposite directions over different records."
+}

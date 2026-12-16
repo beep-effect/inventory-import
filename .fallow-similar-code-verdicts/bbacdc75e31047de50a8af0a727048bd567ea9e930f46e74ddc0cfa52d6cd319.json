@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bbacdc75e31047de50a8af0a727048bd567ea9e930f46e74ddc0cfa52d6cd319",
+  "review_key": "similar-code:review:v1:c6ad42f9eaedffd31300d4274459301e1be60251a4f10f311a97dde2b52c333b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The memory twin's activityOf words a people fact in English and sets no agent, operator or reference; the D1 adapter's activityOf copies a stored line's columns under the record's names. Both end in Activity.make and read different sources."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ccc8ee5df5ef050931264b0e0029e819caa004b2bf578606085b228335f3f6b9",
+  "review_key": "similar-code:review:v1:e408d6b080e78a2bd092abdd6ec7e9eb9b46a7ad8e86f739c7b2133a2cd42c85",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "workerOn builds the Worker's fetch handler and its tracer over a host; modelsOn builds the hosted models' Layer over the same host. They share the host's shape, which each must spell for its own type parameters, and nothing of their bodies."
+}
