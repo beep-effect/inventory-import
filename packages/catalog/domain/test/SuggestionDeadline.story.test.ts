@@ -167,7 +167,7 @@ const firstRun = `${importId}:2`
  * Where a run of the pass is, as `Story.saga` compares it: completed with what the pass did. Only the case these
  * stories assert is named; the step compares its fields with the run's own.
  */
-type PassRun = Data.TaggedEnum<{ Completed: { readonly result: { readonly outcome: PassOutcome } } }>
+type PassRun = Data.TaggedEnum<{ readonly Completed: { readonly result: { readonly outcome: PassOutcome } } }>
 const PassRun = Data.taggedEnum<PassRun>()
 const ended = (pass: { readonly pass: number; readonly outcome: string }): SuggestionPassEnded.Event =>
   SuggestionPassEnded.Event.make({ pass: pass.pass, by: "ana", outcome: pass.outcome })
