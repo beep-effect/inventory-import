@@ -16,6 +16,8 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
+import type * as HttpBody from "effect/http/HttpBody"
+import type * as HttpServerError from "effect/http/HttpServerError"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import type * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as TestClock from "effect/testing/TestClock"
@@ -115,7 +117,11 @@ it.live(
     const worker = yield* modelsWorker.pipe(Effect.provideContext(hosted))
     const send = Effect.fnUntraced(function* (
       asked: DemoGrant
-    ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, S.SchemaError, Scope.Scope> {
+    ): Effect.fn.Return<
+      HttpServerResponse.HttpServerResponse,
+      S.SchemaError | HttpBody.HttpBodyError | HttpServerError.HttpServerError,
+      Scope.Scope
+    > {
       const body = yield* S.encodeEffect(S.fromJsonString(DemoGrant))(asked)
       const request = HttpServerRequest.fromWeb(
         new Request(`https://model.test${demoFoundingPath}`, {

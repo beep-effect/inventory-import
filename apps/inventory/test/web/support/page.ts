@@ -48,8 +48,10 @@ interface Page {
   readonly tab: Record<string, string>
   /** The names of the locks granted on this page. */
   readonly locks: ReadonlyArray<string>
-  /** The requests that asked who is signed in, oldest first: each is answered when the test says. */
+  /** Session reads and sign-in requests in send order, answered when the test says. */
   readonly asked: ReadonlyArray<{
+    readonly path: string
+    readonly method: string
     readonly headers: R.ReadonlyRecord<string, string>
     readonly answer: { (status: number): (body: string) => void; (body: string, status: number): void }
     readonly fail: () => void
@@ -67,6 +69,8 @@ vi.mock("effect/http/FetchHttpClient", () => ({
     HttpClient.make((request) =>
       Effect.callback<HttpClientResponse.HttpClientResponse, HttpClientError.HttpClientError>((resume) => {
         MutableRef.get(open)?.({
+          path: new URL(request.url, "http://localhost").pathname,
+          method: request.method,
           headers: request.headers,
           answer: dual(2, (body: string, status: number): void =>
             resume(

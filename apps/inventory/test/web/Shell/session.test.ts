@@ -20,6 +20,7 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -37,6 +38,7 @@ import { readerTags } from "@beep/locale/LocaleTag"
 import { browserTimeZone } from "@beep/locale/ReaderRequest"
 
 import { Ready, SessionState, SignedOut } from "@inventory/access-contract/Session/SessionState.read"
+import { DemoSession } from "@inventory/access-contract/Session/values/DemoSession.value"
 import { demoPaths } from "@inventory/access-contract/Session/values/DemoTicket.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
@@ -250,25 +252,27 @@ describe("opening a private demo from an email", () => {
       ],
       { concurrency: "unbounded" }
     )
-    const post = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(input))
-    vi.stubGlobal("fetch", post)
-    yield* Effect.addFinalizer(() =>
-      Effect.sync(() => {
-        vi.unstubAllGlobals()
-      })
-    )
+    const receipt = yield* S.encodeEffect(S.fromJsonString(DemoSession))(
+      DemoSession.make({ firstUse: input.firstUse, member: MemberKey.make(input.member) })
+    ).pipe(Effect.orDie)
     const { registry } = t
     registry.subscribe(entry.demoReady, (ready) => registry.set(entry.enterDemo, ready), { immediate: true })
     registry.mount(entry.openDemo)
     expect(window.location.hash).toBe("")
     registry.set(entry.openDemo, false)
     yield* settle
-    expect(post).not.toHaveBeenCalled()
+    expect(t.page.asked).toHaveLength(1)
 
     registry.set(entry.openDemo, true)
+    yield* settle
+    const sent = () => A.map(t.page.asked, (request) => [request.method, request.path])
+    const sessionRead = ["GET", "/api/v1/identity/session"]
+    const redemption = ["POST", "/api/auth" + demoPaths.redeem]
+    expect(sent()).toEqual([sessionRead, redemption])
+    answerAt(t.page, 1, receipt, 200)
     yield* AtomRegistry.getResult(registry, entry.openDemo, { suspendOnWaiting: true }).pipe(Effect.orDie)
     yield* settle
-    expect(post).toHaveBeenCalledTimes(1)
+    expect(sent()).toEqual([sessionRead, redemption, sessionRead])
     expect(registry.get(entry.demoEntered)).toBe(false)
     assertNone(registry.get(sample.demoSampleFor))
     const answer = yield* SessionState.FromJson.decodeEffect(signedInAs({ who: "Dana", organization: "Prairie" })).pipe(
@@ -282,7 +286,7 @@ describe("opening a private demo from an email", () => {
       features
     })
     const body = yield* SessionState.FromJson.encodeEffect(ready).pipe(Effect.orDie)
-    answerAt(t.page, 1, body, 200)
+    answerAt(t.page, 2, body, 200)
     yield* AtomRegistry.getResult(registry, t.session.session, { suspendOnWaiting: true }).pipe(Effect.orDie)
     yield* settle
     return { registry, entry, sample }
