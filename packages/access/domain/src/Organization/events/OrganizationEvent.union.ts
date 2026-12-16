@@ -26,7 +26,6 @@ import * as RoleChangeCounted from "./RoleChangeCounted.event.ts"
  * **Example** (Telling the founding from a change of people)
  *
  * ```ts
- * import * as S from "effect/Schema"
  * import { MemberId, UserId } from "@inventory/kernel/Ids"
  * import * as JoinCounted from "@inventory/access-domain/Organization/events/JoinCounted.event"
  * import * as OrganizationFounded from "@inventory/access-domain/Organization/events/OrganizationFounded.event"
@@ -38,8 +37,8 @@ import * as RoleChangeCounted from "./RoleChangeCounted.event.ts"
  *   by: MemberId.make("m1")
  * })
  *
- * S.is(JoinCounted.Event)(joined) // => true
- * S.is(OrganizationFounded.Event)(joined) // => false
+ * JoinCounted.Event.is(joined) // => true
+ * OrganizationFounded.Event.is(joined) // => false
  * ```
  *
  * @category models
