@@ -50,7 +50,6 @@ import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDir
 import { Forbidden, sayAccessReason } from "@inventory/kernel/AccessError"
 import { MemberId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
-import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { as, dana, marcus, seed } from "./support.ts"
