@@ -340,7 +340,6 @@ export declare namespace UpdateRefChange {
     /**
      * {@link UpdateRefChange.Create} as it is encoded.
      *
-     * @see {@link UpdateRefChange} for the schema that decodes and checks this encoded input.
      * @category models
      */
     export interface Encoded {
@@ -373,6 +372,7 @@ export declare namespace UpdateRefChange {
   /**
    * {@link UpdateRefChange} as it is encoded.
    *
+   * @see {@link UpdateRefChange} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded = Create.Encoded | Delete.Encoded

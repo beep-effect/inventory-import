@@ -89,7 +89,6 @@ export declare namespace Classified {
     /**
      * {@link Classified.Success} as it is encoded.
      *
-     * @see {@link Classified} for the schema that decodes and checks this encoded input.
      * @category models
      */
     export interface Encoded {
@@ -144,6 +143,7 @@ export declare namespace Classified {
   /**
    * {@link Classified} as it is encoded.
    *
+   * @see {@link Classified} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded =

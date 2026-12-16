@@ -1364,7 +1364,6 @@ export declare namespace MergeTreeResult {
     /**
      * {@link MergeTreeResult.Clean} as it is encoded.
      *
-     * @see {@link MergeTreeResult} for the schema that decodes and checks this encoded input.
      * @category models
      */
     export interface Encoded {
@@ -1399,6 +1398,7 @@ export declare namespace MergeTreeResult {
   /**
    * {@link MergeTreeResult} as it is encoded.
    *
+   * @see {@link MergeTreeResult} for the schema that decodes and checks this encoded input.
    * @category models
    */
   export type Encoded = Clean.Encoded | Conflicted.Encoded
