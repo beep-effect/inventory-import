@@ -219,6 +219,7 @@ export const trialSignIn = (input: {
     Effect.gen(function* () {
       const { settings, operators, providers, usernames, oneTap, billing, dub, keys } = yield* authStartup({
         production: input.production,
+        postgresAuth: true,
         stripeTrial: input.pluginRoutes
       })
       // As on D1: a stage with its own test-account password refuses the repository's, which the seeded accounts'
@@ -288,6 +289,7 @@ export const trialSignIn = (input: {
           secureCookies: args.resolved.secureCookies,
           rateLimit: true,
           pwnedPasswordCheck: input.pluginRoutes || settings.pwnedPasswordCheck,
+          canCreateOrganization: settings.organizationCreation.canCreateOrganization,
           mayCreateAccount: O.some(() => false),
           passwordToVerify: verifiedPassword,
           backgroundTasks: O.none(),

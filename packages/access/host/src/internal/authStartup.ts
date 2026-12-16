@@ -15,7 +15,6 @@ import type { UsernameClient } from "@inventory/access-domain/Username/UsernameD
 import { UsernameDirectory } from "@inventory/access-domain/Username/UsernameDirectory.port"
 import { Invariant } from "@inventory/kernel/Invariant"
 
-import { namedOperators } from "../AccountRecovery.config.ts"
 import type { AuthSettings } from "../Auth.config.ts"
 import { authSettings } from "../Auth.config.ts"
 import type { AuthPluginDeclaration } from "../AuthComposition.config.ts"
@@ -48,10 +47,10 @@ export interface AuthStartup {
  */
 export const authStartup = Effect.fn("authStartup")(function* (build: {
   readonly production: boolean
+  readonly postgresAuth?: boolean
   readonly stripeTrial?: boolean
 }): Effect.fn.Return<AuthStartup, Config.ConfigError> {
   const registry = yield* Effect.serviceOption(UsernameDirectory)
-  const operators = yield* namedOperators
   const settings = yield* authSettings(build)
   const providers = configuredProviders(settings)
   const trialPrice =
@@ -67,7 +66,7 @@ export const authStartup = Effect.fn("authStartup")(function* (build: {
   )
   return {
     settings,
-    operators,
+    operators: settings.organizationCreation.operators,
     providers,
     usernames: O.map(registry, ({ client }) => client),
     oneTap: googleOneTap(providers.google),

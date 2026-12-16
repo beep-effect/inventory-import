@@ -1,6 +1,6 @@
 /**
  * Sign-in and sign-up share an email box that removes newlines and decodes an account email. Sign-up also
- * collects a name, a new password and an organization. A duplicate email or breached password is said on its
+ * collects a name and a new password, with an organization on self-service hosts. A duplicate email or breached password is said on its
  * box. A wrong email or password is said of the form.
  *
  * @packageDocumentation
@@ -175,6 +175,38 @@ const NewPasswordField = S.RedactedFromValue(
   )
 )
 
+const accountFields = {
+  name: named(nameMissing).pipe(S.annotateKey({ description: "The person's name, as typed" })),
+  email: EmailField.pipe(S.annotateKey({ description: "The email, as typed" })),
+  password: NewPasswordField.pipe(S.annotateKey({ description: "The new password, as typed" }))
+}
+
+/**
+ * The validated fields for making an account alone.
+ *
+ * @see {@link AccountSignUpForm.Encoded} for the typed field values.
+ * @category models
+ */
+export class AccountSignUpForm extends S.Opaque<AccountSignUpForm, { readonly brand: unique symbol }>()(
+  S.Struct(accountFields).pipe(
+    $I.annotate("AccountSignUpForm", { description: "The validated fields for making an account alone." })
+  )
+) {}
+
+export declare namespace AccountSignUpForm {
+  /**
+   * The name, email and password as entered before validation.
+   *
+   * @see {@link AccountSignUpForm} for the decoded form.
+   * @category models
+   */
+  export interface Encoded {
+    readonly name: string
+    readonly email: string
+    readonly password: string
+  }
+}
+
 /**
  * The sign-in form's validated email or username and password
  *
@@ -210,32 +242,24 @@ export declare namespace SignInForm {
  *
  * What the sign-up form's four boxes hold, each read on its own: the new account, and the organization it will run.
  *
+ * @see {@link SignUpForm.Encoded} for the typed field values.
  * @category models
  */
 export class SignUpForm extends S.Opaque<SignUpForm, { readonly brand: unique symbol }>()(
   S.Struct({
-    name: named(nameMissing).pipe(S.annotateKey({ description: "The person's name, as typed" })),
-    email: EmailField.pipe(S.annotateKey({ description: "The email, as typed" })),
-    password: NewPasswordField.pipe(S.annotateKey({ description: "The new password, as typed" })),
+    ...accountFields,
     organization: OrganizationNameField.pipe(S.annotateKey({ description: "The new organization's name, as typed" }))
   }).pipe($I.annotate("SignUpForm", { description: "The sign-up form's four boxes, each read" }))
-) {
-  /** The Better Auth account for this validated form. */
-  static toNewAccount(fields: SignUpForm): NewAccount {
-    return NewAccount.make({ name: fields.name, email: fields.email, password: fields.password })
-  }
-}
+) {}
 
 export declare namespace SignUpForm {
   /**
    * What the sign-up form holds as typed.
    *
+   * @see {@link SignUpForm} for the decoded form.
    * @category models
    */
-  export interface Encoded {
-    readonly name: string
-    readonly email: string
-    readonly password: string
+  export interface Encoded extends AccountSignUpForm.Encoded {
     readonly organization: string
   }
 }
@@ -383,7 +407,7 @@ const askWhoIsSignedIn = Effect.fnUntraced(function* (): Effect.fn.Return<void, 
 })
 
 /**
- * The two forms on a Better Auth client: the page's, or a test's stand-in. `signedIn` runs once Better Auth has done
+ * The credential forms on a Better Auth client: the page's, or a test's stand-in. `signedIn` runs once Better Auth has done
  * what was asked, never after a refusal. Each box shows its problem on its button, then as it is typed in. A
  * duplicate email or breached password at sign-up is said on its box. Other refusals are said of the form.
  *
@@ -416,14 +440,27 @@ export const makeSignInForms = (options: {
     yield* options.signedIn
   })
 
+  const makeAccount = ({ name, email, password }: Pick<AccountSignUpForm, "name" | "email" | "password">) =>
+    options.auth
+      .signUp(NewAccount.make({ name, email, password }))
+      .pipe(Effect.catchTag("BetterAuthRefused", flow(signUpRefusedOf, Effect.fail)))
+
+  const signUpAccount = (fields: AccountSignUpForm) =>
+    makeAccount(fields).pipe(Effect.andThen(options.signedIn), Effect.withSpan("SignIn.signUpAccount"))
+
+  const refused = {
+    SignUpFieldRefused: (error: SignUpFieldRefused) => {
+      sayError(error, { fields: {} })
+      return [{ path: error.field, message: error.reason }]
+    }
+  }
+
   /** Makes the account, then its organization: one Better Auth refused is the last step taken. */
   const signUp = Effect.fn("SignIn.signUp")(function* (
     account: SignUpForm
   ): Effect.fn.Return<void, SignInRefused | SignUpFieldRefused | ChunkNotLoaded, AtomRegistry.AtomRegistry> {
     const slug = yield* organizationSlug(account.organization)
-    yield* options.auth
-      .signUp(SignUpForm.toNewAccount(account))
-      .pipe(Effect.catchTag("BetterAuthRefused", flow(signUpRefusedOf, Effect.fail)))
+    yield* makeAccount(account)
     yield* options.auth
       .createOrganization(NewOrganization.make({ name: account.organization, slug }))
       .pipe(Effect.catchTag("BetterAuthRefused", flow(refusedOf("CreateOrganization"), Effect.fail)))
@@ -442,12 +479,14 @@ export const makeSignInForms = (options: {
       submit: dual(2, (payload: SignUpForm, _context: { readonly values: SignUpForm.Encoded }) =>
         withPageContext(signUp(payload))
       ),
-      refused: {
-        SignUpFieldRefused: (error) => {
-          sayError(error, { fields: {} })
-          return [{ path: error.field, message: error.reason }]
-        }
-      }
+      refused
+    }),
+    accountSignUpForm: accessForms.make({
+      schema: AccountSignUpForm,
+      submit: dual(2, (payload: AccountSignUpForm, _context: { readonly values: AccountSignUpForm.Encoded }) =>
+        withPageContext(signUpAccount(payload))
+      ),
+      refused
     })
   }
 }
