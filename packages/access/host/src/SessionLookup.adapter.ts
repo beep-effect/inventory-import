@@ -35,10 +35,11 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { namedOperators } from "./AccountRecovery.config.ts"
+import { AuthModels, findAuthRow } from "./internal/authRead.ts"
 import { namesOperator } from "./internal/operatorEmail.ts"
 import { memberNowOf } from "./internal/sessionLookup.ts"
 import { requestSession, signedIn, webHeadersOf } from "./internal/signedIn.ts"
-import { sessionRefused } from "./internal/storage.ts"
+import { readRefused, sessionRefused } from "./internal/storage.ts"
 
 /**
  * `SessionLookup` over Better Auth's session and the member directory. A verdict is trusted for a minute at most,
@@ -96,7 +97,8 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
     const memberNow: SessionLookupShape["memberNow"] = memberNowOf(directory)
     // The operator list is read here as on a verdict, without asking for a membership: the operator who founds an
     // organization may belong to none. An operator signed in as somebody else acts as that person, never as the
-    // operator.
+    // operator. A listed email nobody has verified names no operator: its account's row is read for the flag, as
+    // impersonation's own check reads it.
     const operatorOf: SessionLookupShape["operatorOf"] = Effect.fn("SessionLookup.operatorOf")(function* (
       headers: Headers.Headers
     ): Effect.fn.Return<O.Option<UserId>, NotSignedIn | StorageUnavailable> {
@@ -106,10 +108,13 @@ export const SessionLookupLive: Layer.Layer<SessionLookup, never, BetterAuth | M
         return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
       }
       const asSomebodyElse = O.exists(session, (signedInAs) => O.isSome(signedInAs.impersonatorName))
-      return O.liftPredicate(
-        user.value.userId,
-        () => !asSomebodyElse && operatorEmail(user.value.email.pipe(Redacted.value))
-      )
+      if (asSomebodyElse || !operatorEmail(user.value.email.pipe(Redacted.value))) return O.none()
+      const account = yield* findAuthRow({
+        adapter: auth.adapter,
+        spec: AuthModels.verification,
+        where: [{ field: "id", value: user.value.userId }]
+      }).pipe(readRefused("SessionLookup.operatorOf"))
+      return O.liftPredicate(user.value.userId, () => O.exists(account, (row) => row.emailVerified))
     }, Span.outcome())
     return SessionLookup.of({ verdictOf, memberNow, operatorOf })
   })

@@ -33,7 +33,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { dana, samAccount, seed } from "./support.ts"
 
-const empty = { accounts: [], memberships: [], lines: [] }
+const empty = { accounts: [], memberships: [], lines: [], memberRowsWritten: [] }
 
 layer(accessMemory())("the access twin without a seed", (it) => {
   it.effect(

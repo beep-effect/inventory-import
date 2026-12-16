@@ -1,10 +1,10 @@
 /**
- * On the deployed integration stage: Sign-in codes, address verification, email change, password reset, and
- * organization invitation emails go out through the stage's Resend sender to `delivered@resend.dev` (and labeled
- * `+verify`, `+changed`, `+invite` sink addresses) and are read back through Resend's API (`GET /emails/{id}`) with
- * a read key only this command's step holds (`RESEND_READ_API_KEY`). The command exercises unverified-account
- * refusals, address verification, email change, password reset (HIBP + wrong/reuse refusal + sign-in), invitation
- * delivery, unknown-address refusal, and five-minute expiry.
+ * On the deployed integration stage: Sign-in codes, address verification, email change and password reset emails go
+ * out through the stage's Resend sender to `delivered@resend.dev` (and labeled `+verify` and `+changed` sink
+ * addresses) and are read back through Resend's API (`GET /emails/{id}`) with a read key only this command's step
+ * holds (`RESEND_READ_API_KEY`). The command exercises unverified-account refusals, address verification, email
+ * change, password reset (HIBP + wrong/reuse refusal + sign-in), the closed invitation route (404 to the `+invite`
+ * address, no mail), unknown-address refusal, and five-minute expiry.
  *
  * @packageDocumentation
  */
@@ -54,7 +54,6 @@ import {
 } from "./TrialSite.task.ts"
 
 const codeSubject = "Your Inventory sign-in code"
-const invitationSubject = "Invitation to an Inventory organization"
 const codeInText = /sign-in code is (\d{6})\./
 /** One more than the stage's five-minute code lifetime. */
 const pastLifetime = Duration.sum(Duration.minutes(5), Duration.seconds(15))
@@ -90,15 +89,6 @@ interface DecodedSessionSnapshot {
     readonly emailVerified: boolean
   }
 }
-
-/** Created invitation identifier returned by `/api/auth/organization/invite-member`. */
-class InvitationCreated extends S.Opaque<InvitationCreated, { readonly brand: unique symbol }>()(
-  S.Struct({
-    id: S.NonEmptyString.pipe(S.annotateKey({ description: "The created organization invitation identifier" }))
-  }).pipe(
-    $I.annotate("InvitationCreated", { description: "Invitation response from /api/auth/organization/invite-member" })
-  )
-) {}
 
 type Inbox = {
   readonly origin: string
@@ -589,38 +579,23 @@ const verifyPasswordResetFlow = Effect.fn("TrialEmailCode.verifyPasswordResetFlo
   )
 })
 
-/** Prove organization invitation delivery sends Prairie's name and invitation id through Resend. */
-const verifyInvitationDelivery = Effect.fn("TrialEmailCode.verifyInvitationDelivery")(function* (input: {
+/** Prove Better Auth's invitation route is closed on the stage: an invitation is answered 404 and sends no mail. */
+const verifyInvitationClosed = Effect.fn("TrialEmailCode.verifyInvitationClosed")(function* (input: {
   readonly origin: string
   readonly inviteAddress: string
-}): Effect.fn.Return<void, CommandFailed | Config.ConfigError, HttpClient.HttpClient | Resend.ResendOpContext> {
+}): Effect.fn.Return<void, CommandFailed | Config.ConfigError, HttpClient.HttpClient> {
   const reviewerPassword = yield* Config.Redacted("AUTH_INTEGRATION_REVIEWER_PASSWORD")
   const reviewerCookies = yield* signInReviewerPrairie({ origin: input.origin, password: reviewerPassword })
-  const inviteWindow = yield* inboxWindow
-  const invitedResponse = yield* postChecked({
+  yield* postChecked({
     origin: input.origin,
     path: "/api/auth/organization/invite-member",
     cookies: reviewerCookies,
-    status: 200,
+    status: 404,
     body: { organizationId: prairieId, email: input.inviteAddress, role: "viewer" },
-    what: "Inviting a Prairie member"
-  })
-  const invitation = yield* decoded({
-    response: invitedResponse,
-    schema: InvitationCreated,
-    what: "Inviting a Prairie member"
-  })
-  const mailText = yield* deliveredMail({
-    ...inviteWindow,
-    mailbox: input.inviteAddress,
-    subject: invitationSubject
-  })
-  yield* holds({
-    ok: Str.includes(`You are invited to join Prairie on Inventory. The invitation id is ${invitation.id}.`)(mailText),
-    message: "Delivered organization invitation email did not carry Prairie's name and invitation id."
+    what: "Inviting a Prairie member through Better Auth's closed route"
   })
   yield* Console.log(
-    "Delivered a Prairie organization invitation through Resend and verified its organization name and invitation id."
+    "Better Auth's invitation route answered 404: an organization's people are written by the app only."
   )
 })
 
@@ -639,7 +614,7 @@ const journey = Effect.fn("TrialEmailCode.journey")(
     const verifyCookies = yield* verifyUnverifiedAddressFlow({ origin, verifyAddress })
     yield* verifyEmailChangeFlow({ origin, verifyAddress, changedAddress, verifyCookies })
     yield* verifyPasswordResetFlow(inbox)
-    yield* verifyInvitationDelivery({ origin, inviteAddress })
+    yield* verifyInvitationClosed({ origin, inviteAddress })
     if (!input.expiry) return
     const late = yield* requested({ ...inbox, type: "sign-in" })
     yield* Effect.sleep(pastLifetime)
@@ -656,8 +631,8 @@ const readKey = Config.Redacted("RESEND_READ_API_KEY").pipe(
 )
 
 /**
- * Deliver, read, redeem and refuse sign-in, verification, email-change, reset and invitation mail on the deployed
- * integration stage.
+ * Deliver, read, redeem and refuse sign-in, verification, email-change and reset mail on the deployed integration
+ * stage, and check Better Auth's invitation route is closed.
  *
  * @category commands
  */

@@ -32,8 +32,9 @@ import type {
   TeamMemberRefused
 } from "@inventory/access-contract/People/Groups.rejection"
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import type { LastAdmin, ListBehind, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import type { DefinedRole, DefinedRoleGrant } from "@inventory/access-contract/People/values/DefinedRole.value"
+import type { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { Team, TeamId } from "@inventory/access-contract/People/values/Team.value"
 import type { SessionState } from "@inventory/access-contract/Session/SessionState.read"
@@ -117,20 +118,20 @@ export const peopleEndpoints = Effect.gen(function* () {
   })
   const add = Effect.fn("people.add")(function* (request: {
     readonly payload: AddPerson
-  }): Effect.fn.Return<AddPersonOutcome, Forbidden | ListBehind | StorageUnavailable, CurrentActor> {
+  }): Effect.fn.Return<AddPersonOutcome | ListBehind, Forbidden | StorageUnavailable, CurrentActor> {
     return yield* accessHandlers.addPerson(request.payload).pipe(Effect.provideContext(ports), withCommands)
   })
   const setRole = Effect.fn("people.setRole")(function* (request: {
     readonly params: { readonly memberId: MemberId }
     readonly payload: ChangeRole
-  }): Effect.fn.Return<Person, Forbidden | PersonNotFound | LastAdmin | ListBehind | StorageUnavailable, CurrentActor> {
+  }): Effect.fn.Return<Person | ListBehind, Forbidden | PersonNotFound | LastAdmin | StorageUnavailable, CurrentActor> {
     return yield* accessHandlers
       .changeRole({ member: request.params.memberId, command: request.payload })
       .pipe(Effect.provideContext(ports), withCommands)
   })
   const remove = Effect.fn("people.remove")(function* (request: {
     readonly params: { readonly memberId: MemberId }
-  }): Effect.fn.Return<void, Forbidden | PersonNotFound | LastAdmin | ListBehind | StorageUnavailable, CurrentActor> {
+  }): Effect.fn.Return<void | ListBehind, Forbidden | PersonNotFound | LastAdmin | StorageUnavailable, CurrentActor> {
     return yield* accessHandlers.removePerson(request.params.memberId).pipe(Effect.provideContext(ports), withCommands)
   })
   const listTeams = Effect.fn("people.listTeams")(function* (): Effect.fn.Return<

@@ -3,8 +3,9 @@
  * of the model's commands: an add, a change of role and a removal go to the model and are answered from its list; an
  * organization the model does not hold is written as today. Two admins adding one account settle on the first; a
  * member removed between those two sends is held and shown; an admin the record has since demoted reads the role the
- * record holds; a list that has not caught up says the act was recorded. The one thing not to break: an act the model
- * recorded is never reported as refused, only as not yet shown.
+ * record holds; a list that has not caught up answers the person as recorded and says the list follows. An organization
+ * whose people rows the model has written is the model's even before its view of the founding caught up. The one
+ * thing not to break: an act the model recorded is never reported as refused, only as not yet shown.
  *
  * @packageDocumentation
  */
@@ -23,7 +24,8 @@ import type * as Query from "@alchemy.run/domain/Query"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
 import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import { ListBehind, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import { PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
 import { removedMeanwhile } from "@inventory/access-domain/People/AddPerson.rules"
@@ -82,6 +84,12 @@ type Needs = MemberDirectory | PeopleStore | SecureRandom.SecureRandom
 
 const addSam = Effect.flatMap(AddPerson.decodeEffect({ email: "sam@example.test", role: "viewer" }), addPerson)
 
+/** The twins with the organization's people rows written by the model's `MemberRows`: a marker stands for it. */
+const RowsWritten = Layer.mergeAll(
+  accessMemory({ ...seed, memberRowsWritten: [dana.member.organizationId] }),
+  SecureRandom.layerWebCrypto
+)
+
 describe("people on the access model", () => {
   layer(App)("an organization the model does not hold", (it) => {
     it.effect("is written as today, and nothing is sent to the model", () =>
@@ -89,6 +97,7 @@ describe("people on the access model", () => {
         as(dana),
         Effect.provideService(MemberCommands, model({ founded: () => Effect.succeed(false) })),
         Effect.map((added) => {
+          assertTrue(Result.isResult(added))
           assertSuccess(
             Result.map(added, (person) => person.name),
             sam
@@ -103,19 +112,25 @@ describe("people on the access model", () => {
       "is the model's, sent as the admin under a fresh member id, and answered from its list",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Needs> {
         const sent = yield* Ref.make<ReadonlyArray<AddMember.Command>>([])
+        const waited = yield* Ref.make<ReadonlyArray<Query.AtLeastInput>>([])
         const commands = model({
-          add: (command) => Ref.update(sent, A.append(command)).pipe(Effect.as([])),
-          people: () => Ref.get(sent).pipe(Effect.map(A.map(listed)))
+          add: (command) => Ref.update(sent, A.append(command)).pipe(Effect.as(committed)),
+          people: (atLeast) =>
+            Ref.update(waited, A.append(atLeast)).pipe(Effect.andThen(Ref.get(sent)), Effect.map(A.map(listed)))
         })
         const added = yield* addSam.pipe(as(dana), Effect.provideService(MemberCommands, commands))
         const [command] = yield* Ref.get(sent)
         assertDefined(command)
         expect(command.by).toBe(dana.member.id)
         expect(command.userId).toBe(UserId.make("usr_sam"))
+        assertTrue(Result.isResult(added))
         assertSuccess(
           Result.map(added, (person) => person.memberId),
           command.memberId
         )
+        // The list was read once, for the add's own commits.
+        const reads = yield* Ref.get(waited)
+        expect(reads).toEqual([committed])
       })
     )
 
@@ -140,6 +155,7 @@ describe("people on the access model", () => {
         const memberIds = A.map(sentCommands, (command) => command.memberId)
         expect(memberIds).toHaveLength(2)
         expect(memberIds[1]).toBe(first)
+        assertTrue(Result.isResult(added))
         assertSuccess(
           Result.map(added, (person) => person.memberId),
           first
@@ -158,18 +174,30 @@ describe("people on the access model", () => {
               : Effect.fail(AddedUnderAnotherId.make({ memberId: first }))
         })
         const added = yield* addSam.pipe(as(dana), Effect.provideService(MemberCommands, commands))
+        assertTrue(Result.isResult(added))
         assertFailure(added, removedMeanwhile(sam))
       })
     )
 
     it.effect(
-      "recorded before the list shows it says so, in the decided words",
+      "recorded before the list shows it answers the person as recorded, in the decided words",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Needs> {
-        const commands = model({ add: () => Effect.succeed([]), people: () => Effect.fail(behind) })
-        const refused = yield* addSam.pipe(as(dana), Effect.provideService(MemberCommands, commands), Effect.flip)
-        expect(refused).toBeInstanceOf(ListBehind)
-        expect(refused).toMatchObject({ reason: addedBeforeTheList(sam) })
-        expect(addedBeforeTheList(sam)).toBe("Sam Okafor was added. The list will show the change in a moment.")
+        const sent = yield* Ref.make<ReadonlyArray<AddMember.Command>>([])
+        const commands = model({
+          add: (command) => Ref.update(sent, A.append(command)).pipe(Effect.as(committed)),
+          people: () => Effect.fail(behind)
+        })
+        const answer = yield* addSam.pipe(as(dana), Effect.provideService(MemberCommands, commands))
+        const [command] = yield* Ref.get(sent)
+        assertDefined(command)
+        assertTrue(ListBehind.is(answer))
+        expect(answer.reason).toBe("Sam Okafor was added. The list will show the change in a moment.")
+        expect(answer.reason).toBe(addedBeforeTheList(sam))
+        expect([answer.person.memberId, answer.person.name, answer.person.role]).toEqual([
+          command.memberId,
+          sam,
+          "viewer"
+        ])
       })
     )
 
@@ -178,7 +206,30 @@ describe("people on the access model", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Needs> {
         const commands = model({ add: () => Effect.succeed(committed), people: () => Effect.succeed([]) })
         const added = yield* addSam.pipe(as(dana), Effect.provideService(MemberCommands, commands))
+        assertTrue(Result.isResult(added))
         assertFailure(added, removedMeanwhile(sam))
+      })
+    )
+  })
+
+  layer(RowsWritten)("an organization whose rows the model has written", (it) => {
+    it.effect(
+      "is the model's before its view of the founding caught up: the add is sent to the model",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Needs> {
+        const sent = yield* Ref.make<ReadonlyArray<AddMember.Command>>([])
+        const commands = model({
+          founded: () => Effect.succeed(false),
+          add: (command) => Ref.update(sent, A.append(command)).pipe(Effect.as(committed)),
+          people: () => Ref.get(sent).pipe(Effect.map(A.map(listed)))
+        })
+        const added = yield* addSam.pipe(as(dana), Effect.provideService(MemberCommands, commands))
+        const [command] = yield* Ref.get(sent)
+        assertDefined(command)
+        assertTrue(Result.isResult(added))
+        assertSuccess(
+          Result.map(added, (person) => person.memberId),
+          command.memberId
+        )
       })
     )
   })
@@ -210,15 +261,22 @@ describe("people on the access model", () => {
       })
     )
 
-    it.effect("recorded before the list shows it says so, in the decided words", () =>
-      Effect.map(
-        promote({ changeRole: () => Effect.succeed(committed), people: () => Effect.fail(behind) }),
-        (refused) => {
-          expect(refused).toBeInstanceOf(ListBehind)
-          expect(refused).toMatchObject({
-            reason: roleChangedBeforeTheList({ name: DisplayName.make("Marcus Oyelaran"), role: "admin" })
-          })
-        }
+    it.effect("recorded before the list shows it answers the member with the new role, in the decided words", () =>
+      Effect.flatMap(ChangeRole.decodeEffect({ role: "admin" }), (command) =>
+        changeRoleOf({ member: marcus.member.id, command })
+      ).pipe(
+        as(dana),
+        Effect.provideService(
+          MemberCommands,
+          model({ changeRole: () => Effect.succeed(committed), people: () => Effect.fail(behind) })
+        ),
+        Effect.map((answer) => {
+          assertTrue(ListBehind.is(answer))
+          expect(answer.reason).toBe(
+            roleChangedBeforeTheList({ name: DisplayName.make("Marcus Oyelaran"), role: "admin" })
+          )
+          expect([answer.person.memberId, answer.person.role]).toEqual([marcus.member.id, "admin"])
+        })
       )
     )
 
@@ -255,16 +313,28 @@ describe("people on the access model", () => {
     )
 
     it.effect(
-      "recorded before the list shows it says so, in the decided words",
+      "recorded before the list shows it answers the member as they were, in the decided words",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Needs> {
         const commands = model({ remove: () => Effect.succeed(committed), people: () => Effect.fail(behind) })
-        const refused = yield* removePerson(marcus.member.id).pipe(
+        const answer = yield* removePerson(marcus.member.id).pipe(
           as(dana),
-          Effect.provideService(MemberCommands, commands),
-          Effect.flip
+          Effect.provideService(MemberCommands, commands)
         )
-        expect(refused).toBeInstanceOf(ListBehind)
-        expect(refused).toMatchObject({ reason: removedBeforeTheList(DisplayName.make("Marcus Oyelaran")) })
+        assertTrue(ListBehind.is(answer))
+        expect(answer.reason).toBe(removedBeforeTheList(DisplayName.make("Marcus Oyelaran")))
+        expect(answer.person.memberId).toBe(marcus.member.id)
+      })
+    )
+
+    it.effect(
+      "whose list caught up answers nothing more",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Needs> {
+        const commands = model({ remove: () => Effect.succeed(committed), people: () => Effect.succeed([]) })
+        const answer = yield* removePerson(marcus.member.id).pipe(
+          as(dana),
+          Effect.provideService(MemberCommands, commands)
+        )
+        expect(answer).toBeUndefined()
       })
     )
   })

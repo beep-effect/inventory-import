@@ -1,6 +1,7 @@
 /**
  * An organization's people on D1 and Better Auth. `find`, `list` and `accountByEmail` read through Better Auth's
- * adapter, `list` as `PeopleList` reads it, the read the access model's `People` query makes. `add` and `setRole`
+ * adapter, `list` as `PeopleList` reads it, the read the access model's `People` query makes; `rowsWritten` reads
+ * whether `MemberRows` left a marker for the organization. `add` and `setRole`
  * call Better Auth's `api.addMember` and `api.updateMemberRole` and record their `PersonAdded` and `RoleChanged`
  * activity lines from the organization after-hooks. `setRole` checks the last-admin rule before calling Better Auth,
  * serialized per organization, and passes the acting person's headers. `remove` stays our own write because activity
@@ -27,7 +28,7 @@ import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthApiError, BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { HookRefused } from "@beep/better-auth/Hooks"
 import { D1, NoRows } from "@beep/d1/D1"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
@@ -48,6 +49,7 @@ import { Role } from "@inventory/kernel/Role"
 import { StorageUnavailable, storageUnreachable } from "@inventory/kernel/Storage"
 import { DisplayName, Instant } from "@inventory/kernel/Text"
 
+import { accessProjectionMarker } from "./AccessProjectionMarker.table.ts"
 import { activity } from "./Activity.table.ts"
 import { member } from "./Member.table.ts"
 import { PeopleListD1 } from "./PeopleList.adapter.ts"
@@ -135,6 +137,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
     const auth = yield* BetterAuth
     const people = yield* PeopleList
     const { batch } = yield* D1
+    const query = yield* drizzleReads
 
     const locks = MutableHashMap.empty<OrganizationId, Semaphore.Semaphore>()
     const lockFor = (org: OrganizationId): Semaphore.Semaphore => {
@@ -302,6 +305,23 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
     ): Effect.fn.Return<ReadonlyArray<Person>, StorageUnavailable> {
       return yield* people.list(organization)
     })
+    // A marker `MemberRowStoreD1` wrote under `MemberRows` for the organization: its rows are the model's.
+    const rowsWritten: PeopleStoreShape["rowsWritten"] = Effect.fn("People.rowsWritten")(function* (
+      organization: OrganizationId
+    ): Effect.fn.Return<boolean, StorageUnavailable> {
+      return yield* query((db) =>
+        db
+          .select({ one: sql<number>`1`.as("one") })
+          .from(accessProjectionMarker)
+          .where(
+            and(
+              eq(accessProjectionMarker.organizationId, organization),
+              eq(accessProjectionMarker.projection, "MemberRows")
+            )
+          )
+          .limit(1)
+      ).pipe(Effect.map(A.isReadonlyArrayNonEmpty), readRefused("People.rowsWritten"))
+    })
     const accountByEmail: PeopleStoreShape["accountByEmail"] = Effect.fn("People.accountByEmail")(function* (
       email: AccountEmail
     ): Effect.fn.Return<O.Option<Account>, StorageUnavailable> {
@@ -467,6 +487,6 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
       const still = yield* find({ organization: org, member: write.member })
       return O.isSome(still) ? RemoveWrite.cases.LastAdmin.make({}) : RemoveWrite.cases.Missing.make({})
     })
-    return PeopleStore.of({ find, list, accountOf, accountByEmail, add, setRole, remove })
+    return PeopleStore.of({ find, list, accountOf, rowsWritten, accountByEmail, add, setRole, remove })
   })
 ).pipe(Layer.provide(Drizzle.layer), Layer.provide(PeopleListD1))

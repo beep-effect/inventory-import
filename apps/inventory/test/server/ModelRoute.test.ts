@@ -3,7 +3,8 @@
  * `CrossSiteRequest` (403) before they reach the models; the app's own are handed to the
  * member Api of the model their address names (`/api/model/usage/member`, `/api/model/catalog/member`), and to nothing
  * else; an unhosted model or obsolete address reaches nothing. A live read forwards its addressed member
- * so the model can compare the address against its own session verdict. What it does not hold: a 101
+ * so the model can compare the address against its own session verdict. A named operator's founding is sent under ids
+ * minted here, and one that names an organization of its own is refused before anything is sent. What it does not hold: a 101
  * coming back with its socket (Node's `Response` takes no 101), which the harness test beside the stack test and the
  * browser hold, and the model's own refusal, which the model Worker's own tests exercise.
  *
@@ -11,6 +12,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -21,6 +23,7 @@ import * as Headers from "effect/http/Headers"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
+import type * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -41,6 +44,8 @@ interface Forwarded {
 
 /** What reached the models, in order. */
 const forwarded = MutableRef.make<ReadonlyArray<Forwarded>>([])
+/** The foundings sent to the access model, in order. */
+const foundings = MutableRef.make<ReadonlyArray<FoundOrganization.Command>>([])
 const RecordingModels = Layer.sync(Models, () => {
   const usageServer: ModelsShape["usageServer"] = Effect.die(
     Invariant.make({ message: "The route never reaches the server Api." })
@@ -66,14 +71,10 @@ const RecordingModels = Layer.sync(Models, () => {
   const accessMember: ModelsShape["accessMember"] = Effect.die(
     Invariant.make({ message: "The route never builds an access client." })
   )
-  const accessAdmin: ModelsShape["accessAdmin"] = Effect.fnUntraced(function* (
-    request: HttpServerRequest.HttpServerRequest
-  ): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
-    const path = O.match(HttpServerRequest.toURL(request), { onNone: () => "", onSome: (url) => url.pathname })
-    MutableRef.update(forwarded, (all) => [...all, { model: "access/admin", path, addressedMember: O.none() }])
-    return yield* Effect.succeed(HttpServerResponse.empty({ status: 204 }))
-  })
-  return Models.of({ usageServer, catalogServer, catalogMember, member, accessServer, accessMember, accessAdmin })
+  const found: ModelsShape["found"] = Effect.fn("RecordingModels.found")(({ command }) =>
+    Effect.sync(() => MutableRef.update(foundings, (all) => [...all, command]))
+  )
+  return Models.of({ usageServer, catalogServer, catalogMember, member, accessServer, accessMember, found })
 })
 
 /** The header a test names the signed-in operator by: the lookup reads it as the operator list's answer. */
@@ -109,6 +110,7 @@ interface RouteRequest {
   // literal-case: HTTP method names.
   readonly method: "GET" | "POST"
   readonly headers: Record<string, string>
+  readonly body?: string | undefined
 }
 
 const sent: {
@@ -118,11 +120,12 @@ const sent: {
   2,
   Effect.fn("sent")(function* (
     path: string,
-    { method, headers }: RouteRequest
+    { method, headers, body }: RouteRequest
   ): Effect.fn.Return<RouteAnswer, never, TestFetch> {
     MutableRef.set(forwarded, [])
+    MutableRef.set(foundings, [])
     const { handle } = yield* TestFetch
-    const response = yield* handle(new Request(`${testOrigin}${path}`, { method, headers }))
+    const response = yield* handle(new Request(`${testOrigin}${path}`, { method, headers, body }))
     return {
       status: response.status,
       body: response.status === 204 ? undefined : yield* jsonOf(response),
@@ -272,30 +275,57 @@ layer(App)("the route a page reaches the models by", (it) => {
   )
 
   it.effect(
-    "forwards a named operator's own call to the access model's admin Api, and nobody else's",
+    "founds for a named operator's own call under ids minted here, and for nobody else",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
-      const operator = { [operatorHeader]: "user_operator" }
-      const call = yield* sent("/api/model/access/admin", { method: "POST", headers: { ...from("Own"), ...operator } })
-      expect([call.status, call.forwarded]).toEqual([
-        204,
-        [{ model: "access/admin", path: "/api/model/access/admin", addressedMember: O.none() }]
-      ])
-      // A member who is no operator is told nothing: the address is not found.
-      const member = yield* sent("/api/model/access/admin", { method: "POST", headers: from("Own") })
-      expect([member.status, member.forwarded]).toEqual([404, []])
+      const operator = { [operatorHeader]: "user_operator", "content-type": "application/json" }
+      const asked = JSON.stringify({ name: "Harbor Goods", founder: "usr_hal" })
+      const call = yield* sent("/api/model/access/admin", {
+        method: "POST",
+        headers: { ...from("Own"), ...operator },
+        body: asked
+      })
+      const [founding] = MutableRef.get(foundings)
+      assertDefined(founding)
+      expect(call.status).toBe(201)
+      expect(call.body).toEqual({ organizationId: founding.organizationId, memberId: founding.memberId })
+      expect([founding.name, founding.userId]).toEqual(["Harbor Goods", "usr_hal"])
+      // A member who is no operator is told nothing: the address is not found, and nothing is founded.
+      const member = yield* sent("/api/model/access/admin", { method: "POST", headers: from("Own"), body: asked })
+      expect([member.status, MutableRef.get(foundings)]).toEqual([404, []])
       // Another site is refused before the session is read, an operator's included.
       const other = yield* sent("/api/model/access/admin", {
         method: "POST",
-        headers: { ...from("Other"), ...operator }
+        headers: { ...from("Other"), ...operator },
+        body: asked
       })
-      expect([other.status, other.forwarded]).toEqual([403, []])
+      expect([other.status, MutableRef.get(foundings)]).toEqual([403, []])
       const refusal = yield* CrossSiteRequest.decodeUnknownEffect(other.body)
       expect(refusal).toEqual(CrossSiteRequest.make({}))
       const plainGet = yield* sent("/api/model/access/admin", {
         method: "GET",
         headers: { ...from("Own"), ...operator }
       })
-      expect([plainGet.status, plainGet.forwarded]).toEqual([405, []])
+      expect([plainGet.status, MutableRef.get(foundings)]).toEqual([405, []])
+    })
+  )
+
+  it.effect(
+    "refuses a founding that names an organization of its own, a stored one included, and sends nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const operator = { [operatorHeader]: "user_operator", "content-type": "application/json" }
+      const call = yield* sent("/api/model/access/admin", {
+        method: "POST",
+        headers: { ...from("Own"), ...operator },
+        body: JSON.stringify({ organizationId: "org_prairie", name: "Prairie Tools", founder: "usr_dana" })
+      })
+      expect([call.status, call.body, MutableRef.get(foundings)]).toEqual([
+        400,
+        {
+          reason:
+            "Send the organization's name and the founder's account id, and nothing else: the organization's id is made here."
+        },
+        []
+      ])
     })
   )
 

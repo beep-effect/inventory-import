@@ -929,6 +929,22 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       expect(grants).toEqual([])
     })
   )
+
+  // The founded switch's read: an organization is the model's once `MemberRows` wrote its rows, whatever another
+  // projection marked for it.
+  it.effect(
+    "reads an organization's rows as written by the model once a MemberRows marker stands for it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | SqlClient.SqlClient> {
+      const people = yield* PeopleStore
+      const sql = yield* SqlClient.SqlClient
+      const before = yield* people.rowsWritten(prairie)
+      yield* sql`INSERT INTO accessProjectionMarker (organizationId, projection, stream, seq)
+        VALUES (${prairie}, 'MemberRows', 'Organization/org_prairie', 1),
+               (${northline}, 'AnotherProjection', 'Organization/org_northline', 1)`.pipe(Effect.orDie)
+      const written = yield* Effect.all([people.rowsWritten(prairie), people.rowsWritten(northline)])
+      expect([before, ...written]).toEqual([false, true, false])
+    })
+  )
 })
 
 layer(adapters, { buildPerTest: true })("reader preferences through Better Auth", (it) => {

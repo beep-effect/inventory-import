@@ -291,6 +291,24 @@ export interface BetterAuthReadAdapter {
   }) => Effect.Effect<number, BetterAuthError>
 }
 
+/**
+ * Better Auth's configured database adapter inside the driver's boundary: its reads, and one bounded write that adds
+ * a row under the id it is given only when no row holds that id.
+ *
+ * @see {@link BetterAuthReadAdapter} for the reads alone
+ * @category models
+ */
+export interface BetterAuthAdapter extends BetterAuthReadAdapter {
+  /**
+   * Adds `data` to `model` under `data.id` when no row of `model` holds that id, and answers whether it added it. A
+   * row already stored is left as it is, so the same write sent twice adds one row.
+   */
+  readonly createOne: (write: {
+    readonly model: string
+    readonly data: { readonly id: string } & Readonly<Record<string, unknown>>
+  }) => Effect.Effect<boolean, BetterAuthError>
+}
+
 /** What one read of stored rows asks Better Auth's adapter: the model, and the fields its rows must hold. */
 type RowQuery = RawFindManyQuery
 
@@ -644,7 +662,7 @@ interface SessionApi {
 
 const readAdapterOver = (
   run: <A, E>(body: (raw: LayerAuth) => Effect.Effect<A, E>) => Effect.Effect<A, E>
-): BetterAuthReadAdapter => {
+): BetterAuthAdapter => {
   const withAdapter = <A>(
     use: (adapter: RawAdapter) => Effect.Effect<A, BetterAuthError>
   ): Effect.Effect<A, BetterAuthError> =>
@@ -694,6 +712,24 @@ const readAdapterOver = (
             }),
           catch: BetterAuthError.fromOperationError("Handle")
         })
+      ),
+    createOne: (write) =>
+      withAdapter((adapter) =>
+        Effect.tryPromise({
+          try: () => adapter.findOne<unknown>({ model: write.model, where: [{ field: "id", value: write.data.id }] }),
+          catch: BetterAuthError.fromOperationError("Handle")
+        }).pipe(
+          Effect.flatMap((stored) =>
+            P.isNotNull(stored)
+              ? Effect.succeed(false)
+              : Effect.tryPromise({
+                  // The id is the caller's: Better Auth makes its own unless told to keep the one given.
+                  try: () =>
+                    adapter.create<Record<string, unknown>>({ model: write.model, data: { ...write.data }, forceAllowId: true }),
+                  catch: BetterAuthError.fromOperationError("Handle")
+                }).pipe(Effect.as(true))
+          )
+        )
       )
   }
 }
@@ -735,7 +771,7 @@ const unmountedSessionLayer = <R>(
 
 const memoryBundle: Effect.Effect<{
   readonly api: BetterAuthDriverApi
-  readonly adapter: BetterAuthReadAdapter
+  readonly adapter: BetterAuthAdapter
 }> = Effect.gen(function* () {
   const props: BetterAuthProps = {
     secret: memorySecret,
@@ -761,8 +797,8 @@ const memoryBundle: Effect.Effect<{
 }).pipe(Effect.scoped)
 
 /**
- * Better Auth for one isolate: its HTTP handler, the session lookup, its effectified server `api`, read-only access
- * to its database adapter, and the MCP bearer check when the site mounts it.
+ * Better Auth for one isolate: its HTTP handler, the session lookup, its effectified server `api`, its database
+ * adapter's reads and one bounded add, and the MCP bearer check when the site mounts it.
  *
  * @category services
  */
@@ -775,8 +811,8 @@ export interface BetterAuthShape {
   readonly session: (headers: Headers) => Effect.Effect<O.Option<AuthSession>, BetterAuthError>
   /** Every server endpoint of Better Auth passed through from `@alchemy.run/better-auth`. */
   readonly api: BetterAuthDriverApi
-  /** Read-only access to Better Auth's configured database adapter inside the driver's execution boundary. */
-  readonly adapter: BetterAuthReadAdapter
+  /** Better Auth's configured database adapter inside the driver's execution boundary: its reads and one bounded add. */
+  readonly adapter: BetterAuthAdapter
   /**
    * The origin of the address people open the app at, when one is configured. Behind a proxy the Worker sees its
    * own address, not that one, so a cross-site check is told it.

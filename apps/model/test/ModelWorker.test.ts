@@ -1,7 +1,7 @@
 /**
  * The model Worker's HTTP routing on the memory host behind a test session. Each model's member and server
- * addresses reach their own Api, the access model's two fixed addresses among them, and unserved paths return an
- * empty 404.
+ * addresses reach their own Api, the access model's three fixed addresses among them, its admin address behind the
+ * Worker's own operator check, and unserved paths return an empty 404.
  *
  * @packageDocumentation
  */
@@ -13,6 +13,7 @@ import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -20,6 +21,7 @@ import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Tracer from "effect/Tracer"
+import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -34,11 +36,14 @@ import type { HttpEffect } from "alchemy/Http"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { AccessAdminApi } from "@inventory/access-domain/AccessAdmin.api"
 import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
+import * as OrganizationState from "@inventory/access-domain/Organization/Organization.state"
 import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
 import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole.command"
+import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
 import { UsernameServerApi, usernameServerPath } from "@inventory/access-domain/Username/UsernameServer.api"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -47,11 +52,13 @@ import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejectio
 import type { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
-import { MemberId, UserId } from "@inventory/kernel/Ids"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
+import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { ApiSegment } from "@inventory/model-app/HostedModel"
 import { HostedModel, addressedMemberHeader } from "@inventory/model-app/HostedModel"
-import type { HostedModels } from "@inventory/model-app/Models"
-import { modelsOn, modelsWorker, processReceiptKey } from "@inventory/model-app/Models"
+import { HostedModels, modelsOn, modelsWorker, processReceiptKey } from "@inventory/model-app/Models"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import type { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
@@ -60,7 +67,7 @@ import { NotPermitted, Command as TakeCall } from "@inventory/usage-domain/Allow
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { accessMemberPath, accessServerPath } from "../src/Model.route.ts"
+import { accessAdminPath, accessMemberPath, accessServerPath } from "../src/Model.route.ts"
 import { CatalogTwins, PeopleStillIn, ana, as, at, hal, stageRequest } from "./support/binding.ts"
 import { throughBinding } from "./support/throughBinding.ts"
 
@@ -112,7 +119,6 @@ const unanswered = [
   "/catalog/members",
   "/catalog/servers/x",
   "/access",
-  "/access/admin",
   "/access/member/x"
 ] as const
 
@@ -490,6 +496,86 @@ describe("the model's Worker", () => {
           { concurrency: 1 }
         )
         expect(statuses).toEqual(A.map(unanswered, (path) => [path, 404, ""]))
+      }, Effect.scoped)
+    )
+  })
+})
+
+/** The account of the one operator the admin address's tests name. */
+const operatorAccount = UserId.make("u-op")
+
+/** The headers of a call from the operator's own session. */
+const asOperator = { headers: { "x-test-person": "op" } }
+
+/**
+ * The tests' lookup with one operator named: a call whose person header is `op` is the operator's own session, a
+ * person of the tests' lookup is no operator, and a call that names nobody is not signed in. Everything else is the
+ * tests' lookup, so the Worker's own `AdminSession` is what judges the admin address.
+ */
+const OperatorNamed = Layer.effect(
+  SessionLookup,
+  Effect.gen(function* () {
+    const lookup = yield* SessionLookup
+    const verdictOf: SessionLookupShape["verdictOf"] = lookup.verdictOf
+    const memberNow: SessionLookupShape["memberNow"] = lookup.memberNow
+    const operatorOf: SessionLookupShape["operatorOf"] = Effect.fn("SessionLookup.operatorOf")(function* (
+      headers: Headers.Headers
+    ): Effect.fn.Return<O.Option<UserId>, NotSignedIn> {
+      const person = yield* Effect.fromOption(Headers.get(headers, "x-test-person")).pipe(
+        Effect.mapError(() => NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
+      )
+      return person === "op" ? O.some(operatorAccount) : O.none()
+    })
+    return SessionLookup.of({ verdictOf, memberNow, operatorOf })
+  })
+).pipe(Layer.provide(PeopleStillIn))
+
+/** The founding of an organization under `organizationId`, its first admin an account of its own, not the operator's. */
+const foundingOf = (organizationId: string) =>
+  FoundOrganization.Command.make({
+    organizationId: OrganizationId.make(organizationId),
+    name: `Organization ${organizationId}`,
+    memberId: MemberId.make(`founder-${organizationId}`),
+    userId: UserId.make(`u-founder-${organizationId}`)
+  })
+
+describe("the model's Worker at the access model's admin address", () => {
+  layer(
+    modelsOn({
+      platform: Domain.InMemory,
+      sessions: OperatorNamed,
+      catalogStores: CatalogTwins,
+      accessStores: AccessModelStoresMemory,
+      receipts: processReceiptKey
+    })
+  )("behind its own operator check", (it) => {
+    it.effect(
+      "founds for the operator's own session, refuses a member and a call with no session, and records only the first",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | Scope.Scope> {
+        const client = yield* binding
+        const admin = yield* AccessAdminApi.clientHttp(at(accessAdminPath)).pipe(
+          Effect.provideService(HttpClient.HttpClient, client)
+        )
+        const byMember = yield* admin.FoundOrganization(foundingOf("org_by_member"), as(hal)).pipe(
+          Effect.flip,
+          Effect.orDie
+        )
+        const byNobody = yield* admin.FoundOrganization(foundingOf("org_by_nobody")).pipe(Effect.flip, Effect.orDie)
+        expect([byMember._tag, byNobody._tag]).toEqual(["NotAnOperator", "NotSignedIn"])
+        const founded = yield* admin
+          .FoundOrganization(foundingOf("org_by_operator"), asOperator)
+          .pipe(Effect.orDie)
+        const models = yield* HostedModels
+        const server = yield* AccessServerApi.clientInProcess.pipe(Effect.provideContext(models.access))
+        const records = yield* Effect.forEach(
+          ["org_by_operator", "org_by_member", "org_by_nobody"],
+          (organization) =>
+            server.OrganizationRecord.get(OrganizationId.make(organization), { atLeast: founded.commits }),
+          { concurrency: 1 }
+        ).pipe(Effect.orDie)
+        expect(
+          A.map(records, (record) => O.fromNullOr(record).pipe(O.exists(OrganizationState.guards.Founded)))
+        ).toEqual([true, false, false])
       }, Effect.scoped)
     )
   })

@@ -8,6 +8,11 @@ asked: dialog
 decides: goals/alchemy-domain-uptake#6
 governs:
   - packages/access/domain/src/People/ListBehind.rules.ts
+  - packages/access/contract/src/People/values/ListBehind.value.ts
+  - packages/access/contract/src/Access.contract.ts
+  - packages/access/domain/src/People/People.handler.ts
+  - packages/access/web/src/People/People.atoms.ts
+  - packages/access/web/src/People/AddPerson.form.ts
 options:
   - "Say it was recorded"
   - "Today's storage words"

@@ -23,8 +23,9 @@ import { AuditTrail } from "./Activity/AuditTrail.read.ts"
 import { AddTeamMember, CreateTeam, DefineRole, GrantDefinedRole, RenameTeam } from "./People/Groups.payload.ts"
 import { DefinedRoleRefused, GroupNotFound, TeamMemberRefused } from "./People/Groups.rejection.ts"
 import { AddPerson, AddPersonOutcome, ChangeRole } from "./People/People.payload.ts"
-import { LastAdmin, ListBehind, PersonNotFound } from "./People/People.rejection.ts"
+import { LastAdmin, PersonNotFound } from "./People/People.rejection.ts"
 import { DefinedRole, DefinedRoleGrant } from "./People/values/DefinedRole.value.ts"
+import { ListBehind } from "./People/values/ListBehind.value.ts"
 import { Person } from "./People/values/Person.value.ts"
 import { Team, TeamId } from "./People/values/Team.value.ts"
 import { SessionState } from "./Session/SessionState.read.ts"
@@ -132,36 +133,36 @@ export class PeopleApi extends HttpApiGroup.make("people")
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.post("add", "/", {
       payload: AddPerson,
-      success: AddPersonOutcome,
-      error: [Forbidden, ListBehind, StorageUnavailable]
+      success: [ListBehind, AddPersonOutcome],
+      error: [Forbidden, StorageUnavailable]
     })
       .annotate(OpenApi.Summary, "Add a person who has signed up, with a role")
       .annotate(
         OpenApi.Description,
-        "Adds a person by the email they signed up with; no email is sent. Answers 200 either way: the person added (or already there with that role), or why not (`AddPersonProblem`: nobody signed up with that email, or they are already a member with another role). Needs the admin role."
+        "Adds a person by the email they signed up with; no email is sent. Answers 200 either way: the person added (or already there with that role), or why not (`AddPersonProblem`: nobody signed up with that email, or they are already a member with another role). In an organization the access model holds, an add recorded before the list showed it answers 202 `ListBehind`, with the person and a sentence saying the list follows. Needs the admin role."
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.post("setRole", "/:memberId/role", {
       params: memberId,
       payload: ChangeRole,
-      success: Person,
-      error: [Forbidden, PersonNotFound, LastAdmin, ListBehind, StorageUnavailable]
+      success: [ListBehind, Person],
+      error: [Forbidden, PersonNotFound, LastAdmin, StorageUnavailable]
     })
       .annotate(OpenApi.Summary, "Change a person's role")
       .annotate(
         OpenApi.Description,
-        "Changes a member's role. Refused with 409 `LastAdmin` when it would leave the organization with no admin. Needs the admin role."
+        "Changes a member's role. Refused with 409 `LastAdmin` when it would leave the organization with no admin. In an organization the access model holds, a change recorded before the list showed it answers 202 `ListBehind`. Needs the admin role."
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.delete("remove", "/:memberId", {
       params: memberId,
-      success: HttpApiSchema.NoContent,
-      error: [Forbidden, PersonNotFound, LastAdmin, ListBehind, StorageUnavailable]
+      success: [ListBehind, HttpApiSchema.NoContent],
+      error: [Forbidden, PersonNotFound, LastAdmin, StorageUnavailable]
     })
       .annotate(OpenApi.Summary, "Remove a person from the organization")
       .annotate(
         OpenApi.Description,
-        "Removes a member from the organization and answers 204 with no body. Refused with 409 `LastAdmin` when it would leave the organization with no admin. Needs the admin role."
+        "Removes a member from the organization and answers 204 with no body. Refused with 409 `LastAdmin` when it would leave the organization with no admin. In an organization the access model holds, a removal recorded before the list showed it answers 202 `ListBehind`. Needs the admin role."
       ),
     HttpApiEndpoint.get("listTeams", "/teams", {
       success: S.Array(Team).annotate({ description: "The organization's teams" }),

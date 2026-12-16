@@ -17,10 +17,11 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 import * as Headers from "effect/http/Headers"
 import * as TestClock from "effect/testing/TestClock"
 
-import type { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { AuthEmail, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 
@@ -223,13 +224,28 @@ layer(lookupOver(BetterAuthTest.signedIn(danaSession(DateTime.makeUnsafe("1970-0
 const operatorOf = (headers: Headers.Headers) =>
   Effect.flatMap(SessionLookup, (sessions) => sessions.operatorOf(headers))
 
-/** The lookup over Dana's session, with the operator list the Worker is bound to. */
-const lookupNaming = (operators: string) =>
-  lookupOver(danaSignedIn).pipe(
+/** Dana's session, her account's row read back with its email verified or not, as Better Auth's adapter stores it. */
+const danaVerified = (emailVerified: boolean | 0 | 1): Layer.Layer<BetterAuth> =>
+  Layer.effect(
+    BetterAuth,
+    BetterAuth.pipe(
+      Effect.map((auth) =>
+        BetterAuth.of(
+          Struct.assign(auth, {
+            adapter: Struct.assign(auth.adapter, { findOne: () => Effect.succeedSome({ emailVerified }) })
+          })
+        )
+      )
+    )
+  ).pipe(Layer.provide(danaSignedIn))
+
+/** The lookup over Dana's session as `auth` reads it, with the operator list the Worker is bound to. */
+const lookupNaming = ({ operators, auth }: { readonly operators: string; readonly auth: Layer.Layer<BetterAuth> }) =>
+  lookupOver(auth).pipe(
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ AUTH_OPERATOR_EMAILS: operators })))
   )
 
-layer(lookupNaming(danaAccount.email))("Dana signed in, and named on the operator list", (it) => {
+layer(lookupNaming({ operators: danaAccount.email, auth: danaVerified(true) }))("Dana signed in, and named on the operator list", (it) => {
   it.effect(
     "is an operator, as her account",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
@@ -239,7 +255,43 @@ layer(lookupNaming(danaAccount.email))("Dana signed in, and named on the operato
   )
 })
 
-layer(lookupNaming("someone.else@example.com"))("Dana signed in, and not on the operator list", (it) => {
+layer(lookupNaming({ operators: danaAccount.email, auth: danaVerified(1) }))(
+  "Dana signed in, named, and her email verified as the bit D1 stores",
+  (it) => {
+    it.effect(
+      "is an operator, as her account",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
+        const operator = yield* operatorOf(Headers.empty)
+        assertSome(operator, UserId.make(danaAccount.userId))
+      })
+    )
+  }
+)
+
+layer(lookupNaming({ operators: danaAccount.email, auth: danaVerified(false) }))(
+  "Dana signed in and named on the operator list, her email never verified",
+  (it) => {
+    it.effect(
+      "is no operator: a listed email nobody verified names nobody",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
+        const operator = yield* operatorOf(Headers.empty)
+        assertNone(operator)
+      })
+    )
+  }
+)
+
+layer(lookupNaming({ operators: danaAccount.email, auth: danaSignedIn }))("Dana signed in and named, her account's row not found", (it) => {
+  it.effect(
+    "is no operator",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {
+      const operator = yield* operatorOf(Headers.empty)
+      assertNone(operator)
+    })
+  )
+})
+
+layer(lookupNaming({ operators: "someone.else@example.com", auth: danaVerified(true) }))("Dana signed in, and not on the operator list", (it) => {
   it.effect(
     "is no operator",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable, SessionLookup> {

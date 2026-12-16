@@ -13,6 +13,7 @@ import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
 import { agentConfigurationPath, agentListItemsCapability } from "@inventory/access-host/AgentAuth"
+import { closedMemberPaths } from "@inventory/access-host/AuthOptions"
 import { deviceOrganizationRefusal } from "@inventory/access-host/DeviceGrant"
 import { apiKeyItemsPathOf } from "@inventory/access-host/KeyItems"
 import { registrationRefusal } from "@inventory/access-host/McpRegistration"
@@ -266,6 +267,7 @@ const operators = [
   operatorForbidden,
   session("operator"),
   ...A.map(closedOperatorPaths, () => () => new Response(null, { status: 404 })),
+  ...A.map(closedMemberPaths, () => () => new Response(null, { status: 404 })),
   () => Response.json({ code: "OPERATOR_FORBIDDEN", message: "You cannot ban your own account." }, { status: 400 }),
   operatorForbidden,
   session("northline"),
@@ -303,8 +305,6 @@ const operators = [
   () => Response.json({ id: "org_prairie" }),
   operatorForbidden,
   () => Response.json({ code: "OPERATOR_CANNOT_SET_PASSWORD", message: "Forbidden" }, { status: 403 }),
-  changeMembershipForbidden,
-  changeMembershipForbidden,
   changeMembershipForbidden,
   changeMembershipForbidden,
   membershipForbidden,
@@ -352,6 +352,7 @@ it.effect(
       "/api/auth/admin/revoke-user-sessions",
       "/api/auth/sign-in/email",
       ...A.map(closedOperatorPaths, (path) => `/api/auth${path}`),
+      ...A.map(closedMemberPaths, (path) => `/api/auth${path}`),
       "/api/auth/admin/ban-user",
       "/api/auth/admin/impersonate-user",
       "/api/auth/sign-in/email",
@@ -369,8 +370,6 @@ it.effect(
       "/api/auth/organization/set-active",
       "/api/auth/admin/impersonate-user",
       "/api/auth/change-password",
-      "/api/auth/organization/update-member-role",
-      "/api/auth/organization/invite-member",
       "/api/auth/organization/create-team",
       "/api/auth/organization/create-role",
       "/api/v1/people/mem_dana/role",
@@ -401,9 +400,23 @@ it.effect(
 )
 
 it.effect(
+  "step 12: fails when Better Auth's invitation route is open on the stage",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({ answers: operators, overrides: { 11: () => Response.json({ id: "inv_open" }) } })
+    const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
+    assertFailure(
+      ran.result,
+      CommandFailed.make({
+        message: "Closed member route /organization/invite-member did not return HTTP 404 (got HTTP 200)."
+      })
+    )
+  })
+)
+
+it.effect(
   "step 12: fails when a banned account is allowed to sign in",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const fetch = answering({ answers: operators, overrides: { 20: session("banned-allowed") } })
+    const fetch = answering({ answers: operators, overrides: { 25: session("banned-allowed") } })
     const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
     assertFailure(
       ran.result,
@@ -419,7 +432,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const fetch = answering({
       answers: operators,
-      overrides: { 32: () => Response.json({ memberId: "mem_dana", role: "viewer" }) }
+      overrides: { 37: () => Response.json({ memberId: "mem_dana", role: "viewer" }) }
     })
     const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
     assertFailure(
@@ -437,7 +450,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const fetch = answering({
       answers: operators,
-      overrides: { 33: () => Response.json({ id: "team_refused", name: "Refused operator team" }) }
+      overrides: { 38: () => Response.json({ id: "team_refused", name: "Refused operator team" }) }
     })
     const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
     assertFailure(
@@ -454,7 +467,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const fetch = answering({
       answers: operators,
-      overrides: { 34: () => Response.json({ name: "operator-refused-role", base: "admin" }) }
+      overrides: { 39: () => Response.json({ name: "operator-refused-role", base: "admin" }) }
     })
     const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
     assertFailure(
@@ -470,7 +483,7 @@ it.effect(
   "step 12: fails when import activity lacks operator attribution while impersonating",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const fetch = answering({
-      answers: [...A.take(operators, 39), ...A.map(A.range(1, 21), () => unattributedActivity)]
+      answers: [...A.take(operators, 44), ...A.map(A.range(1, 21), () => unattributedActivity)]
     })
     const ran = yield* Effect.raceFirst(
       ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch }),

@@ -68,8 +68,8 @@
       "file": "src/Access.contract.ts",
       "anchors": ["HttpApiEndpoint.post(\"add\""],
       "until": "HttpApiEndpoint.post(\"setRole\"",
-      "old": "error: [Forbidden, ListBehind, StorageUnavailable]",
-      "new": "error: [ListBehind, StorageUnavailable]",
+      "old": "error: [Forbidden, StorageUnavailable]",
+      "new": "error: [StorageUnavailable]",
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessGroups: keep the statuses their refusals answer with"]
@@ -81,11 +81,24 @@
       "file": "src/Access.contract.ts",
       "anchors": ["HttpApiEndpoint.post(\"setRole\""],
       "until": "HttpApiEndpoint.delete(",
-      "old": "error: [Forbidden, PersonNotFound, LastAdmin, ListBehind, StorageUnavailable]",
-      "new": "error: [Forbidden, PersonNotFound, ListBehind, StorageUnavailable]",
+      "old": "error: [Forbidden, PersonNotFound, LastAdmin, StorageUnavailable]",
+      "new": "error: [Forbidden, PersonNotFound, StorageUnavailable]",
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessGroups: keep the statuses their refusals answer with"]
+    },
+    {
+      "key": "listbehind-status",
+      "target": "ListBehind",
+      "kind": "Field",
+      "file": "src/People/values/ListBehind.value.ts",
+      "anchors": ["export class ListBehind "],
+      "until": "export declare namespace ListBehind",
+      "old": "httpApiStatus: 202",
+      "new": "httpApiStatus: 200",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["AccessGroups: answer a recorded act whose list is behind with 202"]
     },
     {
       "key": "notfound-status",

@@ -1,6 +1,5 @@
 /**
- * Why a change to an organization's people is refused, or, for an organization the access model holds, why its list
- * does not show a change recorded a moment ago.
+ * Why a change to an organization's people is refused.
  *
  * @packageDocumentation
  */
@@ -83,42 +82,6 @@ export declare namespace LastAdmin {
    */
   export interface Encoded {
     readonly _tag: "LastAdmin"
-    readonly reason: Sentence.Encoded
-  }
-}
-
-/**
- * The change was recorded, and the list has not caught up with it yet
- *
- * **Details**
- *
- * Only for an organization the access model holds: the act is recorded, but the rows the list reads did not show it
- * within the model's ten seconds. The reason names the person and the change, and says the list will show it in a
- * moment. Nothing is to be done again: sending the same change again changes nothing.
- *
- * @category errors
- */
-export class ListBehind extends S.TaggedError<ListBehind, { readonly brand: unique symbol }>($I.id("ListBehind"))(
-  "ListBehind",
-  { reason },
-  {
-    description: "The change was recorded, and the list has not caught up with it yet",
-    httpApiStatus: 409
-  }
-) {
-  /** A 409 the reporting rule logs as one Warn line, saying the change was recorded before the list showed it. */
-  override get [ErrorReporter.severity](): LogLevel.Severity {
-    return "Warn"
-  }
-}
-export declare namespace ListBehind {
-  /**
-   * The answer to a recorded change whose list has not caught up yet.
-   *
-   * @category models
-   */
-  export interface Encoded {
-    readonly _tag: "ListBehind"
     readonly reason: Sentence.Encoded
   }
 }

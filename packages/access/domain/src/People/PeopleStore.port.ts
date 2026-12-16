@@ -274,6 +274,12 @@ export interface PeopleStoreShape {
     readonly organization: OrganizationId
     readonly member: MemberId
   }) => Effect.Effect<O.Option<UserId>, StorageUnavailable>
+  /**
+   * Whether the access model's `MemberRows` has written this organization's people rows: on D1, a marker of it stands.
+   * Once it has, the organization was founded on the model and its people are the model's to change, whatever the
+   * model's own view of the founding has caught up with yet.
+   */
+  readonly rowsWritten: (organization: OrganizationId) => Effect.Effect<boolean, StorageUnavailable>
   /** The account that signed up with this email, matched whatever its case (the email given is lower-cased). */
   readonly accountByEmail: (email: AccountEmail) => Effect.Effect<O.Option<Account>, StorageUnavailable>
   /** Adds the account as `member` with `role`; the audit line is written only if the member is. */
@@ -359,6 +365,12 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
           return O.flatMap(found(state, scope.organization, scope.member), MemoryMembership.userOf)
         }
       )
+      const rowsWritten: PeopleStoreShape["rowsWritten"] = Effect.fn("People.rowsWritten")(function* (
+        organization: OrganizationId
+      ): Effect.fn.Return<boolean> {
+        const state = yield* Ref.get(ref)
+        return A.contains(state.memberRowsWritten, organization)
+      })
       const accountByEmail: PeopleStoreShape["accountByEmail"] = Effect.fn("People.accountByEmail")(function* (
         email: AccountEmail
       ): Effect.fn.Return<O.Option<Account>> {
@@ -456,7 +468,7 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
           })
         }
       )
-      return PeopleStore.of({ list, find, accountOf, accountByEmail, add, setRole, remove })
+      return PeopleStore.of({ list, find, accountOf, rowsWritten, accountByEmail, add, setRole, remove })
     })
   )
 }

@@ -1,6 +1,6 @@
 /**
- * The hosted email-code check exercises sign-in codes, address verification, email change, password reset and
- * organization invitation delivery against a stateful Resend + integration-stage twin and fails when any invariant
+ * The hosted email-code check exercises sign-in codes, address verification, email change, password reset and the
+ * closed organization invitation route against a stateful Resend + integration-stage twin and fails when any invariant
  * breaks.
  *
  * @packageDocumentation
@@ -81,7 +81,7 @@ type RouteContext = {
 }
 
 const createStageTwin = (options?: {
-  readonly badInvitationText?: boolean
+  readonly invitationOpen?: boolean
   readonly skipEmailChangeSessionUpdate?: boolean
   readonly sendUnverifiedSignInCode?: boolean
   readonly sendUnverifiedResetCode?: boolean
@@ -272,16 +272,15 @@ const createStageTwin = (options?: {
   const handleSetActive = (ctx: RouteContext): Response =>
     Response.json({ id: fieldText({ record: ctx.body, key: "organizationId" }) })
 
+  // A stage that left Better Auth's invitation route open: it answers 200 and mails the invitation.
   const handleInviteMember = (ctx: RouteContext): Response => {
     const email = fieldText({ record: ctx.body, key: "email", lower: true })
-    const invitationId = "inv_step7_1"
-    const shownId = options?.badInvitationText === true ? "inv_wrong" : invitationId
     emitMail({
       to: email,
       subject: "Invitation to an Inventory organization",
-      text: `You are invited to join Prairie on Inventory. The invitation id is ${shownId}.`
+      text: "You are invited to join Prairie on Inventory. The invitation id is inv_step7_1."
     })
-    return Response.json({ id: invitationId, email, role: "viewer" })
+    return Response.json({ id: "inv_step7_1", email, role: "viewer" })
   }
 
   const routes: Readonly<Record<string, (ctx: RouteContext) => Response>> = {
@@ -295,7 +294,7 @@ const createStageTwin = (options?: {
     "/api/auth/email-otp/reset-password": handleResetPassword,
     "/api/auth/sign-in/email": handleSignInEmail,
     "/api/auth/organization/set-active": handleSetActive,
-    "/api/auth/organization/invite-member": handleInviteMember
+    ...(options?.invitationOpen === true ? { "/api/auth/organization/invite-member": handleInviteMember } : {})
   }
 
   const fetch = createMockFetch(({ input, init }) => {
@@ -315,7 +314,7 @@ const createStageTwin = (options?: {
 }
 
 it.effect(
-  "step 7: proves sign-in, verification, email change, password reset and invitation delivery without expiry wait",
+  "step 7: proves sign-in, verification, email change, password reset and the closed invitation route without expiry wait",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const twin = createStageTwin()
     const ran = yield* ranAgainst({
@@ -329,15 +328,15 @@ it.effect(
     expect(A.some(ran.out, Str.includes("Verified address verification for unverified member"))).toBe(true)
     expect(A.some(ran.out, Str.includes("Verified email change by code"))).toBe(true)
     expect(A.some(ran.out, Str.includes("Reset Dana's password by code (HTTP 200)"))).toBe(true)
-    expect(A.some(ran.out, Str.includes("Delivered a Prairie organization invitation through Resend"))).toBe(true)
+    expect(A.some(ran.out, Str.includes("Better Auth's invitation route answered 404"))).toBe(true)
     expect(A.some(twin.mails, (mail) => A.contains(mail.to, verifyMailbox))).toBe(true)
     expect(A.some(twin.mails, (mail) => A.contains(mail.to, changedMailbox))).toBe(true)
-    expect(A.some(twin.mails, (mail) => A.contains(mail.to, inviteMailbox))).toBe(true)
+    expect(A.some(twin.mails, (mail) => A.contains(mail.to, inviteMailbox))).toBe(false)
   })
 )
 
 it.effect(
-  "step 7: fails when session email does not change or invitation mail lacks the invitation id",
+  "step 7: fails when session email does not change or Better Auth's invitation route is open",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const unrecordedChange = createStageTwin({ skipEmailChangeSessionUpdate: true })
     const failedChange = yield* ranAgainst({
@@ -351,7 +350,7 @@ it.effect(
       CommandFailed.make({ message: "Session did not record the changed verified address." })
     )
 
-    const badInvite = createStageTwin({ badInvitationText: true })
+    const badInvite = createStageTwin({ invitationOpen: true })
     const failedInvite = yield* ranAgainst({
       command: authTrialEmailCodeCommand,
       words: ["trial-email-code", "--no-expiry"],
@@ -361,7 +360,7 @@ it.effect(
     assertFailure(
       failedInvite.result,
       CommandFailed.make({
-        message: "Delivered organization invitation email did not carry Prairie's name and invitation id."
+        message: "Inviting a Prairie member through Better Auth's closed route did not return HTTP 404 (got HTTP 200)."
       })
     )
   })

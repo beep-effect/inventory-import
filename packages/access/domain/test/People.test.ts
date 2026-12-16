@@ -24,9 +24,10 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestClock from "effect/testing/TestClock"
 
 import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import { LastAdmin, ListBehind, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
+import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { AccessMemoryRef, MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
@@ -106,9 +107,14 @@ const add: {
     role: Role
   ): Effect.Effect<
     Result.Result<Person, AddPersonProblem>,
-    Forbidden | ListBehind | S.SchemaError | StorageUnavailable,
+    Forbidden | S.SchemaError | StorageUnavailable,
     CurrentActor | PeopleStore | SecureRandom.SecureRandom
-  > => Effect.flatMap(AddPerson.decodeEffect({ email, role }), addPerson)
+  > =>
+    AddPerson.decodeEffect({ email, role }).pipe(
+      Effect.flatMap(addPerson),
+      // Today's path never answers that the list is behind: an answer that does is a defect of the test.
+      Effect.flatMap((answer) => (ListBehind.is(answer) ? Effect.die(answer) : Effect.succeed(answer)))
+    )
 )
 /** Runs `effect`, which must be refused, and expects the refusal to be of `kind`. */
 const refusedAs: {
@@ -357,7 +363,7 @@ describe("people", () => {
       "refuses editors and viewers and preserves the target role and audit trail",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Person | Cause.NoSuchElementError | StorageUnavailable,
+        Person | Cause.NoSuchElementError | ListBehind | StorageUnavailable,
         MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         const change = changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "admin" }) })
@@ -503,7 +509,7 @@ describe("people", () => {
       "refuses the later change, naming the admin who is left, and records only the first",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Person | Cause.NoSuchElementError | StorageUnavailable,
+        Person | Cause.NoSuchElementError | ListBehind | StorageUnavailable,
         MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         const refused = yield* changeRole({
@@ -678,7 +684,7 @@ describe("people", () => {
       "refuses both writes and keeps the other organization's viewer and both audit trails intact",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Person | void | Cause.NoSuchElementError | StorageUnavailable,
+        Person | void | Cause.NoSuchElementError | ListBehind | StorageUnavailable,
         MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         const member = danaAtSupply.member.id
@@ -748,6 +754,9 @@ describe("people", () => {
     const accountOf: PeopleStoreShape["accountOf"] = Effect.fn("TestPeopleStore.accountOf")(() =>
       Effect.succeedSome(samAccount.userId)
     )
+    const rowsWritten: PeopleStoreShape["rowsWritten"] = Effect.fn("TestPeopleStore.rowsWritten")(() =>
+      Effect.succeed(false)
+    )
     const accountByEmail: PeopleStoreShape["accountByEmail"] = Effect.fn("TestPeopleStore.accountByEmail")(() =>
       Effect.succeed(Account.makeOption({ userId: samAccount.userId, name: samAccount.name }))
     )
@@ -760,7 +769,7 @@ describe("people", () => {
     const remove: PeopleStoreShape["remove"] = Effect.fn("TestPeopleStore.remove")(() =>
       Effect.succeed(RemoveWrite.cases.Missing.make({}))
     )
-    return PeopleStore.of({ list, find, accountOf, accountByEmail, add, setRole, remove })
+    return PeopleStore.of({ list, find, accountOf, rowsWritten, accountByEmail, add, setRole, remove })
   }).pipe(Layer.provideMerge(App))
 
   layer(racedStore)("writes that race with membership changes", (it) => {

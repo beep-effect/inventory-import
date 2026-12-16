@@ -11,6 +11,9 @@ governs:
   - packages/access/domain/src/People/MemberCommands.port.ts
   - packages/access/domain/src/People/People.handler.ts
   - apps/inventory/src/server/Models.service.ts
+  - packages/access/domain/src/People/PeopleStore.port.ts
+  - packages/access/host/src/PeopleStore.adapter.ts
+  - packages/access/host/src/AuthOptions.config.ts
 options:
   - "Per organization, at founding"
   - "A stage setting, after the seed"

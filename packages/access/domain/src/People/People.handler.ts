@@ -17,6 +17,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
@@ -24,8 +25,9 @@ import type { ConsistencyTimeout } from "@alchemy.run/domain/View"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { AddPerson, AddPersonOutcome, ChangeRole } from "@inventory/access-contract/People/People.payload"
-import { LastAdmin, ListBehind, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
-import type { Person } from "@inventory/access-contract/People/values/Person.value"
+import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
+import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { Activity, withActingOperator } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
@@ -63,16 +65,32 @@ const missingPerson = () => Effect.fail(PersonNotFound.make({ reason: personNotF
 
 /**
  * The access model's people acts when it holds the actor's organization as founded; none, and the act takes today's
- * path. Absent `MemberCommands` (a test of today's path, the directory's handoff), every organization is today's.
+ * path. Founded is the model's `MemberRows` having written the organization's rows (a marker stands), or else the
+ * model's own record of the founding: the rows can land before that record's view has, and an act sent to today's
+ * path then would write beside the model. Absent `MemberCommands` (a test of today's path, the directory's handoff),
+ * every organization is today's.
  */
-const modelActsFor = Effect.fnUntraced(function* (
-  actor: Member
-): Effect.fn.Return<O.Option<MemberCommandsShape>, StorageUnavailable> {
-  const commands = yield* Effect.serviceOption(MemberCommands)
-  if (O.isNone(commands)) return O.none()
-  const founded = yield* commands.value.founded(actor.organizationId)
-  return O.filter(commands, () => founded)
-})
+const modelActsFor: {
+  (
+    store: Pick<PeopleStoreShape, "rowsWritten">
+  ): (actor: Member) => Effect.Effect<O.Option<MemberCommandsShape>, StorageUnavailable>
+  (
+    actor: Member,
+    store: Pick<PeopleStoreShape, "rowsWritten">
+  ): Effect.Effect<O.Option<MemberCommandsShape>, StorageUnavailable>
+} = dual(
+  2,
+  Effect.fnUntraced(function* (
+    actor: Member,
+    store: Pick<PeopleStoreShape, "rowsWritten">
+  ): Effect.fn.Return<O.Option<MemberCommandsShape>, StorageUnavailable> {
+    const commands = yield* Effect.serviceOption(MemberCommands)
+    if (O.isNone(commands)) return O.none()
+    if (yield* store.rowsWritten(actor.organizationId)) return commands
+    const founded = yield* commands.value.founded(actor.organizationId)
+    return O.filter(commands, () => founded)
+  })
+)
 
 /** The refusals the access model shares across a change of role and a removal, read by their tag. */
 const MemberActRefusal = S.Union([
@@ -153,25 +171,17 @@ const memberActRefused: {
     })
 )
 
-/** The commits a people act left, or the list read after it timing out: the act stands, and the reason says so. */
-const listedAfter: {
-  (
-    behind: string
-  ): (
-    read: Effect.Effect<ReadonlyArray<Person>, ConsistencyTimeout | StorageUnavailable>
-  ) => Effect.Effect<ReadonlyArray<Person>, ListBehind | StorageUnavailable>
-  (
-    read: Effect.Effect<ReadonlyArray<Person>, ConsistencyTimeout | StorageUnavailable>,
-    behind: string
-  ): Effect.Effect<ReadonlyArray<Person>, ListBehind | StorageUnavailable>
-} = dual(
-  2,
-  (
-    read: Effect.Effect<ReadonlyArray<Person>, ConsistencyTimeout | StorageUnavailable>,
-    behind: string
-  ): Effect.Effect<ReadonlyArray<Person>, ListBehind | StorageUnavailable> =>
-    Effect.catchTag(read, "ConsistencyTimeout", () => Effect.fail(ListBehind.make({ reason: behind })))
-)
+/**
+ * The list read at the commits a people act left, or none when it did not show them within the model's ten seconds:
+ * the act stands, and the answer says the list is behind. A list that caught up is some, whatever it holds.
+ */
+const listedAfter = (
+  read: Effect.Effect<ReadonlyArray<Person>, ConsistencyTimeout | StorageUnavailable>
+): Effect.Effect<O.Option<ReadonlyArray<Person>>, StorageUnavailable> =>
+  read.pipe(
+    Effect.map(O.some),
+    Effect.catchTag("ConsistencyTimeout", () => Effect.succeed(O.none()))
+  )
 
 /**
  * The add on the access model: under a fresh member id, and, when another admin added the account a moment before,
@@ -182,9 +192,10 @@ const addOnModel = Effect.fnUntraced(function* (add: {
   readonly model: MemberCommandsShape
   readonly actor: Member
   readonly account: Account
+  readonly email: AddPerson["email"]
   readonly role: Role
   readonly member: MemberId
-}): Effect.fn.Return<AddPersonOutcome, Forbidden | ListBehind | StorageUnavailable> {
+}): Effect.fn.Return<AddPersonOutcome | ListBehind, Forbidden | StorageUnavailable> {
   const sent = (member: MemberId) =>
     add.model
       .add(
@@ -226,10 +237,23 @@ const addOnModel = Effect.fnUntraced(function* (add: {
     )
   )
   if (Result.isFailure(joined)) return Result.fail(joined.failure) satisfies AddPersonOutcome
-  const people = yield* add.model.people(joined.success.commits).pipe(listedAfter(addedBeforeTheList(add.account.name)))
+  const listed = yield* add.model.people(joined.success.commits).pipe(listedAfter)
+  // The list did not catch up: the member as the add recorded them, whose joining time only the list will show.
+  if (O.isNone(listed)) {
+    return ListBehind.make({
+      person: Person.make({
+        memberId: joined.success.member,
+        name: add.account.name,
+        email: O.some(add.email),
+        role: add.role,
+        joinedAt: O.none()
+      }),
+      reason: addedBeforeTheList(add.account.name)
+    })
+  }
   // The list holds the add's commits and not the member: another admin removed them since, which the admin is shown.
   return O.match(
-    A.findFirst(people, (one) => one.memberId === joined.success.member),
+    A.findFirst(listed.value, (one) => one.memberId === joined.success.member),
     {
       onNone: (): AddPersonOutcome => Result.fail(removedMeanwhile(add.account.name)),
       onSome: (person): AddPersonOutcome => Result.succeed(person)
@@ -264,16 +288,17 @@ export const listPeople = Effect.fnUntraced(function* (): Effect.fn.Return<
  * Adds the person who signed up with the command's email. Answers the person, or why not as data: nobody signed up
  * with that email, or they are already a member with another role. Already there with the role asked for is the
  * same add: the person comes back and nothing is written. In an organization the access model holds, the add is the
- * model's `AddMember`, answered once the list shows it, or `ListBehind` when it has not within the model's ten seconds;
- * a list that caught up and no longer holds the member says they were removed a moment ago.
+ * model's `AddMember`, answered once the list shows it, or with `ListBehind` (the person as recorded, and a sentence
+ * saying the list follows) when it has not within the model's ten seconds; a list that caught up and no longer holds
+ * the member says they were removed a moment ago.
  *
  * @category programs
  */
 export const addPerson = Effect.fnUntraced(function* (
   command: AddPerson
 ): Effect.fn.Return<
-  AddPersonOutcome,
-  Forbidden | ListBehind | StorageUnavailable,
+  AddPersonOutcome | ListBehind,
+  Forbidden | StorageUnavailable,
   CurrentActor | PeopleStore | SecureRandom.SecureRandom
 > {
   yield* refuseOperator()
@@ -283,12 +308,13 @@ export const addPerson = Effect.fnUntraced(function* (
   if (O.isNone(account)) return command.email.pipe(noAccount, Result.fail) satisfies AddPersonOutcome
   const random = yield* SecureRandom.SecureRandom
   const member = yield* random.uuidV4()
-  const model = yield* modelActsFor(actor)
+  const model = yield* modelActsFor(actor, store)
   if (O.isSome(model)) {
     return yield* addOnModel({
       model: model.value,
       actor,
       account: account.value,
+      email: command.email,
       role: command.role,
       member: MemberId.make(member)
     })
@@ -339,8 +365,9 @@ const personNamed: {
 /**
  * Gives a member a role. Refused with `LastAdmin` when it would leave the organization with no admin; the audit
  * line is written only if the role was. In an organization the access model holds, the change is the model's
- * `ChangeRole`, answered once the list shows it, or `ListBehind` when it has not within the model's ten seconds; a
- * list that caught up and no longer holds the member is `PersonNotFound`.
+ * `ChangeRole`, answered once the list shows it, or with `ListBehind` (the member with the new role, and a sentence
+ * saying the list follows) when it has not within the model's ten seconds; a list that caught up and no longer holds
+ * the member is `PersonNotFound`.
  *
  * @category programs
  */
@@ -348,8 +375,8 @@ export const changeRole = Effect.fnUntraced(function* (change: {
   readonly member: MemberId
   readonly command: ChangeRole
 }): Effect.fn.Return<
-  Person,
-  Forbidden | PersonNotFound | LastAdmin | ListBehind | StorageUnavailable,
+  Person | ListBehind,
+  Forbidden | PersonNotFound | LastAdmin | StorageUnavailable,
   CurrentActor | PeopleStore | SecureRandom.SecureRandom
 > {
   yield* refuseOperator()
@@ -357,9 +384,8 @@ export const changeRole = Effect.fnUntraced(function* (change: {
   const store = yield* PeopleStore
   const before = yield* personNamed(store, { organization: actor.organizationId, member: change.member })
   const to = change.command.role
-  const model = yield* modelActsFor(actor)
+  const model = yield* modelActsFor(actor, store)
   if (O.isSome(model)) {
-    const behind = roleChangedBeforeTheList({ name: before.name, role: to })
     const commits = yield* model.value
       .changeRole(
         ChangeRoleCommand.Command.make({
@@ -370,9 +396,15 @@ export const changeRole = Effect.fnUntraced(function* (change: {
         })
       )
       .pipe(Effect.catchIf(MemberActRefusal.is, memberActRefused({ actor, person: before })))
-    const people = yield* model.value.people(commits).pipe(listedAfter(behind))
+    const listed = yield* model.value.people(commits).pipe(listedAfter)
+    if (O.isNone(listed)) {
+      return ListBehind.make({
+        person: Person.make(Struct.assign(before, { role: to })),
+        reason: roleChangedBeforeTheList({ name: before.name, role: to })
+      })
+    }
     // The list holds the change's commits and not the member: removed since, as today's path says of a missing person.
-    const after = A.findFirst(people, (person) => person.memberId === change.member)
+    const after = A.findFirst(listed.value, (person) => person.memberId === change.member)
     if (O.isNone(after)) return yield* missingPerson()
     return after.value
   }
@@ -444,22 +476,23 @@ export const removeStoredPerson = Effect.fnUntraced(function* (
 /**
  * Removes a member from the organization. Refused with `LastAdmin` when it would leave no admin. In an organization
  * the access model holds, the removal is the model's `RemoveMember`, answered once the list no longer shows them, or
- * `ListBehind` when it still does after the model's ten seconds.
+ * with `ListBehind` (the member as they were, and a sentence saying the list follows) when the list has not caught up
+ * within the model's ten seconds.
  *
  * @category programs
  */
 export const removePerson = Effect.fnUntraced(function* (
   member: MemberId
 ): Effect.fn.Return<
-  void,
-  Forbidden | PersonNotFound | LastAdmin | ListBehind | StorageUnavailable,
+  void | ListBehind,
+  Forbidden | PersonNotFound | LastAdmin | StorageUnavailable,
   CurrentActor | PeopleStore | SecureRandom.SecureRandom
 > {
   yield* refuseOperator()
   const actor = yield* requireRole("admin")
   const store = yield* PeopleStore
   const before = yield* personNamed(store, { organization: actor.organizationId, member })
-  const model = yield* modelActsFor(actor)
+  const model = yield* modelActsFor(actor, store)
   if (O.isNone(model)) return yield* removeStored({ actor, store, member, before })
   // The account the member signs in with, so the model releases it with the membership.
   const account = yield* store.accountOf({ organization: actor.organizationId, member })
@@ -474,5 +507,6 @@ export const removePerson = Effect.fnUntraced(function* (
       })
     )
     .pipe(Effect.catchIf(MemberActRefusal.is, memberActRefused({ actor, person: before })))
-  yield* model.value.people(commits).pipe(listedAfter(removedBeforeTheList(before.name)))
+  const listed = yield* model.value.people(commits).pipe(listedAfter)
+  if (O.isNone(listed)) return ListBehind.make({ person: before, reason: removedBeforeTheList(before.name) })
 })

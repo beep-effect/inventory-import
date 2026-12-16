@@ -197,6 +197,8 @@ const trialResources = Effect.gen(function* () {
   const switches = O.isSome(resend)
   const stripe = switches ? yield* trialStripe : O.none()
   // The named operators bound to both Workers (`stageOperators`).
+  // decision: 2026-12-16-preview-and-staging-bind-the-auth-trials-operator-list
+  // decision: 2026-12-16-the-models-worker-reads-the-operator-list-itself
   const operators = yield* stageOperators({ plan, declared: O.flatMap(trial, (declared) => declared.operators) })
   return { resend, switches, email, accessOnly, trial, stripe, operators }
 })
@@ -564,6 +566,7 @@ export const inventory = Effect.gen(function* () {
           AUTH_DATABASE: connection
         })
       }),
+      // decision: 2026-12-16-preview-and-staging-bind-the-auth-trials-operator-list
       ...O.getSomesStruct({ AUTH_OPERATOR_EMAILS: operators }),
       ...(accessOnly ? { AUTH_TRIAL_ACCESS_ONLY: "true" } : {}),
       // Staging on PostgreSQL runs the site's PostgreSQL composition with no sender: sign-in codes stay off, as on D1.
