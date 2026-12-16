@@ -6,10 +6,10 @@ rest is" below; read the one a task touches before starting it.
 
 ## What this is
 
-Inventory import: an operations admin moving off spreadsheets loads inventory items in bulk from a messy .csv or
-.xlsx, sees what was fixed for them, settles what is wrong in the app, and knows exactly what got in. It began as a
-one-hour build on Benjamin's own project starter; `README.md` says so in its opening lines, and `DECISIONS.md` holds
-the product decisions made then.
+An operations admin moving off spreadsheets loads inventory items in bulk from a messy .csv or .xlsx, sees
+what the app fixed, settles what's wrong and knows exactly what got in. Benjamin built the importer as a
+one-hour interview take-home on his own project starter. [DECISIONS.md](DECISIONS.md) records the choices
+he made then. The importer now sets the quality standard for what agents build next.
 
 **The person's experience comes first.** The more the app does for the person using it, and the less effort it asks
 of them, the better. Every other rule here serves that, or stays out of its way.
@@ -38,6 +38,22 @@ own path under its one name (`import * as O from "effect/Option"`, `import * as 
 `identity` and `dual` are picked by name, from `effect/Function`. `bun run check` fails on anything else and prints
 the line to write; `bun run beep laws imports --write` repairs code, and so do `bun run lint:fix` and the pre-commit hook. The order of the imports, which path reaches which file, React and the app's `@/` follow
 `docs/standards/imports.md` (IM-1 to IM-9).
+
+## Time to certainty
+
+Agents write the code here. [Time to certainty](README.md#time-to-certainty) starts when you make a change
+and ends when you have evidence that it behaves as intended and follows the repository's rules. Count the
+time you spend on corrections and reruns. A first refusal tells you what to fix. A green CI run tells you
+which checks passed on the revision it tested. Say what each check established and what remains unverified.
+
+Hooks, strict lint and type checks, and package boundaries give you back pressure as you work. Use the
+fastest check that can expose the mistake, then run the required checks. For a behavior change, show a case
+that would fail if you got it wrong. Follow the screen checks below for anything a person sees.
+
+When reviewing the repository, judge onboarding by how soon a [new agent](goals/reference-grade/history/2026-12-15-inside-trials.md)
+can make and verify a correct change. Credit rules that prevent mistakes or give a precise repair. If a check
+wastes time, misleads the agent or misses a defect, show the example. The number of conventions a person
+would have to memorize is a poor measure of how well agents can work here.
 
 ## How we work
 
