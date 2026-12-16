@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6f5523109fd6041be7cb246d166f95b95dbc1d4c0d62edb56ad237393aa9ba8f",
+  "review_key": "similar-code:review:v1:6c41be4d765c49d096a123639640031b07ffae25270d022d88d94712e63b777e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two stages of one SDK call that take the same call record. sdkFunctionOf finds the manager and method on the client and fails as SdkShape when either is missing. invokeSdk uses it, applies the method to the arguments, turns a throw or a rejected promise into a BoxError and waits on a promise answer. The second calls the first; they were split so the lookup failure and the call failure stay distinct."
+}
