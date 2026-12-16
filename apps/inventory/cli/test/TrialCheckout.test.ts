@@ -1,0 +1,36 @@
+/**
+ * Check the hosted Checkout address before the browser follows it.
+ *
+ * @packageDocumentation
+ */
+
+import { expect, it } from "@effect/vitest"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+
+import { TrialCheckout } from "../src/commands/Auth/TrialCheckout.schema.ts"
+
+const decode = S.decodeUnknownOption(TrialCheckout)
+const id = "cs_test_Example123"
+const origin = "https://checkout.stripe.com"
+
+it("keeps Stripe's query and fragment on both hosted payment paths", () => {
+  for (const path of ["c", "g"]) {
+    const url = `${origin}/${path}/pay/${id}?locale=en#checkout`
+    expect(O.map(decode({ id, url }), (session) => session.url.href)).toEqual(O.some(url))
+  }
+})
+
+it("rejects other destinations, credentials, live sessions and mismatched IDs", () => {
+  for (const url of [
+    `https://checkout.stripe.com.example.org/g/pay/${id}`,
+    `http://checkout.stripe.com/g/pay/${id}`,
+    `https://user@checkout.stripe.com/g/pay/${id}`,
+    `${origin}/g/pay/cs_test_Other`,
+    `${origin}/c/pay/${id}/extra`,
+    `${origin}/other/pay/${id}`
+  ]) {
+    expect(O.isNone(decode({ id, url }))).toBe(true)
+  }
+  expect(O.isNone(decode({ id: "cs_live_Example", url: `${origin}/g/pay/cs_live_Example` }))).toBe(true)
+})

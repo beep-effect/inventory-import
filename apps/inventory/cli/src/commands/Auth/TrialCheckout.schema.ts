@@ -1,0 +1,44 @@
+/**
+ * The Stripe test session the trial browser may open.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { $I } from "../../../../src/internal/identity.ts"
+
+/**
+ * A hosted Stripe test URL for the returned Checkout session
+ *
+ * @category models
+ */
+export class TrialCheckout extends S.Opaque<TrialCheckout, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String.check(S.isPattern(/^cs_test_[A-Za-z0-9]+$/)).pipe(S.annotateKey({ description: "Test Checkout ID" })),
+    url: S.URLFromString.pipe(S.annotateKey({ description: "Stripe's hosted test Checkout" }))
+  })
+    .check(
+      S.makeFilter(
+        ({ id, url }) =>
+          url.origin === "https://checkout.stripe.com" &&
+          url.username === "" &&
+          url.password === "" &&
+          (url.pathname === `/c/pay/${id}` || url.pathname === `/g/pay/${id}`),
+        { expected: "a hosted Stripe payment URL for the same test session" }
+      )
+    )
+    .pipe($I.annotate("TrialCheckout", { description: "A hosted Stripe test URL for the returned Checkout session" }))
+) {}
+
+export declare namespace TrialCheckout {
+  /**
+   * The session ID and URL returned by the subscription upgrade endpoint.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly id: string
+    readonly url: string
+  }
+}
