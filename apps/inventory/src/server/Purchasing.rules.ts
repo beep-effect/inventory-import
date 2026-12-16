@@ -39,7 +39,7 @@ const exerciseCookie = (parts: ReadonlyArray<string>) => (name: RegExp) => {
 
 // The first UUID names the exercise. Only the service knows whether the second UUID authenticates it.
 const selectionOf = (cookie: O.Option<string>) =>
-  O.match(O.filter(cookie, Str.startsWith("m.")), { onSome: Str.slice(2, 38), onNone: () => "none" })
+  cookie.pipe(O.filter(Str.startsWith("m.")), O.match({ onSome: Str.slice(2, 38), onNone: () => "none" }))
 
 const sessionOf = (request: Request) => {
   const read = exerciseCookie(A.flatMap(O.toArray(O.fromNullishOr(request.headers.get("cookie"))), Str.split(";")))
