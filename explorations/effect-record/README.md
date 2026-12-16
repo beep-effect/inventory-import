@@ -2,14 +2,14 @@
 type: Exploration
 title: Using effect/Record across inventory-import
 description: Find dictionary operations that can use the installed Effect API and turn proven migrations into checks and agent guidance.
-status: active
-stage: shape
-next: Create the effect-record goal in a separate step from the signed brief.
+status: graduated
+stage: graduated
+next: Follow the active goals/effect-record plan when launched.
 ---
 
 # Using effect/Record across inventory-import
 
-The census identifies operations that can use Record while preserving caller behavior and types. The next step is a separate goal. This packet remains active until that goal is seeded.
+The census identifies operations that can use Record while preserving caller behavior and types. The [effect-record goal](../../goals/effect-record/SPEC.md) owns migration and enforcement.
 
 Read the [reconciled census](research/03-census.md) and [site inventory](research/opportunities.tsv).
 
@@ -28,3 +28,4 @@ for `from: explorations/effect-record` to find subsequent work.
 - 2026-12-15 — Pinned the source tree and Effect version, including tooling, tests, configs and scratchpad.
 - 2026-12-15 — Reconciled 48 specialist reports into 3,429 leads for review and migration.
 - 2026-12-15 — Benjamin confirmed the brief and reserved goal creation for a separate step.
+- 2026-12-15 — Graduated into [effect-record](../../goals/effect-record/PLAN.md). Implementation has not started.
