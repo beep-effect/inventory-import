@@ -321,7 +321,7 @@ const keysOf = (deliveries: ReadonlyArray<TellDelivery>): HashSet.HashSet<string
  * request whose every message reached its thread, or that found no thread. A pull request with any send that failed
  * has none of its jobs recorded, so the next pass tells them to every one of its threads again.
  *
- * @category combinators
+ * @category constructors
  */
 export const recordAfter = (ask: {
   readonly kept: ReadonlyArray<ToldEntry>

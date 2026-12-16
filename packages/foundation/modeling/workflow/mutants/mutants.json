@@ -1,0 +1,18 @@
+{
+  "stories": ["test/WorkflowAgreement.test.ts"],
+  "sample": [],
+  "mutants": [
+    {
+      "key": "history-origin",
+      "target": "step",
+      "kind": "Field",
+      "file": "src/Step.rules.ts",
+      "anchors": ["TakenStep.make({ event: event.name"],
+      "old": "from: snapshot.state",
+      "new": "from: transition.to",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["keeps the alternative route and records both transitions in order"]
+    }
+  ]
+}

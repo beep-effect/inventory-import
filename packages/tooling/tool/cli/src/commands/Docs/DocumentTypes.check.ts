@@ -139,7 +139,8 @@ export declare namespace TypeHeld {
  * **Details**
  *
  * What `docs check` finds against the schemas of the document types: a type no schema declares, a key the type does
- * not declare, a key it requires missing, a value of the wrong shape, a README whose words for a key differ from the
+ * not declare, a key it requires missing, a value of the wrong shape, a term that does not carry exactly one of `description` and
+ * `vocabulary`, a term outside the glossary terms folder, a README whose words for a key differ from the
  * schema's, or that every document holds.
  *
  * @category models
@@ -618,7 +619,7 @@ const heldOf = (
 /**
  * Each folder's README, the key its words are for, the type whose schema declares them, and the words declared.
  *
- * @category getters
+ * @category constants
  */
 export const readmeKeys: ReadonlyArray<{
   readonly folder: ReadmeFolder

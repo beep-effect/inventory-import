@@ -483,6 +483,16 @@ export const filesOf = ({
             "## Verify",
             "",
             "Run `bun run check` here to type-check the source and tests.",
+            ...(domain
+              ? [
+                  "",
+                  "Before changing records, [declare the verification cases](" +
+                    up +
+                    "/docs/standards/new-packages.md#verifying-a-domain) and use the root CLI to enroll `" +
+                    folder +
+                    "`."
+                ]
+              : []),
             "",
             "## Related docs",
             "",

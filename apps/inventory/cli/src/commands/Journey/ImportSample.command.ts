@@ -80,13 +80,25 @@ export const play = Effect.fn("journey.importSample.play")(function* (input: {
   readonly origin: string
   readonly folder: string
   readonly problems: MutableRef.MutableRef<ReadonlyArray<string>>
+  readonly upload?: {
+    readonly expected: number
+    readonly path: string
+    readonly name: string
+    readonly beforeConfirm: () => Effect.Effect<void, JourneyFailed>
+  }
 }): Effect.fn.Return<Seen, StepThrew | JourneyFailed> {
   const { page, folder } = input
   yield* step(() => page.goto(input.origin))
   yield* step(() => page.getByText(sampleFile.firstScreen).first().waitFor({ timeout: stepLimit }))
   yield* shot({ page, folder, name: "01-first-screen.png" })
 
-  yield* step(() => page.getByRole("button", { name: sampleFile.use, exact: true }).click())
+  const upload = input.upload
+  const resultTitle = upload === undefined ? sampleFile.result : `Imported ${upload.name}`
+  if (upload === undefined) {
+    yield* step(() => page.getByRole("button", { name: sampleFile.use, exact: true }).click())
+  } else {
+    yield* step(() => page.locator("input[type=file]").first().setInputFiles(upload.path))
+  }
   const readLine = page.getByText(/\d[\d,]* rows? read/).first()
   yield* step(() => readLine.waitFor({ timeout: stepLimit }))
   const readText = yield* step(() => readLine.innerText()).pipe(Effect.map(spaced))
@@ -108,11 +120,18 @@ export const play = Effect.fn("journey.importSample.play")(function* (input: {
   yield* step(() => confirm.waitFor({ timeout: stepLimit }))
   const confirmWords = yield* step(() => confirm.innerText()).pipe(Effect.map(spaced))
   yield* shot({ page, folder, name: "03-confirm.png" })
+  if (upload !== undefined) {
+    if (!O.contains(firstNumber(confirmWords), upload.expected))
+      return yield* JourneyFailed.make({
+        message: `Expected ${upload.expected} new items for the isolated sample. The dialog said "${confirmWords}". No items were confirmed.`
+      })
+    yield* upload.beforeConfirm()
+  }
   yield* step(() => confirm.click())
 
-  yield* step(() => page.getByRole("heading", { name: sampleFile.result, exact: true }).waitFor({ timeout: stepLimit }))
+  yield* step(() => page.getByRole("heading", { name: resultTitle, exact: true }).waitFor({ timeout: stepLimit }))
   const resultLine = yield* step(() =>
-    page.getByRole("heading", { name: sampleFile.result }).locator("xpath=..").innerText()
+    page.getByRole("heading", { name: resultTitle }).locator("xpath=..").innerText()
   ).pipe(Effect.map(spaced))
   const result = yield* step(() =>
     page.getByRole("group", { name: "Rows to show" }).getByRole("button").allInnerTexts()
@@ -307,6 +326,7 @@ export const judged = Effect.fn("journey.judged")(function* <A>(input: {
   readonly evidence: string
   readonly gate: O.Option<PreviewGate>
   readonly played: (where: {
+    readonly samplePath: string
     readonly origin: string
     readonly folder: string
     readonly gate: O.Option<PreviewGate>
@@ -319,7 +339,14 @@ export const judged = Effect.fn("journey.judged")(function* <A>(input: {
   const app = yield* App
   const failLine = (words: string) => CommandFailed.make({ message: `${input.name} FAIL  ${words}` })
   const folder = Str.startsWith("/")(input.evidence) ? input.evidence : app.file("..", "..", input.evidence)
-  const seen = yield* Effect.scoped(input.played({ origin: input.origin.origin, folder, gate: input.gate })).pipe(
+  const seen = yield* Effect.scoped(
+    input.played({
+      origin: input.origin.origin,
+      folder,
+      gate: input.gate,
+      samplePath: app.file("public/samples", sampleFile.name)
+    })
+  ).pipe(
     Effect.catchTags({
       BrowserMissing: (error) => Effect.fail(failLine(noBrowser(error.places))),
       StepThrew: (error) => Effect.fail(failLine(Formatter.format(error.thrown))),

@@ -45,7 +45,7 @@ const pathOf = (name: string): string =>
  * fromRoot("/repo")("packages/x.ts") // => "packages/x.ts"
  * ```
  *
- * @category getters
+ * @category converting
  */
 export const fromRoot = (root: string): ((name: string) => string) =>
   flow(pathOf, (path) => (Str.startsWith(`${root}/`)(path) ? Str.slice(Str.length(root) + 1)(path) : path))

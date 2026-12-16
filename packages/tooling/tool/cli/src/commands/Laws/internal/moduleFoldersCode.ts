@@ -213,6 +213,8 @@ export const hasModuleFolders = (ui: UiPackage): boolean => A.contains(moduleLay
  * import { ModuleName } from "./moduleFoldersCode.ts"
  *
  * S.is(ModuleName)("Notices") // => true
+ * S.is(ModuleName)("internal") // => false
+ * S.is(ModuleName)("Notices.ts") // => false
  * ```
  *
  * @category models

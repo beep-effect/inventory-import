@@ -54,7 +54,7 @@ class Workflow extends S.Opaque<Workflow, { readonly brand: unique symbol }>()(
 /** `ci.yml`, parsed; keys this test does not read are ignored. */
 const ciWorkflow = Effect.fn("ciWorkflow")(function* (): Effect.fn.Return<Workflow, RepoError | S.SchemaError, Repo> {
   const repo = yield* Repo
-  const source = yield* repo.text(repo.join(repo.root, workflowsFolder, "ci.yml"))
+  const source = yield* repo.text(repo.join(repo.root, workflowsFolder, "fleet-ci.yml"))
   const parsed: unknown = parse(source)
   return yield* S.decodeUnknownEffect(Workflow)(parsed)
 })

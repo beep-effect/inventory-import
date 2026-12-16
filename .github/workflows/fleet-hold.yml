@@ -1,0 +1,37 @@
+name: Fleet Pull request hold
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  not-held:
+    name: Not held
+    if: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
+    runs-on: beep-fleet-overflow
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Install GitHub CLI
+        uses: ./.github/actions/setup-fleet-tools
+        with:
+          gh: "true"
+      - name: Check current labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun run beep ci not-held

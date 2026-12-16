@@ -7,7 +7,9 @@
     "test/SignUp.test.ts",
     "test/StagePassword.test.ts",
     "test/Memory.property.test.ts",
-    "test/Values.property.test.ts"
+    "test/Values.property.test.ts",
+    "test/Founding.story.test.ts",
+    "test/Members.story.test.ts"
   ],
   "sample": [
     {
@@ -733,6 +735,520 @@
         "Activity: counts all tenant lines and returns exactly the newest 500 for that tenant, by time whatever the append order",
         "Activity: counts zero when only another organization has activity",
         "People: everyone sees the list; only an admin adds, and an add is one audit line"
+      ]
+    },
+    {
+      "key": "membership-operator",
+      "target": "ChangingRole",
+      "kind": "Check",
+      "file": "src/People/Membership.rejection.ts",
+      "anchors": ["const openSession"],
+      "old": "  if (actor.operator !== \"None\") return yield* OperatorNotPermitted.make({})\n",
+      "new": "",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["NoOperatorChangesAMember"],
+      "trialStories": [
+        "Members: an operator acting as an admin is refused both acts, and nothing is recorded",
+        "Members: a named operator under their own membership is refused both acts, and nothing is recorded"
+      ]
+    },
+    {
+      "key": "membership-role",
+      "target": "ChangingRole",
+      "kind": "Check",
+      "file": "src/People/Membership.rejection.ts",
+      "anchors": ["const openSession"],
+      "old": "if (actor.role !== \"admin\" || O.isSome(actor.agent))",
+      "new": "if (O.isSome(actor.agent))",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["OnlyAnAdminInTheRecordChangesAMember"],
+      "trialStories": []
+    },
+    {
+      "key": "membership-agent",
+      "target": "ChangingRole",
+      "kind": "Check",
+      "file": "src/People/Membership.rejection.ts",
+      "anchors": ["const openSession"],
+      "old": "if (actor.role !== \"admin\" || O.isSome(actor.agent))",
+      "new": "if (actor.role !== \"admin\")",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["NoAgentChangesAMember"],
+      "trialStories": ["Members: an agent acting for an admin is refused, holding admin"]
+    },
+    {
+      "key": "membership-held-session",
+      "target": "ChangingRole",
+      "kind": "Field",
+      "file": "src/People/Membership.rejection.ts",
+      "anchors": ["const openSession", "O.isSome(actor.agent)"],
+      "old": "held: actor.role })\n  }",
+      "new": "held: \"none\" })\n  }",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Members: an editor is refused, holding editor",
+        "Members: an agent acting for an admin is refused, holding admin"
+      ]
+    },
+    {
+      "key": "membership-by",
+      "target": "ChangingRole",
+      "kind": "Check",
+      "file": "src/People/Membership.rejection.ts",
+      "anchors": ["const openSession"],
+      "old": "  if (actor.memberId !== command.by) return yield* NotPermitted.make({ required: \"admin\", held: actor.role })\n",
+      "new": "",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["OnlyAnAdminInTheRecordChangesAMember"],
+      "trialStories": ["Members: a sender naming another member as themselves is refused"]
+    },
+    {
+      "key": "membership-unfounded",
+      "target": "ChangingRole",
+      "kind": "Check",
+      "file": "src/People/Membership.rejection.ts",
+      "anchors": ["const openRecords"],
+      "old": "  if (!OrganizationState.guards.Founded(organization.state)) return yield* PersonNotFound.make({})\n",
+      "new": "",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["OnlyAMemberWhoIsInIsChanged"],
+      "trialStories": []
+    },
+    {
+      "key": "membership-otherorg",
+      "target": "ChangingRole",
+      "kind": "Check",
+      "file": "src/People/Membership.rejection.ts",
+      "anchors": ["const openSession"],
+      "old": "  if (actor.organizationId !== command.organizationId) return yield* PersonNotFound.make({})\n",
+      "new": "",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["OnlyAnAdminInTheRecordChangesAMember"],
+      "trialStories": ["Members: a member of another organization is not found"]
+    },
+    {
+      "key": "membership-sender",
+      "target": "ChangingRole",
+      "kind": "Check",
+      "file": "src/People/Membership.rejection.ts",
+      "anchors": ["const openRecords"],
+      "old": "  if (!MemberState.isAdminIn(sender.state)) {\n    return yield* NotPermitted.make({ required: \"admin\", held: MemberState.roleHeld(sender.state) })\n  }\n",
+      "new": "",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["OnlyAnAdminInTheRecordChangesAMember"],
+      "trialStories": [
+        "Members: a session that still says admin is refused when the record holds the sender as an editor",
+        "Members: a session that still says admin is refused when the record holds the sender as removed, holding none",
+        "Members: an admin demoted a moment ago is refused a removal, holding the role the record holds now",
+        "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
+      ]
+    },
+    {
+      "key": "membership-held-record",
+      "target": "ChangingRole",
+      "kind": "Field",
+      "file": "src/People/Membership.rejection.ts",
+      "anchors": ["const openRecords"],
+      "old": "held: MemberState.roleHeld(sender.state)",
+      "new": "held: \"admin\"",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Members: a session that still says admin is refused when the record holds the sender as an editor",
+        "Members: a session that still says admin is refused when the record holds the sender as removed, holding none",
+        "Members: an admin demoted a moment ago is refused a removal, holding the role the record holds now",
+        "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
+      ]
+    },
+    {
+      "key": "membership-member-in",
+      "target": "ChangingRole",
+      "kind": "Check",
+      "file": "src/People/Membership.rejection.ts",
+      "anchors": ["const openRecords"],
+      "old": "  if (!MemberState.guards.In(member.state)) return yield* PersonNotFound.make({})\n",
+      "new": "",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Members: a member removed, or never joined, is not found"]
+    },
+    {
+      "key": "changerole-same",
+      "target": "ChangeRole",
+      "kind": "Check",
+      "file": "src/People/commands/ChangeRole.command.ts",
+      "anchors": ["Effect.fn(\"ChangingRole.decide\")"],
+      "old": "    if (opened.member.role === cmd.role) return []\n",
+      "new": "",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Members: the role a member holds already is asked again: nothing is recorded"]
+    },
+    {
+      "key": "changerole-lastadmin",
+      "target": "ChangeRole",
+      "kind": "Check",
+      "file": "src/People/commands/ChangeRole.command.ts",
+      "anchors": ["Effect.fn(\"ChangingRole.decide\")"],
+      "old": "    if (opened.member.role === \"admin\" && opened.organization.admins <= 1) return yield* LastAdmin.make({})\n",
+      "new": "",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["Organization.AnOrganizationKeepsAnAdmin"],
+      "trialStories": ["Members: the only admin may not demote themselves"]
+    },
+    {
+      "key": "changerole-role",
+      "target": "ChangeRole",
+      "kind": "Field",
+      "file": "src/People/commands/ChangeRole.command.ts",
+      "anchors": ["Effect.fn(\"ChangingRole.decide\")"],
+      "old": "RoleChanged.Event.make({ role: cmd.role })",
+      "new": "RoleChanged.Event.make({ role: opened.member.role })",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["TheMemberHoldsTheRoleAsked"],
+      "trialStories": [
+        "Members: an admin makes an editor an admin: the member holds it, and the organization counts three admins",
+        "Members: an admin demotes another admin while one is left: the organization counts one admin",
+        "Members: an admin demotes themselves while another admin is left",
+        "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
+      ]
+    },
+    {
+      "key": "changerole-counted-from",
+      "target": "ChangeRole",
+      "kind": "Field",
+      "file": "src/People/commands/ChangeRole.command.ts",
+      "anchors": ["Effect.fn(\"ChangingRole.decide\")"],
+      "old": "from: opened.member.role",
+      "new": "from: cmd.role",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["TheAdminCountMovesOnlyWithTheMembersRole"],
+      "trialStories": [
+        "Members: an admin makes an editor an admin: the member holds it, and the organization counts three admins",
+        "Members: an admin demotes another admin while one is left: the organization counts one admin",
+        "Members: an admin demotes themselves while another admin is left",
+        "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
+      ]
+    },
+    {
+      "key": "changerole-counted-to",
+      "target": "ChangeRole",
+      "kind": "Field",
+      "file": "src/People/commands/ChangeRole.command.ts",
+      "anchors": ["Effect.fn(\"ChangingRole.decide\")"],
+      "old": "to: cmd.role",
+      "new": "to: opened.member.role",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["TheAdminCountMovesOnlyWithTheMembersRole"],
+      "trialStories": [
+        "Members: an admin makes an editor an admin: the member holds it, and the organization counts three admins",
+        "Members: an admin demotes another admin while one is left: the organization counts one admin",
+        "Members: an admin demotes themselves while another admin is left",
+        "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
+      ]
+    },
+    {
+      "key": "changerole-counted-member",
+      "target": "ChangeRole",
+      "kind": "Field",
+      "file": "src/People/commands/ChangeRole.command.ts",
+      "anchors": ["Effect.fn(\"ChangingRole.decide\")"],
+      "old": "RoleChangeCounted.Event.make({ memberId: cmd.memberId",
+      "new": "RoleChangeCounted.Event.make({ memberId: cmd.by",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Members: an admin makes an editor an admin: the member holds it, and the organization counts three admins",
+        "Members: an admin demotes another admin while one is left: the organization counts one admin",
+        "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
+      ]
+    },
+    {
+      "key": "changerole-counted-by",
+      "target": "ChangeRole",
+      "kind": "Field",
+      "file": "src/People/commands/ChangeRole.command.ts",
+      "anchors": ["Effect.fn(\"ChangingRole.decide\")"],
+      "old": "by: cmd.by })",
+      "new": "by: cmd.memberId })",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Members: an admin makes an editor an admin: the member holds it, and the organization counts three admins",
+        "Members: an admin demotes another admin while one is left: the organization counts one admin",
+        "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
+      ]
+    },
+    {
+      "key": "removemember-lastadmin",
+      "target": "RemoveMember",
+      "kind": "Check",
+      "file": "src/People/commands/RemoveMember.command.ts",
+      "anchors": ["Effect.fn(\"RemovingMember.decide\")"],
+      "old": "    if (opened.member.role === \"admin\" && opened.organization.admins <= 1) return yield* LastAdmin.make({})\n",
+      "new": "",
+      "proof": "test/RemovingMember.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["Organization.AnOrganizationKeepsAnAdmin"],
+      "trialStories": ["Members: the only admin may not remove themselves"]
+    },
+    {
+      "key": "removemember-leave-role",
+      "target": "RemoveMember",
+      "kind": "Field",
+      "file": "src/People/commands/RemoveMember.command.ts",
+      "anchors": ["Effect.fn(\"RemovingMember.decide\")"],
+      "old": "role: opened.member.role",
+      "new": "role: \"editor\"",
+      "proof": "test/RemovingMember.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["TheAdminCountMovesOnlyWithTheMembersRole"],
+      "trialStories": ["Members: an admin removes themselves while another admin is left"]
+    },
+    {
+      "key": "removemember-leave-member",
+      "target": "RemoveMember",
+      "kind": "Field",
+      "file": "src/People/commands/RemoveMember.command.ts",
+      "anchors": ["Effect.fn(\"RemovingMember.decide\")"],
+      "old": "LeaveCounted.Event.make({ memberId: cmd.memberId",
+      "new": "LeaveCounted.Event.make({ memberId: cmd.by",
+      "proof": "test/RemovingMember.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Members: an admin removes an editor: the member is marked removed, and the count of admins stays two"
+      ]
+    },
+    {
+      "key": "removemember-leave-by",
+      "target": "RemoveMember",
+      "kind": "Field",
+      "file": "src/People/commands/RemoveMember.command.ts",
+      "anchors": ["Effect.fn(\"RemovingMember.decide\")"],
+      "old": "by: cmd.by })",
+      "new": "by: cmd.memberId })",
+      "proof": "test/RemovingMember.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Members: an admin removes an editor: the member is marked removed, and the count of admins stays two"
+      ]
+    },
+    {
+      "key": "found-founder",
+      "target": "FoundOrganization",
+      "kind": "Check",
+      "file": "src/People/commands/FoundOrganization.command.ts",
+      "anchors": ["Effect.fn(\"Founding.decide\")"],
+      "old": " || !MemberState.guards.Absent(founder.state)",
+      "new": "",
+      "proof": "test/Founding.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["TheFounderIsTheOneAdmin"],
+      "trialStories": ["Founding: a founding whose first admin is a member already is refused, and nothing is recorded"]
+    },
+    {
+      "key": "found-founded",
+      "target": "FoundOrganization",
+      "kind": "Check",
+      "file": "src/People/commands/FoundOrganization.command.ts",
+      "anchors": ["Effect.fn(\"Founding.decide\")"],
+      "old": "!OrganizationState.guards.Unfounded(organization.state) || ",
+      "new": "",
+      "proof": "test/Founding.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["AnOrganizationIsFoundedOnce"],
+      "trialStories": [
+        "Founding: an organization founded already is refused a second founding, and nothing is recorded"
+      ]
+    },
+    {
+      "key": "found-operator",
+      "target": "FoundOrganization",
+      "kind": "Check",
+      "file": "src/People/commands/FoundOrganization.command.ts",
+      "anchors": ["Effect.fn(\"Founding.decide\")"],
+      "old": "    if (cmd.userId === operator.userId) return yield* FounderIsTheOperator.make({})\n",
+      "new": "",
+      "proof": "test/Founding.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["TheFounderIsNotTheOperator"],
+      "trialStories": ["Founding: the operator's own account as the first admin is refused, and nothing is recorded"]
+    },
+    {
+      "key": "found-by",
+      "target": "FoundOrganization",
+      "kind": "Field",
+      "file": "src/People/commands/FoundOrganization.command.ts",
+      "anchors": ["Effect.fn(\"Founding.decide\")"],
+      "old": "by: operator.userId",
+      "new": "by: cmd.userId",
+      "proof": "test/Founding.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Founding: an operator founds an organization: it counts one admin, and the account named joins as that admin"
+      ]
+    },
+    {
+      "key": "found-name",
+      "target": "FoundOrganization",
+      "kind": "Field",
+      "file": "src/People/commands/FoundOrganization.command.ts",
+      "anchors": ["Effect.fn(\"Founding.decide\")"],
+      "old": "name: cmd.name",
+      "new": "name: \"Founded\"",
+      "proof": "test/Founding.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Founding: an operator founds an organization: it counts one admin, and the account named joins as that admin"
+      ]
+    },
+    {
+      "key": "found-role",
+      "target": "FoundOrganization",
+      "kind": "Field",
+      "file": "src/People/commands/FoundOrganization.command.ts",
+      "anchors": ["Effect.fn(\"Founding.decide\")"],
+      "old": "role: \"admin\"",
+      "new": "role: \"editor\"",
+      "proof": "test/Founding.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["TheFounderIsTheOneAdmin"],
+      "trialStories": [
+        "Founding: an operator founds an organization: it counts one admin, and the account named joins as that admin"
+      ]
+    },
+    {
+      "key": "found-user",
+      "target": "FoundOrganization",
+      "kind": "Field",
+      "file": "src/People/commands/FoundOrganization.command.ts",
+      "anchors": ["Effect.fn(\"Founding.decide\")"],
+      "old": "userId: cmd.userId,",
+      "new": "userId: operator.userId,",
+      "proof": "test/Founding.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["TheFounderIsTheAccountNamed"],
+      "trialStories": [
+        "Founding: an operator founds an organization: it counts one admin, and the account named joins as that admin"
+      ]
+    },
+    {
+      "key": "evolve-founded-admins",
+      "target": "Founding",
+      "kind": "Field",
+      "file": "src/Organization/events/OrganizationFounded.event.ts",
+      "anchors": ["export const evolve"],
+      "old": "Founded.make({ admins: 1 })",
+      "new": "Founded.make({ admins: 2 })",
+      "proof": "test/Founding.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["TheFounderIsTheOneAdmin"],
+      "trialStories": [
+        "Founding: an operator founds an organization: it counts one admin, and the account named joins as that admin"
+      ]
+    },
+    {
+      "key": "evolve-rolecounted",
+      "target": "ChangingRole",
+      "kind": "Field",
+      "file": "src/Organization/events/RoleChangeCounted.event.ts",
+      "anchors": ["export const evolve"],
+      "old": " - (e.from === \"admin\" ? 1 : 0)",
+      "new": "",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["TheAdminCountMovesOnlyWithTheMembersRole"],
+      "trialStories": [
+        "Members: an admin demotes another admin while one is left: the organization counts one admin",
+        "Members: an admin demotes themselves while another admin is left",
+        "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
+      ]
+    },
+    {
+      "key": "evolve-leave",
+      "target": "RemovingMember",
+      "kind": "Field",
+      "file": "src/Organization/events/LeaveCounted.event.ts",
+      "anchors": ["export const evolve"],
+      "old": "e.role === \"admin\" ? s.admins - 1 : s.admins",
+      "new": "s.admins",
+      "proof": "test/RemovingMember.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["TheAdminCountMovesOnlyWithTheMembersRole"],
+      "trialStories": ["Members: an admin removes themselves while another admin is left"]
+    },
+    {
+      "key": "evolve-joined-role",
+      "target": "Founding",
+      "kind": "Field",
+      "file": "src/Member/events/MemberJoined.event.ts",
+      "anchors": ["export const evolve"],
+      "old": "role: e.role",
+      "new": "role: \"admin\"",
+      "proof": "test/Founding.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Members: an editor is refused, holding editor",
+        "Members: the role a member holds already is asked again: nothing is recorded",
+        "Members: an admin removes an editor: the member is marked removed, and the count of admins stays two",
+        "Members: an admin makes an editor an admin: the member holds it, and the organization counts three admins"
+      ]
+    },
+    {
+      "key": "evolve-rolechanged",
+      "target": "ChangingRole",
+      "kind": "Field",
+      "file": "src/Member/events/RoleChanged.event.ts",
+      "anchors": ["export const evolve"],
+      "old": "role: e.role",
+      "new": "role: s.role",
+      "proof": "test/ChangingRole.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["TheMemberHoldsTheRoleAsked"],
+      "trialStories": [
+        "Members: an admin makes an editor an admin: the member holds it, and the organization counts three admins",
+        "Members: an admin demotes another admin while one is left: the organization counts one admin",
+        "Members: an admin demotes themselves while another admin is left",
+        "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
+      ]
+    },
+    {
+      "key": "evolve-removed",
+      "target": "RemovingMember",
+      "kind": "Field",
+      "file": "src/Member/events/MemberRemoved.event.ts",
+      "anchors": ["export const evolve"],
+      "old": "MemberState.guards.In(s)",
+      "new": "MemberState.guards.Removed(s)",
+      "proof": "test/RemovingMember.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["ARemovedMemberIsRemoved"],
+      "trialStories": [
+        "Members: an admin removes an editor: the member is marked removed, and the count of admins stays two",
+        "Members: a member removed, or never joined, is not found"
       ]
     }
   ]

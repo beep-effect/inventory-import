@@ -339,7 +339,7 @@ export declare namespace PageStatus {
  *
  * **Details**
  *
- * Who wrote a page and when, the trust field `generated`: `{ by: <the writer>, at: <a UTC time> }`.
+ * Who wrote a page and when, the trust field `generated`: `{ by: <the writer>, at: <an ISO 8601 time> }`.
  *
  * @category models
  */
