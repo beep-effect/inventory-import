@@ -12,9 +12,11 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -38,13 +40,15 @@ import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import { JsoncText } from "../src/Text.schema.ts"
 import {
+  PlanAction,
   PlanFinding,
+  RepositoryResource,
   databaseResource,
   modelWorkerResource,
   planCheck,
   planFinding
 } from "../src/commands/Infra/PlanCheck.check.ts"
-import { modelWorkerSource, stackSource } from "./support/rootSources.ts"
+import { githubStackSource, modelWorkerSource, stackSource, trialStackSource } from "./support/rootSources.ts"
 import { inTree } from "./support/tree.ts"
 
 const suppliesCollector = (source: string): boolean => {
@@ -375,6 +379,41 @@ describe("a printed plan", () => {
     ])
   })
 
+  it("is refused when GitHub's repository or an environment is replaced, deleted or dropped from the state", () => {
+    const losses = A.cartesian(RepositoryResource.literals, PlanAction.pick(["replace", "delete", "orphaned"]).literals)
+    expect(
+      A.map(losses, ([resource, action]) =>
+        planFinding(printed(`Plan: 1 to ${action}`, "[Main] noop", `[${resource}] ${action}`))
+      )
+    ).toEqual(
+      A.map(losses, ([resource, action]) => PlanFinding.cases.LosesRepositorySettings.make({ resource, action }))
+    )
+    const refusal = render(PlanFinding.planSentence)([
+      planFinding(printed("Plan: 1 to replace", "[Production] replace"))
+    ])
+    expect(refusal.failed).toBe(true)
+    expect(
+      A.join(
+        A.map(refusal.lines, (line) => line.text),
+        "\n"
+      )
+    ).toContain("the plan says [Production] replace")
+  })
+
+  it("keeps the repository's settings when they are made, adopted, changed in place or left alone", () => {
+    const kept = A.cartesian(
+      RepositoryResource.literals,
+      PlanAction.pick(["create", "update", "adopted", "noop"]).literals
+    )
+    expect(
+      A.map(kept, ([resource, action]) => planFinding(printed(`Plan: 1 to ${action}`, `[${resource}] ${action}`)))
+    ).toEqual(A.map(kept, () => PlanFinding.cases.Keeps.make({ resources: 1 })))
+    // A key that leaves GitHub is not the environment it was in.
+    expect(planFinding(printed("Plan: 1 to delete", "[Production] noop", "[ProductionModelKey] delete"))).toEqual(
+      PlanFinding.cases.Keeps.make({ resources: 2 })
+    )
+  })
+
   it("is refused when it is no plan: a command that failed, nothing at all, or changes with no resource named", () => {
     expect(A.map(["", "error: the state store was not found", printed("Plan: 1 to replace")], planFinding)).toEqual([
       PlanFinding.cases.Unreadable.make({ why: 'no line says "Plan:"' }),
@@ -499,6 +538,25 @@ layer(here)("the database the guard names", (it) => {
       const repo = yield* Repo
       const stack = yield* repo.text(repo.join(repo.root, stackSource))
       expect(Str.includes(`Cloudflare.D1.Database("${databaseResource}"`)(stack)).toBe(true)
+    })
+  )
+})
+
+layer(here)("the repository and the environments the guard names", (it) => {
+  it.effect(
+    "are the ones GitHub's stacks declare, every environment among them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const repo = yield* Repo
+      const stacks = yield* Effect.forEach(
+        [githubStackSource, trialStackSource],
+        (path) => repo.text(repo.join(repo.root, path)),
+        { concurrency: 1 }
+      )
+      const declared = A.filterMap(
+        A.fromIterable(Str.matchAll(/GitHub\.(?:Repository|Environment)\("([^"]+)"/g)(A.join(stacks, "\n"))),
+        Filter.fromPredicateOption((found) => O.fromUndefinedOr(found[1]))
+      )
+      expect(A.sort(declared, Order.String)).toEqual(A.sort(RepositoryResource.literals, Order.String))
     })
   )
 })

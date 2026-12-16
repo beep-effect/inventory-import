@@ -18,6 +18,12 @@ export const compilerProfileSource = "tsconfig.base.json"
 /** The app's stack: the plan guard's test reads the database's name and the model Worker's place in it. */
 export const stackSource = "packages/infra/src/Inventory.stack.ts"
 
+/** GitHub's stack: the plan guard's test reads the names of the repository and its environments. */
+export const githubStackSource = "packages/infra/src/GitHub.stack.ts"
+
+/** The hosted trials' stack: the plan guard's test reads the name of its environment. */
+export const trialStackSource = "packages/infra/src/AuthTrialWorkflow.stack.ts"
+
 /** The model's Worker: the plan guard's test reads its name. */
 export const modelWorkerSource = "apps/model/src/ModelWorker.main.ts"
 
@@ -85,6 +91,8 @@ export const rootSources = [
   { path: formLintSource, folder: false },
   { path: reviewLintSource, folder: false },
   { path: stackSource, folder: false },
+  { path: githubStackSource, folder: false },
+  { path: trialStackSource, folder: false },
   { path: modelWorkerSource, folder: false },
   { path: modelRuntimeSource, folder: false },
   { path: backfillWaitSource, folder: false },
