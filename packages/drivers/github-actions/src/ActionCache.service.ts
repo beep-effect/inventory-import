@@ -31,6 +31,7 @@ import type { BlobTransferError, FileBlobTransfer } from "./BlobTransfer.errors.
 import type { CacheKey } from "./CacheKey.schema.ts"
 import { misconfiguredDetail, resultsBackend } from "./internal/actionsResults.ts"
 import { azureFileTransfer } from "./internal/azureBlob.ts"
+import { backendFailureFields } from "./internal/backendFailureFields.ts"
 import { cacheServiceFor, finalizeUpload, lookupDownload, reserveUpload } from "./internal/cacheService.ts"
 import { sha256Hex } from "./internal/digest.ts"
 import { $I } from "./internal/identity.ts"
@@ -117,22 +118,13 @@ export class ActionCacheError extends S.TaggedError<ActionCacheError, { readonly
         description: "The cache key involved. A stable identifier, never a value."
       })
     ),
-    /** The HTTP status, when the backend answered. */
-    status: S.optionalKey(S.Finite).pipe(S.annotateKey({ description: "The HTTP status, when the backend answered." })),
-    /** What went wrong, when the reason alone does not say. */
-    detail: S.optionalKey(S.String).pipe(
-      S.annotateKey({ description: "What went wrong, when the reason alone does not say." })
-    ),
     /** `tar`'s own complaint, which is the only useful part of an archive failure. */
     stderr: S.optionalKey(S.String).pipe(
       S.annotateKey({
         description: "`tar`'s own complaint, which is the only useful part of an archive failure."
       })
     ),
-    /** The underlying failure, preserved structurally. */
-    cause: S.optionalKey(S.Defect()).pipe(
-      S.annotateKey({ description: "The underlying failure, preserved structurally." })
-    )
+    ...backendFailureFields
   },
   { description: "Raised when the runner's cache cannot be read or written." }
 ) {

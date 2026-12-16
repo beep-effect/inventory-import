@@ -916,6 +916,16 @@ const make = Effect.fn("PackageManagerInstaller.make")(function* (): Effect.fn.R
     })
   )
 
+  const isShimName = (name: string): boolean => BinName.is(name) && !(windows && WindowsDeviceName.is(name))
+
+  const staysInShimDir = (containment: string): boolean =>
+    !(
+      Str.isEmpty(containment) ||
+      containment === ".." ||
+      Str.startsWith(`..${path.sep}`)(containment) ||
+      path.isAbsolute(containment)
+    )
+
   const validateShimDestinations: {
     (
       into: string,
@@ -937,14 +947,7 @@ const make = Effect.fn("PackageManagerInstaller.make")(function* (): Effect.fn.R
       for (const name of R.keys(bins)) {
         const shim = path.resolve(shimDir, shimFileName(name))
         const containment = path.relative(shimDir, shim)
-        if (
-          !BinName.is(name) ||
-          (windows && WindowsDeviceName.is(name)) ||
-          Str.isEmpty(containment) ||
-          containment === ".." ||
-          Str.startsWith(`..${path.sep}`)(containment) ||
-          path.isAbsolute(containment)
-        ) {
+        if (!isShimName(name) || !staysInShimDir(containment)) {
           return yield* errorFor(pin)({
             reason: "LayoutUnexpected",
             subject: `bin ${name} does not name a shim inside ${SHIM_DIR}`

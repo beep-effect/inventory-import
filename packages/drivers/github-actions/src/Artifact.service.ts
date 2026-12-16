@@ -33,6 +33,7 @@ import type { BackendIds } from "./internal/actionsResults.ts"
 import { misconfiguredDetail, resultsBackend } from "./internal/actionsResults.ts"
 import { unzipCommand, zipCommand, zipManifest } from "./internal/archiveCommands.ts"
 import { azureFileTransfer } from "./internal/azureBlob.ts"
+import { backendFailureFields } from "./internal/backendFailureFields.ts"
 import { digestFileHex } from "./internal/digest.ts"
 import { $I } from "./internal/identity.ts"
 import { detailText, framed, statusText } from "./internal/messageText.ts"
@@ -133,18 +134,12 @@ export class ArtifactError extends S.TaggedError<ArtifactError, { readonly brand
     artifact: S.optionalKey(S.String).pipe(
       S.annotateKey({ description: "The artifact's name or id. A stable identifier, never a value." })
     ),
-    status: S.optionalKey(S.Finite).pipe(S.annotateKey({ description: "The HTTP status, when the backend answered." })),
-    detail: S.optionalKey(S.String).pipe(
-      S.annotateKey({ description: "What went wrong, when the reason alone does not say." })
-    ),
     stderr: S.optionalKey(S.String).pipe(
       S.annotateKey({
         description: "`zip`'s own complaint, which is the only useful part of an archive failure."
       })
     ),
-    cause: S.optionalKey(S.Defect()).pipe(
-      S.annotateKey({ description: "The underlying failure, preserved structurally." })
-    )
+    ...backendFailureFields
   },
   { description: "Raised when an artifact cannot be uploaded, listed, downloaded or removed." }
 ) {
