@@ -96,9 +96,12 @@ const fallowOver = (input: {
 }
 
 /** Runs `ci similar-code-scan` over `fallow`: the discoveries it answers, and those left in its folder. */
-const scanned = (fallow: () => Effect.Effect<Repo["Service"], never, Repo>) =>
+const scanned = (
+  fallow: () => Effect.Effect<Repo["Service"], never, Repo>,
+  before: Readonly<Record<string, string>> = {}
+) =>
   inTree(
-    {},
+    before,
     Effect.gen(function* () {
       const repo = yield* fallow()
       const kept = yield* similarCodeScanStep({ base: "HEAD^1", dir: "out" }).pipe(Effect.provideService(Repo, repo))
@@ -363,6 +366,21 @@ describe("ci similar-code", () => {
         sliceDiscovery({ files: ["b.ts"], file: "out/slice-000ab.json" }),
         sliceDiscovery({ files: ["c.ts"], file: "out/slice-000b.json" })
       ])
+    })
+  )
+
+  it.effect(
+    "removes what an earlier scan of the folder left, and nothing else in it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { fallow } = fallowOver({ changed: ["a.ts"], isCapped: () => false })
+      const { kept, left } = yield* scanned(fallow, {
+        "out/slice-000ab.json": "{}",
+        "out/slice-000ab.json.verdicts.json": "{}",
+        "out/slice-000b.json": "{}",
+        "out/notes.json": "{}"
+      })
+      expect(kept).toEqual(["out/slice-000.json"])
+      expect(left).toEqual(["out/notes.json", "out/slice-000.json"])
     })
   )
 

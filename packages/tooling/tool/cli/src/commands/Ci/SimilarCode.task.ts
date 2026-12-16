@@ -954,6 +954,17 @@ const scanSlice = Effect.fn("Ci.similarCodeSlice")(function* (
   return yield* settledSlice(slice)
 })
 
+/** A discovery a scan names itself, whole or halved, or the verdicts a review wrote beside one. */
+const ownFile = /^slice-\d{3}[ab]*\.json(?:\.verdicts\.json)?$/
+
+/** Removes what an earlier scan of the same folder left, whose halves this one may not write over. */
+const clearSlices = Effect.fn("Ci.similarCodeClear")(function* (dir: string): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  const held = yield* repo.entries(repo.resolve(repo.root, dir))
+  const former = A.filter(held, (entry) => !entry.directory && ownFile.test(entry.name))
+  yield* Effect.forEach(former, (entry) => repo.remove(entry.path), { concurrency: 1, discard: true })
+})
+
 /**
  * `ci similar-code-scan <base> <dir>`: fallow's discovery of the functions changed since `base`, written to `dir`, run
  * again while its run limit left functions without a vector, at most `scanAttempts` times. Each run reuses the vectors
@@ -965,7 +976,8 @@ const scanSlice = Effect.fn("Ci.similarCodeSlice")(function* (
  *
  * A change too large for one run is scanned again in halves of its files, as the full scan's slices are, until each
  * discovery compared every pair it was asked about. Only a single file that reaches the limit alone stays partial.
- * Answers the discovery files kept, for `ci similar-code` to review.
+ * Answers the discovery files kept, for `ci similar-code` to review. What an earlier scan left in the folder is
+ * removed first, so the folder holds this scan's discoveries alone.
  *
  * @category programs
  */
@@ -974,6 +986,7 @@ export const similarCodeScanStep = Effect.fn("Ci.similarCodeScan")(function* (in
   readonly dir: string
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
+  yield* clearSlices(input.dir)
   const change: Slice = { dir: input.dir, name: "slice-000", files: [] }
   const file = sliceFile(change)
   yield* scanFrom({ args: discover({ base: input.base, file }), file, attempt: 1 })
@@ -998,6 +1011,7 @@ export const similarCodeFullStep = Effect.fn("Ci.similarCodeFull")(function* (
     files: chunk
   }))
   const repo = yield* Repo
+  yield* clearSlices(dir)
   yield* repo.write(repo.resolve(repo.root, repo.join(dir, "sources.txt")), `${A.join(files, "\n")}\n`)
   yield* Console.log(`similar-code full scan: ${files.length} source files in ${slices.length} slices`)
   const scanned = yield* Effect.forEach(slices, scanSlice, { concurrency: 1 })
