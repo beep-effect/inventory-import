@@ -152,7 +152,7 @@ export const listingRefusal = (asked: {
  *
  * const quota = CoreQuota.make({ limit: 5000, remaining: 100, resetsAt: DateTime.makeUnsafe("2026-12-05T20:00:00Z") })
  * const count = CallCount.make({ listing: 2, cached: 0, uncached: 300, quota, budget: O.none() })
- * refusalText({ count, plan: planOf(count) }).length > 0 // => true
+ * refusalText({ count, plan: planOf(count) }).includes("one for each of 300 runs not in the cache") // => true
  * ```
  *
  * @category formatting

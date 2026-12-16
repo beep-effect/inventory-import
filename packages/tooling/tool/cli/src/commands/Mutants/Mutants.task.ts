@@ -105,7 +105,7 @@ export declare namespace Count {
  *
  * **Details**
  *
- * What `mutants` says, each one line.
+ * `mutantsSentence` prints the failing cases (`BaselineFails`, `Failed`, `Unknown`, `Duplicated`, `NothingLeft`, `NoVitest`, `Usage`) as errors and every other case as ordinary output.
  *
  * @category models
  */
