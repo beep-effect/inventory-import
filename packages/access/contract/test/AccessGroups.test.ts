@@ -73,7 +73,7 @@ describe("the access groups", () => {
       add: [403, 503],
       setRole: [403, 404, 409, 503],
       remove: [403, 404, 409, 503],
-      directoryChanges: [403, 503],
+      directoryChanges: [503],
       confirmDirectoryChange: [409, 403, 503],
       dismissDirectoryChange: [409, 403, 503],
       listTeams: [503],

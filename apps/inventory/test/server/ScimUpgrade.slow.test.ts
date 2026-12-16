@@ -414,7 +414,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         source.prepare("SELECT role FROM member WHERE id='mem_dana'").first<string>("role")
       )
       expect(oldRole).toBe("admin")
-      expect(yield* modelRead).toEqual(initialModel)
+      const modelBefore = yield* modelRead
+      expect(modelBefore).toEqual(initialModel)
       const authority = yield* AccessAdaptersD1.pipe(
         Layer.provide(shared.database),
         Layer.provideMerge(Layer.orDie(browserAuth)),
@@ -454,9 +455,11 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const deactivated = yield* Effect.promise(() => directoryResponse.json())
       expect(deactivated).toMatchObject({ id: linked.id, active: false })
       expect((yield* newSite.serve(get("/api/v1/identity/me"))).status).toBe(200)
-      expect(yield* modelRead).toEqual(initialModel)
+      const modelAfterDeactivation = yield* modelRead
+      expect(modelAfterDeactivation).toEqual(initialModel)
       expect((yield* newSite.serve(northlineRequest())).status).toBe(200)
-      expect(yield* productRows(source)).toEqual(beforeRemoval)
+      const rowsAfterDeactivation = yield* productRows(source)
+      expect(rowsAfterDeactivation).toEqual(beforeRemoval)
       const remaining = yield* Effect.promise(() =>
         pool.query<{ readonly count: number }>('SELECT count(*)::int AS count FROM session WHERE "userId"=$1', [
           "usr_dana"

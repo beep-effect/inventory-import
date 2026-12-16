@@ -176,8 +176,13 @@ export class PeopleApi extends HttpApiGroup.make("people")
       success: S.Array(HeldDirectoryChange.annotateKey({ description: "One held change" })).annotate({
         description: "Directory changes awaiting an admin in this organization"
       }),
-      error: [Forbidden, StorageUnavailable]
-    }).annotate(OpenApi.Summary, "List held directory changes"),
+      error: StorageUnavailable
+    })
+      .annotate(OpenApi.Summary, "List held directory changes")
+      .annotate(
+        OpenApi.Description,
+        "The directory changes held for an admin to confirm or dismiss. Anyone who is not an admin reads an empty list."
+      ),
     HttpApiEndpoint.post("confirmDirectoryChange", "/directory-changes/confirm", {
       payload: HeldDirectoryKey,
       success: HttpApiSchema.NoContent,

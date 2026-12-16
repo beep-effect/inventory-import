@@ -258,14 +258,15 @@ it.effect(
 )
 
 layer(twins)("directory review authorization", (it) => {
-  it.effect("requires an admin to list, confirm and dismiss directory changes", () =>
+  it.effect("shows a viewer no held changes and refuses their confirm and dismiss", () =>
     Effect.gen(function* () {
       const endpoints = yield* peopleEndpoints
       const viewer = Member.make(Struct.assign(dana, { role: "viewer" as const }))
       const key = HeldDirectoryKey.make({ linkId: "staff-1", revision: 1 })
+      const listed = yield* endpoints.directoryChanges().pipe(Effect.provideService(CurrentActor, viewer))
+      expect(listed).toEqual([])
       const refused = yield* Effect.all(
         [
-          endpoints.directoryChanges().pipe(Effect.flip),
           endpoints.confirmDirectoryChange({ payload: key }).pipe(Effect.flip),
           endpoints.dismissDirectoryChange({ payload: key }).pipe(Effect.flip)
         ],

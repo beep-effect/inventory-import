@@ -365,7 +365,10 @@ export const heldDirectoryChanges = (connection: Effect.Effect<Pool, never, Scop
         ).pipe(Effect.asVoid),
       list: Effect.scoped(
         Effect.gen(function* () {
-          const actor = yield* requireRole("admin")
+          // Only an admin reads held changes; anyone else reads none, so the list is never refused.
+          const admin = yield* Effect.option(requireRole("admin"))
+          if (O.isNone(admin)) return []
+          const actor = admin.value
           const pool = yield* connection
           const rows = yield* Effect.tryPromise({
             try: () =>

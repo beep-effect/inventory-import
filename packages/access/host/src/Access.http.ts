@@ -149,8 +149,7 @@ export const peopleEndpoints = Effect.gen(function* () {
     return yield* accessHandlers.removePerson(request.params.memberId).pipe(Effect.provideContext(ports), withCommands)
   })
   const held = yield* Effect.serviceOption(HeldDirectoryChanges)
-  const directoryChanges = () =>
-    O.match(held, { onNone: () => requireRole("admin").pipe(Effect.as([])), onSome: (service) => service.list })
+  const directoryChanges = () => O.match(held, { onNone: () => Effect.succeed([]), onSome: (service) => service.list })
   const confirmDirectoryChange = ({ payload }: { readonly payload: HeldDirectoryKey }) =>
     O.match(held, {
       onNone: () => requireRole("admin").pipe(Effect.asVoid),
