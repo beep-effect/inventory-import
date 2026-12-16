@@ -1,6 +1,7 @@
 /**
  * The {@link Access} model under Verify: each decision's proof again, then a search of every sequence of up to
- * three commands sent through its three Apis, each event delivered twice, and 200 longer walks, each run on the
+ * three commands through {@link AccessMemberApi}, {@link AccessServerApi} and {@link AccessAdminApi}. Each event
+ * is delivered twice. The search also runs 200 longer walks, each on the
  * model in memory as a story. What comes back is said plainly: the rules of the three aggregates, of the four
  * decisions and the relation of an organization and its members are proved for every state and every input; the two
  * invariants over every instance at once (the counts are the members, the claims are the members) are only
@@ -54,7 +55,10 @@ const mustStayProved = A.map(
  */
 const DEPTH = 3
 
-/** Every sequence the search finds, run on the model in memory as a story, its people's rows written to the twin. */
+/**
+ * Run each sequence on the {@link Access} model as a story. {@link accessHandlersInMemory} provides the twin
+ * that stores the people rows.
+ */
 const story = Story.make(Access, { layer: accessHandlersInMemory })
 
 /** The decision line Verify adds to its assumptions for a model with decisions: their commit is taken for granted. */

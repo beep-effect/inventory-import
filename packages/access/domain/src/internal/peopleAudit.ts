@@ -44,7 +44,7 @@ export declare namespace PeopleAction {
  *
  * **Details**
  *
- * The action and detail displayed for a People audit line.
+ * {@link saidOf} supplies the action and detail displayed for each People audit line.
  *
  * @see {@link Said.Encoded} for the fields stored for a People audit entry
  * @category models
@@ -118,7 +118,7 @@ export declare namespace PeopleChange {
 }
 
 /**
- * What the audit line says of a change: its action, and its detail in the words each kind has always had.
+ * The {@link Said} for a change gives its action and detail in the words each kind has always had.
  *
  * @see {@link PeopleChange} for the changes that produce these audit lines
  * @category formatting

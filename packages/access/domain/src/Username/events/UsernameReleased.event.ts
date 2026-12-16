@@ -25,6 +25,7 @@ export class Event extends Domain.Event(
 /**
  * Leave the released name without an owner.
  *
+ * @see {@link Event} for the release that clears the owner
  * @category getters
  */
 export const evolve = () => null

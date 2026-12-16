@@ -49,6 +49,7 @@ export declare namespace SignUpOpen {
  * Only these emails may make an account. With none named, nobody can: sign-up is closed.
  *
  * @see {@link SignUpInvited.Encoded} for the tag and allowed addresses for restricted admission
+ * @see {@link SignUpEmail} for how each address is trimmed and converted to lowercase
  * @category models
  */
 export class SignUpInvited extends S.Opaque<SignUpInvited, { readonly brand: unique symbol }>()(
@@ -81,6 +82,7 @@ export declare namespace SignUpInvited {
  *
  * @see {@link SignUpRule.Encoded} for the two ways to specify who can sign up
  * @see {@link SignUpInvited} for how an empty invitation list closes registration
+ * @see {@link SignUpOffer} for the registration options the sign-in page can display
  * @category models
  */
 export const SignUpRule = LiteralKit(["Open", "Invited"])

@@ -23,7 +23,7 @@ export class Event extends Domain.Event(
 ) {}
 
 /**
- * Read the new owner from the claim event.
+ * Read the new owner from the {@link Event} that claims the name.
  *
  * @category getters
  */

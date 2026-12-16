@@ -23,8 +23,8 @@ export type Evolve<State, Event> = {
  *
  * **Details**
  *
- * `f` reads the state before the event and the event, and gives the state after it. The result takes the state first,
- * or the event alone for a pipe.
+ * `f` reads the state before the event and the event, and gives the state after it. The resulting {@link Evolve}
+ * takes the state first or the event alone for a pipe.
  *
  * @category constructors
  */
