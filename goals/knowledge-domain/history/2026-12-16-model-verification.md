@@ -93,3 +93,15 @@ check receives only the review collections and the ID. The prover tries the pers
 delegated submissions. A recheck must have a Changed correction before comparing the claim, still
 after the repeated-challenge check. The eight locked rules, pure function list and search depth are
 unchanged. Hosted confirmation is pending.
+
+On `4769c3b`, [Prove](https://github.com/beep-effect/inventory-import/actions/runs/49886718548/job/153737652612)
+timed out in induction. [Verify](https://github.com/beep-effect/inventory-import/actions/runs/49886718548/job/153737652462)
+reached sequence search and timed out picking concrete inputs. Both ran for 50 minutes.
+
+A single-core diagnostic capped at 90 seconds reached the prover's 4,096-path limit on SubmitProposal.
+The interpreter resolves every pending field for an `in` test, including the dependency reason and
+private note on a submission. The three ruling rules now recognize SubmitProposal by its command schema.
+The lock records those three equivalent guards. All other commands still require the same person, admin
+and signature checks. The trace also showed the withdrawal fold and recorded-time rule becoming opaque.
+The pinned interpreter cannot read a map constructor default. Withdrawal now explicitly clears pending
+proposals while retaining the last recorded time. Hosted confirmation is pending.

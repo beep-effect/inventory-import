@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
 import type * as Aggregate from "@alchemy.run/domain/Aggregate"
 
@@ -19,7 +20,7 @@ import { allHold, currentClaim, hasProbes, targetsBlocker } from "./Correction.r
 import { WorkItemState } from "./WorkItem.state.ts"
 import type * as Accept from "./commands/AcceptProposal.command.ts"
 import type * as Reject from "./commands/RejectProposal.command.ts"
-import type * as Submit from "./commands/SubmitProposal.command.ts"
+import * as Submit from "./commands/SubmitProposal.command.ts"
 import type * as Withdraw from "./commands/WithdrawPublication.command.ts"
 import type * as Submitted from "./events/ProposalSubmitted.event.ts"
 import { Proposer } from "./values/Proposer.value.ts"
@@ -41,7 +42,7 @@ export const OnlyAPersonRules: Asked = Effect.fn("WorkItem.OnlyAPersonRules")(fu
   command,
   events
 }): Effect.fn.Return<boolean, never, CurrentActor> {
-  if (!("ruler" in command) || A.isReadonlyArrayEmpty(events)) return true
+  if (S.is(Submit.Command)(command) || A.isReadonlyArrayEmpty(events)) return true
   const actor = yield* CurrentActor
   return O.isNone(actor.agent) && O.isNone(command.ruler.agent)
 })
@@ -55,7 +56,7 @@ export const OnlyAnAdminRules: Asked = Effect.fn("WorkItem.OnlyAnAdminRules")(fu
   command,
   events
 }): Effect.fn.Return<boolean, never, CurrentActor> {
-  if (!("ruler" in command) || A.isReadonlyArrayEmpty(events)) return true
+  if (S.is(Submit.Command)(command) || A.isReadonlyArrayEmpty(events)) return true
   const actor = yield* CurrentActor
   return (
     actor.role === "admin"
@@ -70,7 +71,7 @@ export const OnlyAnAdminRules: Asked = Effect.fn("WorkItem.OnlyAnAdminRules")(fu
  * @category properties
  */
 export const EveryRulingIsSigned: Rule = ({ command, events }) => {
-  if (!("ruler" in command) || A.isReadonlyArrayEmpty(events)) return true
+  if (S.is(Submit.Command)(command) || A.isReadonlyArrayEmpty(events)) return true
   const signed = command.ruler.signed
   if (O.isNone(signed)) return false
   return A.every(events, (event) => {

@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as HashMap from "effect/HashMap"
 import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
@@ -36,6 +37,7 @@ export const evolve = evolveOpen<Event>(({ state, event, at }) => {
     item: state.item,
     organizationId: state.organizationId,
     versions: state.versions,
+    pending: HashMap.empty(),
     ruled: state.ruled,
     challenges: state.challenges,
     lastRecordedAt: state.lastRecordedAt,
