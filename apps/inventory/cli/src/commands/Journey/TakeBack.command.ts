@@ -277,7 +277,7 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   StepThrew | JourneyFailed | BrowserMissing,
   Journey | FileSystem.FileSystem | Scope.Scope
 > {
-  const { fs, pages, page, problems, headers } = yield* opened({
+  const { fs, pages, page, problems, headers, folder } = yield* opened({
     name: "take-back",
     origin: input.origin,
     folder: input.folder,
@@ -286,17 +286,17 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   yield* step(() => page.goto(input.origin))
   yield* step(() => page.getByText(sampleFile.firstScreen).first().waitFor({ timeout: stepLimit }))
   const upload = yield* prepareSample({
-    ...recoverySite({ ...input, page, headers }),
+    ...recoverySite({ ...input, page, headers, folder }),
+    evidenceRoot: input.folder,
     samplePath: input.samplePath,
     readBaseline: baselineOn(page)
   })
-  const imported = yield* play({ page, origin: input.origin, folder: input.folder, problems, upload })
+  const imported = yield* play({ page, origin: input.origin, folder, problems, upload })
   const importWrong = differences(imported)
   if (A.isReadonlyArrayNonEmpty(importWrong))
     return yield* JourneyFailed.make({
       message: `the import disagreed before the take-back: ${A.join(importWrong, "; ")}`
     })
-  const { folder } = input
   const other = yield* step(() => pages.newPage())
   other.on("pageerror", (error) => MutableRef.update(problems, A.append(threwLine(error))))
   yield* step(() => other.goto(input.origin))
