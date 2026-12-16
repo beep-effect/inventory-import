@@ -24,6 +24,9 @@ import * as Struct from "effect/Struct"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
+import * as HttpEffect from "effect/http/HttpEffect"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
+import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -58,18 +61,21 @@ import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.v
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+import { PurchasingSample } from "@inventory/catalog-host/PurchasingSample"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import foodSuppliers from "../../public/samples/food_suppliers.csv?raw"
 import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { Models } from "../../src/server/Models.service.ts"
+import { purchasingRoutes } from "../../src/server/Purchasing.route.ts"
 import { cost, digits } from "../support/cost.ts"
 import type { TestApiNeeds } from "./support/app.ts"
-import { TypedApp, as } from "./support/app.ts"
+import { TestFetch, TypedApp, as, send, testOrigin } from "./support/app.ts"
 import { confirmTwice } from "./support/confirmAgain.ts"
 import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
@@ -388,6 +394,164 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       const takenResult = yield* Effect.fromOption(taken.result)
       expect([taken.status, takenResult.takenBack, takenResult.created]).toEqual(["TakenBack", 24, 1])
       expect((yield* storedItems("org_prairie")).length).toBe(157)
+    })
+  )
+})
+
+// The test service reports only which fields crossed the binding.
+const inspectHandoff = HttpEffect.toWebHandler(
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest
+    const source = yield* HttpServerRequest.toWeb(request)
+    const body = yield* request.text
+    return yield* HttpServerResponse.json({
+      path: new URL(source.url).pathname,
+      hasSession: source.headers.has("cookie"),
+      hasPrincipal: source.headers.has("X-Purchasing-Principal"),
+      hasOffer: Str.includes(body, "FR-114"),
+      hasAccount: Str.includes(body, "mem_marcus"),
+      hasFile: Str.includes(body, "food_suppliers.csv")
+    })
+  })
+)
+
+// The HTTP reader and the typed import client see the same D1 database.
+const PurchasingSampleApp = Layer.unwrap(
+  Effect.gen(function* () {
+    const services = yield* Effect.context<Layer.Success<typeof TypedApp>>()
+    const routes = purchasingRoutes({
+      fetch: (input, init) => inspectHandoff(new Request(input, init))
+    })
+    return TestFetch.layer(routes.pipe(Layer.provide(Layer.succeedContext(services))))
+  })
+).pipe(Layer.merge(PurchasingSample.layer), Layer.provideMerge(TypedApp))
+
+layer(PurchasingSampleApp)("the food supplier sample", (it) => {
+  it.effect(
+    "redirects the bare path once and serves the shell and its assets without signing in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const get = (path: string) => send({ method: "GET", path, actingAs: O.none(), headers: {}, body: O.none() })
+      const bare = yield* get("/purchasing")
+      expect(bare.status).toBe(308)
+      expect(bare.headers.get("location")).toBe("/purchasing/")
+      const page = yield* get("/purchasing/")
+      expect(page.status).toBe(200)
+      expect(page.headers.has("location")).toBe(false)
+      expect(page.json).toMatchObject({ path: "/", hasPrincipal: false })
+      const asset = yield* get("/purchasing/main.js")
+      expect(asset.json).toMatchObject({ path: "/main.js", hasPrincipal: false })
+    })
+  )
+
+  it.effect(
+    "projects only a completed batch from the member's workspace and stops after take-back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | Effect.Error<ReturnType<typeof confirmTwice>>
+      | Cause.NoSuchElementError
+      | S.SchemaError
+      | FileProblem
+      | StorageUnavailable
+      | AcceptsTakenBack,
+      // literal-case: HttpApi group name.
+      TestApiNeeds<"imports"> | PurchasingSample | TestFetch
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      const { read: readSample } = yield* PurchasingSample
+      const marcus = as("mem_marcus")
+      const table = yield* stage(new File([foodSuppliers], "food_suppliers.csv"))
+      const staged = yield* upload({ client, table }).pipe(marcus)
+      const params = { id: staged.id }
+      const saved = yield* client.imports
+        .commit({
+          params,
+          payload: ConfirmRequest.make({
+            ...pressed(staged),
+            revision: staged.revision,
+            madeOn: {},
+            set: {},
+            clear: []
+          })
+        })
+        .pipe(marcus)
+      const batchId = yield* Effect.fromOption(A.last(saved.takeBack.confirms))
+      const scope = { organizationId: OrganizationId.make("org_prairie"), importId: saved.id, batchId }
+      const found = yield* readSample(scope)
+      const confirmed = yield* Effect.fromOption(found)
+      expect(confirmed.batchId).toBe(batchId)
+      expect(A.map(confirmed.items, (item) => item.sku)).toEqual(["ALM-0114", "HAZ-0116", "SUG-0223"])
+      expect(A.flatMap(confirmed.items, (item) => A.map(item.vendors, (vendor) => vendor.vendorSku))).toEqual([
+        "FR-114",
+        "PM-114",
+        "AV-116",
+        "FR-223"
+      ])
+      const ingredient = yield* Effect.fromOption(A.head(confirmed.items))
+      expect(ingredient).toMatchObject({ revision: 1, unitCost: "4.65", stocking: { kind: "Active" } })
+      expect(ingredient).not.toHaveProperty("createdBy")
+      expect(ingredient).not.toHaveProperty("description")
+      const foreign = yield* readSample({ ...scope, organizationId: OrganizationId.make("org_elsewhere") })
+      expect(foreign).toEqual(O.none())
+      const launch = (actingAs: O.Option<string>) =>
+        send({
+          method: "POST",
+          path: `/api/purchasing/confirmed/${saved.id}/${batchId}`,
+          actingAs,
+          body: O.some({ item: "forged", organizationId: "org_elsewhere" }),
+          headers: { origin: testOrigin, "sec-fetch-site": "same-origin", cookie: "site_session=discard" }
+        })
+      expect((yield* launch(O.none()).pipe(as("mem_unknown"))).status).toBe(401)
+      expect((yield* launch(O.some("mem_priya")).pipe(as("mem_priya"))).status).toBe(403)
+      expect((yield* launch(O.some("mem_tom")).pipe(as("mem_tom"))).status).toBe(409)
+      const opened = yield* launch(O.some("mem_marcus")).pipe(marcus)
+      expect(opened.status).toBe(200)
+      expect(opened.json).toEqual({
+        path: "/internal/confirmed",
+        hasSession: false,
+        hasPrincipal: true,
+        hasOffer: true,
+        hasAccount: false,
+        hasFile: false
+      })
+      yield* client.imports.takeBack({ params, payload: takeBackOf(saved) }).pipe(marcus)
+      const removed = yield* readSample(scope)
+      expect(removed).toEqual(O.none())
+      expect((yield* launch(O.some("mem_marcus")).pipe(marcus)).status).toBe(409)
+    })
+  )
+
+  it.effect(
+    "confirms three ingredients and preserves all four offers across take-back and confirmation",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<typeof confirmTwice>> | S.SchemaError | FileProblem | StorageUnavailable,
+      TestApiNeeds<"imports"> | ImportStore
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      const table = yield* stage(new File([foodSuppliers], "food_suppliers.csv"))
+      const { first, again } = yield* confirmTwice({ client, table, acting: as("mem_marcus") })
+      expect([first.created, first.notImported, again.created, again.notImported]).toEqual([3, 0, 3, 0])
+      const items = yield* storedItems("org_prairie")
+      expect(A.map(items, (item) => [item.sku, item.uom, digits(item.unitCost)])).toEqual([
+        ["ALM-0114", "KG", "4.65"],
+        ["HAZ-0116", "KG", "7.1"],
+        ["SUG-0223", "KG", "1.12"]
+      ])
+      const offers = A.flatMap(items, (item) =>
+        A.map(item.vendors, (vendor) => [
+          item.sku,
+          vendor.vendorName,
+          vendor.vendorSku,
+          digits(vendor.unitCost),
+          vendor.isPreferred
+        ])
+      )
+      expect(offers).toEqual([
+        ["ALM-0114", "Flint Ridge Mills", O.some("FR-114"), "4.2", true],
+        ["ALM-0114", "Prairie Mill Co.", O.some("PM-114"), "4.2", false],
+        ["HAZ-0116", "Aspen Valley Foods", O.some("AV-116"), "6.8", true],
+        ["SUG-0223", "Flint Ridge Mills", O.some("FR-223"), "1.04", true]
+      ])
     })
   )
 })

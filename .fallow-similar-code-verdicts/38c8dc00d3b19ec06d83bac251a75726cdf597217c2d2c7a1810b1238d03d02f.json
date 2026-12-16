@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:38c8dc00d3b19ec06d83bac251a75726cdf597217c2d2c7a1810b1238d03d02f",
+  "review_key": "similar-code:review:v1:100af4eaca5fa9031c9c7a0933bfd02294b75f2fa782f88f5b80308907fd350d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "wordAt rewrites one string property on a copied object. The conversation decoder translates a scalar string and passes nonstrings through."
+}

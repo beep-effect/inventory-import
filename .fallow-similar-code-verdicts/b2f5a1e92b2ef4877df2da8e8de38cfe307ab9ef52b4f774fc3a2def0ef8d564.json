@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b2f5a1e92b2ef4877df2da8e8de38cfe307ab9ef52b4f774fc3a2def0ef8d564",
+  "review_key": "similar-code:review:v1:d02101bf38a6622d86dab588720fcb2498167e125e2df6bccae695020d052b30",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unwrapped descends into parenthesized children. outerExpression climbs the TypeScript parent chain to the outermost wrapper."
+}

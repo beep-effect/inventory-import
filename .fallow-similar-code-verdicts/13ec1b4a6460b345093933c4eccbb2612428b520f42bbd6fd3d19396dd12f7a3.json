@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:13ec1b4a6460b345093933c4eccbb2612428b520f42bbd6fd3d19396dd12f7a3",
+  "review_key": "similar-code:review:v1:efd701daf166424c3cd7625f1d151e38d87fa561b04ffd5fbb451e9b2d7f79c4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Firecrawl allocates from the collected total. The memory filesystem computes the size from its chunks before copying them."
+}

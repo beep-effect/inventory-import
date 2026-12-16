@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1903d54234b9625adf7c9e78e77649f399da1f557700bbef19c159f626e71a1b",
+  "review_key": "similar-code:review:v1:2fbf5957527eec32607838dbe6543a0d8d804487edc9c146d7843fb32755a0bf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Section scanning returns character boundaries including Unicode separators. JSONL emits records with UTF-8 byte offsets and CRLF termination metadata."
+}

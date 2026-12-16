@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f33a23a66e2ccce897dc648ecb68e285ad3ec56e3ffb2eaa05c616a371beb7f1",
+  "review_key": "similar-code:review:v1:c98c6f276d12536e341ab1c44bf565719203f86089cd8e645d5988cba00f4842",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The removal rule protects a different member's claim based on the command target. The member rule preserves identity fields whenever the member was present."
+}
