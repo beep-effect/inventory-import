@@ -89,7 +89,8 @@ const uploadName = Effect.fn("journey.series.uploadName")(function* (
 const run = Effect.gen(function* () {
   const journey = yield* Journey
   const executable = yield* journey.browser
-  const origin = new URL(yield* journey.servedCatalog)
+  const address = yield* journey.servedCatalog
+  const origin = new URL(address)
   const browser = yield* journey.launched(executable)
   const page = yield* step(() => browser.newPage())
   const app = yield* App
