@@ -1,5 +1,6 @@
 /**
- * What an operator may send to the {@link Access} model: the founding of an organization. Declared, not served yet.
+ * An operator can found an organization through the {@link Access} model. The Worker serves `/access/admin` behind
+ * `AdminSession`. The site forwards only a named operator's own session.
  *
  * @packageDocumentation
  */

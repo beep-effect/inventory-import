@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b2ceb8dbd04b92a789ffa02091e8b0c5e79e999171f4bdb3730511ef35b43126",
+  "review_key": "similar-code:review:v1:05a21cb98f790eb3b99932297ea482098c0bd8a61e336490f6b798bd52182589",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "workerFailed passes an existing StorageUnavailable through and otherwise logs the catalog model's Worker failing, with the caller's storage step; recordsDisagree always logs the access model refusing an act the site's records allowed and fails as a Write. Different faults and messages."
+}

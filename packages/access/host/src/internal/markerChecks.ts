@@ -17,6 +17,13 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 
 import { $I } from "./identity.ts"
 
+/**
+ * The stored projection name that identifies a `MemberRows` marker.
+ *
+ * @category constants
+ */
+export const memberRowsProjection = "MemberRows"
+
 /** A row of `accessProjectionMarker` under its stored names. */
 class AccessProjectionMarkerRow extends S.Opaque<AccessProjectionMarkerRow, { readonly brand: unique symbol }>()(
   S.Struct({

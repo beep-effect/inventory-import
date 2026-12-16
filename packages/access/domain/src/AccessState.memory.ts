@@ -28,7 +28,7 @@ import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFin
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { Activity } from "@inventory/kernel/Activity"
-import { UserId } from "@inventory/kernel/Ids"
+import { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -547,6 +547,8 @@ export const emptyTable = <Schema extends S.Constraint>(row: Schema) =>
  * **Details**
  *
  * Everything the access tables hold, in memory. Memberships are in creation order, and fresh tables are empty.
+ * `memberRowsWritten` holds each organization whose people rows the access model's `MemberRows` has written, as D1
+ * holds its markers.
  *
  * @see {@link AccessMemoryState.Encoded} for the optional tables in a state snapshot
  * @category models
@@ -555,7 +557,8 @@ export class AccessMemoryState extends S.Opaque<AccessMemoryState, { readonly br
   S.Struct({
     accounts: emptyTable(MemoryAccount),
     memberships: emptyTable(MemoryMembership),
-    lines: emptyTable(Activity.pipe(S.toType))
+    lines: emptyTable(Activity.pipe(S.toType)),
+    memberRowsWritten: emptyTable(OrganizationId)
   }).pipe($I.annotate("AccessMemoryState", { description: "The access tables in memory, initially empty" }))
 ) {
   static readonly decodeEffect = S.decodeEffect(this)
@@ -572,6 +575,7 @@ export declare namespace AccessMemoryState {
     readonly accounts?: ReadonlyArray<MemoryAccount.Encoded>
     readonly memberships?: ReadonlyArray<MemoryMembership.Encoded>
     readonly lines?: ReadonlyArray<Activity>
+    readonly memberRowsWritten?: ReadonlyArray<OrganizationId.Encoded>
   }
 }
 

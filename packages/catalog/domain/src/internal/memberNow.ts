@@ -39,7 +39,8 @@ export const memberNow: {
    * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
    * const sessions: SessionLookupShape = {
    *   verdictOf: () => Effect.die("This read uses the member record"),
-   *   memberNow: (member) => Effect.succeed(member.id === actor.id ? O.some(actor) : O.none())
+   *   memberNow: (member) => Effect.succeed(member.id === actor.id ? O.some(actor) : O.none()),
+   *   operatorOf: () => Effect.succeedNone
    * }
    * const after = Effect.runSync(memberNow({ id: actor.id, organizationId })(sessions))
    *
@@ -67,7 +68,8 @@ export const memberNow: {
    * const actor = Member.make({ id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor" })
    * const sessions: SessionLookupShape = {
    *   verdictOf: () => Effect.die("This read uses the member record"),
-   *   memberNow: (member) => Effect.succeed(member.id === actor.id ? O.some(actor) : O.none())
+   *   memberNow: (member) => Effect.succeed(member.id === actor.id ? O.some(actor) : O.none()),
+   *   operatorOf: () => Effect.succeedNone
    * }
    * const after = Effect.runSync(memberNow(sessions, { id: actor.id, organizationId }))
    *

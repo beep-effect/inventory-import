@@ -27,6 +27,7 @@ import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.
 import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
+import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import { AccessMemoryRef, MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
@@ -53,6 +54,7 @@ import { Activity } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { ActingOperator } from "@inventory/kernel/Actor"
 import { ActivityId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -108,7 +110,17 @@ const add: {
     Result.Result<Person, AddPersonProblem>,
     Forbidden | S.SchemaError | StorageUnavailable,
     CurrentActor | PeopleStore | SecureRandom.SecureRandom
-  > => Effect.flatMap(AddPerson.decodeEffect({ email, role }), addPerson)
+  > =>
+    AddPerson.decodeEffect({ email, role }).pipe(
+      Effect.flatMap(addPerson),
+      // Today's path never answers that the list is behind: an answer that does is a defect of the test.
+      Effect.filterOrElse(
+        (
+          answer: Result.Result<Person, AddPersonProblem> | ListBehind
+        ): answer is Result.Result<Person, AddPersonProblem> => !ListBehind.is(answer),
+        () => Effect.die(Invariant.make({ message: "Expected the people list to be caught up" }))
+      )
+    )
 )
 /** Runs `effect`, which must be refused, and expects the refusal to be of `kind`. */
 const refusedAs: {
@@ -357,7 +369,7 @@ describe("people", () => {
       "refuses editors and viewers and preserves the target role and audit trail",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Person | Cause.NoSuchElementError | StorageUnavailable,
+        Person | Cause.NoSuchElementError | ListBehind | StorageUnavailable,
         MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         const change = changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "admin" }) })
@@ -503,7 +515,7 @@ describe("people", () => {
       "refuses the later change, naming the admin who is left, and records only the first",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Person | Cause.NoSuchElementError | StorageUnavailable,
+        Person | Cause.NoSuchElementError | ListBehind | StorageUnavailable,
         MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         const refused = yield* changeRole({
@@ -525,7 +537,15 @@ describe("people", () => {
       "cannot be demoted or removed; with a second admin the first steps down",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        void | Cause.NoSuchElementError | Forbidden | LastAdmin | PersonNotFound | Person | Member | StorageUnavailable,
+        | void
+        | Cause.NoSuchElementError
+        | Forbidden
+        | LastAdmin
+        | ListBehind
+        | PersonNotFound
+        | Person
+        | Member
+        | StorageUnavailable,
         MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom | AccessMemoryRef
       > {
         const role = (role: Role) => ChangeRole.make({ role })
@@ -552,12 +572,15 @@ describe("people", () => {
         yield* reads(lines.pipe(as(dana)), [])
         // Asked for the role they have, nothing changes and nothing is recorded.
         const same = yield* changeRole({ member: self, command: role("admin") }).pipe(as(dana))
+        assertTrue(!ListBehind.is(same), "Expected the people list to be caught up")
         expect(same.role).toBe("admin")
         yield* reads(lines.pipe(as(dana)), [])
 
         const promoted = yield* changeRole({ member: marcus.member.id, command: role("admin") }).pipe(as(dana))
+        assertTrue(!ListBehind.is(promoted), "Expected the people list to be caught up")
         expect(promoted.role).toBe("admin")
         const stepped = yield* changeRole({ member: self, command: role("editor") }).pipe(as(dana))
+        assertTrue(!ListBehind.is(stepped), "Expected the people list to be caught up")
         expect(stepped.role).toBe("editor")
         // An admin who has no account does not count: Marcus is now the only admin who can sign in.
         yield* changeRole({ member: priya.member.id, command: role("admin") }).pipe(as(marcus))
@@ -670,7 +693,7 @@ describe("people", () => {
       "refuses both writes and keeps the other organization's viewer and both audit trails intact",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Person | void | Cause.NoSuchElementError | StorageUnavailable,
+        Person | void | Cause.NoSuchElementError | ListBehind | StorageUnavailable,
         MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         const member = danaAtSupply.member.id
@@ -700,7 +723,7 @@ describe("people", () => {
       "lets one linked admin leave while another remains and records one removal",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Forbidden | PersonNotFound | LastAdmin | Cause.NoSuchElementError | StorageUnavailable,
+        Forbidden | PersonNotFound | LastAdmin | ListBehind | Cause.NoSuchElementError | StorageUnavailable,
         MemberDirectory | PeopleStore | AuditTrailStore | SecureRandom.SecureRandom
       > {
         yield* changeRole({ member: marcus.member.id, command: ChangeRole.make({ role: "admin" }) }).pipe(as(dana))
@@ -737,6 +760,12 @@ describe("people", () => {
   const racedStore = Layer.sync(PeopleStore, () => {
     const list: PeopleStoreShape["list"] = Effect.fn("TestPeopleStore.list")(() => Effect.succeed([person]))
     const find: PeopleStoreShape["find"] = Effect.fn("TestPeopleStore.find")(() => Effect.succeedSome(person))
+    const accountOf: PeopleStoreShape["accountOf"] = Effect.fn("TestPeopleStore.accountOf")(() =>
+      Effect.succeedSome(samAccount.userId)
+    )
+    const rowsWritten: PeopleStoreShape["rowsWritten"] = Effect.fn("TestPeopleStore.rowsWritten")(() =>
+      Effect.succeed(false)
+    )
     const accountByEmail: PeopleStoreShape["accountByEmail"] = Effect.fn("TestPeopleStore.accountByEmail")(() =>
       Effect.succeed(Account.makeOption({ userId: samAccount.userId, name: samAccount.name }))
     )
@@ -749,7 +778,7 @@ describe("people", () => {
     const remove: PeopleStoreShape["remove"] = Effect.fn("TestPeopleStore.remove")(() =>
       Effect.succeed(RemoveWrite.cases.Missing.make({}))
     )
-    return PeopleStore.of({ list, find, accountByEmail, add, setRole, remove })
+    return PeopleStore.of({ list, find, accountOf, rowsWritten, accountByEmail, add, setRole, remove })
   }).pipe(Layer.provideMerge(App))
 
   layer(racedStore)("writes that race with membership changes", (it) => {

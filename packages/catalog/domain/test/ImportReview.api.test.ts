@@ -84,7 +84,7 @@ import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ImportReview } from "../src/Draft/ImportReview.query.ts"
@@ -212,7 +212,8 @@ const recordOf = (removed: Ref.Ref<HashSet.HashSet<string>>): Layer.Layer<Sessio
           )
     }
   )
-  return Layer.succeed(SessionLookup, SessionLookup.of({ verdictOf, memberNow }))
+  const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+  return Layer.succeed(SessionLookup, SessionLookup.of({ verdictOf, memberNow, operatorOf }))
 }
 
 /** A client of each Api, every call acting as one session. */

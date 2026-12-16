@@ -37,7 +37,7 @@ import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, SessionVerdict, noOperator } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
 
@@ -92,7 +92,8 @@ const judging = (member: Member) =>
         return yield* Effect.succeedSome(member)
       }
     )
-    return SessionLookup.of({ verdictOf, memberNow })
+    const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+    return SessionLookup.of({ verdictOf, memberNow, operatorOf })
   })
 
 const anaUntilAMinuteOn = judging(ana)
@@ -124,7 +125,8 @@ const nobody = Layer.sync(SessionLookup, () => {
       return yield* Effect.succeedNone
     }
   )
-  return SessionLookup.of({ verdictOf, memberNow })
+  const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+  return SessionLookup.of({ verdictOf, memberNow, operatorOf })
 })
 
 layer(anaUntilAMinuteOn)("the usage model's Session on the one session lookup", (it) => {

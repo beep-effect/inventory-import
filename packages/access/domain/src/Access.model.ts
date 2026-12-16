@@ -1,7 +1,7 @@
 /**
  * The access model: organizations, their members and the claim of each member's account, as aggregates, with the
- * founding, the add of a person, the change of a role and the removal decided across them. Held in memory only for
- * now; nothing a person sees uses it yet. The one thing not to break: what it records holds ids and roles only, never
+ * founding, the add of a person, the change of a role and the removal decided across them.
+ * The one thing not to break: what it records holds ids and roles only, never
  * a name or an email of a person, and an account is in an organization under one member id at a time.
  *
  * **Details**
@@ -9,7 +9,8 @@
  * The model is a listing: its relation, invariants and `sometimes` rules are named here and written in
  * `Access.rules.ts`, where the lock reads their text. The relation is proved; the invariants over every instance at
  * once are only searched over short sequences, and each `sometimes` rule says only that one sequence gets there. Its
- * two queries read what `MemberRows` writes, and `AccessHandlers` holds the handlers a host gives the model's Layer.
+ * two queries read what `MemberRows` writes, its view {@link OrganizationRecord} tells the site's server whether an
+ * organization was founded, and {@link AccessHandlers} holds the handlers a host gives the model's Layer.
  *
  * @packageDocumentation
  */
@@ -33,6 +34,7 @@ import type { AuditTrailStore } from "./Activity/AuditTrailStore.port.ts"
 import { Member } from "./Member/Member.aggregate.ts"
 import { MemberAccount } from "./MemberAccount/MemberAccount.aggregate.ts"
 import { Organization } from "./Organization/Organization.aggregate.ts"
+import { OrganizationRecord } from "./Organization/OrganizationRecord.view.ts"
 import { AddingMember } from "./People/AddingMember.decision.ts"
 import { ChangingRole } from "./People/ChangingRole.decision.ts"
 import { Founding } from "./People/Founding.decision.ts"
@@ -50,9 +52,10 @@ import { $I } from "./internal/identity.ts"
  * **Details**
  *
  * Three aggregates ({@link Organization}, {@link Member}, {@link MemberAccount}) and the four decisions that record
- * on them, the projection that writes each organization's people and their lines, and the two queries that read
- * them back (`People`, `AuditTrail`). Its relation is proved; its two invariants are searched over short sequences
- * and never proved; each `sometimes` rule says only that one sequence records that act's event.
+ * on them, the projection that writes each organization's people and their lines, the two queries that read them
+ * back ({@link People}, {@link AuditTrail}), and the view that says whether an organization was founded
+ * ({@link OrganizationRecord}). Its relation is proved; its two invariants are searched over short sequences and
+ * never proved; each `sometimes` rule says only that one sequence records that act's event.
  *
  * @see {@link AccessHandlers} for the projection and query handlers a host must provide
  * @category models
@@ -62,6 +65,7 @@ export class Access extends Domain.Model(
   {
     aggregates: [Organization, Member, MemberAccount],
     decisions: [Founding, AddingMember, ChangingRole, RemovingMember],
+    views: [OrganizationRecord],
     projections: [MemberRows],
     queries: [People, AuditTrail],
     relations: {

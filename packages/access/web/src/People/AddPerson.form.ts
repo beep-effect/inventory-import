@@ -21,7 +21,8 @@ import type { WordsShape } from "@beep/locale/Words"
 import { AddPerson } from "@inventory/access-contract/People/People.payload"
 import type { AddPersonProblem } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFind.value"
-import type { Person } from "@inventory/access-contract/People/values/Person.value"
+import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
+import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { outlivesThePage } from "@inventory/client/Api.runtime"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import { Role } from "@inventory/kernel/Role"
@@ -120,7 +121,8 @@ type AddFailure = Effect.Error<ReturnType<AccessApiClient["people"]["add"]>> | N
 
 /**
  * Sends what was read and waits for the answer. Not optimistic: only the server knows whose email it is. An answer
- * that adds nobody fails with its `AddPersonProblem`; one that adds them says so and closes the dialog.
+ * that adds nobody fails with its `AddPersonProblem`; one that adds them says so and closes the dialog; one recorded
+ * before the list showed it says the server's sentence as news, with no failure title, and closes the dialog too.
  */
 const add = Effect.fn("AddPerson.send")(function* (
   payload: AddPerson
@@ -128,8 +130,15 @@ const add = Effect.fn("AddPerson.send")(function* (
   const registry = yield* AtomRegistry.AtomRegistry
   yield* AtomRegistry.mount(registry, sendAdd)
   registry.set(sendAdd, payload)
-  const outcome = yield* AtomRegistry.getResult(registry, sendAdd, { suspendOnWaiting: true })
-  const person = yield* Effect.fromResult(outcome)
+  const answer = yield* AtomRegistry.getResult(registry, sendAdd, { suspendOnWaiting: true })
+  if (ListBehind.is(answer)) {
+    yield* Effect.sync(() => {
+      toast.info(answer.reason)
+      registry.set(addOpen, false)
+    })
+    return Person.make(answer.person)
+  }
+  const person = yield* Effect.fromResult(answer)
   yield* Effect.sync(() => {
     toast.success(`${person.name} added as ${person.role}`)
     registry.set(addOpen, false)

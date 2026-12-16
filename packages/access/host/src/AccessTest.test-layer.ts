@@ -39,7 +39,7 @@ import { Identity } from "@inventory/kernel/Identity"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, SessionVerdict, noOperator } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { MemberDirectoryD1 } from "./MemberDirectory.adapter.ts"
@@ -123,7 +123,8 @@ export const HeaderSessions = /* @__PURE__ */ Layer.effect(
       return SessionVerdict.judged({ member, at, sessionEnds: O.none(), operator: false, impersonator: O.none() })
     })
     const memberNow: SessionLookupShape["memberNow"] = memberNowOf(directory)
-    return SessionLookup.of({ verdictOf, memberNow })
+    const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+    return SessionLookup.of({ verdictOf, memberNow, operatorOf })
   })
 )
 

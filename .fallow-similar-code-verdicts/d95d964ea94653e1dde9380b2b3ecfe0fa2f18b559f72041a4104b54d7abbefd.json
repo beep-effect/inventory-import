@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d95d964ea94653e1dde9380b2b3ecfe0fa2f18b559f72041a4104b54d7abbefd",
+  "review_key": "similar-code:review:v1:960c1cb5e1251a5de0b564da00753849a08013cabaa91fd464429827f3d86f2f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lookupSeeing records headers and refuses another member's page; judging (model Session test) always judges the given member with no checks. Different stand-ins."
+}

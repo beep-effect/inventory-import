@@ -1,12 +1,12 @@
 /**
  * The founding of an organization as a story on the {@link Access} model in memory: an operator founds it with its
- * first admin, the organization counts one admin, and the first admin's account is claimed in it. Refused: a
- * founding with the operator's own account as the first admin, a second founding of an organization founded
- * already, a founding whose first admin is a member already, and one whose first admin's account a member holds
- * there already. The same founding pressed twice is answered as the first, with nothing more recorded, and the
- * founder added again as they stand records nothing. The one thing not to break: a story fails on a rejection no
- * `rejected` names and on an event no `then` names, so the founding is shown to record exactly its three events and
- * a refused one nothing.
+ * first admin, the organization counts one admin (and the site's view of it reads founded), and the first admin's
+ * account is claimed in it. Refused: a founding with the operator's own account as the first admin, a second
+ * founding of an organization founded already, a founding whose first admin is a member already, and one whose
+ * first admin's account a member holds there already. The same founding pressed twice is answered as the first,
+ * with nothing more recorded, and the founder added again as they stand records nothing. The one thing not to
+ * break: a story fails on a rejection no `rejected` names and on an event no `then` names, so the founding is shown
+ * to record exactly its three events and a refused one nothing.
  *
  * @packageDocumentation
  */
@@ -23,6 +23,7 @@ import * as MemberJoined from "@inventory/access-domain/Member/events/MemberJoin
 import * as MemberAccountState from "@inventory/access-domain/MemberAccount/MemberAccount.state"
 import { Organization } from "@inventory/access-domain/Organization/Organization.aggregate"
 import * as OrganizationState from "@inventory/access-domain/Organization/Organization.state"
+import { OrganizationRecord } from "@inventory/access-domain/Organization/OrganizationRecord.view"
 import * as OrganizationFounded from "@inventory/access-domain/Organization/events/OrganizationFounded.event"
 import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
@@ -84,6 +85,8 @@ it.effect(
         })
       ),
       Story.state(Organization.ref(meadow), OrganizationState.Founded.make({ admins: 1 })),
+      // The site's server reads the founding through the view before it sends a people act to the model.
+      Story.view(OrganizationRecord, Organization.ref(meadow), OrganizationState.Founded.make({ admins: 1 })),
       Story.then(claimRef(founder), claimed(founder)),
       Story.state(
         memberRef(founder),

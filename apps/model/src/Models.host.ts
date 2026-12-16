@@ -16,6 +16,7 @@ import * as Base64Url from "effect/encoding/Base64Url"
 import * as Domain from "@alchemy.run/domain"
 
 import type { AccessModelPorts } from "@inventory/access-domain/Access.model"
+import { AccessAdminApi } from "@inventory/access-domain/AccessAdmin.api"
 import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
 import { UsernameReads, Usernames } from "@inventory/access-domain/Username/Username.model"
@@ -41,7 +42,7 @@ import { CallAllowanceOverUsage } from "./CallAllowance.layer.ts"
 import { CatalogHosted } from "./Catalog.host.ts"
 import type { HostedApis } from "./Model.route.ts"
 import { routeByModel } from "./Model.route.ts"
-import { AccessSession, CatalogSession, UsageSession } from "./Session.layer.ts"
+import { AccessAdminSession, AccessSession, CatalogSession, UsageSession } from "./Session.layer.ts"
 import { UsageHosted, usageServed } from "./Usage.host.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -52,6 +53,13 @@ import { $I } from "./internal/identity.ts"
  */
 export { serveMemberRequest } from "./Session.layer.ts"
 
+/**
+ * Where the access model's three Apis are served on the model's Worker, for the site that reaches them.
+ *
+ * @category constants
+ */
+export { accessAdminPath, accessMemberPath, accessServerPath } from "./Model.route.ts"
+
 /** The usage model with the Worker's session in front of it. */
 const usageModel = Layer.merge(UsageSession, UsageHosted)
 
@@ -60,8 +68,8 @@ const usernameModel = Usernames.layer(UsernameReads, { legacyData: false })
 /** The catalog's model with the Worker's session in front of it. */
 const catalogModel = Layer.merge(CatalogSession, CatalogHosted)
 
-/** The access model with the Worker's session in front of it. */
-const accessModel = Layer.merge(AccessSession, AccessHosted)
+/** The access model with the Worker's two sessions in front of it: a member's, and a named operator's own. */
+const accessModel = Layer.mergeAll(AccessSession, AccessAdminSession, AccessHosted)
 
 /**
  * Each model the Worker hosts, built, in a context of its own: what its Apis are resolved in, and what an in-process
@@ -149,7 +157,7 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5>(host: {
 
 /**
  * What the Worker answers: its `fetch`, with each model it hosts at that model's two addresses (`Model.route.ts`): the
- * usage model, the catalog's and the access model's (at its own two addresses), each model's Apis resolved in its own
+ * usage model, the catalog's and the access model's (at its own three addresses), each model's Apis resolved in its own
  * context. Resolved once, when the Worker starts, on the models `modelsOn` provides.
  *
  * @category programs
@@ -164,7 +172,8 @@ export const modelsWorker = Effect.gen(function* () {
       server: yield* Effect.provideContext(CatalogServerApi, models.catalog)
     },
     accessMember: yield* Effect.provideContext(AccessMemberApi, models.access),
-    accessServer: yield* Effect.provideContext(AccessServerApi, models.access)
+    accessServer: yield* Effect.provideContext(AccessServerApi, models.access),
+    accessAdmin: yield* Effect.provideContext(AccessAdminApi, models.access)
   }
   return { fetch: routeByModel(hosted) }
 })

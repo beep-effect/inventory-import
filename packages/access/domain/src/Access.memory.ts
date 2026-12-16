@@ -10,6 +10,7 @@ import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 
 import type { Activity } from "@inventory/kernel/Activity"
+import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { AccessPorts } from "./Access.ports.ts"
@@ -96,6 +97,7 @@ export declare namespace AccessSeedInput {
     readonly accounts?: ReadonlyArray<SeedAccount.Encoded>
     readonly memberships?: ReadonlyArray<MemoryMembership.Encoded>
     readonly lines?: ReadonlyArray<Activity>
+    readonly memberRowsWritten?: ReadonlyArray<OrganizationId.Encoded>
   }
 }
 

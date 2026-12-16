@@ -380,7 +380,8 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
       })
       expect(role.status).toBe(403)
 
-      // An editor may write, but may not make themselves an admin: the organization plugin refuses it.
+      // An editor may write, but may not make themselves an admin: the People route refuses it, and Better Auth's own
+      // role route is closed.
       const marcus = browser("10.0.0.5")
       yield* marcus.signIn("marcus@example-works.test")
       expect(
@@ -390,7 +391,13 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
           extra: {}
         })).status
       ).toBe(200)
-      const promote = yield* marcus.send("/api/auth/organization/update-member-role", {
+      const promote = yield* marcus.send("/api/v1/people/mem_marcus/role", {
+        method: "POST",
+        body: O.some({ role: "admin" }),
+        extra: {}
+      })
+      expect(promote.status).toBe(403)
+      const pluginPromote = yield* marcus.send("/api/auth/organization/update-member-role", {
         method: "POST",
         body: O.some({
           memberId: "mem_marcus",
@@ -398,7 +405,7 @@ layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Be
         }),
         extra: {}
       })
-      expect(promote.status).toBe(403)
+      expect(pluginPromote.status).toBe(404)
       expect(
         (yield* Effect.flatMap(
           marcus.send("/api/v1/identity/me", { method: "GET", body: O.none(), extra: {} }),
