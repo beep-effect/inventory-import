@@ -666,4 +666,13 @@ The [scheduled run of 2026-12-16](https://github.com/beep-effect/inventory-impor
 - [Every mutant of the contracts, the access domain and the review, nothing replayed](https://github.com/beep-effect/inventory-import/actions/runs/49713203967/job/153138508948):
   timed out after 20 minutes (tracked by [#1989](https://github.com/beep-effect/inventory-import/pull/1989)).
 
-This ends the two-night scheduled proof streak and resets the count to **zero of seven**.
+This ends the two-night scheduled proof streak and resets the count to zero of seven.
+
+After [#1982](https://github.com/beep-effect/inventory-import/pull/1982),
+[#1986](https://github.com/beep-effect/inventory-import/pull/1986),
+[#1987](https://github.com/beep-effect/inventory-import/pull/1987), and
+[#1989](https://github.com/beep-effect/inventory-import/pull/1989) merged to `main` (verified by dispatched
+[run 49800847287](https://github.com/beep-effect/inventory-import/actions/runs/49800847287), 11/11 jobs passed), the
+[scheduled run of 2026-12-16 19:01 UTC](https://github.com/beep-effect/inventory-import/actions/runs/49879050390)
+(started 2026-12-16 19:01:13 UTC on `7d08604c7590a51ca31b9c9746f9fe59a878f610`) passed all eleven jobs: **one
+consecutive night of seven**.
