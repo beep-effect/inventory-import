@@ -148,7 +148,7 @@ export const lastConclusion = (options: {
  *
  * **Details**
  *
- * One job on one merged pull request: what the profile says today, and how the job ended then.
+ * One job on one commit of a merged pull request: what the profile says today, and how the job ended then.
  *
  * @category models
  */
@@ -253,7 +253,7 @@ const isGreen = (row: ReplayRow): boolean => O.exists(row.conclusion, Ended.is.s
 /**
  * One line for each job: only a run that passed or failed counts; a skipped or cancelled one says nothing.
  *
- * @category formatting
+ * @category constructors
  */
 export const replayLines = (rows: ReadonlyArray<ReplayRow>): ReadonlyArray<ReplayLine> =>
   A.map(ProfileJob.literals, (job) => {

@@ -63,7 +63,8 @@ const liveProcesses = Effect.fnUntraced(function* (
 })
 
 /**
- * Prints the host's recorded check runs: the table, the summary by kind and label, or each run as a JSON line.
+ * Prints the host's recorded check runs: the table, the summary by kind and label, each run as a JSON line, or the
+ * covered lines of the one run `--paths` names by id.
  *
  * **Details**
  *

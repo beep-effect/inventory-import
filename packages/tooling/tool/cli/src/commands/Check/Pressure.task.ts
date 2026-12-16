@@ -65,7 +65,7 @@ export const lateNamesOf = (input: {
  *
  * The same rank as the baseline's "27th of 30" for the 90th percentile. None when the list is empty.
  *
- * @category converting
+ * @category getters
  */
 export const nearestRank = (input: {
   readonly sorted: ReadonlyArray<number>
