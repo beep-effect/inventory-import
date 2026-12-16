@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f814e5f84d1a5ea8b81bdd10409fb5539d0e6094c04d7e7d9f492ecfad6ebf01",
+  "review_key": "similar-code:review:v1:8b0ce064c646d980e6a1105563843c6786d9264e2a1a9ca66826d2e26ece29b3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TheClaimsAreTheMembers searches account claims and memberships in both directions. AMemberWhoIsInIsCounted proves that an individual member belongs to a founded organization with an admin count consistent with their role. It has no claim input. Combining them would change the scope of the proof."
+}
