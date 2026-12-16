@@ -122,7 +122,7 @@ export class LastAdmin extends Domain.Rejection(
 }
 
 /**
- * What {@link openMembership} and `openAdding` refuse.
+ * What {@link openMembership} and {@link openAdding} refuse.
  *
  * @see {@link openMembership} for the order in which membership checks can fail
  * @category errors
