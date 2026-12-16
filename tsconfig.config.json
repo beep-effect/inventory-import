@@ -1,7 +1,13 @@
 {
   // The root's own .ts files (alchemy.run.ts) and each package's vitest.config.ts and vitest.slow.config.ts (see tsconfig.json), type-checked by
-  // `bun run beep laws configs`.
+  // `bun run beep laws configs`. The model Worker's vitest.config.ts is here too: the runner's typings load the DOM
+  // library, which no Worker's project may load (`laws configs` refuses it and leaves this project out by name).
   "extends": "./tsconfig.base.json",
-  "include": ["*.ts", "packages/**/vitest.config.ts", "packages/**/vitest.slow.config.ts"],
+  "include": [
+    "*.ts",
+    "apps/model/vitest.config.ts",
+    "packages/**/vitest.config.ts",
+    "packages/**/vitest.slow.config.ts"
+  ],
   "compilerOptions": { "types": ["node"] }
 }
