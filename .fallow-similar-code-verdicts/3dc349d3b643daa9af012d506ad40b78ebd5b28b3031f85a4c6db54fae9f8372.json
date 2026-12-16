@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3dc349d3b643daa9af012d506ad40b78ebd5b28b3031f85a4c6db54fae9f8372",
+  "review_key": "similar-code:review:v1:50d83cee62cd3ee36b747ddd7418bd741b8485e60f05070b0638c6673f3cc8db",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "text is a string that is empty when left out, on construction and on decoding; named in the app map's Stack schema is a record of pattern lists, empty when left out on decoding alone. Two fields of other types in two packages."
+}

@@ -7,6 +7,7 @@ import * as Str from "effect/String"
 import type { Column, RowData } from "@tanstack/react-table"
 import { Subscribe } from "@tanstack/react-table"
 import { PlusCircle, XCircle } from "lucide-react"
+import * as React from "react"
 
 import { tableParts } from "@inventory/ui/components/TableParts.data"
 import { Button } from "@inventory/ui/components/button"
@@ -101,14 +102,16 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
   }
 
   // The popup's name is the catalog phrase "{$field} filter". The trigger needs that name too: a combobox is not
-  // named by its visible text, and ui-sdk warns when the trigger has none.
+  // named by its visible text, and ui-sdk warns when the trigger has none. The values chosen describe it.
   const triggerName = labels?.dialog ?? (title === undefined ? undefined : `${title} filter`)
+  const chosenId = React.useId()
 
   // One body for both kinds: ui-sdk's Select types `value` by `multiple`, so each kind gets its own root.
   const facetedBody = (
     <>
       <FacetedTrigger
         aria-label={triggerName}
+        aria-describedby={hasSelection ? chosenId : undefined}
         render={<Button variant="outline" className={tableParts.DataTableFacetedFilterContent.className} />}
       >
         {hasSelection ? (
@@ -131,7 +134,7 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
             />
             <FacetedValue>
               {(selected) => (
-                <FacetedBadgeList className="min-w-0 flex-nowrap">
+                <FacetedBadgeList id={chosenId} className="min-w-0 flex-nowrap">
                   {selected.labels.length > 2 ? (
                     <FacetedBadge>
                       <bdi>{labels?.selected(selected.labels.length) ?? `${selected.labels.length} selected`}</bdi>

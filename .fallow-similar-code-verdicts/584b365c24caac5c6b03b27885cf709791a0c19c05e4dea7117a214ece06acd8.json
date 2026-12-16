@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:584b365c24caac5c6b03b27885cf709791a0c19c05e4dea7117a214ece06acd8",
+  "review_key": "similar-code:review:v1:33747d582431a37b3c3dc7902f6fd09dd6f9efcf9509a3b7e1204bd494f98e92",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's FilterValueInput picks a value box by a TanStack column's variant and the kit filter's operator; @inventory/data-table's picks one by a FilterMenuColumn's kind and a row draft's operator, takes lists and groups of fields, and waits out a typing pause. Vendored kit and schema-driven table, two filter models."
+}

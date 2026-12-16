@@ -33,6 +33,7 @@ import { EditOutcome } from "../Hook/EditOnce.schema.ts"
 import { staticLateJobs } from "../Laws/LateChecks.check.ts"
 import type { ToldEntry } from "../Orchestrator/Tell.schema.ts"
 import { ToldOutcome } from "../Orchestrator/Tell.schema.ts"
+import { bareJobName } from "./CiPartition.schema.ts"
 import { ByFileLaw } from "./LawsByFile.schema.ts"
 import {
   DiagnosticTiming,
@@ -167,11 +168,13 @@ const refusalOfJob =
   (reads: HashMap.HashMap<string, DateTime.Utc>) =>
   (job: WorkflowJob): O.Option<Refusal> => {
     const ended = O.exists(job.conclusion, Conclusion.anyOf(["failure", "timed_out"]))
-    if (!ended || O.isNone(job.completed_at) || Str.isEmpty(job.name)) return O.none()
+    // Group both workflow generations together. The tell still identifies the exact job GitHub named.
+    const check = bareJobName(job.name)
+    if (!ended || O.isNone(job.completed_at) || Str.isEmpty(check)) return O.none()
     const completed = job.completed_at.value
     return O.some(
       Refusal.make({
-        check: job.name,
+        check,
         stage: "ci",
         harness: O.none(),
         written: O.none(),

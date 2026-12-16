@@ -86,6 +86,7 @@ import {
   settleLiveReviewOf
 } from "@inventory/catalog-web/Review/LiveReview.atoms"
 import { modelMatchNoticesOf } from "@inventory/catalog-web/Review/MatchNotices.atoms"
+import { modelLookingOnlyOf } from "@inventory/catalog-web/Review/ReviewStep.atoms"
 import { forgetReads } from "@inventory/client/Api.runtime"
 import { readerWording } from "@inventory/client/Reader.atoms"
 import { thisTab } from "@inventory/client/Tab.atoms"
@@ -726,6 +727,47 @@ it.effect(
     expect(A.some(writes, (saved) => Str.includes('"state":"Waiting"')(saved))).toBe(true)
     expect(A.some(writes, (saved) => Str.includes('"state":"Sent"')(saved))).toBe(true)
     expect(warnings).toEqual([0])
+  })
+)
+
+it.effect(
+  "a review whose live reads never open is still edited",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    yield* installTabStorage()
+    const world = yield* staged
+    const client = yield* world.memberAs(ana)
+    const unopened = () => Stream.never
+    const registry = yield* world.registryOver({
+      who: ana,
+      client: Struct.assign(client, {
+        ImportActs: Struct.assign(client.ImportActs, { watch: unopened, events: unopened }),
+        ImportStatus: Struct.assign(client.ImportStatus, { watch: unopened, events: unopened })
+      })
+    })
+    yield* Effect.forEach(
+      [() => registry.mount(followLiveReviewOf(importId)), () => registry.mount(importReviewOf(importId))],
+      (mounted) => Effect.acquireRelease(Effect.sync(mounted), (release) => Effect.sync(release)),
+      { concurrency: 1, discard: true }
+    )
+    yield* AtomRegistry.getResult(registry, importReviewOf(importId), { suspendOnWaiting: true }).pipe(Effect.orDie)
+    yield* AtomRegistry.toStream(registry, modelLookingOnlyOf(importId)).pipe(
+      Stream.filter((lookingOnly) => !lookingOnly),
+      Stream.take(1),
+      Stream.runDrain
+    )
+    registry.set(
+      liveReviewPressOf(importId),
+      Act.cases.Row.make({
+        type: "Row",
+        step: "edit-with-no-live-read",
+        row: "row-2",
+        label: "Rename row 2",
+        decision: ReviewDecision.make({ edits: { name: "Hex bolt" } })
+      })
+    )
+    yield* world.drain
+    const offered = yield* client.MySteps({ importId }).pipe(Effect.orDie)
+    expect(offered.entries).toContainEqual(expect.objectContaining({ step: "edit-with-no-live-read", inForce: true }))
   })
 )
 

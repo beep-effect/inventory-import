@@ -22,6 +22,8 @@ export const groupWords = {
   /** The menu's buttons. */
   add: "Add grouping",
   reset: "Reset grouping",
+  /** A grouping's field chooser, for a screen reader: "Category grouping field". */
+  field: "grouping field",
   /** A grouping's field list: its search and what it says when nothing matches. */
   searchFields: "Search fields...",
   noFields: "No fields found.",

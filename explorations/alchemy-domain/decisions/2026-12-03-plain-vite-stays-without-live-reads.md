@@ -2,7 +2,7 @@
 type: Decision
 title: "Plain Vite stays without live reads"
 date: 2026-12-03
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -11,6 +11,8 @@ options:
   - "Retire plain Vite dev"
 recommended: "Say it is limited"
 answer: "Say it is limited"
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-16-plain-vite-answers-live-reads"
 ---
 
 **Decision:** under plain Vite (`bun run --cwd apps/inventory dev`) the models run in the site Worker's memory, and
