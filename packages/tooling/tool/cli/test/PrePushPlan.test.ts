@@ -313,6 +313,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
             ),
             env: R.singleton("VITEST_MAX_WORKERS", "1")
           },
+          { name: "CI kit and Result controls", args: beep("app", "journey", "ui-verification") },
           { name: "CI static reference", args: ["run", "--cwd", "apps/docs", "test:reference"] }
         ]),
     {
@@ -613,6 +614,7 @@ describe("the push's plan", () => {
         "CI ONLY: CI packages (heaviest modeling packages)",
         "CI ONLY: CI packages (modeling packages)",
         "CI ONLY: CI packages (other workspaces)",
+        "CI ONLY: CI kit and Result controls",
         "CI ONLY: CI static reference",
         "CI ONLY: Workstation check for catalog web",
         "CI ONLY: CI vocabulary reasoner",
@@ -1235,6 +1237,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI packages (heaviest modeling packages)", "2x1", "2x1"],
         ["CI packages (modeling packages)", "2x1", "2x1"],
         ["CI packages (other workspaces)", "2x1", "2x1"],
+        ["CI kit and Result controls", "no turbo", "no turbo"],
         ["CI static reference", "no turbo", "no turbo"],
         ["CI catalog web", "2x1", "2x1"],
         ["CI slow tests (1/2)", "2x2", "2x2"],

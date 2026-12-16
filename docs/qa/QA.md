@@ -1067,3 +1067,50 @@ lightweight Vite runs without the Model Worker.
 Match column picker interaction ("None" and re-picking) and Result take-back + re-import (both require the Model
 Worker WebSocket, not started in lightweight Vite); command palette; tooltip keyboard focus; combobox popup.
 Screenshots saved under `.scratch/shots/ui-sdk/` (git-ignored).
+
+## 2026-12-16, kit controls and the Result take-back trigger
+
+From a checkout with `bun install --frozen-lockfile` and Chromium or Chrome installed, run
+`bun run beep app journey ui-verification`. Set `CHROME_PATH` if the browser is outside the usual
+locations. No server or sign-in is needed. Use `--help` for the command summary.
+
+Each check opens three fresh pages, in order. Read the clean expectation, the deliberate fault and
+the restored control. A fault passes only when detected. `FAIL` shows an unexpected observation.
+`MISSING` means the fixture or measurement did not run. Read the case, expected and observed values
+and elapsed milliseconds. Check the browser path if launch fails. A missing required observation,
+an absent SDK label in the clean case, a skipped Tab or a different refusal blocks the merge.
+The unmarked comparison must succeed and call its local counter once. No callback touches inventory.
+Geometry reports separately and stays advisory even if its measurement is unavailable.
+
+Chromium 159.0.8154.58 took 3.95 seconds across the twelve measured cases, excluding browser startup
+and the initial bundle. The unstyled trigger measured 141.19 px. Its center missed only in the 32 px
+parent, and the page stayed 390 px wide.
+
+### Styled comparison
+
+Use the [sample journey](../../.agents/skills/verify-import/SKILL.md) on a fresh local stack. I checked
+the first import, then used `--repeatable` for a separate reversible copy. Review showed 24 needing a
+decision, 21 that could not import and 155 ready. I confirmed 155 items. Result showed 45 not imported,
+155 imported, 0 already there and 200 total. I never confirmed take-back.
+
+On Result, focus “Take back this import”, press Shift+Tab to the preceding button and Tab back.
+Check focus and capture the viewport. Read the button rectangle and test whether the button contains
+`document.elementFromPoint` at its center. Compare document scroll width with viewport width. Repeat
+with `clip-path: inset(0 calc(100% - 32px) 0 0)` on the trigger in DevTools, then remove that style and
+repeat. The clip changes the visible area without moving the other actions. The six states took 2.87 s
+including resize, focus and screenshots, excluding the import.
+
+| Viewport and state | Visible bounds in CSS px (x, y, width, height) | Center | Tab returned | Page width | Screenshot |
+| --- | --- | --- | --- | --- | --- |
+| 390 × 844 clean | 183.64, 278, 171.22, 36 | hit | yes | 390 | `390-clean.png` |
+| 390 × 844 clipped | 183.64, 278, 32, 36 | miss | yes | 390 | `390-clip.png` |
+| 390 × 844 restored | 183.64, 278, 171.22, 36 | hit | yes | 390 | `390-restored.png` |
+| 1440 × 900 clean | 1122.30, 68, 171.22, 36 | hit | yes | 1440 | `1440-clean.png` |
+| 1440 × 900 clipped | 1122.30, 68, 32, 36 | miss | yes | 1440 | `1440-clip.png` |
+| 1440 × 900 restored | 1122.30, 68, 171.22, 36 | hit | yes | 1440 | `1440-restored.png` |
+
+The local screenshots are in `.scratch/shots/verify-import/run-NPBmzA/`. The layout rectangle stayed
+171.22 × 36 even when only “Ta” was visible. The [phone width check](../standards/phone.md) and Tab
+both passed in that state. The phone showed cards and the desktop showed a table. The hit test agreed
+with [visual review](../reviewing/screen-review.md) for this severe clip. A smaller clip could leave
+the center reachable while hiding part of the label. Keep looking at the screenshots.

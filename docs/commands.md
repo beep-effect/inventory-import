@@ -870,6 +870,7 @@ The app played in a real browser
 | `bun run beep app journey browser-handoff` | Hand an Inventory session to another browser and verify that reuse is refused |
 | `bun run beep app journey browser-accounts` | Switch between two accounts and sign out of the shared browser |
 | `bun run beep app journey grid-keys` | Type on every data grid editor in Chromium and read back what it stored (needs CHROME_PATH) |
+| `bun run beep app journey ui-verification` | Run clean, faulty and restored kit and Result examples with Chromium (CHROME_PATH). Names, Tab and refusal are required. Geometry is advisory. FAIL means a mismatch, MISSING means no evidence. |
 | `bun run beep app journey two-reviewers` | Play two reviewers on one draft in Chromium and judge both screens after a reload |
 | `bun run beep app journey item-editor` | Refuse an item edit, reopen its marked box, then save a correction |
 | `bun run beep app journey username` | Claim and replace a username, then verify username and email sign-in |
