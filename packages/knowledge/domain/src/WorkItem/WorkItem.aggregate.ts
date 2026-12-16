@@ -54,6 +54,16 @@ const matches = (reason: Reason) => (probe: Probe) => {
   return false
 }
 
+type RefusedBy<C extends Domain.Command.Any> = InstanceType<C["rejects"][number]>
+type DecisionContext = { readonly commandId: string; readonly now: DateTime.Utc }
+type AuthorizationFailure = Refusal.NotPermitted | Refusal.NotSigned | Refusal.WorkItemWithdrawn
+type ReviewFailure =
+  | AuthorizationFailure
+  | Refusal.NotPending
+  | Refusal.ProposalNotFound
+  | Refusal.DigestChanged
+  | Refusal.HeadMoved
+
 const submit = Effect.fn("WorkItem.SubmitProposal")(function* ({
   state,
   cmd,
@@ -62,7 +72,7 @@ const submit = Effect.fn("WorkItem.SubmitProposal")(function* ({
   readonly state: WorkItemState
   readonly cmd: Submit.Command
   readonly now: DateTime.Utc
-}) {
+}): Effect.fn.Return<ReadonlyArray<Submitted.Event>, RefusedBy<typeof Submit.Command>, CurrentActor> {
   const actor = yield* CurrentActor
   const who = cmd.proposer
   const allowed = Proposer.guards.Recheck(who)
@@ -161,7 +171,7 @@ const authorize = Effect.fn("WorkItem.authorize")(function* ({
   readonly state: WorkItemState
   readonly cmd: Decision
   readonly commandId: string
-}) {
+}): Effect.fn.Return<Version["signedWith"], AuthorizationFailure, CurrentActor> {
   const actor = yield* CurrentActor
   if (
     !mayRule(actor) ||
@@ -194,7 +204,11 @@ const review = Effect.fn("WorkItem.review")(function* ({
   readonly state: WorkItemState
   readonly cmd: Accept.Command | Reject.Command
   readonly commandId: string
-}) {
+}): Effect.fn.Return<
+  { readonly keyId: Version["signedWith"]; readonly proposal: Proposal },
+  ReviewFailure,
+  CurrentActor
+> {
   const keyId = yield* authorize({ state, cmd, commandId })
   if (HashSet.has(state.ruled, cmd.proposalId)) return yield* Refusal.NotPending.make({})
   const found = HashMap.get(state.pending, cmd.proposalId)
@@ -233,57 +247,62 @@ export class WorkItem extends Domain.Aggregate(
     keyOf: (cmd) => `${cmd.organizationId}/${cmd.item}`,
     decide: {
       SubmitProposal: (state, cmd, ctx) => submit({ state, cmd, now: ctx.now }),
-      AcceptProposal: (state, cmd, ctx) =>
-        Effect.gen(function* () {
-          const { keyId, proposal } = yield* review({ state, cmd, commandId: ctx.commandId })
-          if (
-            A.some(
-              cmd.probes,
-              (p) => p.answer !== "Holds" || !A.some(proposal.probes, (original) => Eq.equals(p.probe, original.probe))
-            ) ||
-            !A.every(proposal.probes, (p) => A.some(cmd.probes, (q) => Eq.equals(p.probe, q.probe)))
-          )
-            return yield* Refusal.ProbeDoesNotHold.make({})
-          const version = Version.make({
-            ...Struct.pick(proposal, [
-              "proposalId",
-              "state",
-              "reason",
-              "validFrom",
-              "correction",
-              "support",
-              "proposer"
-            ]),
-            probes: cmd.probes,
-            revision: nextHead(state),
-            recordedAt: recorded(state)(ctx.now),
-            ruledBy: cmd.ruler.memberId,
-            signedWith: keyId
-          })
-          return [
-            Accepted.Event.make(Struct.pick(cmd, ["proposalId", "ruler", "openedAt"])),
-            PublishedEvent.Event.make({ organizationId: cmd.organizationId, item: cmd.item, version })
-          ]
-        }),
-      RejectProposal: (state, cmd, ctx) =>
-        Effect.gen(function* () {
-          yield* review({ state, cmd, commandId: ctx.commandId })
-          return [Rejected.Event.make(Struct.pick(cmd, ["proposalId", "ruler", "openedAt", "returnReason"]))]
-        }),
-      WithdrawPublication: (state, cmd, ctx) =>
-        Effect.gen(function* () {
-          const keyId = yield* authorize({ state, cmd, commandId: ctx.commandId })
-          if (WorkItemState.guards.Unpublished(state)) return yield* Refusal.NothingPublished.make({})
-          if (state.head !== cmd.head) return yield* Refusal.HeadMoved.make({})
-          const withdrawal = Withdrawal.make({
-            revision: nextHead(state),
-            at: ctx.now,
-            ruledBy: cmd.ruler.memberId,
-            signedWith: keyId,
-            openedAt: cmd.openedAt
-          })
-          return [WithdrawnEvent.Event.make({ withdrawal })]
+      AcceptProposal: Effect.fnUntraced(function* (
+        state: WorkItemState,
+        cmd: Accept.Command,
+        ctx: DecisionContext
+      ): Effect.fn.Return<
+        ReadonlyArray<Accepted.Event | PublishedEvent.Event>,
+        RefusedBy<typeof Accept.Command>,
+        CurrentActor
+      > {
+        const { keyId, proposal } = yield* review({ state, cmd, commandId: ctx.commandId })
+        if (
+          A.some(
+            cmd.probes,
+            (p) => p.answer !== "Holds" || !A.some(proposal.probes, (original) => Eq.equals(p.probe, original.probe))
+          ) ||
+          !A.every(proposal.probes, (p) => A.some(cmd.probes, (q) => Eq.equals(p.probe, q.probe)))
+        )
+          return yield* Refusal.ProbeDoesNotHold.make({})
+        const version = Version.make({
+          ...Struct.pick(proposal, ["proposalId", "state", "reason", "validFrom", "correction", "support", "proposer"]),
+          probes: cmd.probes,
+          revision: nextHead(state),
+          recordedAt: recorded(state)(ctx.now),
+          ruledBy: cmd.ruler.memberId,
+          signedWith: keyId
         })
+        return [
+          Accepted.Event.make(Struct.pick(cmd, ["proposalId", "ruler", "openedAt"])),
+          PublishedEvent.Event.make({ organizationId: cmd.organizationId, item: cmd.item, version })
+        ]
+      }),
+      RejectProposal: Effect.fnUntraced(function* (
+        state: WorkItemState,
+        cmd: Reject.Command,
+        ctx: DecisionContext
+      ): Effect.fn.Return<ReadonlyArray<Rejected.Event>, RefusedBy<typeof Reject.Command>, CurrentActor> {
+        yield* review({ state, cmd, commandId: ctx.commandId })
+        return [Rejected.Event.make(Struct.pick(cmd, ["proposalId", "ruler", "openedAt", "returnReason"]))]
+      }),
+      WithdrawPublication: Effect.fnUntraced(function* (
+        state: WorkItemState,
+        cmd: Withdraw.Command,
+        ctx: DecisionContext
+      ): Effect.fn.Return<ReadonlyArray<WithdrawnEvent.Event>, RefusedBy<typeof Withdraw.Command>, CurrentActor> {
+        const keyId = yield* authorize({ state, cmd, commandId: ctx.commandId })
+        if (WorkItemState.guards.Unpublished(state)) return yield* Refusal.NothingPublished.make({})
+        if (state.head !== cmd.head) return yield* Refusal.HeadMoved.make({})
+        const withdrawal = Withdrawal.make({
+          revision: nextHead(state),
+          at: ctx.now,
+          ruledBy: cmd.ruler.memberId,
+          signedWith: keyId,
+          openedAt: cmd.openedAt
+        })
+        return [WithdrawnEvent.Event.make({ withdrawal })]
+      })
     },
     evolve: {
       ProposalSubmitted: (state, event, envelope) => {

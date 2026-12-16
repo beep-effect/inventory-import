@@ -6,12 +6,13 @@
 
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import type * as Scope from "effect/Scope"
 
 import { accept, openStory, reject, submit, withdraw } from "./commandStory.ts"
 
 it.effect(
   "42. role caps, organization and the acting member constrain each command",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* openStory
     for (const actor of ["viewer", "viewerAgent"] as const) {
       expect((yield* send({ ...submit, actor })).result).toBe("NotPermitted")
@@ -28,7 +29,7 @@ it.effect(
 
 it.effect(
   "43. a signature must bind every field of the actual ruling",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* openStory
     yield* send(submit)
     for (const decision of [accept, reject, withdraw]) {

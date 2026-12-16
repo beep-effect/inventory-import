@@ -6,6 +6,7 @@
 
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import type * as Scope from "effect/Scope"
 
 import { accept, approve, clear, openStory, published, reject, submit, withdraw } from "./commandStory.ts"
 
@@ -17,7 +18,7 @@ const withPublication = Effect.gen(function* () {
 
 it.effect(
   "24. submission stores evidence and retries reuse only the same input",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* openStory
     const first = yield* send(submit)
     expect(first).toMatchObject({ events: ["ProposalSubmitted"], pending: ["p1"], head: 0 })
@@ -31,7 +32,7 @@ it.effect(
 
 it.effect(
   "25. pending and ruled proposal ids cannot be reused",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* openStory
     yield* send(submit)
     expect((yield* send({ ...submit, id: "pending" })).result).toBe("ProposalIdTaken")
@@ -42,7 +43,7 @@ it.effect(
 
 it.effect(
   "26. acceptance commits both events and publishes the pending claim",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* openStory
     yield* send(submit)
     const outcome = yield* send(accept)
@@ -59,7 +60,7 @@ it.effect(
 
 it.effect(
   "27. rejection settles the id without advancing publication",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* openStory
     yield* send(submit)
     const outcome = yield* send(reject)
@@ -75,7 +76,7 @@ it.effect(
 
 it.effect(
   "28. withdrawal retains opening time and drops pending reviews",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* withPublication
     expect((yield* send({ ...clear, probe: "Holds" })).pending).toEqual(["p2"])
     const outcome = yield* send(withdraw)
@@ -91,7 +92,7 @@ it.effect(
 
 it.effect(
   "29. an unpublished step cannot be withdrawn",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* openStory
     expect((yield* send({ ...withdraw, head: 0 })).result).toBe("NothingPublished")
   })
@@ -99,7 +100,7 @@ it.effect(
 
 it.effect(
   "30. corrections require history and history requires a correction",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* openStory
     expect((yield* send({ ...submit, correction: "Changed" })).result).toBe("NothingToCorrect")
     yield* send(submit)
@@ -110,7 +111,7 @@ it.effect(
 
 it.effect(
   "31. changed starts must advance and refutations need a live target",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* withPublication
     for (const start of [9, 10])
       expect((yield* send({ ...clear, start, probe: "Holds" })).result).toBe("StartsTooEarly")
@@ -125,7 +126,7 @@ it.effect(
 
 it.effect(
   "32. every command rejects a stale head, including a competing review",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* openStory
     yield* send(submit)
     yield* send({ ...submit, id: "compete", proposalId: "other" })
@@ -140,7 +141,7 @@ it.effect(
 
 it.effect(
   "33. missing, changed and ruled proposals have distinct refusals",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     for (const decision of [accept, reject]) {
       const send = yield* openStory
       expect((yield* send(decision)).result).toBe("ProposalNotFound")
@@ -154,7 +155,7 @@ it.effect(
 
 it.effect(
   "34. clearing pull request 704 needs a matching passing probe",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* withPublication
     expect((yield* send(clear)).result).toBe("NeedsProbe")
     expect((yield* send({ ...clear, probe: "GoalDone" })).result).toBe("ProbeNotForThisBlocker")
@@ -167,7 +168,7 @@ it.effect(
 
 it.effect(
   "35. a failed or omitted fresh observation leaves the proposal pending",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* withPublication
     yield* send({ ...clear, probe: "Holds" })
     for (const request of [approve, { ...approve, probe: "Fails" }] as const) {
@@ -185,7 +186,7 @@ it.effect(
 
 it.effect(
   "36. an agent must prove a refutation while a person can self-accept one",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const repair = { ...clear, state: "Blocked", correction: 1 } as const
     const agent = yield* withPublication
     expect((yield* agent(repair)).result).toBe("NeedsProbe")
@@ -200,7 +201,7 @@ it.effect(
 
 it.effect(
   "37. a human clearance without probes records self-acceptance",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* withPublication
     yield* send({ ...clear, actor: "benjamin" })
     const outcome = yield* send(approve)
@@ -210,7 +211,7 @@ it.effect(
 
 it.effect(
   "38. a failed recheck can challenge the same clearance only once",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* withPublication
     yield* send({ ...clear, probe: "Holds" })
     yield* send({ ...approve, probe: "Holds" })
@@ -235,7 +236,7 @@ it.effect(
 
 it.effect(
   "39. successful commands replay while refusals can be corrected",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* openStory
     yield* send(submit)
     expect((yield* send({ ...accept, signature: "missing" })).result).toBe("NotSigned")
@@ -248,7 +249,7 @@ it.effect(
 
 it.effect(
   "40. moving the clock back cannot backdate the recorded publication",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* openStory
     yield* send({ ...submit, now: 15 })
     yield* send({ ...accept, now: 16 })
@@ -259,7 +260,7 @@ it.effect(
 
 it.effect(
   "41. withdrawal is final for every command",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* withPublication
     yield* send(withdraw)
     for (const request of [submit, accept, reject, withdraw]) {
