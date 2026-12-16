@@ -170,7 +170,9 @@ export const openPage = (input: {
     asked.push(request)
   })
   MutableRef.set(locks, locksHeld)
+  // Effect HTTP resolves relative sign-in routes from the browser origin and path before invoking the client.
   const location = {
+    origin: "http://localhost",
     pathname: "/",
     search: "",
     href: "http://localhost/",
@@ -182,6 +184,7 @@ export const openPage = (input: {
   }
   const goTo: History["pushState"] = (_state, _title, to) => {
     const url = new URL(String(to), "http://localhost")
+    location.origin = url.origin
     location.pathname = url.pathname
     location.search = url.search
     location.href = url.href

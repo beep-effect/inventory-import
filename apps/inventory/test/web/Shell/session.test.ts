@@ -262,16 +262,19 @@ describe("opening a private demo from an email", () => {
     registry.set(entry.openDemo, false)
     yield* settle
     expect(t.page.asked).toHaveLength(1)
+    expect(registry.get(entry.demoRedemption)).toBe("Idle")
 
     registry.set(entry.openDemo, true)
     yield* settle
     const sent = () => A.map(t.page.asked, (request) => [request.method, request.path])
     const sessionRead = ["GET", "/api/v1/identity/session"]
     const redemption = ["POST", "/api/auth" + demoPaths.redeem]
+    expect(registry.get(entry.demoRedemption)).toBe("Opening")
     expect(sent()).toEqual([sessionRead, redemption])
     answerAt(t.page, 1, receipt, 200)
     yield* AtomRegistry.getResult(registry, entry.openDemo, { suspendOnWaiting: true }).pipe(Effect.orDie)
     yield* settle
+    expect(registry.get(entry.demoRedemption)).toBe("Opened")
     expect(sent()).toEqual([sessionRead, redemption, sessionRead])
     expect(registry.get(entry.demoEntered)).toBe(false)
     assertNone(registry.get(sample.demoSampleFor))
