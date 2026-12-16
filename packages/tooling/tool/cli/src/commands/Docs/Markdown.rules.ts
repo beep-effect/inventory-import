@@ -824,7 +824,7 @@ const headingsOf = (block: ProseBlock): ReadonlyArray<WrittenHeading> =>
       })
 
 /**
- * Physical prose lines outside code, HTML comments and quoted examples, with their original line numbers.
+ * Physical prose lines outside code, HTML comments and quoted examples, with every other line returned as an empty string so each index keeps its original position.
  *
  * @category getters
  */

@@ -428,7 +428,17 @@
       "dup:90f29855:2", // the shortcut key read in any case, after main reworded TableSearch's description of it
       // Order.rules.ts: shownOrder and groupOrder, two exported duals of one shape. The documentation law asks each
       // calling form of each export for its own block and example, so each declares its overloads in full.
-      "dup:e72aa51d:2"
+      "dup:e72aa51d:2",
+      // The acting member of the access and the usage model (access-domain and usage-domain Actor.context.ts): the
+      // same two kernel ids and role, each in its model's own request context. Each model declares its context in
+      // its own package so the prover reads it through a relative import, as usage's Actor.context.ts says, and
+      // neither domain package depends on the other.
+      "dup:1c18c579:2",
+      // evolveBy in access-domain and catalog-domain internal/evolveBy.ts: the dual every event's `evolve` is built
+      // with. The prover reads each `evolve` through it by a relative import, and each model's prove task lists the
+      // file among its inputs (turbo.json); neither domain package depends on the other, and the kernel holds no
+      // helper of a model's blocks.
+      "dup:772dafed:2"
     ]
   },
   "health": {

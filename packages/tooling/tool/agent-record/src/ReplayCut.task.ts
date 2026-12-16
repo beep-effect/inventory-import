@@ -27,7 +27,8 @@ import type { Sha256 } from "@beep/agent-record-model/Common"
 import type { ObjectKey } from "@beep/agent-record-model/Evidence"
 import { EvidenceKind, LinkTarget } from "@beep/agent-record-model/Link"
 import { loopBar } from "@beep/agent-record-model/LoopProposal"
-import { CommitId, Rework } from "@beep/agent-record-model/Outcome"
+import type { Rework } from "@beep/agent-record-model/Outcome"
+import { CommitId } from "@beep/agent-record-model/Outcome"
 import {
   Failure,
   ReplayCandidate,
@@ -38,11 +39,11 @@ import {
   candidateKey
 } from "@beep/agent-record-model/ReplayCandidate"
 import { ParserVersion, WitnessSession } from "@beep/agent-record-model/Witness"
-import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { TransferStopped, ViewStopped } from "./AgentRecordTool.errors.ts"
 import { loopSpanDays } from "./LoopProposal.task.ts"
 import { mergeLinkEvidence } from "./MergeLinks.task.ts"
+import { pinnedRewrites } from "./OutcomeRates.task.ts"
 import { runOutcomeReader } from "./Outcomes.task.ts"
 import { decodeEvidenceText } from "./WitnessText.task.ts"
 import { $I } from "./internal/identity.ts"
@@ -262,25 +263,12 @@ export const localSegments = Effect.fn("replay.localSegments")(function* (input:
     }).pipe(Effect.map((found) => A.head(A.getSomes(found))))
 })
 
-/** The fields of `beep docs rework`'s JSON the cut reads. */
-class ReworkResult extends S.Opaque<ReworkResult, { readonly brand: unique symbol }>()(
-  S.Struct({
-    merge: CommitId.pipe(S.annotateKey({ description: "The commit examined" })),
-    mark: S.Literals(["Reworked", "NoReworkObserved", "Unknown"]).pipe(
-      S.annotateKey({ description: "The result of the thirty-day observation" })
-    ),
-    rewrites: S.Array(Rework).pipe(S.annotateKey({ description: "The rewriting commits and their line counts" }))
-  }).pipe($I.annotate("ReworkResult", { description: "The rework command's result, as the replay cut reads it" }))
-) {
-  static readonly FromJson = S.fromJsonString(ReworkResult).pipe(
-    withStatics((codec) => ({
-      decodeEffect: S.decodeEffect(codec)
-    }))
-  )
-}
-
-/** The reverts on first-parent main, keyed by the commit each reverts. */
-const revertsOn = Effect.fn("replay.revertsOn")(function* (input: {
+/**
+ * The reverts on first-parent main, keyed by the commit each reverts.
+ *
+ * @category programs
+ */
+export const revertsOn = Effect.fn("replay.revertsOn")(function* (input: {
   readonly clone: string
   readonly tip: CommitId
 }): Effect.fn.Return<
@@ -340,8 +328,8 @@ type LinkedMerges = ReturnType<typeof linkedMerges>
 const readRework = Effect.fn("replay.readRework")(function* (input: {
   readonly deadline: number | undefined
   readonly sessions: ReadonlyArray<WitnessSession>
-  readonly read: Effect.Effect<O.Option<ReworkResult>, never, ChildProcessSpawner.ChildProcessSpawner>
-}): Effect.fn.Return<O.Option<ReworkResult>, never, ChildProcessSpawner.ChildProcessSpawner> {
+  readonly read: Effect.Effect<O.Option<ReadonlyArray<Rework>>, never, ChildProcessSpawner.ChildProcessSpawner>
+}): Effect.fn.Return<O.Option<ReadonlyArray<Rework>>, never, ChildProcessSpawner.ChildProcessSpawner> {
   if (input.deadline === undefined) return yield* input.read
   const left = input.deadline - (yield* Clock.currentTimeMillis)
   if (left <= 0 || input.sessions.length !== 1) return O.none()
@@ -381,18 +369,17 @@ const cutLinked = Effect.fn("replay.cutLinked")(function* (
           )
         }
       }
-      const read = runOutcomeReader({
-        program: "beep-cli",
+      const read = pinnedRewrites({
         cwd: path.resolve("."),
-        args: ["docs", "rework", input.repository, "--enrollment", input.file, "--merge", merge]
-      }).pipe(Effect.flatMap(ReworkResult.FromJson.decodeEffect), Effect.option)
+        repository: enrolled.repository,
+        file: input.file,
+        merge,
+        tip
+      }).pipe(Effect.option, Effect.map(O.flatten))
       const reading = yield* readRework({ deadline: input.deadline, sessions: linkedSessions, read })
-      if (O.isNone(reading) || reading.value.merge !== merge || reading.value.mark === "Unknown") {
-        return { judged: false, failure: O.none<FailedMerge>() }
-      }
-      const rewrites = reading.value.rewrites
-      if (reading.value.mark !== "Reworked" || !A.isReadonlyArrayNonEmpty(rewrites))
-        return { judged: true, failure: O.none<FailedMerge>() }
+      if (O.isNone(reading)) return { judged: false, failure: O.none<FailedMerge>() }
+      const rewrites = reading.value
+      if (!A.isReadonlyArrayNonEmpty(rewrites)) return { judged: true, failure: O.none<FailedMerge>() }
       return {
         judged: true,
         failure: O.some(

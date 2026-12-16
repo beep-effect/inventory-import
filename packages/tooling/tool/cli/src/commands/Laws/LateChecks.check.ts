@@ -45,7 +45,37 @@ const stepHead = /^ {6}- (?:name:\s+(.+)|uses:|run:)\s*(.*)$/
 /** A line that is not indented under a step ends it. */
 const endsStep = (line: string): boolean => Str.startsWith(" ")(line) === false || /^ {1,6}\S/.test(line)
 
-const isRefusing = (body: string): boolean => refusingRun.test(body) || refusingUses.test(body)
+const runHeader = /^( {6}- | {8})run:(.*)$/
+const stepProperty = /^ {8}(?:name|id|if|uses|with|env|shell|working-directory|timeout-minutes|continue-on-error):/
+
+const isRunContinuation = (input: { readonly line: string; readonly indent: number }): boolean =>
+  Str.isEmpty(Str.trim(input.line)) ||
+  (Str.startsWith(Str.repeat(input.indent)(" "))(input.line) && !stepProperty.test(input.line))
+
+/** Extracts the `run:` command text from a step's lines so `if:`, `with:` and `env:` lines are not matched as commands. */
+const runBodyOf = (lines: ReadonlyArray<string>): string => {
+  const collected: Array<string> = []
+  let inRun = false
+  let indent = 0
+  for (const line of lines) {
+    const started = Str.match(runHeader)(line)
+    if (O.isSome(started)) {
+      inRun = true
+      indent = Str.startsWith("        ")(started.value[1] ?? "") ? 9 : 8
+      collected.push(started.value[2] ?? "")
+      continue
+    }
+    if (inRun && isRunContinuation({ line, indent })) {
+      collected.push(line)
+      continue
+    }
+    inRun = false
+  }
+  return A.join(collected, "\n")
+}
+
+const isRefusing = (lines: ReadonlyArray<string>): boolean =>
+  refusingRun.test(runBodyOf(lines)) || refusingUses.test(A.join(lines, "\n"))
 
 /** A job name written in the file, not one GitHub fills from a matrix. */
 const writtenName = (name: string): O.Option<string> =>
@@ -86,8 +116,7 @@ export const refusingChecks = (workflow: string): ReadonlyArray<WorkflowCheck> =
   }
   const close = (): void => {
     if (!open) return
-    const text = A.join(body, "\n")
-    const named = isRefusing(text) ? O.orElse(stepName, () => writtenName(job)) : O.none()
+    const named = isRefusing(body) ? O.orElse(stepName, () => writtenName(job)) : O.none()
     if (O.isSome(named)) remember({ check: named.value, jobName: job })
     open = false
     stepName = O.none()
@@ -406,7 +435,7 @@ export const lateCheckFindings = (input: {
     : A.of<LateChecksFinding>(LateChecksFinding.cases.Held.make({ checks: found.length, laws: input.editStage.length }))
 }
 
-const workflowFile = ".github/workflows/ci.yml"
+const workflowFile = ".github/workflows/fleet-ci.yml"
 const hookFile = "packages/tooling/tool/cli/src/commands/Hook/EditHook.task.ts"
 
 /**

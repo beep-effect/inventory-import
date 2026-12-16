@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b31d54c279579312847e2076dfa0b57e6cb39c7a228119716056472dc085de5d",
+  "review_key": "similar-code:review:v1:c8d5b9dbde075abd330783c50e1ae063ce9e26ab0eb2521bcc14c6d472d9c0ea",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "noAgentActs (access-domain) builds the rule that no agent acts for the member changing people; aViewerChangesNothing (catalog-domain) builds the rule that the member acting on a row is not a viewer. Each reads its own model's request context, with different fields, for a different rule."
+}

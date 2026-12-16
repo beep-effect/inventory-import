@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e37adcf658f3498f1fbeffd35179ef10818560329bee5a3489892aba5d0023f2",
+  "review_key": "similar-code:review:v1:626abab8dbfaf5835319ae7cd0d9d859f98e502d4a14e308eae56769e2ba7854",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DatabaseDump seeds Wrangler responses, SQL contents and an export callback with boolean confirmation. InfraSetup seeds account profiles, vaults and preview token grants with a per-question confirmation function. Sharing their mutable reference initializer would couple unrelated command fixtures while leaving both sets of defaults separate."
+}

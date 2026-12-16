@@ -363,7 +363,7 @@ const statementsIn = (text: string): ReadonlyArray<Found> =>
 /**
  * The wrong import statements in a stretch of prose or comment, each with the offset it starts at.
  *
- * @category converting
+ * @category getters
  */
 export const judgeText =
   (installed: Installed) =>

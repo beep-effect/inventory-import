@@ -1,0 +1,211 @@
+/**
+ * Found an organization with its first admin: the rejections only it returns, and what its decision decides of it.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as ErrorReporter from "effect/ErrorReporter"
+import { dual } from "effect/Function"
+import type * as LogLevel from "effect/LogLevel"
+
+import * as Domain from "@alchemy.run/domain"
+
+import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+
+import { AdminSession } from "../../Actor/AdminSession.middleware.ts"
+import { CurrentOperator } from "../../Actor/Operator.context.ts"
+import type { Member } from "../../Member/Member.aggregate.ts"
+import * as MemberState from "../../Member/Member.state.ts"
+import * as MemberJoined from "../../Member/events/MemberJoined.event.ts"
+import type { Organization } from "../../Organization/Organization.aggregate.ts"
+import * as OrganizationState from "../../Organization/Organization.state.ts"
+import * as OrganizationFounded from "../../Organization/events/OrganizationFounded.event.ts"
+import { OrganizationName } from "../../Organization/values/OrganizationName.value.ts"
+import { $I } from "../../internal/identity.ts"
+
+/**
+ * The organization was founded already, or its first admin is a member already
+ *
+ * @category errors
+ */
+export class AlreadyFounded extends Domain.Rejection(
+  "AlreadyFounded",
+  {},
+  $I.named("AlreadyFounded", {
+    description: "The organization was founded already, or its first admin is a member already",
+    httpApiStatus: 409
+  })
+) {
+  /**
+   * A conflict: one Warn line naming who was refused what, with no stack (the error standard). A field, not a getter:
+   * the model's Api decodes a rejection to its schema's type, where the key is optional.
+   */
+  override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Warn"
+}
+
+/**
+ * The operator may not found an organization with their own account as its first admin
+ *
+ * **Details**
+ *
+ * A named operator who is a member is refused every change of people, so an organization whose only admin is the
+ * operator could never add, promote or remove anyone.
+ *
+ * @category errors
+ */
+export class FounderIsTheOperator extends Domain.Rejection(
+  "FounderIsTheOperator",
+  {},
+  $I.named("FounderIsTheOperator", {
+    description: "The operator may not found an organization with their own account as its first admin",
+    httpApiStatus: 403
+  })
+) {
+  /**
+   * A refusal: one Info line naming who was refused what, with no stack (the error standard). A field, not a getter:
+   * the model's Api decodes a rejection to its schema's type, where the key is optional.
+   */
+  override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
+}
+
+/**
+ * Found an organization under a name, with the account named as its first admin
+ *
+ * **Details**
+ *
+ * Only an operator sends it (`AdminSession`). `memberId` is the first admin's id in the organization and `userId` the
+ * account they sign in with, which is never the operator's own.
+ *
+ * @category models
+ */
+export class Command extends Domain.Command(
+  "FoundOrganization",
+  {
+    middleware: [AdminSession],
+    input: { organizationId: OrganizationId, name: OrganizationName, memberId: MemberId, userId: UserId },
+    events: [OrganizationFounded.Event, MemberJoined.Event],
+    rejects: [FounderIsTheOperator, AlreadyFounded]
+  },
+  $I.named("FoundOrganization", {
+    description: "Found an organization under a name, with the account named as its first admin"
+  })
+) {}
+
+/** What the decision reads for `FoundOrganization`: the organization, and its first admin's member record. */
+type Reads = {
+  readonly organization: Domain.Decision.Read<typeof Organization>
+  readonly founder: Domain.Decision.Read<typeof Member>
+}
+
+/**
+ * Events recorded by `FoundOrganization`.
+ *
+ * @category models
+ */
+export type Decided = ReadonlyArray<
+  Domain.Decision.Recorded<OrganizationFounded.Event> | Domain.Decision.Recorded<MemberJoined.Event>
+>
+
+/**
+ * Refusals returned by `FoundOrganization`.
+ *
+ * @category errors
+ */
+export type Refusal = FounderIsTheOperator | AlreadyFounded
+
+/**
+ * What `Founding` decides of `FoundOrganization`: the organization founded and its first admin joined, or a refusal.
+ *
+ * **Details**
+ *
+ * It refuses, in this order: a first admin whose account is the operator's own (`FounderIsTheOperator`); and an
+ * organization founded already, or a first admin who is a member already (`AlreadyFounded`). Who asks is judged
+ * before the record is read, so a refused operator is told nothing of it. Otherwise the organization records
+ * `OrganizationFounded`, by the operator's own account, and the first admin `MemberJoined`, as an admin.
+ *
+ * @category combinators
+ */
+export const decide: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Found an organization)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Decision from "@alchemy.run/domain/Decision"
+   * import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+   * import { CurrentOperator, Operator } from "@inventory/access-domain/Actor/Operator.context"
+   * import * as MemberState from "@inventory/access-domain/Member/Member.state"
+   * import * as OrganizationState from "@inventory/access-domain/Organization/Organization.state"
+   * import { Command, decide } from "@inventory/access-domain/People/commands/FoundOrganization.command"
+   *
+   * const organizationId = OrganizationId.make("org-1")
+   * const read = <I extends string, S>(id: I, stream: string, state: S) => ({ id, stream, state, version: 0,
+   *   record: <E>(event: E) => Decision.recorded(stream, event)
+   * })
+   * const organization = read(organizationId, "Organization/org-1", OrganizationState.Unfounded.make({}))
+   * const founder = read("org-1/m1", "Member/org-1/m1", MemberState.Absent.make({}))
+   * const operator = Operator.make({ userId: UserId.make("u-op") })
+   * const command = Command.make({ organizationId, name: "Prairie Supply", memberId: MemberId.make("m1"), userId: UserId.make("u1") })
+   * const recorded = decide(command)({ organization, founder }).pipe(Effect.provideService(CurrentOperator, operator), Effect.runSync)
+   *
+   * recorded[0]?.event._tag // => "OrganizationFounded"
+   * recorded[1]?.event._tag // => "MemberJoined"
+   * ```
+   */
+  (cmd: Command): (self: Reads) => Effect.Effect<Decided, Refusal, CurrentOperator>
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Found an organization)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Decision from "@alchemy.run/domain/Decision"
+   * import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+   * import { CurrentOperator, Operator } from "@inventory/access-domain/Actor/Operator.context"
+   * import * as MemberState from "@inventory/access-domain/Member/Member.state"
+   * import * as OrganizationState from "@inventory/access-domain/Organization/Organization.state"
+   * import { Command, decide } from "@inventory/access-domain/People/commands/FoundOrganization.command"
+   *
+   * const organizationId = OrganizationId.make("org-1")
+   * const read = <I extends string, S>(id: I, stream: string, state: S) => ({ id, stream, state, version: 0,
+   *   record: <E>(event: E) => Decision.recorded(stream, event)
+   * })
+   * const organization = read(organizationId, "Organization/org-1", OrganizationState.Unfounded.make({}))
+   * const founder = read("org-1/m1", "Member/org-1/m1", MemberState.Absent.make({}))
+   * const operator = Operator.make({ userId: UserId.make("u-op") })
+   * const command = Command.make({ organizationId, name: "Prairie Supply", memberId: MemberId.make("m1"), userId: UserId.make("u1") })
+   * const recorded = decide({ organization, founder }, command).pipe(Effect.provideService(CurrentOperator, operator), Effect.runSync)
+   *
+   * recorded[0]?.event._tag // => "OrganizationFounded"
+   * recorded[1]?.event._tag // => "MemberJoined"
+   * ```
+   */
+  (self: Reads, cmd: Command): Effect.Effect<Decided, Refusal, CurrentOperator>
+} = dual(
+  2,
+  Effect.fn("Founding.decide")(function* (
+    { organization, founder }: Reads,
+    cmd: Command
+  ): Effect.fn.Return<Decided, Refusal, CurrentOperator> {
+    const operator = yield* CurrentOperator
+    if (cmd.userId === operator.userId) return yield* FounderIsTheOperator.make({})
+    if (!OrganizationState.guards.Unfounded(organization.state) || !MemberState.guards.Absent(founder.state)) {
+      return yield* AlreadyFounded.make({})
+    }
+    return [
+      organization.record(OrganizationFounded.Event.make({ name: cmd.name, by: operator.userId })),
+      founder.record(
+        MemberJoined.Event.make({
+          organizationId: cmd.organizationId,
+          memberId: cmd.memberId,
+          userId: cmd.userId,
+          role: "admin"
+        })
+      )
+    ]
+  })
+)

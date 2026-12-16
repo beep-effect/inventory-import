@@ -230,7 +230,7 @@ export interface ListedSpec {
  * exceptedIn({ exceptions: [{ file: "a.ts", places: 2, reason: "…" }] })("a.ts") // => 2
  * ```
  *
- * @category predicates
+ * @category getters
  */
 export const exceptedIn =
   (spec: Pick<ListedSpec, "exceptions">) =>
@@ -309,7 +309,7 @@ export const grewFindingFields = (fileDescription: string) => ({
  * The field of what a ledger says against the files and against main, for a law whose finding names no schema for
  * it.
  *
- * @category constants
+ * @category constructors
  */
 export const ledgerSaidCase = () => ({
   said: S.String.pipe(S.annotateKey({ description: "What the ledger says against the files and against main" }))
@@ -318,7 +318,7 @@ export const ledgerSaidCase = () => ({
 /**
  * The field of what git said when it could not list the files, for a law whose finding names no schema for it.
  *
- * @category constants
+ * @category constructors
  */
 export const unlistedCase = () => ({
   why: S.String.pipe(S.annotateKey({ description: "What git said when it could not list the files" }))
@@ -327,7 +327,7 @@ export const unlistedCase = () => ({
 /**
  * The fields of a comment that silences a rule: its place and its directive, as written.
  *
- * @category constants
+ * @category constructors
  */
 export const silencedCase = () => ({
   place: S.String.pipe(S.annotateKey({ description: "The file and line of the comment, as file:line" })),
@@ -347,7 +347,7 @@ export const unreadFindingCase = () => ({
 /**
  * The field of a place that breaks a law's rule: its file and line.
  *
- * @category constants
+ * @category constructors
  */
 export const placeAtCase = () => ({
   place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" }))
@@ -370,7 +370,7 @@ export const ledgerLawFindingCases = (fileDescription?: string) => ({
  *
  * **Details**
  *
- * What a law of this shape finds.
+ * A union of `Clean`, which carries no fields, `At`, which carries the place as file:line, and the cases shared by ledger laws.
  *
  * @category models
  */

@@ -117,7 +117,7 @@ export declare namespace T3Thread {
  *
  * **Details**
  *
- * What `t3 thread show --json` prints.
+ * The answer is an envelope whose single `thread` key holds the `T3Thread`. `FromJson` decodes it from the JSON text.
  *
  * @category models
  */

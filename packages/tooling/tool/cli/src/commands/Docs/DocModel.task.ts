@@ -45,7 +45,7 @@ const outputKey = S.NonEmptyString.pipe(S.annotateKey({ description: "The model'
  *
  * **Details**
  *
- * What `docs model` reports: the model written, the model already current, and each link that resolves to no record.
+ * What `docs model` reports: the compiler input hash written, the model written, the model already current, and each link that resolves to no record.
  *
  * @category models
  */
