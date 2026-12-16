@@ -153,7 +153,9 @@ export const outranking = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<strin
   "CLOUDFLARE_API_KEY",
   "CLOUDFLARE_EMAIL",
   "CLOUDFLARE_ACCOUNT_EMAIL",
-  ...(A.contains(sizes, "staging") ? [stagingTokenName, stagingAccountIdName, stagingPasswordName] : []),
+  ...(A.contains(sizes, "staging")
+    ? [productionTokenName, stagingTokenName, stagingAccountIdName, stagingPasswordName]
+    : []),
   ...(A.contains(sizes, "staging") || A.contains(sizes, "production")
     ? [
         modelKeyName,

@@ -1527,9 +1527,12 @@ workstationTests("infra setup: what is set outside it", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
       // The usual name of a personal key, exported for other tools.
       vi.stubEnv("OPENROUTER_API_KEY", secret)
+      vi.stubEnv("PRODUCTION_CLOUDFLARE_API_TOKEN", secret)
       const stack = world({ accounts: productionOnly, profiles: connected })
       const first = yield* run(stack, options({ sizes: ["staging", "production"] }), {})
       expect(O.getOrElse(first.stopped, () => "")).toContain("OPENROUTER_API_KEY (your shell)")
+      expect(O.getOrElse(first.stopped, () => "")).toContain("PRODUCTION_CLOUDFLARE_API_TOKEN (your shell)")
+      expect(A.some(stack.current.log, Str.includes(secret))).toBe(false)
       expect(tools(stack)).toEqual([])
       // A test stage reads no model key, so nothing it is told differs from what it deploys.
       const stage = world()
@@ -1537,6 +1540,7 @@ workstationTests("infra setup: what is set outside it", (it) => {
       expect(second.stopped).toEqual(O.none())
       expect(A.some(stage.current.log, Str.includes(secret))).toBe(false)
       vi.stubEnv("OPENROUTER_API_KEY", undefined)
+      vi.stubEnv("PRODUCTION_CLOUDFLARE_API_TOKEN", undefined)
       A.forEach(
         ["PREVIEW_TEST_ACCOUNT_PASSWORD", "PREVIEW_CLOUDFLARE_API_TOKEN", "PREVIEW_CLOUDFLARE_ACCOUNT_ID"],
         (name) => expect(outranking(["staging"])).toContain(name)

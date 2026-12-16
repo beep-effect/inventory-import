@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:911086260450f64bb112baeb6b4ef7edb8fcbd101f22ea7f379bf4bd86848c8f",
+  "review_key": "similar-code:review:v1:e286f34e53f20584fbc9289bdc3512882084c39fd721f12edf850c1b28202ed2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "outranking returns the exact environment names that could override checked inputs, including Cloudflare settings even with no flags. sizesSaid describes only the flags requested and returns no lines for an empty selection."
+}

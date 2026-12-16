@@ -160,16 +160,8 @@ const mergeQueueBypass: NonNullable<GitHub.RulesetProps["bypassActors"]> = [
   { actorType: "Integration", actorId: mergeQueueApp, bypassMode: "always" }
 ]
 
-/**
- * Declare the repository settings under the configuration selected by the stack.
- *
- * @category programs
- */
-export const github = Effect.gen(function* () {
-  // Asked for so that an unknown stage name stops this stack too; the repository has one set of settings.
-  yield* InfraStage
-
-  const { production: productionAccount, preview: previewAccount, staging: stagingAccount } = yield* distinctAccounts
+/** Refuse a missing or shared deploy token before declaring any of the three environments. */
+const repositoryTokens = Effect.gen(function* () {
   const givenPreviewTokenValue = yield* secretOf(previewTokenVariable)
   const previewToken = yield* givenPreviewTokenValue.pipe(givenPreviewToken, Effect.fromResult)
   const tokenForStaging = yield* stagingToken
@@ -184,6 +176,20 @@ export const github = Effect.gen(function* () {
       message: `Set ${productionTokenVariable} to a dedicated production token that differs from both preview and staging.`
     })
   }
+  return { previewToken, tokenForProduction, tokenForStaging }
+}).pipe(Effect.withSpan("GitHub.repositoryTokens"))
+
+/**
+ * Declare the repository settings under the configuration selected by the stack.
+ *
+ * @category programs
+ */
+export const github = Effect.gen(function* () {
+  // Asked for so that an unknown stage name stops this stack too; the repository has one set of settings.
+  yield* InfraStage
+
+  const { production: productionAccount, preview: previewAccount, staging: stagingAccount } = yield* distinctAccounts
+  const { previewToken, tokenForProduction, tokenForStaging } = yield* repositoryTokens
   const approver = yield* loginOf("PRODUCTION_APPROVER")
   // Production's sign-up list (decision I8), now from 1Password: never a default, so a run again that lost the
   // line stops instead of closing production to everyone.
