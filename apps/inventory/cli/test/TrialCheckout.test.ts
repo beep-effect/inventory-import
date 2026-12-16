@@ -10,7 +10,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { stripeCheckoutFrames } from "../src/commands/Auth/TrialBrowser.task.ts"
-import { TrialCheckout } from "../src/commands/Auth/TrialCheckout.schema.ts"
+import { isCardFreeTrialCheckout, TrialCheckout } from "../src/commands/Auth/TrialCheckout.schema.ts"
 
 const decode = S.decodeUnknownOption(TrialCheckout)
 const id = "cs_test_Example123"
@@ -53,4 +53,30 @@ it("includes the embedded Stripe form and excludes lookalike and unrelated frame
       form
     ])
   ).toEqual([page, form])
+})
+
+it("accepts a paid zero-dollar trial only without a payment intent", () => {
+  const completed = {
+    livemode: false,
+    mode: "subscription",
+    status: "complete",
+    currency: "usd",
+    amount_total: 0,
+    payment_intent: null,
+    payment_status: "paid"
+  }
+  expect(isCardFreeTrialCheckout(completed)).toBe(true)
+  expect(isCardFreeTrialCheckout({ ...completed, payment_status: "no_payment_required" })).toBe(true)
+  for (const change of [
+    { livemode: true },
+    { mode: "payment" },
+    { status: "open" },
+    { currency: "eur" },
+    { amount_total: 1 },
+    { amount_total: null },
+    { payment_intent: "pi_example" },
+    { payment_status: "unpaid" }
+  ]) {
+    expect(isCardFreeTrialCheckout({ ...completed, ...change })).toBe(false)
+  }
 })

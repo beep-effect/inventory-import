@@ -34,7 +34,7 @@ import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { step } from "../Journey/Journey.service.ts"
 import { stripeCheckoutFrames } from "./TrialBrowser.task.ts"
-import { TrialCheckout } from "./TrialCheckout.schema.ts"
+import { isCardFreeTrialCheckout, TrialCheckout } from "./TrialCheckout.schema.ts"
 import {
   decoded,
   failed,
@@ -291,11 +291,7 @@ const signedCheckout = Effect.gen(function* () {
   const subscriptionId = completed.subscription
   if (typeof subscriptionId !== "string") return yield* failed("Checkout returned no subscription ID.")
   yield* holds({
-    ok: Bool.every([
-      !completed.livemode,
-      completed.amount_total === 0,
-      completed.payment_status === "no_payment_required"
-    ]),
+    ok: isCardFreeTrialCheckout(completed) && completed.customer === ids.customer,
     message: "Checkout did not complete as a zero-dollar test subscription."
   })
 

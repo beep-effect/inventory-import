@@ -45,3 +45,20 @@ export declare namespace TrialCheckout {
     readonly url: string
   }
 }
+
+/**
+ * Stripe can mark a zero-dollar invoice paid even when Checkout created no payment intent.
+ *
+ * @category predicates
+ */
+export const isCardFreeTrialCheckout = S.is(
+  S.Struct({
+    livemode: S.Literal(false),
+    mode: S.Literal("subscription"),
+    status: S.Literal("complete"),
+    currency: S.Literal("usd"),
+    amount_total: S.Literal(0),
+    payment_intent: S.Null,
+    payment_status: S.Literals(["no_payment_required", "paid"])
+  })
+)
