@@ -1457,7 +1457,7 @@ export const atBaseIs = AtBase.guards
 /**
  * A comparison with no base commit.
  *
- * @category constructors
+ * @category constants
  */
 export const noBase = AtBase.cases.NoBase.make({})
 

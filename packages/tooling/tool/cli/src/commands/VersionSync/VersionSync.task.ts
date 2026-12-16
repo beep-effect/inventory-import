@@ -818,7 +818,10 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
   // An action pinned by a commit is left alone: its version comment would go stale, and a commit is a choice.
   const uses = /\buses:\s*([\w./-]+)@(?![0-9a-f]{40}\b)([\w.-]+)/g
   const actionsPlan = (): Plan => {
-    const source = A.findFirst(workflows, (at) => Str.endsWith("/ci.yml")(at.file))
+    const source = O.orElse(
+      A.findFirst(workflows, (at) => Str.endsWith("/fleet-ci.yml")(at.file)),
+      () => A.findFirst(workflows, (at) => Str.endsWith("/ci.yml")(at.file))
+    )
     if (O.isNone(source)) return nothing
     const pinned = R.fromEntries(
       A.map(A.fromIterable(Str.matchAll(uses)(source.value.text)), (match) => [match[1] ?? "", match[2] ?? ""] as const)

@@ -57,7 +57,7 @@ export const corpusFolderOf = (path: string): O.Option<CorpusFolder> =>
 /**
  * The paths a link may name, from every file git holds: each file, each folder above one, and the documents.
  *
- * @category getters
+ * @category constructors
  */
 export const knownOf = (files: ReadonlyArray<string>): KnownPaths => {
   const folders = A.flatMap(files, (file) => {
@@ -177,7 +177,7 @@ const startOf = (node: unknown): O.Option<number> =>
  * mapping (at the line its content starts on), or the mapping with the line of each top-level key. Each line is the
  * file's, counted from 1.
  *
- * @category getters
+ * @category constructors
  */
 export const frontmatterOf = (
   input: string | { readonly text: string; readonly inspectMapping: (mapping: YAMLMap) => void }
@@ -345,7 +345,7 @@ export const targetOf = (input: {
  * One document of the corpus, read from its path and its text: its frontmatter, its `type`, and the links of its body
  * resolved against the paths git holds. None when the path is no document of the corpus.
  *
- * @category getters
+ * @category constructors
  */
 export const documentOf = (input: {
   readonly path: string
@@ -379,7 +379,7 @@ export const documentOf = (input: {
  * The documents as one graph: each by its path, an edge for every link of a body that points at a document, in the
  * order of the documents' paths and then of their lines, and the documents that could not be read.
  *
- * @category getters
+ * @category constructors
  */
 export const graphOf = (input: {
   readonly documents: ReadonlyArray<Document>

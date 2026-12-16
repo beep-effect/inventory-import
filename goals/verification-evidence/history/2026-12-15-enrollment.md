@@ -63,3 +63,19 @@ case paired with a pass and two passing cases with the same name are ambiguous.
 
 `bun run --cwd packages/tooling/tool/cli test CheckVerification.test.ts -t 'same title|skipped case'`
 passed both focused tests with the fixture runner. Hosted verification runs the real pilot suites.
+
+## Full run and landing
+
+[The queue job](https://github.com/beep-effect/inventory-import/actions/runs/49642704838/job/152895227992)
+ran `bun run beep check verification` on `055e2e5e743dbb586afa534ffcd4273ece10bab6`,
+tree `f41190df337889ad6a52fa3ba407d0eca736b2f3`. Both packages passed their invariant,
+refusal and recovery checks. The workflow runner caught `history-origin` and the catalog runner
+caught `reopen-still-taken-back`. The [fixture results](2026-12-15-service-agreement.md#hosted-counterexamples-and-their-limits)
+cover the missing obligation, deleted test, surviving fault and CI selection.
+
+[PR 1910](https://github.com/beep-effect/inventory-import/pull/1910) landed at
+`90529aa0c4dd4cc7f21e5a4d5a00acd7e85e18cb`, tree `fd05daf8cabeec27dc92078575c1f03e1bf7c6a0`.
+The registry and pilot manifests match the queue run. The trees differ. The
+[push to main](https://github.com/beep-effect/inventory-import/actions/runs/49661129184)
+failed in planning and skipped domain verification. The queue job demonstrates the checker.
+Steps 4 and 5 still need full verification on main for the enrolled acceptance items.

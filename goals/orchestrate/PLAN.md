@@ -48,5 +48,8 @@ handover from a Claude holder to a Codex holder and back with the timer reaching
 fence on a live pull request. The history lists its seven findings and what each changed; the sixth (a delegated child
 cannot complete a handover) is written into the skill's hand-off.
 
-Left open: a sweep stopped by one failed GitHub read (finding 7), and why a delegated child claimed under its own
-thread id on 2026-12-13 but was counted as its parent on 2026-12-15.
+After the rehearsal, [pull request 1909](https://github.com/beep-effect/inventory-import/pull/1909) fixed finding 7.
+A sweep now reports missing GitHub reads and continues with the results it has. For finding 6, the role check
+refuses delegated callers and handover targets before resolving provenance. The December 13 rehearsal did not
+capture which parent lookup ran, so the reason the two sessions reported different identities remains unknown.
+The [rehearsal follow-up](history/2026-12-15-rehearsal-follow-up.md) describes the safeguards and fixture tests.

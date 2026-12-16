@@ -207,7 +207,7 @@ const schemaModules = ["SchemaGetter", "SchemaTransformation"]
  * What is counted, in the reader's own words. A baseline says which of these it was written for, so one written
  * before the reader counted more is known for what it is and is not held against the fuller one.
  *
- * @category predicates
+ * @category constants
  */
 export const whatIsCounted: ReadonlyArray<string> = [
   "??",

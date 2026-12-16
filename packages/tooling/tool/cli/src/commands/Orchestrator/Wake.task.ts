@@ -221,7 +221,7 @@ export const orchestratorTimerInstall = Effect.fn("Orchestrator.timerInstall")(f
 
 /**
  * `orchestrator timer status`: whether each unit file is there and as install writes it, then the timer's state, its
- * last and next firing, and the service's last result, as systemd says them.
+ * last and next firing, and the service's last result, and the same for the tell's timer and service, as systemd says them.
  *
  * @category programs
  */
