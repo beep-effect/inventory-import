@@ -26,6 +26,7 @@ import * as Cookies from "effect/http/Cookies"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 
+import { closedMemberPaths } from "@inventory/access-host/AuthOptions"
 import { closedOperatorPaths } from "@inventory/access-host/Operators"
 
 import { $I } from "../../../../src/internal/identity.ts"
@@ -228,7 +229,10 @@ const verifyOrgAdminRefused = Effect.fn("AuthTrialOperators.verifyOrgAdminRefuse
   yield* Console.log("An organization admin who is not a named operator was refused (HTTP 403 OPERATOR_FORBIDDEN).")
 })
 
-/** Verify closed admin routes return 404 and self-ban / self-impersonate are refused for the named operator. */
+/**
+ * Verify closed admin routes and Better Auth's member and invitation writes return 404, and self-ban /
+ * self-impersonate are refused for the named operator.
+ */
 const verifyClosedAndSelfRefusals = Effect.fn("AuthTrialOperators.verifyClosedAndSelfRefusals")(function* (input: {
   readonly origin: string
   readonly own: Cookies.Cookies
@@ -242,6 +246,17 @@ const verifyClosedAndSelfRefusals = Effect.fn("AuthTrialOperators.verifyClosedAn
       cookies: input.own,
       body: { userId: "usr_dana" },
       what: `Closed operator route ${path}`
+    })
+  }
+  for (const path of closedMemberPaths) {
+    yield* send({
+      origin: input.origin,
+      method: "POST",
+      path: `/api/auth${path}`,
+      status: 404,
+      cookies: input.own,
+      body: { organizationId: prairieId, memberId: "mem_dana", role: "viewer" },
+      what: `Closed member route ${path}`
     })
   }
   yield* expectRefusals({
@@ -470,20 +485,6 @@ const verifyImpersonationGuardrails = Effect.fn("AuthTrialOperators.verifyImpers
         status: 403,
         code: "OPERATOR_CANNOT_SET_PASSWORD",
         what: "Changing password while impersonating a person"
-      },
-      {
-        path: "/api/auth/organization/update-member-role",
-        body: { memberId: "mem_dana", role: "viewer" },
-        status: 403,
-        code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP",
-        what: "Changing membership on Better Auth while impersonating an admin"
-      },
-      {
-        path: "/api/auth/organization/invite-member",
-        body: { email: "nobody@inventory-trial.invalid", role: "viewer", organizationId: prairieId },
-        status: 403,
-        code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP",
-        what: "Inviting a member on Better Auth while impersonating an admin"
       },
       {
         path: "/api/auth/organization/create-team",

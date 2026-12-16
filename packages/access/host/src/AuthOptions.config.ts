@@ -487,6 +487,30 @@ type AuthOptionsInput = {
 export type AuthRulesInput = Omit<AuthOptionsInput, "database" | "secret">
 
 /**
+ * The organization plugin's routes that write a member or an invitation, each answering 404 on every stage.
+ *
+ * **Details**
+ *
+ * One writer of an organization's people: the app's People handler, through Better Auth's server calls
+ * (`api.addMember`, `api.updateMemberRole`) or the model once the organization is founded. Better Auth checks
+ * `disabledPaths` in its router only, so those server calls still run. Teams, roles, grants and the organization's
+ * own update stay open.
+ *
+ * decision: 2026-12-16-an-organizations-people-writes-move-to-the-model-at-its-founding
+ *
+ * @category constants
+ */
+export const closedMemberPaths = [
+  "/organization/invite-member",
+  "/organization/accept-invitation",
+  "/organization/reject-invitation",
+  "/organization/cancel-invitation",
+  "/organization/update-member-role",
+  "/organization/remove-member",
+  "/organization/leave"
+] as const
+
+/**
  * Builds Better Auth from explicit security choices, omitting absent third-party options.
  *
  * @category constructors
@@ -573,10 +597,10 @@ export const authRules = (input: AuthRulesInput) => {
     ),
     // A person cannot rename themselves (or change their picture) through Better Auth's `update-user`: it answers 404.
     // The app never compares names for permissions (identity is the id), and a name that changes under a decision
-    // would still mislead whoever reads the activity list. Removing a member, leaving and deleting an organization
-    // are off too: activity rows name their member through a foreign key, so the database would refuse the delete
-    // once a member has done anything. A real People screen marks a member removed instead.
-    disabledPaths: ["/update-user", "/organization/remove-member", "/organization/leave", "/organization/delete"],
+    // would still mislead whoever reads the activity list. Deleting an organization is off too: activity rows name
+    // their member through a foreign key, so the database would refuse the delete once a member has done anything.
+    // Every route that writes a member or an invitation answers 404 as well (`closedMemberPaths`).
+    disabledPaths: ["/update-user", ...closedMemberPaths, "/organization/delete"],
     // Better Auth's usage telemetry reports to Better Auth's own servers: off, nothing about this app leaves it. Its
     // OpenTelemetry instrumentation does nothing inside a Worker (the `workerd` build of @better-auth/core has no
     // tracer), so the spans the telemetry sees around sign-in are the app's own (`BetterAuth.handle`, `BetterAuth.session`).

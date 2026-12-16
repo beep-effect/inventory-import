@@ -19,6 +19,7 @@ import * as S from "effect/Schema"
 import type * as Headers from "effect/http/Headers"
 
 import { AccessReason, NotSignedIn } from "./AccessError.errors.ts"
+import type { UserId } from "./Ids.id.ts"
 import { Member } from "./Member.schema.ts"
 import type { StorageUnavailable } from "./Storage.errors.ts"
 import { DisplayName } from "./Text.schema.ts"
@@ -158,6 +159,13 @@ export interface SessionLookupShape {
   readonly memberNow: (
     member: Pick<Member, "id" | "organizationId">
   ) => Effect.Effect<O.Option<Member>, StorageUnavailable>
+  /**
+   * The account a named operator signed in with on these headers: none when the account is not on the operator list,
+   * or when an operator is signed in as somebody else. Membership is not asked, so an operator who belongs to no
+   * organization is still found. `NotSignedIn` when there is no session; `StorageUnavailable` when it could not be
+   * read.
+   */
+  readonly operatorOf: (headers: Headers.Headers) => Effect.Effect<O.Option<UserId>, NotSignedIn | StorageUnavailable>
 }
 
 /**
@@ -182,5 +190,21 @@ export class SessionLookup extends Context.Service<SessionLookup, SessionLookupS
 export const noVerdict: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
   function* (): Effect.fn.Return<never, NotSignedIn> {
     return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
+  }
+)
+
+/**
+ * An `operatorOf` that finds no operator on any request.
+ *
+ * **When to use**
+ *
+ * In a lookup made for a story, a proof or a test that never reaches the access model's admin path, so that no request
+ * is ever taken for an operator's.
+ *
+ * @category predicates
+ */
+export const noOperator: SessionLookupShape["operatorOf"] = Effect.fn("SessionLookup.operatorOf")(
+  function* (): Effect.fn.Return<O.Option<UserId>> {
+    return O.none()
   }
 )

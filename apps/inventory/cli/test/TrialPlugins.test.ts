@@ -9,11 +9,14 @@ import { expect, it } from "@effect/vitest"
 import { assertDefined, assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
 
 import { agentConfigurationPath, agentListItemsCapability } from "@inventory/access-host/AgentAuth"
+import { closedMemberPaths } from "@inventory/access-host/AuthOptions"
 import { deviceOrganizationRefusal } from "@inventory/access-host/DeviceGrant"
 import { apiKeyItemsPathOf } from "@inventory/access-host/KeyItems"
 import { registrationRefusal } from "@inventory/access-host/McpRegistration"
@@ -31,7 +34,7 @@ import { authTrialOrganizationCommand } from "../src/commands/Auth/AuthTrialOrga
 import { authTrialReferenceCommand } from "../src/commands/Auth/AuthTrialReference.command.ts"
 import { authTrialTokensCommand } from "../src/commands/Auth/AuthTrialTokens.command.ts"
 import { ranAgainst } from "./support/folder.ts"
-import { answering, sentRequests, session } from "./support/trialSite.ts"
+import { answering, decodeJsonBody, sentRequests, session } from "./support/trialSite.ts"
 
 const host = "inventory-website-auth-integration.account.workers.dev"
 const origin = `https://${host}`
@@ -260,6 +263,10 @@ const unattributedActivity = () =>
     }
   ])
 
+const bannedSignIn = () =>
+  Response.json({ code: "BANNED_USER", message: "You have been banned from this application." }, { status: 403 })
+const takenBack = operatorImportView({ revision: 2, seen: 2, shown: "digest-3" })
+
 const operators = [
   session("admin"),
   operatorForbidden,
@@ -267,6 +274,7 @@ const operators = [
   operatorForbidden,
   session("operator"),
   ...A.map(closedOperatorPaths, () => () => new Response(null, { status: 404 })),
+  ...A.map(closedMemberPaths, () => () => new Response(null, { status: 404 })),
   () => Response.json({ code: "OPERATOR_FORBIDDEN", message: "You cannot ban your own account." }, { status: 400 }),
   operatorForbidden,
   session("northline"),
@@ -286,7 +294,7 @@ const operators = [
   session("northline-before-ban"),
   () => Response.json({ user: { id: "usr_northline_only", banned: true } }),
   () => Response.json(null),
-  () => Response.json({ code: "BANNED_USER", message: "You have been banned from this application." }, { status: 403 }),
+  bannedSignIn,
   () => Response.json({ user: { id: "usr_northline_only", banned: false } }),
   session("northline-restored"),
   session("as-reviewer"),
@@ -306,8 +314,6 @@ const operators = [
   () => Response.json({ code: "OPERATOR_CANNOT_SET_PASSWORD", message: "Forbidden" }, { status: 403 }),
   changeMembershipForbidden,
   changeMembershipForbidden,
-  changeMembershipForbidden,
-  changeMembershipForbidden,
   membershipForbidden,
   membershipForbidden,
   membershipForbidden,
@@ -316,7 +322,7 @@ const operators = [
   () => Response.json({ _tag: "Success", success: { revision: 0, press: { seen: 0, shown: "digest-1" } } }),
   operatorImportView({ revision: 1, seen: 1, shown: "digest-2" }),
   () => Response.json([attributedActivity("UploadedAFile"), attributedActivity("ImportedItems")]),
-  operatorImportView({ revision: 2, seen: 2, shown: "digest-3" }),
+  takenBack,
   operatorImportView({ revision: 3, seen: 3, shown: "digest-4" }),
   () => new Response(null, { status: 204 }),
   () =>
@@ -353,6 +359,7 @@ it.effect(
       "/api/auth/admin/revoke-user-sessions",
       "/api/auth/sign-in/email",
       ...A.map(closedOperatorPaths, (path) => `/api/auth${path}`),
+      ...A.map(closedMemberPaths, (path) => `/api/auth${path}`),
       "/api/auth/admin/ban-user",
       "/api/auth/admin/impersonate-user",
       "/api/auth/sign-in/email",
@@ -370,8 +377,6 @@ it.effect(
       "/api/auth/organization/set-active",
       "/api/auth/admin/impersonate-user",
       "/api/auth/change-password",
-      "/api/auth/organization/update-member-role",
-      "/api/auth/organization/invite-member",
       "/api/auth/organization/create-team",
       "/api/auth/organization/create-role",
       "/api/v1/people/mem_dana/role",
@@ -402,9 +407,28 @@ it.effect(
 )
 
 it.effect(
+  "step 12: fails when Better Auth's invitation route is open on the stage",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({ answers: operators, overrides: { 11: () => Response.json({ id: "inv_open" }) } })
+    const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
+    assertFailure(
+      ran.result,
+      CommandFailed.make({
+        message: "Closed member route /organization/invite-member did not return HTTP 404 (got HTTP 200)."
+      })
+    )
+  })
+)
+
+it.effect(
   "step 12: fails when a banned account is allowed to sign in",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const fetch = answering({ answers: operators, overrides: { 20: session("banned-allowed") } })
+    const signIn = pipe(
+      operators,
+      A.findFirstIndex((answer) => answer === bannedSignIn),
+      O.getOrThrow
+    )
+    const fetch = answering({ answers: operators, overrides: { [signIn]: session("banned-allowed") } })
     const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
     assertFailure(
       ran.result,
@@ -420,7 +444,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const fetch = answering({
       answers: operators,
-      overrides: { 32: () => Response.json({ memberId: "mem_dana", role: "viewer" }) }
+      overrides: { 37: () => Response.json({ memberId: "mem_dana", role: "viewer" }) }
     })
     const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
     assertFailure(
@@ -438,7 +462,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const fetch = answering({
       answers: operators,
-      overrides: { 33: () => Response.json({ id: "team_refused", name: "Refused operator team" }) }
+      overrides: { 38: () => Response.json({ id: "team_refused", name: "Refused operator team" }) }
     })
     const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
     assertFailure(
@@ -455,7 +479,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const fetch = answering({
       answers: operators,
-      overrides: { 34: () => Response.json({ name: "operator-refused-role", base: "admin" }) }
+      overrides: { 39: () => Response.json({ name: "operator-refused-role", base: "admin" }) }
     })
     const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
     assertFailure(
@@ -471,7 +495,7 @@ it.effect(
   "step 12: fails when import activity lacks operator attribution while impersonating",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const fetch = answering({
-      answers: [...A.take(operators, 39), ...A.map(A.range(1, 21), () => unattributedActivity)]
+      answers: [...A.take(operators, 44), ...A.map(A.range(1, 21), () => unattributedActivity)]
     })
     const ran = yield* Effect.raceFirst(
       ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch }),
@@ -489,12 +513,17 @@ it.effect(
 it.effect(
   "step 12: retries take-back after 409 using the refreshed press.seen",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const takeBack = pipe(
+      operators,
+      A.findFirstIndex((answer) => answer === takenBack),
+      O.getOrThrow
+    )
     const fetch = answering({
       answers: [
-        ...A.take(operators, 40),
-        () => Response.json({ _tag: "DraftMoved" }, { status: 409 }),
+        ...A.take(operators, takeBack),
+        () => new Response(null, { status: 409 }),
         operatorImportView({ revision: 1, seen: 7, shown: "digest-refreshed" }),
-        ...A.drop(operators, 40)
+        ...A.drop(operators, takeBack)
       ]
     })
     const ran = yield* Effect.raceFirst(
@@ -502,6 +531,8 @@ it.effect(
       TestClock.adjust("1 second").pipe(Effect.andThen(Effect.yieldNow), Effect.forever)
     )
     assertSuccess(ran.result, undefined)
+    expect(decodeJsonBody(fetch.mock.calls[takeBack]?.[1]?.body).seen).toBe(1)
+    expect(decodeJsonBody(fetch.mock.calls[takeBack + 2]?.[1]?.body).seen).toBe(7)
   })
 )
 

@@ -39,12 +39,25 @@ import type { ApiServer, ClientOf } from "@alchemy.run/domain/Api"
 import { CommandIdReused } from "@alchemy.run/domain/Command"
 import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
 import type * as Query from "@alchemy.run/domain/Query"
+import { ConsistencyTimeout } from "@alchemy.run/domain/View"
 
 import * as Span from "@beep/observability/Span"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+import { nameUuidOf } from "@beep/text/NameUuid"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
+import type { Person } from "@inventory/access-contract/People/values/Person.value"
+import { AccessAdminApi } from "@inventory/access-domain/AccessAdmin.api"
+import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
+import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
+import * as OrganizationState from "@inventory/access-domain/Organization/Organization.state"
+import type { MemberCommandsShape } from "@inventory/access-domain/People/MemberCommands.port"
+import { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
+import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
+import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole.command"
+import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
+import * as RemoveMember from "@inventory/access-domain/People/commands/RemoveMember.command"
 import {
   ItemChanged as ContractItemChanged,
   ItemNotFound as ContractItemNotFound
@@ -141,7 +154,15 @@ import type { StorageStep } from "@inventory/kernel/Storage"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 import { HostedModel, addressedMemberHeader } from "@inventory/model-app/HostedModel"
-import { HostedModels, modelsOn, processReceiptKey, serveMemberRequest } from "@inventory/model-app/Models"
+import {
+  HostedModels,
+  accessAdminPath,
+  accessMemberPath,
+  accessServerPath,
+  modelsOn,
+  processReceiptKey,
+  serveMemberRequest
+} from "@inventory/model-app/Models"
 import type { ModelAllowanceGatewayShape } from "@inventory/usage-contract/Allowance/ModelAllowance.port"
 import {
   ModelAllowanceGateway,
@@ -266,7 +287,49 @@ export interface ModelsShape {
    * under `alchemy dev` by the harness test beside the stack test).
    */
   readonly member: (call: MemberCall) => Effect.Effect<HttpServerResponse.HttpServerResponse>
+  /** The access model's server Api (whether an organization was founded, the add), scoped to a request. */
+  readonly accessServer: Effect.Effect<ClientOf<typeof AccessServerApi>, never, Scope.Scope>
+  /** The access model's member Api (the change of a role, the removal, the people), scoped to a request. */
+  readonly accessMember: Effect.Effect<ClientOf<typeof AccessMemberApi>, never, Scope.Scope>
+  /**
+   * A named operator's founding of a new organization, sent to the access model's admin Api as the operator's own
+   * session (the headers a model call carries), which the Api judges again (`AdminSession`). The route derives both
+   * ids from the operator's idempotency key. A refusal the command declares comes back typed;
+   * anything else (the model not reached, a session it refuses) is the records not reached.
+   */
+  readonly found: (founding: {
+    readonly command: FoundOrganization.Command
+    readonly headers: Headers.Headers
+  }) => Effect.Effect<void, FoundOrganization.Refusal | StorageUnavailable>
 }
+
+/** The web request a page sent, as `toWeb` hands it back: in a Worker it came as one, so this cannot fail. */
+const webRequestOf = (request: HttpServerRequest.HttpServerRequest): Effect.Effect<Request> =>
+  HttpServerRequest.toWeb(request).pipe(
+    Effect.catch(() =>
+      Effect.die(Invariant.make({ message: "The request a page sent the model's Worker was not a web request" }))
+    )
+  )
+
+/** `forwarded` sent on the binding and its answer handed back as it came: a Worker that does not answer is a 502. */
+const answeredOver =
+  (binding: ModelBinding) =>
+  (forwarded: Request): Effect.Effect<HttpServerResponse.HttpServerResponse> =>
+    Effect.tryPromise({
+      try: () => binding.fetch(forwarded),
+      catch: (cause) => ModelsUnreachable.make({ cause })
+    }).pipe(
+      Effect.map((response) => HttpServerResponse.raw(response, { status: response.status })),
+      // Said as the gateway's 502, with no word about the model.
+      Effect.catchTag("ModelsUnreachable", () =>
+        Effect.as(
+          Effect.logError("The model's Worker did not answer over the binding").pipe(
+            Effect.annotateLogs("error.type", "ModelsUnreachable")
+          ),
+          HttpServerResponse.empty({ status: 502 })
+        )
+      )
+    )
 
 /** A memory host `platform` and the catalog's `catalogStores`, which the models in this Worker's memory are hosted on. */
 type MemoryHost<A, E, R, E2, R2> = {
@@ -323,41 +386,40 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         const catalogMember: ModelsShape["catalogMember"] = CatalogMemberApi.clientHttp(
           `${bound}${HostedModel.memberPath("catalog")}`
         ).pipe(Effect.provideService(HttpClient.HttpClient, http))
+        const accessServer: ModelsShape["accessServer"] = AccessServerApi.clientHttp(
+          `${bound}${accessServerPath}`
+        ).pipe(Effect.provideService(HttpClient.HttpClient, http))
+        const accessMember: ModelsShape["accessMember"] = AccessMemberApi.clientHttp(
+          `${bound}${accessMemberPath}`
+        ).pipe(Effect.provideService(HttpClient.HttpClient, http))
+        const answered = answeredOver(binding)
         const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
           model,
           request,
           addressedMember
         }): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
-          // In a Worker the request came as a web `Request`, which `toWeb` hands back as it is: it cannot fail here.
-          const source = yield* HttpServerRequest.toWeb(request).pipe(
-            Effect.catch(() =>
-              Effect.die(
-                Invariant.make({ message: "The request a page sent the model's Worker was not a web request" })
-              )
-            )
-          )
+          const source = yield* webRequestOf(request)
           const path = memberForwardPath({ model, request })
           const forwarded = new Request(`${bound}${path}`, source)
           // Only the site's route may assert the member in an upgrade's address.
           forwarded.headers.delete(addressedMemberHeader)
           if (O.isSome(addressedMember)) forwarded.headers.set(addressedMemberHeader, addressedMember.value)
-          return yield* Effect.tryPromise({
-            try: () => binding.fetch(forwarded),
-            catch: (cause) => ModelsUnreachable.make({ cause })
-          }).pipe(
-            Effect.map((response) => HttpServerResponse.raw(response, { status: response.status })),
-            // Said as the gateway's 502, with no word about the model.
-            Effect.catchTag("ModelsUnreachable", () =>
-              Effect.as(
-                Effect.logError("The model's Worker did not answer over the binding").pipe(
-                  Effect.annotateLogs("error.type", "ModelsUnreachable")
-                ),
-                HttpServerResponse.empty({ status: 502 })
-              )
-            )
-          )
+          return yield* answered(forwarded)
         })
-        return Models.of({ usageServer, catalogServer, catalogMember, member })
+        const found: ModelsShape["found"] = foundOver(
+          AccessAdminApi.clientHttp(`${bound}${accessAdminPath}`).pipe(
+            Effect.provideService(HttpClient.HttpClient, http)
+          )
+        )
+        return Models.of({
+          usageServer,
+          catalogServer,
+          catalogMember,
+          member,
+          accessServer,
+          accessMember,
+          found
+        })
       })
     ).pipe(Layer.provide(SessionSaidPerCall), Layer.provide(FetchHttpClient.layer))
   }
@@ -389,7 +451,8 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           const lookup = yield* SessionLookup
           const verdictOf: SessionLookupShape["verdictOf"] = lookup.verdictOf
           const memberNow: SessionLookupShape["memberNow"] = lookup.memberNow
-          return SessionLookup.of({ verdictOf, memberNow })
+          const operatorOf: SessionLookupShape["operatorOf"] = lookup.operatorOf
+          return SessionLookup.of({ verdictOf, memberNow, operatorOf })
         })
       ),
       catalogStores: host.catalogStores,
@@ -421,6 +484,12 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         const catalogMember: ModelsShape["catalogMember"] = CatalogMemberApi.clientInProcess.pipe(
           Effect.provideContext(hosted.catalog)
         )
+        const accessServer: ModelsShape["accessServer"] = AccessServerApi.clientInProcess.pipe(
+          Effect.provideContext(hosted.access)
+        )
+        const accessMember: ModelsShape["accessMember"] = AccessMemberApi.clientInProcess.pipe(
+          Effect.provideContext(hosted.access)
+        )
         const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
           model,
           request,
@@ -430,24 +499,52 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
             onNone: () => Headers.remove(request.headers, addressedMemberHeader),
             onSome: (id) => Headers.set(request.headers, addressedMemberHeader, id)
           })
-          return yield* serveMemberRequest({ model, fetch: members[model].fetch }).pipe(
-            Effect.provideService(
-              HttpServerRequest.HttpServerRequest,
-              request.modify({ headers, url: memberForwardPath({ model, request }) })
-            ),
-            Effect.scoped,
-            Effect.catch(() =>
-              Effect.as(
-                Effect.logWarning("The member Api could not answer the call in memory"),
-                HttpServerResponse.empty({ status: 400 })
-              )
-            )
-          )
+          return yield* answeredInMemory({
+            serve: serveMemberRequest({ model, fetch: members[model].fetch }),
+            request: request.modify({ headers, url: memberForwardPath({ model, request }) }),
+            step: "Models.member"
+          })
         })
-        return Models.of({ usageServer, catalogServer, catalogMember, member })
+        const found: ModelsShape["found"] = foundOver(
+          AccessAdminApi.clientInProcess.pipe(Effect.provideContext(hosted.access))
+        )
+        return Models.of({
+          usageServer,
+          catalogServer,
+          catalogMember,
+          member,
+          accessServer,
+          accessMember,
+          found
+        })
       })
     ).pipe(Layer.provide(SessionSaidPerCall))
 }
+
+/**
+ * A request answered by an Api this Worker hosts in memory, as `request` addresses it, in a scope of its own; one the
+ * Api cannot answer is a 400, with `failed` logged.
+ */
+const answeredInMemory = Effect.fnUntraced(function* <E>(call: {
+  readonly serve: Effect.Effect<
+    HttpServerResponse.HttpServerResponse,
+    E,
+    HttpServerRequest.HttpServerRequest | Scope.Scope
+  >
+  readonly request: HttpServerRequest.HttpServerRequest
+  readonly step: string
+}): Effect.fn.Return<HttpServerResponse.HttpServerResponse, never> {
+  return yield* call.serve.pipe(
+    Effect.provideService(HttpServerRequest.HttpServerRequest, call.request),
+    Effect.scoped,
+    Effect.catch(() =>
+      Effect.logWarning("A model's Api could not answer the call in memory").pipe(
+        Effect.annotateLogs("app.step", call.step),
+        Effect.as(HttpServerResponse.empty({ status: 400 }))
+      )
+    )
+  )
+})
 
 /** The carried headers of the request being answered, or none outside a request; read again at each yield. */
 const carriedNow: Effect.Effect<Headers.Headers> = HttpServerRequest.HttpServerRequest.pipe(
@@ -601,6 +698,37 @@ const workerFailed =
           Effect.annotateLogs("app.step", step),
           Effect.andThen(Effect.fail(StorageUnavailable.make({ during })))
         )
+
+/** The refusals the access model answers a founding with, read by their tag; anything else is a defect of the call. */
+const FoundingRefused = S.Union([...FoundOrganization.Command.rejects]).pipe(
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
+
+/**
+ * `found` over the access model's admin Api, however this Worker reaches it: the founding sent with only the headers
+ * a model call carries, its declared refusals typed, anything else the records not reached.
+ */
+const foundOver = (admin: Effect.Effect<ClientOf<typeof AccessAdminApi>, never, Scope.Scope>): ModelsShape["found"] =>
+  Effect.fn("Models.found")(function* ({
+    command,
+    headers
+  }): Effect.fn.Return<void, FoundOrganization.Refusal | StorageUnavailable, Scope.Scope> {
+    // Decisions replay an accepted receipt by command id without comparing the payload. Scope the receipt to the
+    // input so a changed request under the same key reaches the already-founded check for the same organization.
+    const commandId = yield* nameUuidOf(
+      `FoundOrganization:command:${command.organizationId}:${command.memberId}:${command.userId}:${command.name}`
+    ).pipe(
+      Effect.fromOption,
+      Effect.catchTag("NoSuchElementError", () =>
+        Effect.die(Invariant.make({ message: "The founding command id could not be derived" }))
+      )
+    )
+    const client = yield* admin
+    yield* client
+      .FoundOrganization(command, { commandId, headers: carriedOf(headers) })
+      .pipe(Effect.catchIf(FoundingRefused.is, Effect.fail, workerFailed({ step: "Models.found", during: "Write" })))
+  }, Effect.scoped)
 
 /**
  * Sends the staging command as the current session and waits for its D1 projection before the finish answers.
@@ -1413,5 +1541,122 @@ export const ItemCommandsOverCatalog = Layer.effect(
     }, Effect.scoped)
 
     return ItemCommands.of({ edit })
+  })
+)
+
+/** A people read the model's rows did not catch up for in time: the act stands, and the handler says so. */
+const isConsistencyTimeout = S.is(ConsistencyTimeout)
+
+/** An add's refusals as the access model declares them; anything else is the records not reached. */
+const AddRefused = S.Union([...AddMember.Command.rejects]).pipe(
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
+
+/**
+ * The refusals the access model answers a change of role or a removal with (the two declare the same); anything else
+ * is the records not reached.
+ */
+const MemberActRefused = S.Union([...ChangeRole.Command.rejects]).pipe(
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
+
+type AccessMemberClient = ClientOf<typeof AccessMemberApi>
+type MemberActError = Effect.Error<ReturnType<AccessMemberClient["ChangeRole" | "RemoveMember"]>>
+
+/**
+ * A change of role or a removal on the access model's member Api, sent as the person making the request: its declared
+ * refusals come back typed, anything else is the records not reached. Answers where the model committed it.
+ */
+const memberActSent = Effect.fnUntraced(function* (act: {
+  readonly models: ModelsShape
+  readonly step: string
+  readonly send: (sent: {
+    readonly member: AccessMemberClient
+    readonly headers: Headers.Headers
+  }) => Effect.Effect<{ readonly commits: Query.AtLeastInput }, MemberActError, Scope.Scope>
+}): Effect.fn.Return<Query.AtLeastInput, ChangeRole.Refusal | StorageUnavailable, Scope.Scope> {
+  const headers = yield* carriedNow
+  const member = yield* act.models.accessMember
+  const receipt = yield* act
+    .send({ member, headers })
+    .pipe(Effect.catchIf(MemberActRefused.is, Effect.fail, workerFailed({ step: act.step, during: "Write" })))
+  return receipt.commits
+})
+
+/**
+ * Sends an organization's people acts to the access model as the person making the request, once the model holds the
+ * organization as founded: whether it does from `OrganizationRecord` on the server Api, the add on the server Api,
+ * the change of a role, the removal and the people on the member Api, each carrying the request's session cookie and
+ * page member header, so the model judges the sender itself. A refusal the model declares comes back typed; anything
+ * else (a model that cannot be reached, a session the model refuses) is `StorageUnavailable`, as a records store that
+ * cannot be reached is today. Each act answers where the model committed it, signed, so the people read waits for
+ * those commits (`atLeast`), as the catalog's import commands do.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-16-an-organizations-people-writes-move-to-the-model-at-its-founding
+ *
+ * @category layers
+ */
+export const MemberCommandsOverAccess = Layer.effect(
+  MemberCommands,
+  Effect.gen(function* () {
+    const models = yield* Models
+    const founded: MemberCommandsShape["founded"] = Effect.fn("MemberCommands.founded")(function* (
+      organization
+    ): Effect.fn.Return<boolean, StorageUnavailable, Scope.Scope> {
+      const headers = yield* carriedNow
+      const server = yield* models.accessServer
+      const record = yield* server.OrganizationRecord.get(organization, { headers }).pipe(
+        Effect.catch(workerFailed({ step: "MemberCommands.founded", during: "Read" }))
+      )
+      return O.exists(O.fromNullOr(record), OrganizationState.guards.Founded)
+    }, Effect.scoped)
+    const add: MemberCommandsShape["add"] = Effect.fn("MemberCommands.add")(function* (
+      command
+    ): Effect.fn.Return<Query.AtLeastInput, AddMember.Refusal | StorageUnavailable, Scope.Scope> {
+      const headers = yield* carriedNow
+      const server = yield* models.accessServer
+      const receipt = yield* server
+        .AddMember(command, { headers })
+        .pipe(Effect.catchIf(AddRefused.is, Effect.fail, workerFailed({ step: "MemberCommands.add", during: "Write" })))
+      return receipt.commits
+    }, Effect.scoped)
+    const changeRole: MemberCommandsShape["changeRole"] = Effect.fn("MemberCommands.changeRole")(function* (
+      command
+    ): Effect.fn.Return<Query.AtLeastInput, ChangeRole.Refusal | StorageUnavailable, Scope.Scope> {
+      return yield* memberActSent({
+        models,
+        step: "MemberCommands.changeRole",
+        send: ({ member, headers }) => member.ChangeRole(command, { headers })
+      })
+    }, Effect.scoped)
+    const remove: MemberCommandsShape["remove"] = Effect.fn("MemberCommands.remove")(function* (
+      command
+    ): Effect.fn.Return<Query.AtLeastInput, RemoveMember.Refusal | StorageUnavailable, Scope.Scope> {
+      return yield* memberActSent({
+        models,
+        step: "MemberCommands.remove",
+        send: ({ member, headers }) => member.RemoveMember(command, { headers })
+      })
+    }, Effect.scoped)
+    const people: MemberCommandsShape["people"] = Effect.fn("MemberCommands.people")(function* (
+      atLeast
+    ): Effect.fn.Return<ReadonlyArray<Person>, ConsistencyTimeout | StorageUnavailable, Scope.Scope> {
+      const headers = yield* carriedNow
+      const member = yield* models.accessMember
+      return yield* member
+        .People({}, { atLeast, headers })
+        .pipe(
+          Effect.catchIf(
+            isConsistencyTimeout,
+            Effect.fail,
+            workerFailed({ step: "MemberCommands.people", during: "Read" })
+          )
+        )
+    }, Effect.scoped)
+    return MemberCommands.of({ founded, add, changeRole, remove, people })
   })
 )

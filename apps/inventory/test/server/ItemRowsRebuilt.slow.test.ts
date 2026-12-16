@@ -48,7 +48,7 @@ import { CallAllowanceTaken } from "@inventory/catalog-domain/Suggestion/Suggest
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
 import { CatalogStoresD1, catalogLayerOptions } from "@inventory/model-app/CatalogHost"
 
 import { TestDatabase } from "./support/app.ts"
@@ -58,7 +58,8 @@ const NobodySignedIn = Layer.sync(SessionLookup, () => {
   const verdictOf: SessionLookupShape["verdictOf"] = () =>
     Effect.fail(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
   const memberNow: SessionLookupShape["memberNow"] = () => Effect.succeedNone
-  return SessionLookup.of({ verdictOf, memberNow })
+  const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+  return SessionLookup.of({ verdictOf, memberNow, operatorOf })
 })
 
 /** The catalog's projection whose store this test rebuilds, as the model lists it. */

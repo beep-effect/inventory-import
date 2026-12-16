@@ -1,7 +1,7 @@
 /**
  * The model Worker's HTTP routing on the memory host behind a test session. Each model's member and server
- * addresses reach their own Api, the access model's two fixed addresses among them, and unserved paths return an
- * empty 404.
+ * addresses reach their own Api, the access model's three fixed addresses among them, its admin address behind the
+ * Worker's own operator check, and unserved paths return an empty 404.
  *
  * @packageDocumentation
  */
@@ -9,10 +9,13 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Data from "effect/Data"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import type * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -20,6 +23,7 @@ import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tracer from "effect/Tracer"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientError from "effect/http/HttpClientError"
@@ -33,14 +37,23 @@ import * as Domain from "@alchemy.run/domain"
 import type { CommandIdReused } from "@alchemy.run/domain/Command"
 import type { HttpEffect } from "alchemy/Http"
 
+import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { AuthEmail, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { AccessAdminApi } from "@inventory/access-domain/AccessAdmin.api"
 import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
+import { NotAnOperator } from "@inventory/access-domain/Actor/Operator.rejection"
+import * as OrganizationState from "@inventory/access-domain/Organization/Organization.state"
 import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
 import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole.command"
+import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
 import { UsernameServerApi, usernameServerPath } from "@inventory/access-domain/Username/UsernameServer.api"
+import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
@@ -49,11 +62,10 @@ import type { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
 import { NotSignedIn } from "@inventory/kernel/AccessError"
-import { MemberId, UserId } from "@inventory/kernel/Ids"
+import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import type { ApiSegment } from "@inventory/model-app/HostedModel"
 import { HostedModel, addressedMemberHeader } from "@inventory/model-app/HostedModel"
-import type { HostedModels } from "@inventory/model-app/Models"
-import { modelsOn, modelsWorker, processReceiptKey } from "@inventory/model-app/Models"
+import { HostedModels, modelsOn, modelsWorker, processReceiptKey } from "@inventory/model-app/Models"
 import type { Session } from "@inventory/usage-domain/Actor/Session.middleware"
 import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
 import type { AllowanceToday } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
@@ -62,7 +74,7 @@ import { NotPermitted, Command as TakeCall } from "@inventory/usage-domain/Allow
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import { accessMemberPath, accessServerPath } from "../src/Model.route.ts"
+import { accessAdminPath, accessMemberPath, accessServerPath } from "../src/Model.route.ts"
 import { CatalogTwins, PeopleStillIn, ana, as, at, hal, stageRequest } from "./support/binding.ts"
 import { throughBinding } from "./support/throughBinding.ts"
 
@@ -114,7 +126,6 @@ const unanswered = [
   "/catalog/members",
   "/catalog/servers/x",
   "/access",
-  "/access/admin",
   "/access/member/x"
 ] as const
 
@@ -492,6 +503,118 @@ describe("the model's Worker", () => {
           { concurrency: 1 }
         )
         expect(statuses).toEqual(A.map(unanswered, (path) => [path, 404, ""]))
+      }, Effect.scoped)
+    )
+  })
+})
+
+const listedEmail = "operator@example.test"
+const unverifiedEmail = "unverified-operator@example.test"
+const asOperator = { headers: { "x-test-person": "op" } }
+const asUnverified = { headers: { "x-test-person": "unverified" } }
+const asImpersonating = { headers: { "x-test-person": "impersonating" } }
+
+/** Better Auth sessions for the real Worker lookup, including listed accounts that cannot act as operators. */
+const testAdminSession = (person: string): AuthSession => {
+  const email = person === "unverified" ? unverifiedEmail : person === hal.memberId ? "hal@example.test" : listedEmail
+  const impersonatorName = person === "impersonating" ? O.some("Another operator") : O.none()
+  return AuthSession.make({
+    userId: AuthUserId.make(`usr_${person}`),
+    email: Result.getOrThrow(AuthEmail.decodeResult(email)),
+    activeOrganizationId: O.none(),
+    impersonatorName,
+    expiresAt: DateTime.makeUnsafe("1970-01-08T00:00:00.000Z")
+  })
+}
+
+const adminAuthSessions = BetterAuth.sessionsOnly((headers) =>
+  O.fromNullOr(headers.get("x-test-person")).pipe(O.map(testAdminSession), Effect.succeed)
+)
+
+const AdminAuth = Layer.effect(
+  BetterAuth,
+  Effect.gen(function* () {
+    const auth = yield* BetterAuth
+    const adapter: BetterAuthShape["adapter"] = Struct.assign(auth.adapter, {
+      findOne: (query: Parameters<BetterAuthShape["adapter"]["findOne"]>[0]) =>
+        Effect.succeedSome({ emailVerified: !A.some(query.where, (clause) => clause.value === "usr_unverified") })
+    })
+    const api: BetterAuthShape["api"] = auth.api
+    const endpoint: BetterAuthShape["endpoint"] = auth.endpoint
+    const handle: BetterAuthShape["handle"] = auth.handle
+    const publicOrigin: BetterAuthShape["publicOrigin"] = auth.publicOrigin
+    const session: BetterAuthShape["session"] = auth.session
+    return BetterAuth.of({ adapter, api, endpoint, handle, publicOrigin, session })
+  })
+).pipe(Layer.provide(adminAuthSessions))
+
+const OperatorNamed = SessionLookupLive.pipe(
+  Layer.provide(Layer.merge(AdminAuth, accessMemory())),
+  Layer.provide(
+    ConfigProvider.layer(
+      ConfigProvider.fromUnknown({
+        AUTH_OPERATOR_EMAILS: `${listedEmail},${unverifiedEmail}`
+      })
+    )
+  )
+)
+
+/** The founding of an organization under `organizationId`, its first admin an account of its own, not the operator's. */
+const foundingOf = (organizationId: string) =>
+  FoundOrganization.Command.make({
+    organizationId: OrganizationId.make(organizationId),
+    name: `Organization ${organizationId}`,
+    memberId: MemberId.make(`founder-${organizationId}`),
+    userId: UserId.make(`u-founder-${organizationId}`)
+  })
+
+describe("the model's Worker at the access model's admin address", () => {
+  layer(
+    modelsOn({
+      platform: Domain.InMemory,
+      sessions: OperatorNamed,
+      catalogStores: CatalogTwins,
+      accessStores: AccessModelStoresMemory,
+      receipts: processReceiptKey
+    })
+  )("behind its own operator check", (it) => {
+    it.effect(
+      "records one founding for the verified operator and refuses unlisted, unverified, impersonating and signed-out callers",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | Scope.Scope> {
+        const client = yield* binding
+        const admin = yield* AccessAdminApi.clientHttp(at(accessAdminPath)).pipe(
+          Effect.provideService(HttpClient.HttpClient, client)
+        )
+        const byMember = yield* admin
+          .FoundOrganization(foundingOf("org_by_member"), as(hal))
+          .pipe(Effect.flip, Effect.orDie)
+        const byNobody = yield* admin.FoundOrganization(foundingOf("org_by_nobody")).pipe(Effect.flip, Effect.orDie)
+        const byUnverified = yield* admin
+          .FoundOrganization(foundingOf("org_by_unverified"), asUnverified)
+          .pipe(Effect.flip, Effect.orDie)
+        const byImpersonating = yield* admin
+          .FoundOrganization(foundingOf("org_by_impersonating"), asImpersonating)
+          .pipe(Effect.flip, Effect.orDie)
+        expect(byMember).toBeInstanceOf(NotAnOperator)
+        expect(byUnverified).toBeInstanceOf(NotAnOperator)
+        expect(byImpersonating).toBeInstanceOf(NotAnOperator)
+        expect(byNobody).toBeInstanceOf(NotSignedIn)
+        const founding = foundingOf("org_by_operator")
+        const headers = { ...asOperator, commandId: "founding-test-replay" }
+        const founded = yield* admin.FoundOrganization(founding, headers).pipe(Effect.orDie)
+        const resent = yield* admin.FoundOrganization(founding, headers).pipe(Effect.orDie)
+        expect(resent.commits).toEqual(founded.commits)
+        const models = yield* HostedModels
+        const server = yield* AccessServerApi.clientInProcess.pipe(Effect.provideContext(models.access))
+        const records = yield* Effect.forEach(
+          ["org_by_operator", "org_by_member", "org_by_unverified", "org_by_impersonating", "org_by_nobody"],
+          (organization) =>
+            server.OrganizationRecord.get(OrganizationId.make(organization), { atLeast: founded.commits }),
+          { concurrency: 1 }
+        ).pipe(Effect.orDie)
+        expect(
+          A.map(records, (record) => O.fromNullOr(record).pipe(O.exists(OrganizationState.guards.Founded)))
+        ).toEqual([true, false, false, false, false])
       }, Effect.scoped)
     )
   })

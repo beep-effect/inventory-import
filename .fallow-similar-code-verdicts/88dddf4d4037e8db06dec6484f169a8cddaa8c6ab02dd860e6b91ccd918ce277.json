@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:88dddf4d4037e8db06dec6484f169a8cddaa8c6ab02dd860e6b91ccd918ce277",
+  "review_key": "similar-code:review:v1:a76650bae751e97f3e66f65a520445d5fedd0e535d54e763e2a25a292e943779",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both turn a server request into a web Request and die on the impossible failure, each with its own invariant message (the model route's and the MCP endpoint's). Three lines, one in the app and one in access-host, which has no dependency on the app; a shared helper would need a new home for a one-call wrapper."
+}

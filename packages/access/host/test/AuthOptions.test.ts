@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertSuccess, assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
@@ -126,6 +127,30 @@ describe("Better Auth configuration boundary", () => {
     expect(options.disabledPaths).toEqual(
       expect.arrayContaining(["/organization/remove-member", "/organization/leave", "/organization/delete"])
     )
+  })
+
+  it("closes every route that writes a member or an invitation, and keeps teams, roles and the update open", () => {
+    const options = authOptions({ ...choices, database: database(), secret })
+    expect(options.disabledPaths).toEqual(
+      expect.arrayContaining([
+        "/organization/invite-member",
+        "/organization/accept-invitation",
+        "/organization/reject-invitation",
+        "/organization/cancel-invitation",
+        "/organization/update-member-role",
+        "/organization/remove-member",
+        "/organization/leave"
+      ])
+    )
+    const stayOpen = [
+      "/organization/create",
+      "/organization/update",
+      "/organization/create-team",
+      "/organization/add-team-member",
+      "/organization/create-role",
+      "/organization/set-active"
+    ]
+    expect(A.filter(stayOpen, (path) => A.contains(options.disabledPaths, path))).toEqual([])
   })
 
   it.effect(

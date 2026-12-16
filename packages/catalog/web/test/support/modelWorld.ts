@@ -41,7 +41,7 @@ import { provideMember } from "@inventory/client/Member.runtime"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
+import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
 
 type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
 
@@ -112,7 +112,8 @@ export const modelWorld = Effect.fn("ModelWorld.make")(function* (input: {
         return A.findFirst(input.members, (who) => who.id === asked.id && who.organizationId === asked.organizationId)
       }
     )
-    return SessionLookup.of({ verdictOf, memberNow })
+    const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+    return SessionLookup.of({ verdictOf, memberNow, operatorOf })
   })
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(

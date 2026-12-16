@@ -7,7 +7,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
@@ -16,6 +16,7 @@ import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { ChangeRole } from "@inventory/access-contract/People/People.payload"
+import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { outlivesThePage } from "@inventory/client/Api.runtime"
 import { ofMember } from "@inventory/client/Member.atoms"
@@ -24,6 +25,7 @@ import { optimisticWrite, shown } from "@inventory/client/Optimistic.atoms"
 import { optimisticChange } from "@inventory/client/Optimistic.rules"
 import type { MemberId } from "@inventory/kernel/Ids"
 import type { Role } from "@inventory/kernel/Role"
+import { toast } from "@inventory/ui/components/toast"
 
 import { accessKeys } from "../Access.data.ts"
 import type { AccessApiClient, AccessClient } from "../Access.runtime.ts"
@@ -43,6 +45,17 @@ export const people = shown(
 /** The people whose role is on its way to the server: their row shows the new role, and waits for it. */
 const savingRoles = Atom.make(HashSet.empty<MemberId>())
 
+/**
+ * A change the server recorded before its list showed it: said as news, with no failure title, in the server's
+ * sentence ("Tom Becker was removed. The list will show the change in a moment."). Any other answer says nothing.
+ */
+const sayListBehind: {
+  <Input>(input: Input, registry: AtomRegistry.AtomRegistry): (answer: unknown) => void
+  <Input>(answer: unknown, input: Input, registry: AtomRegistry.AtomRegistry): void
+} = dual(3, <Input>(answer: unknown, _input: Input, _registry: AtomRegistry.AtomRegistry): void => {
+  if (ListBehind.is(answer)) toast.info(answer.reason)
+})
+
 /** What sending a role change can fail with: whatever the client's `setRole` fails with. */
 type RoleChangeFailure = Effect.Error<ReturnType<AccessApiClient["people"]["setRole"]>> | NotSentElsewhere
 
@@ -52,7 +65,7 @@ type RoleChangeFailure = Effect.Error<ReturnType<AccessApiClient["people"]["setR
  */
 const sendRoleChange = Effect.fn("PeopleScreen.setRole")(function* (
   input: RoleChange
-): Effect.fn.Return<Person, RoleChangeFailure, AtomRegistry.AtomRegistry | AccessClient> {
+): Effect.fn.Return<Person | ListBehind, RoleChangeFailure, AtomRegistry.AtomRegistry | AccessClient> {
   const registry = yield* AtomRegistry.AtomRegistry
   const memberId = input.person.memberId
   registry.update(savingRoles, HashSet.add(memberId))
@@ -64,7 +77,7 @@ const sendRoleChange = Effect.fn("PeopleScreen.setRole")(function* (
 })
 
 /**
- * The optimistic write behind each role selector.
+ * The optimistic write behind each role selector. A change recorded before the list showed it is said as news.
  *
  * @category programs
  */
@@ -78,11 +91,13 @@ export const setRole = optimisticWrite({
     )
   ],
   failed: (input) => `${input.person.name}'s role was not changed.`,
-  settled: O.some(accessKeys.activity)
+  settled: O.some(accessKeys.activity),
+  onAnswer: sayListBehind
 })
 
 /**
- * A removal, shown at once and put back, with the reason, if the server refuses (an organization keeps an admin).
+ * A removal, shown at once and put back, with the reason, if the server refuses (an organization keeps an admin). A
+ * removal recorded before the list showed it is said as news.
  *
  * @category programs
  */
@@ -95,7 +110,8 @@ export const remove = optimisticWrite({
     )
   ],
   failed: (person) => `${person.name} was not removed.`,
-  settled: O.some(accessKeys.activity)
+  settled: O.some(accessKeys.activity),
+  onAnswer: sayListBehind
 })
 
 /** Writes the selected person's role through the same registry as their table.

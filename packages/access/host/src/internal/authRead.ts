@@ -16,6 +16,7 @@ import * as S from "effect/Schema"
 
 import type { BetterAuthReadAdapter, BetterAuthWhere } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { DefinedRoleName, PluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
@@ -72,6 +73,48 @@ class AdapterUser extends S.Opaque<AdapterUser, { readonly brand: unique symbol 
 ) {
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
   static readonly decodeManyEffect = S.decodeUnknownEffect(S.Array(this))
+}
+
+/**
+ * Whether an account email is verified, as PostgreSQL boolean or SQLite integer bit
+ *
+ * **Details**
+ *
+ * Better Auth's Drizzle adapter answers `user.emailVerified` as stored, 0 or 1 on D1, where Kysely gives `false` or
+ * `true`: both read as one boolean here.
+ *
+ * @see {@link VerifiedFlag.Encoded} for the stored forms it reads
+ * @category models
+ */
+export const VerifiedFlag = S.Union([S.Boolean, S.BooleanFromBit]).pipe(
+  $I.annotate("VerifiedFlag", {
+    description: "Whether an account email is verified, as PostgreSQL boolean or SQLite integer bit"
+  }),
+  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+)
+
+export type VerifiedFlag = typeof VerifiedFlag.Type
+
+export declare namespace VerifiedFlag {
+  /**
+   * The stored forms of the flag: a boolean, or the integer bit 0 or 1.
+   *
+   * @see {@link VerifiedFlag} for the boolean it reads as
+   * @category models
+   */
+  export type Encoded = boolean | 0 | 1
+}
+
+class AdapterVerifiedUser extends S.Opaque<AdapterVerifiedUser, { readonly brand: unique symbol }>()(
+  S.Struct({
+    emailVerified: VerifiedFlag.pipe(S.annotateKey({ description: "Whether the user's sign-in email is verified" }))
+  }).pipe(
+    $I.annotate("AdapterVerifiedUser", {
+      description: "Whether a user's email is verified, read through Better Auth's adapter"
+    })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
 class AdapterOrganization extends S.Opaque<AdapterOrganization, { readonly brand: unique symbol }>()(
@@ -149,6 +192,15 @@ export interface StoredUser {
 }
 
 /**
+ * Whether one `user` row's email is verified, as Better Auth's database adapter returns it.
+ *
+ * @category models
+ */
+export interface StoredVerification {
+  readonly emailVerified: boolean
+}
+
+/**
  * Decoded fields of one `organization` row returned by Better Auth's database adapter.
  *
  * @category models
@@ -208,6 +260,10 @@ export const AuthModels: {
     readonly one: (input: unknown) => Effect.Effect<StoredUser, S.SchemaError>
     readonly many: (input: unknown) => Effect.Effect<ReadonlyArray<StoredUser>, S.SchemaError>
   }
+  readonly verification: {
+    readonly model: string
+    readonly one: (input: unknown) => Effect.Effect<StoredVerification, S.SchemaError>
+  }
   readonly organization: {
     readonly model: string
     readonly one: (input: unknown) => Effect.Effect<StoredOrganization, S.SchemaError>
@@ -228,6 +284,7 @@ export const AuthModels: {
 } = {
   member: { model: "member", one: AdapterMember.decodeUnknownEffect, many: AdapterMember.decodeManyEffect },
   user: { model: "user", one: AdapterUser.decodeUnknownEffect, many: AdapterUser.decodeManyEffect },
+  verification: { model: "user", one: AdapterVerifiedUser.decodeUnknownEffect },
   organization: {
     model: "organization",
     one: AdapterOrganization.decodeUnknownEffect,

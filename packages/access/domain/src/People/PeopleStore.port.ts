@@ -20,7 +20,7 @@ import * as Struct from "effect/Struct"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { Activity } from "@inventory/kernel/Activity"
-import type { OrganizationId } from "@inventory/kernel/Ids"
+import type { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
@@ -266,6 +266,20 @@ export interface PeopleStoreShape {
     readonly organization: OrganizationId
     readonly member: MemberId
   }) => Effect.Effect<O.Option<Person>, StorageUnavailable>
+  /**
+   * The account a current member of the organization signs in with; none when they are not in it, or when no account
+   * is linked to them. What a removal sent to the access model names, so the account it held is released.
+   */
+  readonly accountOf: (scope: {
+    readonly organization: OrganizationId
+    readonly member: MemberId
+  }) => Effect.Effect<O.Option<UserId>, StorageUnavailable>
+  /**
+   * Whether the access model's `MemberRows` has written this organization's people rows: on D1, a marker of it stands.
+   * Once it has, the organization was founded on the model and its people are the model's to change, whatever the
+   * model's own view of the founding has caught up with yet.
+   */
+  readonly rowsWritten: (organization: OrganizationId) => Effect.Effect<boolean, StorageUnavailable>
   /** The account that signed up with this email, matched whatever its case (the email given is lower-cased). */
   readonly accountByEmail: (email: AccountEmail) => Effect.Effect<O.Option<Account>, StorageUnavailable>
   /** Adds the account as `member` with `role`; the audit line is written only if the member is. */
@@ -344,6 +358,18 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
       > {
         const state = yield* Ref.get(ref)
         return O.map(found(state, scope.organization, scope.member), (row) => personOf(state, row))
+      })
+      const accountOf: PeopleStoreShape["accountOf"] = Effect.fn("People.accountOf")(
+        function* (scope): Effect.fn.Return<O.Option<UserId>> {
+          const state = yield* Ref.get(ref)
+          return O.flatMap(found(state, scope.organization, scope.member), MemoryMembership.userOf)
+        }
+      )
+      const rowsWritten: PeopleStoreShape["rowsWritten"] = Effect.fn("People.rowsWritten")(function* (
+        organization: OrganizationId
+      ): Effect.fn.Return<boolean> {
+        const state = yield* Ref.get(ref)
+        return A.contains(state.memberRowsWritten, organization)
       })
       const accountByEmail: PeopleStoreShape["accountByEmail"] = Effect.fn("People.accountByEmail")(function* (
         email: AccountEmail
@@ -442,7 +468,7 @@ export class PeopleStore extends Context.Service<PeopleStore, PeopleStoreShape>(
           })
         }
       )
-      return PeopleStore.of({ list, find, accountByEmail, add, setRole, remove })
+      return PeopleStore.of({ list, find, accountOf, rowsWritten, accountByEmail, add, setRole, remove })
     })
   )
 }

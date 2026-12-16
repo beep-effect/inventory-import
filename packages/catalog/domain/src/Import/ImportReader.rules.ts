@@ -69,7 +69,8 @@ export const organizationOf = (state: ImportState.State): O.Option<string> =>
  * })
  * const sessions: SessionLookupShape = {
  *   verdictOf: () => Effect.die("This read checks the member record"),
- *   memberNow: ({ id }) => Effect.succeed(id === member.id ? O.some(member) : O.none())
+ *   memberNow: ({ id }) => Effect.succeed(id === member.id ? O.some(member) : O.none()),
+ *   operatorOf: () => Effect.succeedNone
  * }
  *
  * Effect.runSync(mayRead({ organization: O.some("org-1"), actor, sessions })) // => true

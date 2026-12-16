@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:caea690ade3396f0b25a9868df9cba431db02d075ea1f59dfb6b3e5564da9ef5",
+  "review_key": "similar-code:review:v1:0e7d2c061d6877db211fd8179283880bebdfd7ea58029cf3817d77edb847d522",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "founding checks the founder's account, derives the ids from the idempotency key, sends the command and answers 201; forwardAdmin judges the request first (POST, this site, a listed operator, a decodable body) and then calls founding. Two steps of one route, alike only in their dependency parameters."
+}

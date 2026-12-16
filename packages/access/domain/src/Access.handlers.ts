@@ -20,7 +20,7 @@ import {
   renameTeam,
   revokeRole
 } from "./People/Groups.handler.ts"
-import { addPerson, changeRole, listPeople, removePerson } from "./People/People.handler.ts"
+import { addPerson, changeRole, listPeople, removePerson, removeStoredPerson } from "./People/People.handler.ts"
 import { actorOf, membersOfActor, sessionState } from "./Session/Session.handler.ts"
 
 /**
@@ -33,6 +33,7 @@ export const accessHandlers = handlersOf({
   addPerson,
   changeRole,
   removePerson,
+  removeStoredPerson,
   listTeams,
   createTeam,
   renameTeam,

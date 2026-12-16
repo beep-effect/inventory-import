@@ -19,7 +19,7 @@ import * as Neon from "@alchemy.run/neon"
 
 import { Email } from "@beep/schema/Email"
 
-import { Hostname } from "../Stage.schema.ts"
+import { Hostname, StagePlan } from "../Stage.schema.ts"
 import { $I } from "./identity.ts"
 
 // The longest name made below is mail.auth-integration.<zone>.
@@ -120,13 +120,41 @@ export const integrationSwitchRefusal = (input: {
     : O.none()
 
 /**
+ * The auth trial's named operators, a comma-separated list of emails, when the deploy sets it: the one list the trial,
+ * preview and staging bind to both Workers, so the access model's admin path finds the operators the site does.
+ *
+ * @category constants
+ */
+export const trialOperators = Config.Redacted("AUTH_INTEGRATION_OPERATOR_EMAILS").pipe(Config.option)
+
+/**
+ * The named operators a stage binds to both Workers: on a preview and on staging, the operator list the deploy
+ * sets, where an operator founds an organization through the access model's admin path; on a trial stage, the list
+ * its trial `declared`; none on any other stage.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-16-the-models-worker-reads-the-operator-list-itself
+ * decision: 2026-12-16-preview-and-staging-get-one-operator-kept-in-1password
+ *
+ * @category programs
+ */
+export const stageOperators = Effect.fnUntraced(function* (stage: {
+  readonly plan: StagePlan
+  readonly declared: O.Option<Redacted.Redacted>
+}): Effect.fn.Return<O.Option<Redacted.Redacted>, Config.ConfigError> {
+  const onPreviewOrStaging = StagePlan.guards.Preview(stage.plan) || StagePlan.guards.Staging(stage.plan)
+  return onPreviewOrStaging ? yield* trialOperators : stage.declared
+})
+
+/**
  * Declare a synthetic PostgreSQL project and uncached connection within each trial's own stage.
  *
  * @category programs
  */
 export const authIntegration = Effect.gen(function* () {
   const credential = yield* Config.Redacted("AUTH_INTEGRATION_SCIM_TOKEN")
-  const operators = yield* Config.Redacted("AUTH_INTEGRATION_OPERATOR_EMAILS").pipe(Config.option)
+  const operators = yield* trialOperators
   const orgId = yield* Config.NonEmptyString("AUTH_INTEGRATION_NEON_ORG")
   const path = yield* Path.Path
   const project = yield* Neon.Project("AuthTrialProject", { orgId, defaultBranchName: "synthetic-parent" })

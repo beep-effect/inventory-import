@@ -69,7 +69,7 @@
       "anchors": ["HttpApiEndpoint.post(\"add\""],
       "until": "HttpApiEndpoint.post(\"setRole\"",
       "old": "error: [Forbidden, StorageUnavailable]",
-      "new": "error: StorageUnavailable",
+      "new": "error: [StorageUnavailable]",
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessGroups: keep the statuses their refusals answer with"]
@@ -86,6 +86,19 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessGroups: keep the statuses their refusals answer with"]
+    },
+    {
+      "key": "listbehind-status",
+      "target": "ListBehind",
+      "kind": "Field",
+      "file": "src/People/values/ListBehind.value.ts",
+      "anchors": ["export class ListBehind "],
+      "until": "export declare namespace ListBehind",
+      "old": "httpApiStatus: 202",
+      "new": "httpApiStatus: 200",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["AccessGroups: answer a recorded act whose list is behind with 202"]
     },
     {
       "key": "notfound-status",
@@ -106,6 +119,7 @@
       "kind": "Field",
       "file": "src/People/People.rejection.ts",
       "anchors": ["export class LastAdmin "],
+      "until": "export declare namespace LastAdmin",
       "old": "httpApiStatus: 409",
       "new": "httpApiStatus: 400",
       "expect": "Story",
@@ -157,8 +171,8 @@
       "kind": "Check",
       "file": "src/People/values/AddPersonProblem.value.ts",
       "anchors": ["export const AddPersonProblemKind = "],
-      "old": "LiteralKit([\"NoAccount\", \"AlreadyMember\"])",
-      "new": "LiteralKit([\"NoAccount\"])",
+      "old": "LiteralKit([\"NoAccount\", \"AlreadyMember\", \"RemovedMeanwhile\"])",
+      "new": "LiteralKit([\"NoAccount\", \"RemovedMeanwhile\"])",
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: decodes alreadyMember"]
