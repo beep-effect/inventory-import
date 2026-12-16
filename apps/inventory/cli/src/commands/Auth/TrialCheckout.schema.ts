@@ -5,6 +5,7 @@
  */
 
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { $I } from "../../../../src/internal/identity.ts"
 
@@ -22,8 +23,8 @@ export class TrialCheckout extends S.Opaque<TrialCheckout, { readonly brand: uni
       S.makeFilter(
         ({ id, url }) =>
           url.origin === "https://checkout.stripe.com" &&
-          url.username === "" &&
-          url.password === "" &&
+          Str.isEmpty(url.username) &&
+          Str.isEmpty(url.password) &&
           (url.pathname === `/c/pay/${id}` || url.pathname === `/g/pay/${id}`),
         { expected: "a hosted Stripe payment URL for the same test session" }
       )

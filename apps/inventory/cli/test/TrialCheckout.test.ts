@@ -4,7 +4,8 @@
  * @packageDocumentation
  */
 
-import { expect, it } from "@effect/vitest"
+import { it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -17,7 +18,7 @@ const origin = "https://checkout.stripe.com"
 it("keeps Stripe's query and fragment on both hosted payment paths", () => {
   for (const path of ["c", "g"]) {
     const url = `${origin}/${path}/pay/${id}?locale=en#checkout`
-    expect(O.map(decode({ id, url }), (session) => session.url.href)).toEqual(O.some(url))
+    assertSome(O.map(decode({ id, url }), (session) => session.url.href), url)
   }
 })
 
@@ -30,7 +31,7 @@ it("rejects other destinations, credentials, live sessions and mismatched IDs", 
     `${origin}/c/pay/${id}/extra`,
     `${origin}/other/pay/${id}`
   ]) {
-    expect(O.isNone(decode({ id, url }))).toBe(true)
+    assertNone(decode({ id, url }))
   }
-  expect(O.isNone(decode({ id: "cs_live_Example", url: `${origin}/g/pay/cs_live_Example` }))).toBe(true)
+  assertNone(decode({ id: "cs_live_Example", url: `${origin}/g/pay/cs_live_Example` }))
 })
