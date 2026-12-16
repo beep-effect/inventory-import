@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:565dbbbc54a9b39037fb310c101b00aabd09055314def2db1d477bb2d3ebf537",
+  "review_key": "similar-code:review:v1:fe9786bd70ccf4f0ef69bc36931867180bf070c6931e446684adb6ca3bbd6e5e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "encodeWriteBody encodes a write body to its wire shape; decodeRequest decodes a caller's request, passing it through when it already is the type. Opposite directions over different schemas; they share only the RequestEncoding failure."
+}

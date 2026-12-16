@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9250f48354f88f46232cdb22016c6c8a53d1e0e95601747b311adb4fc4b0fc86",
+  "review_key": "similar-code:review:v1:109470c65bd54e3e2cbff565db6072e86da8e6761b06ba6389f3c39cd0f04e30",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tika's makeLivePdf writes a whole one-page PDF with the live marker; pdf-tools' appendIncrementalUpdate appends one redefined object and a /Prev-linked update table to an existing file. Building a file versus updating one."
+}

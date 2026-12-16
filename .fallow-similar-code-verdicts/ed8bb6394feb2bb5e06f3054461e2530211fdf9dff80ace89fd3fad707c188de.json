@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ed8bb6394feb2bb5e06f3054461e2530211fdf9dff80ace89fd3fad707c188de",
+  "review_key": "similar-code:review:v1:aa46f6605f37e7233217d9843191047dad3a69a243d8c247c5fd7fdfbaebd653",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "pinnedFontconfig builds the fontconfig document as escaped XML elements; the differential test's templateFontconfig is the string template it replaced, kept as the independent oracle the test compares it against. Folding the oracle into the code under test would void the test."
+}

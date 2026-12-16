@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:60afed9ddd5dbfd835d7d0369cd754ed8232d3b94ffe698dece953444babb0e2",
+  "review_key": "similar-code:review:v1:b59e8db3c3ab8b48d8feba2643b3094eb29d1dd7e595bd15a3fbfdf6f43b67a5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pdf-tools' craftPdf writes a PDF 1.6 file over any byte or text object bodies a test supplies; tika's makeLivePdf writes one fixed PDF 1.4 page carrying the live marker. A general test builder versus one live fixture, in packages that do not depend on each other."
+}
