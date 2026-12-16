@@ -48,19 +48,39 @@ const fixed: R.ReadonlyRecord<string, ManifestIdentity> = {
   "packages/tooling/tool/cli": { name: "@beep/repo-cli", family: "tooling", beep: { family: "tooling", kind: "tool" } }
 }
 
+const contextOrDriverTarget = ({
+  family,
+  layer
+}: {
+  readonly family: string | undefined
+  readonly layer: string | undefined
+}): O.Option<PackageTarget> => {
+  if (family === "drivers" && PackageName.is(layer)) return O.some(DriversPackage.make({ name: layer }))
+  if (PackageName.is(family) && ContextLayer.is(layer)) return O.some(ContextPackage.make({ context: family, layer }))
+  return O.none()
+}
+
+const foundationTarget = ({
+  layer,
+  name
+}: {
+  readonly layer: string | undefined
+  readonly name: PackageName
+}): O.Option<PackageTarget> => {
+  if (FoundationKind.is(layer)) return O.some(FoundationPackage.make({ name, kind: layer }))
+  if (layer === "ui-system") return O.some(UiSystemPackage.make({ name, layer: "library" }))
+  return O.none()
+}
+
 const targetAt = (folder: string): O.Option<PackageTarget> => {
   const [root, family, layer, name] = Str.split("/")(folder)
   if (root !== "packages") return O.none()
-  if (name === undefined) {
-    if (family === "drivers" && PackageName.is(layer)) return O.some(DriversPackage.make({ name: layer }))
-    if (PackageName.is(family) && ContextLayer.is(layer)) return O.some(ContextPackage.make({ context: family, layer }))
+  if (name === undefined) return contextOrDriverTarget({ family, layer })
+  return O.flatMap(O.liftPredicate(PackageName.is)(name), (name) => {
+    if (family === "foundation") return foundationTarget({ layer, name })
+    if (family === "tooling" && layer === "tool") return O.some(ToolingPackage.make({ name }))
     return O.none()
-  }
-  if (!PackageName.is(name)) return O.none()
-  if (family === "foundation" && FoundationKind.is(layer)) return O.some(FoundationPackage.make({ name, kind: layer }))
-  if (family === "foundation" && layer === "ui-system") return O.some(UiSystemPackage.make({ name, layer: "library" }))
-  if (family === "tooling" && layer === "tool") return O.some(ToolingPackage.make({ name }))
-  return O.none()
+  })
 }
 
 /**

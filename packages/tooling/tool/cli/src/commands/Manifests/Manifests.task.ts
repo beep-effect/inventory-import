@@ -109,15 +109,50 @@ const collectWorkspace = Effect.fn("Manifests.collectWorkspace")(function* (inpu
   }
 })
 
+interface Selection {
+  readonly workspace: ReadonlyArray<string>
+  readonly write: boolean
+}
+
+const validatedScopes = Effect.fn("Manifests.validatedScopes")(function* (
+  input: Selection
+): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
+  const flags = A.map(input.workspace, (scope) => Str.replace(/^\.\//, "")(Str.replace(/\/+$/, "")(scope)))
+  if (input.write && A.isReadonlyArrayEmpty(flags))
+    return yield* invalid("package.json")("--write requires at least one --workspace path.")
+  if (!A.every(flags, (scope) => isWorkspacePath(scope) && !/[*?![\]{}]/.test(scope)))
+    return yield* invalid("package.json")(
+      "--workspace takes a literal workspace path or directory prefix relative to the repository root."
+    )
+
+  return flags
+})
+
+const selectWorkspaces = Effect.fn("Manifests.selectWorkspaces")(function* (input: {
+  readonly all: ReadonlyArray<ManifestWorkspace>
+  readonly flags: ReadonlyArray<string>
+  readonly write: boolean
+}): Effect.fn.Return<ReadonlyArray<ManifestWorkspace>, RepoError> {
+  const { all, flags } = input
+  const within = (scope: string) => (row: ManifestWorkspace) =>
+    row.directory === scope || Str.startsWith(`${scope}/`)(row.directory)
+  for (const scope of flags) {
+    const matches = A.filter(all, within(scope))
+    if (A.isReadonlyArrayEmpty(matches)) return yield* invalid(scope)("No root-declared workspace matches this path.")
+    if (input.write && !A.some(matches, (row) => !row.vendored && canWrite(row)))
+      return yield* invalid(scope)(
+        "This scope includes no writable owned workspace. Use --preview to review its findings."
+      )
+  }
+  return A.isReadonlyArrayEmpty(flags) ? all : A.filter(all, (row) => A.some(flags, (scope) => within(scope)(row)))
+})
+
 /**
  * The selected workspace rows and all declared workspaces for identifying consumers.
  *
  * @category programs
  */
-export const manifestInventory = Effect.fn("Manifests.inventory")(function* (input: {
-  readonly workspace: ReadonlyArray<string>
-  readonly write: boolean
-}): Effect.fn.Return<
+export const manifestInventory = Effect.fn("Manifests.inventory")(function* (input: Selection): Effect.fn.Return<
   {
     readonly root: string
     readonly all: ReadonlyArray<ManifestWorkspace>
@@ -130,14 +165,7 @@ export const manifestInventory = Effect.fn("Manifests.inventory")(function* (inp
   const fs = yield* FileSystem.FileSystem
   const root = yield* fs.realPath(repo.root).pipe(RepoError.mapReadError({ path: repo.root, root: repo.root }))
   const rootManifest = yield* repo.json(Manifest)(repo.join(root, "package.json"))
-  const flags = A.map(input.workspace, (scope) => Str.replace(/^\.\//, "")(Str.replace(/\/+$/, "")(scope)))
-  if (input.write && A.isReadonlyArrayEmpty(flags))
-    return yield* invalid("package.json")("--write requires at least one --workspace path.")
-  if (!A.every(flags, (scope) => isWorkspacePath(scope) && !/[*?![\]{}]/.test(scope)))
-    return yield* invalid("package.json")(
-      "--workspace takes a literal workspace path or directory prefix relative to the repository root."
-    )
-
+  const flags = yield* validatedScopes(input)
   const patterns = O.getOrElse(rootManifest.workspaces, A.empty<string>)
   const globs = A.map(patterns, (glob) => Str.replace(/^(!?)\.\//, "$1")(Str.replace(/\/+$/, "")(glob)))
   if (!A.every(globs, (glob) => isWorkspacePath(Str.replace(/^!/, "")(glob))))
@@ -149,19 +177,7 @@ export const manifestInventory = Effect.fn("Manifests.inventory")(function* (inp
         .pipe(RepoError.mapReadError({ path: "package.json", root }))
   const paths = A.sort(A.dedupe(A.filter(matches, (file) => Str.endsWith("/package.json")(file))), Order.String)
   const all = yield* Effect.forEach(paths, (path) => collectWorkspace({ root, path }), { concurrency: 8 })
-  const within = (scope: string) => (row: ManifestWorkspace) =>
-    row.directory === scope || Str.startsWith(`${scope}/`)(row.directory)
-  for (const scope of flags) {
-    const matches = A.filter(all, within(scope))
-    if (A.isReadonlyArrayEmpty(matches)) return yield* invalid(scope)("No root-declared workspace matches this path.")
-    if (input.write && !A.some(matches, (row) => !row.vendored && canWrite(row)))
-      return yield* invalid(scope)(
-        "This scope includes no writable owned workspace. Use --preview to review its findings."
-      )
-  }
-  const selected = A.isReadonlyArrayEmpty(flags)
-    ? all
-    : A.filter(all, (row) => A.some(flags, (scope) => within(scope)(row)))
+  const selected = yield* selectWorkspaces({ all, flags, write: input.write })
   return { root, all, selected }
 })
 

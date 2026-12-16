@@ -148,12 +148,15 @@ export const manifestSurface = Effect.fn("Manifests.manifestSurface")(function* 
       continue
     }
     const pkg = read.success
-    for (const at of judgePackage({ pkg, offered: [] })) {
-      if (A.contains(surfaceRules, at.rule)) issues.push(issueOf(at))
-    }
+    const breaks = A.filter(judgePackage({ pkg, offered: [] }), (at) => A.contains(surfaceRules, at.rule))
+    issues.push(...A.map(breaks, issueOf))
     if (input.inventory) {
-      for (const { file, key, subpath } of manifestReachability(pkg))
-        rows.push(`  ${directory}  ${subpath} → ${file}  (${key})`)
+      rows.push(
+        ...A.map(
+          manifestReachability(pkg),
+          ({ file, key, subpath }) => `  ${directory}  ${subpath} → ${file}  (${key})`
+        )
+      )
     }
   }
   return { rows: A.sort(rows, Order.String), issues }

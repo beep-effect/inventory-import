@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 import type { CliError } from "effect/cli/CliError"
 import * as Command from "effect/cli/Command"
@@ -17,6 +18,8 @@ import * as TestConsole from "effect/testing/TestConsole"
 
 import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { identityAt } from "../src/commands/Manifests/ManifestIdentity.rules.ts"
+import { metadataOf } from "../src/commands/Manifests/ManifestMetadata.rules.ts"
 import { manifestsCommand } from "../src/commands/Manifests/Manifests.command.ts"
 import { inTree, json } from "./support/tree.ts"
 
@@ -40,7 +43,93 @@ const fields = {
 const withConsole = Effect.provide(TestConsole.layer)
 const transcript = TestConsole.logLines.pipe(Effect.map((messages) => A.join(A.map(messages, String), "\n")))
 
+describe("workspace identity", () => {
+  it.each([
+    [
+      "packages/catalog/domain",
+      "@inventory/catalog-domain",
+      { family: "context", context: "catalog", layer: "domain" }
+    ],
+    ["packages/foundation/primitive/token", "@beep/token", { family: "foundation", kind: "primitive" }],
+    ["packages/foundation/ui-system/controls", "@inventory/controls", { family: "ui-system", layer: "library" }],
+    ["packages/tooling/tool/inspect", "@beep/inspect", { family: "tooling", kind: "tool" }]
+  ] as const)("derives the registered package shape for %s", (directory, name, beep) => {
+    expect(O.getOrUndefined(identityAt(directory))).toEqual({ name, family: beep.family, beep })
+  })
+
+  it.each([
+    "other/drivers/d1",
+    "packages/catalog/model",
+    "packages/foundation/other/token",
+    "packages/foundation/primitive/Token",
+    "packages/tooling/other/inspect",
+    "packages/tooling/tool/inspect/nested"
+  ])("refuses the unrecognized path %s", (directory) => {
+    expect(identityAt(directory)).toEqual(O.none())
+  })
+})
+
 describe("workspace manifest metadata", () => {
+  it.each([
+    ["HTTP://docs.inventory.tools/guide", []],
+    ["https://github.com/beep-effect/inventory-import/wiki", []],
+    ["https://github.com/beep-effect/inventory-import/", ["homepage"]],
+    ["https://github.com/beep-effect/inventory-import.git", ["homepage"]],
+    ["https://github.com/beep-effect/inventory-import/tree/main/docs", ["homepage"]],
+    ["https://owner:pass@docs.inventory.tools/guide", ["homepage"]],
+    ["https://www.example.org/guide", ["homepage"]],
+    ["https://docs.inventory.test/guide", ["homepage"]]
+  ] as const)("checks the homepage %s", (homepage, expected) => {
+    const { findings } = metadataOf({
+      directory: driver,
+      manifest: { ...fields, homepage },
+      vendored: false,
+      consumers: []
+    })
+    expect(A.map(findings, (finding) => finding.field)).toEqual(expected)
+  })
+
+  it("keeps findings and edits in field order", () => {
+    const { findings, edits } = metadataOf({
+      directory: "packages/catalog/domain",
+      manifest: {
+        exports: ["./entry.ts"],
+        homepage: "https://example.com",
+        name: "@inventory/catalog",
+        beep: { layer: "host", kind: "tool" },
+        private: false
+      },
+      vendored: false,
+      consumers: []
+    })
+    expect(A.map(findings, (finding) => finding.field)).toEqual([
+      "description",
+      "homepage",
+      "name",
+      "version",
+      "beep.family",
+      "beep.context",
+      "beep.layer",
+      "beep.kind",
+      "license",
+      "type",
+      "private",
+      "repository.type",
+      "repository.url",
+      "repository.directory"
+    ])
+    expect(A.map(edits, ({ parent, key }) => [parent, key])).toEqual([
+      ["beep", "family"],
+      ["beep", "context"],
+      ["beep", "layer"],
+      [undefined, "license"],
+      [undefined, "type"],
+      ["repository", "type"],
+      ["repository", "url"],
+      ["repository", "directory"]
+    ])
+  })
+
   it.effect(
     "requires an authored description at the first public module and checks the repaired workspace again",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | CheckFailed | CliError> {

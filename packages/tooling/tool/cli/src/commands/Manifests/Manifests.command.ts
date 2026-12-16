@@ -18,6 +18,7 @@ import type { Repo } from "../../Repo.service.ts"
 import { identityAt } from "./ManifestIdentity.rules.ts"
 import { manifestValue } from "./ManifestMetadata.rules.ts"
 import type { ManifestFinding } from "./Manifests.schema.ts"
+import type { ManifestWorkspace } from "./Manifests.task.ts"
 import { auditManifest, manifestInventory, planManifestRepair, writeManifestRepair } from "./Manifests.task.ts"
 import { manifestSurface } from "./Reachability.task.ts"
 
@@ -45,12 +46,75 @@ const say = (input: { readonly vendored: boolean; readonly finding: ManifestFind
   return `[${vendored ? "vendor" : "owned"}] ${finding.path} ${finding.field} | expected ${finding.expected} | actual ${finding.actual} | ${finding.remedy}`
 }
 
-const run = Effect.fn("Manifests.run")(function* (flags: {
+interface Modes {
   readonly preview: boolean
   readonly write: boolean
   readonly inventory: boolean
   readonly workspace: ReadonlyArray<string>
-}): Effect.fn.Return<void, RepoError | CheckFailed, Repo | FileSystem.FileSystem> {
+}
+
+const inventoryLine = (row: ManifestWorkspace) => {
+  const identity = identityAt(row.directory)
+  const name = row.manifest.pipe(
+    O.map((manifest) => manifest["name"]),
+    O.getOrUndefined
+  )
+  const family = identity.pipe(
+    O.map((found) => found.family),
+    O.getOrElse(() => "unclassified")
+  )
+  const owner = row.vendored
+    ? "vendor refresh"
+    : O.exists(identity, (found) => found.releaseManaged === true)
+      ? "app release"
+      : "private"
+  return Console.log(
+    `[${row.vendored ? "vendor" : "owned"}] ${row.directory} | ${manifestValue(name)} | ${family} | version owner ${owner}`
+  )
+}
+
+const reportRepairs = Effect.fn("Manifests.reportRepairs")(function* (input: {
+  readonly root: string
+  readonly planned: ReadonlyArray<ReturnType<typeof auditManifest> & { readonly row: ManifestWorkspace }>
+  readonly write: boolean
+}): Effect.fn.Return<void, RepoError, Repo | FileSystem.FileSystem> {
+  const { root, planned, write } = input
+  const verb = write ? "Repaired" : "Would repair"
+  const changes = yield* Effect.forEach(
+    planned,
+    ({ row, edits }) => planManifestRepair({ row, edits }).pipe(Effect.map(O.map((after) => ({ row, edits, after })))),
+    { concurrency: 1 }
+  )
+  const repairs = A.getSomes(changes)
+  for (const repair of repairs) {
+    if (write) yield* writeManifestRepair({ root, ...repair }).pipe(Effect.scoped)
+    const fields = A.join(
+      A.map(repair.edits, ({ parent, key }) => (parent === undefined ? key : `${parent}.${key}`)),
+      ", "
+    )
+    yield* Console.log(`${verb} ${repair.row.path} (${fields})`)
+  }
+  yield* Console.log(`${verb} ${A.length(repairs)} owned workspace manifests.`)
+})
+
+const reportSummary = Effect.fn("Manifests.reportSummary")(function* (input: {
+  readonly flags: Modes
+  readonly selected: ReadonlyArray<ManifestWorkspace>
+  readonly issues: ReadonlyArray<{ readonly vendored: boolean }>
+}): Effect.fn.Return<void, CheckFailed> {
+  const { flags, selected, issues } = input
+  const owned = A.length(A.filter(issues, (issue) => !issue.vendored))
+  const vendors = A.length(A.filter(selected, (row) => row.vendored))
+  yield* Console.log(
+    `${flags.write ? "Metadata before repair. " : ""}Workspace manifests: ${A.length(selected)} (${A.length(selected) - vendors} owned, ${vendors} vendor). Owned findings: ${owned}. Vendor findings: ${A.length(issues) - owned}.`
+  )
+  if (!A.some([flags.preview, flags.write, flags.inventory], (on) => on) && owned > 0)
+    return yield* CheckFailed.make({})
+})
+
+const run = Effect.fn("Manifests.run")(function* (
+  flags: Modes
+): Effect.fn.Return<void, RepoError | CheckFailed, Repo | FileSystem.FileSystem> {
   if (A.length(A.filter([flags.preview, flags.write, flags.inventory], (on) => on)) > 1)
     return yield* RepoError.make({
       path: "package.json",
@@ -80,58 +144,13 @@ const run = Effect.fn("Manifests.run")(function* (flags: {
   )
 
   if (flags.inventory) {
-    yield* Effect.forEach(
-      selected,
-      (row) => {
-        const identity = identityAt(row.directory)
-        const name = row.manifest.pipe(
-          O.map((manifest) => manifest["name"]),
-          O.getOrUndefined
-        )
-        const family = identity.pipe(
-          O.map((found) => found.family),
-          O.getOrElse(() => "unclassified")
-        )
-        const owner = row.vendored
-          ? "vendor refresh"
-          : O.exists(identity, (found) => found.releaseManaged === true)
-            ? "app release"
-            : "private"
-        return Console.log(
-          `[${row.vendored ? "vendor" : "owned"}] ${row.directory} | ${manifestValue(name)} | ${family} | version owner ${owner}`
-        )
-      },
-      { concurrency: 1, discard: true }
-    )
+    yield* Effect.forEach(selected, inventoryLine, { concurrency: 1, discard: true })
     yield* Effect.forEach(surface.rows, (row) => Console.log(row), { concurrency: 1, discard: true })
   }
   yield* Effect.forEach(issues, (issue) => Console.log(say(issue)), { concurrency: 1, discard: true })
 
-  if (flags.write || flags.preview) {
-    const changes = yield* Effect.forEach(
-      planned,
-      ({ row, edits }) =>
-        planManifestRepair({ row, edits }).pipe(Effect.map(O.map((after) => ({ row, edits, after })))),
-      { concurrency: 1 }
-    )
-    const repairs = A.getSomes(changes)
-    for (const repair of repairs) {
-      if (flags.write) yield* writeManifestRepair({ root, ...repair }).pipe(Effect.scoped)
-      const fields = A.join(
-        A.map(repair.edits, ({ parent, key }) => (parent === undefined ? key : `${parent}.${key}`)),
-        ", "
-      )
-      yield* Console.log(`${flags.write ? "Repaired" : "Would repair"} ${repair.row.path} (${fields})`)
-    }
-    yield* Console.log(`${flags.write ? "Repaired" : "Would repair"} ${A.length(repairs)} owned workspace manifests.`)
-  }
-
-  const owned = A.length(A.filter(issues, (issue) => !issue.vendored))
-  const vendors = A.length(A.filter(selected, (row) => row.vendored))
-  yield* Console.log(
-    `${flags.write ? "Metadata before repair. " : ""}Workspace manifests: ${A.length(selected)} (${A.length(selected) - vendors} owned, ${vendors} vendor). Owned findings: ${owned}. Vendor findings: ${A.length(issues) - owned}.`
-  )
-  if (!flags.preview && !flags.write && !flags.inventory && owned > 0) return yield* CheckFailed.make({})
+  if (flags.write || flags.preview) yield* reportRepairs({ root, planned, write: flags.write })
+  yield* reportSummary({ flags, selected, issues })
 })
 
 /**

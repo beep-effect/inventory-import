@@ -17,6 +17,15 @@ import type { ManifestEdit } from "./ManifestMetadata.rules.ts"
 
 const encode = S.encodeOption(S.fromJsonString(S.Unknown, { space: 2 }))
 
+// Match the formatter's metadata order without sorting authored keys.
+const insertionPoint = (input: { readonly node: Ts.ObjectLiteralExpression; readonly edit: ManifestEdit }) => {
+  const { node, edit } = input
+  if (edit.parent !== undefined || (edit.key !== "license" && edit.key !== "repository"))
+    return O.none<Ts.PropertyAssignment>()
+  const anchors = edit.key === "license" ? ["repository", "bin", "type"] : ["bin", "type"]
+  return A.findFirst(fields(node), (field) => A.some(anchors, (key) => fieldName(field) === key))
+}
+
 const replaceOrAdd = (input: {
   readonly text: string
   readonly document: Ts.JsonSourceFile
@@ -34,20 +43,11 @@ const replaceOrAdd = (input: {
     const body = Str.replaceAll("\n", `${newline}${indent}${at === undefined ? "  " : ""}`)(value)
     if (at !== undefined)
       return O.some(`${Str.slice(0, at.initializer.getStart(document))(text)}${body}${Str.slice(at.end)(text)}`)
-    // Match the package formatter's metadata order without sorting authored keys or rewriting the document.
-    if (edit.parent === undefined && (edit.key === "license" || edit.key === "repository")) {
-      const next = A.findFirst(
-        fields(node),
-        (field) =>
-          fieldName(field) === "bin" ||
-          fieldName(field) === "type" ||
-          (edit.key === "license" && fieldName(field) === "repository")
-      )
-      if (O.isSome(next)) {
-        const offset = next.value.getStart(document)
-        const gap = Str.includes("\n")(text) ? `${newline}${indent}  ` : " "
-        return O.some(`${Str.slice(0, offset)(text)}"${edit.key}": ${body},${gap}${Str.slice(offset)(text)}`)
-      }
+    const next = insertionPoint({ node, edit })
+    if (O.isSome(next)) {
+      const offset = next.value.getStart(document)
+      const gap = Str.includes("\n")(text) ? `${newline}${indent}  ` : " "
+      return O.some(`${Str.slice(0, offset)(text)}"${edit.key}": ${body},${gap}${Str.slice(offset)(text)}`)
     }
     return O.map(encode(edit.key), (key) => appendJson({ text, document, node, items: [`${key}: ${body}`] }))
   })
