@@ -114,3 +114,16 @@ action directly, with each action paired to its command type. The digest still c
 Status checks now read the discriminator from the existing state vocabulary, and collection readers take
 only the named field. Two lock expressions reflect the status comparisons. The eight obligations, pure
 functions and depth of three are unchanged. Hosted confirmation is pending.
+
+On `7e76907206`, [Prove](https://github.com/beep-effect/inventory-import/actions/runs/49920678892/job/153859429189)
+reported more than 4,096 paths for each of the four commands. [Verify](https://github.com/beep-effect/inventory-import/actions/runs/49920678892/job/153859429120)
+timed out in the same induction pass. A bounded single-core trace compared Node with the Vitest proof
+project. On the first successful submission path, Vitest also chose the first support pointer and its
+digest. Later paths chose individual probe variants. The same command under Node forwarded both lists
+without looking inside them.
+
+Alchemy recognizes a forwarded list by the identity of its schema. It imports the source with Node.
+The proof and verification projects now let Node load the domain source too, so both loads share the
+same schema objects. The extra list choices disappeared in the trace. The fast project, all eight
+locked rules, the solver limits and the search depth are unchanged.
+With tracing enabled and the original 4,096-path limit, scenario 53 passed locally in 54 seconds.
