@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -26,6 +27,15 @@ const maxSignInAttempts = 3
 const ParsedUrl = S.URLFromString.pipe(
   withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
 )
+
+/**
+ * Only Stripe's hosted page and its embedded form may offer the trial button.
+ *
+ * @category programs
+ */
+export const stripeCheckoutFrames = <F extends { readonly url: () => string }>(
+  frames: ReadonlyArray<F>
+): ReadonlyArray<F> => A.filter(frames, (frame) => /^https:\/\/(?:checkout|js)\.stripe\.com\//.test(frame.url()))
 
 /**
  * Wait until the mounted Turnstile challenge iframe populates its non-empty response input.
