@@ -182,7 +182,7 @@ const accountFields = {
 }
 
 /**
- * The three fields for making an account on a host where an operator founds organizations.
+ * The validated fields for making an account alone.
  *
  * @see {@link AccountSignUpForm.Encoded} for the typed field values.
  * @category models

@@ -39,7 +39,7 @@ export const namedOperators = Config.schema(operatorList, "AUTH_OPERATOR_EMAILS"
 /**
  * Resolve self-service organization creation from the host route and its parsed operator list.
  *
- * @category configuration
+ * @category constructors
  */
 export const organizationCreation = (host: { readonly postgresAuth?: boolean }) =>
   namedOperators.pipe(
