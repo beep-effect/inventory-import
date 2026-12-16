@@ -58,6 +58,7 @@ import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejectio
 import type { ImportStatus } from "@inventory/catalog-domain/Import/ImportStatus.view"
 import * as StageImport from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
+import { NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import type { ApiSegment } from "@inventory/model-app/HostedModel"
 import { HostedModel, addressedMemberHeader } from "@inventory/model-app/HostedModel"
@@ -449,7 +450,7 @@ describe("the model's Worker", () => {
           Effect.provideService(HttpClient.HttpClient, client)
         )
         const refused = yield* member.ChangeRole(ivyMadeAdmin).pipe(Effect.flip, Effect.orDie)
-        expect(refused._tag).toBe("NotSignedIn")
+        expect(refused).toBeInstanceOf(NotSignedIn)
       }, Effect.scoped)
     )
 
@@ -461,7 +462,7 @@ describe("the model's Worker", () => {
           Effect.provideService(HttpClient.HttpClient, client)
         )
         const refused = yield* server.AddMember(ivyAdded).pipe(Effect.flip, Effect.orDie)
-        expect(refused._tag).toBe("NotSignedIn")
+        expect(refused).toBeInstanceOf(NotSignedIn)
       }, Effect.scoped)
     )
 
