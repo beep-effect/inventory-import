@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6fe51cfeaec2bb6239fece0e59e1a254c30b5c5dfb2f807b80aaf797cdb4769e",
+  "review_key": "similar-code:review:v1:6e81fe6abcfffb137bcc90691daad9d0f075088bbb88389cd187d41c28ff2dd7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "declarationOf reads any exported statement (interface, class or type alias) into a declaration; intersectionStruct handles the one alias form written as an intersection of declared names and type literals, reading it as a struct with bases. declarationOf calls it for type aliases; both build GeneratedDeclaration.Struct, from different nodes."
+}

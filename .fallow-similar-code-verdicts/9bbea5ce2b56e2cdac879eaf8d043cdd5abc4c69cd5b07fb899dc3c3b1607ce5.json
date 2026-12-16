@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9bbea5ce2b56e2cdac879eaf8d043cdd5abc4c69cd5b07fb899dc3c3b1607ce5",
+  "review_key": "similar-code:review:v1:c706a392d22d7b88445b650748e07842029cbe576d154a2021073a11d5da1a59",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both list the names a declaration refers to, over two different types at two stages. referencesOf (sdkSurface) reads a GeneratedDeclaration before planning, where a struct has only fields. dependenciesOf (modelPlan) reads a ModelEntry after run sharing, where a struct item may also be a spread whose name and overrides' references count. One function would need a union of both types."
+}
