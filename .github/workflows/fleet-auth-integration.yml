@@ -15,7 +15,7 @@ permissions:
 jobs:
   providers:
     name: Verify trial provider accounts
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     environment: auth-integration
     runs-on: beep-fleet-overflow
     timeout-minutes: 10
@@ -39,7 +39,7 @@ jobs:
 
   stage:
     name: Apply the integration stage and run its plugin checks
-    if: github.ref == 'refs/heads/main' && (inputs.proof == 'plugin-checks' || inputs.proof == 'stripe')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.proof == 'plugin-checks' || inputs.proof == 'stripe')
     needs: providers
     environment: auth-integration
     runs-on: beep-fleet-overflow
@@ -219,7 +219,7 @@ jobs:
 
   remove-stage:
     name: Remove the dedicated stage and verify its resource IDs
-    if: always() && github.ref == 'refs/heads/main' && needs.stage.outputs.started == format('{0}-{1}', github.run_id, github.run_attempt)
+    if: always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.stage.outputs.started == format('{0}-{1}', github.run_id, github.run_attempt)
     needs: stage
     environment: auth-integration
     runs-on: beep-fleet-overflow

@@ -36,6 +36,7 @@ concurrency:
 jobs:
   fleet:
     name: Fleet
+    if: ${{ github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     permissions:
       contents: write
     uses: beep-effect/inventory-import/.github/workflows/fleet-fallow.yml@main

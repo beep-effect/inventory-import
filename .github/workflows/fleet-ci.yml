@@ -50,6 +50,7 @@ jobs:
   # `started` and start only when the plan lists them (goals/check-relevance, step 4).
   plan:
     name: The plan of this run
+    if: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
     runs-on: beep-fleet-overflow
     # Fifteen minutes: on a pull request this job runs the first-stage laws before any heavy job takes a runner
     # (Benjamin, 2026-12-10: explorations/check-selection/decisions/2026-12-10-the-plan-job-takes-fifteen-minutes.md).
@@ -534,7 +535,7 @@ jobs:
   # plan failed) is red here.
   check:
     name: Check, test and build
-    if: ${{ always() }}
+    if: ${{ always() && ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
     needs: [plan, laws, parts, verification]
     runs-on: beep-fleet-overflow
     timeout-minutes: 5
@@ -639,7 +640,7 @@ jobs:
   # The name the rule on main requires, as `check` above is for its jobs.
   proofs:
     name: Proofs and search of the model
-    if: ${{ always() }}
+    if: ${{ always() && ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
     needs: [plan, model]
     runs-on: beep-fleet-overflow
     timeout-minutes: 5
@@ -901,7 +902,7 @@ jobs:
   audit:
     name: Fallow audit
     needs: plan
-    if: ${{ github.event_name == 'pull_request' && contains(fromJSON(needs.plan.outputs.started || '[]'), 'audit') }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && contains(fromJSON(needs.plan.outputs.started || '[]'), 'audit') }}
     runs-on: beep-fleet-overflow
     timeout-minutes: 15
     permissions:

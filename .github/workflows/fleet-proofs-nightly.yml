@@ -19,6 +19,7 @@ permissions:
 jobs:
   proofs:
     name: The proofs, the search and the fold, nothing replayed
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: beep-fleet-overflow
     timeout-minutes: 80
     permissions:
@@ -61,6 +62,7 @@ jobs:
   # runner. The test's own limit is 90 minutes, under the step's, so a run out of time fails and opens the issue.
   explore:
     name: More walks over the whole model, a new seed each night
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: beep-fleet-overflow
     timeout-minutes: 80
     permissions:
@@ -97,6 +99,7 @@ jobs:
   # about an hour, and the step's limit leaves room for twice that. Not measured on this runner.
   mutants:
     name: Every mutant of the model but the slow one, nothing replayed
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: beep-fleet-overflow
     timeout-minutes: 80
     permissions:
@@ -135,6 +138,7 @@ jobs:
   # and one of the review's model are told apart, and neither stops the other.
   usage-mutants:
     name: Every mutant of the usage model, nothing replayed
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: beep-fleet-overflow
     timeout-minutes: 30
     permissions:
@@ -170,6 +174,7 @@ jobs:
   # on this runner. A job of its own, so a failure of a story-only mutant is told apart from one of a model's.
   story-mutants:
     name: Every mutant of the contracts, the access domain and the review, nothing replayed
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: beep-fleet-overflow
     timeout-minutes: 30
     permissions:
@@ -213,6 +218,7 @@ jobs:
   # was not held, or ran out of time, in which case nothing is known of it and the limits are what to look at.
   slow-mutant:
     name: The slow mutant of the model, alone
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: beep-fleet-overflow
     timeout-minutes: 80
     permissions:

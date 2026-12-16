@@ -37,6 +37,7 @@ permissions:
 jobs:
   fleet:
     name: Fleet
+    if: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}
     uses: beep-effect/inventory-import/.github/workflows/fleet-deploy.yml@main
     permissions:
       contents: read

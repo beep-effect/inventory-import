@@ -84,6 +84,7 @@ class CallerWorkflow extends S.Opaque<CallerWorkflow, { readonly brand: unique s
     jobs: S.Struct({
       fleet: S.Struct({
         name: S.String,
+        if: S.String,
         uses: S.String,
         permissions: S.Record(S.String, S.String),
         secrets: S.String
@@ -113,6 +114,9 @@ const deploy = Effect.gen(function* () {
   const callerSource = yield* text("deploy.yml")
   const caller = yield* S.decodeUnknownEffect(CallerWorkflow, { onExcessProperty: "error" })(parse(callerSource))
   expect(caller.jobs.fleet.name).toBe("Fleet")
+  expect(caller.jobs.fleet.if).toBe(
+    "${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository) }}"
+  )
   expect(caller.jobs.fleet.uses).toBe("beep-effect/inventory-import/.github/workflows/fleet-deploy.yml@main")
   expect(caller.jobs.fleet.permissions).toEqual({ contents: "read", actions: "read" })
   expect(caller.jobs.fleet.secrets).toBe("inherit")

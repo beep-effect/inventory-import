@@ -62,6 +62,7 @@ class Workflow extends S.Opaque<Workflow, { readonly brand: unique symbol }>()(
 class CallerJob extends S.Opaque<CallerJob, { readonly brand: unique symbol }>()(
   S.Struct({
     name: S.String,
+    if: S.String,
     uses: S.String,
     permissions: S.Record(S.String, S.String)
   })
@@ -102,6 +103,9 @@ layer(here)("the reference point's workflow", (it) => {
       })
       expect(caller.permissions).toEqual({ contents: "read" })
       expect(caller.jobs.fleet.name).toBe("Fleet")
+      expect(caller.jobs.fleet.if).toBe(
+        "${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository }}"
+      )
       expect(caller.jobs.fleet.uses).toBe("beep-effect/inventory-import/.github/workflows/fleet-reference.yml@main")
       expect(caller.jobs.fleet.permissions).toEqual({ contents: "write" })
       expect(callee.on).toEqual({ workflow_call: null })
