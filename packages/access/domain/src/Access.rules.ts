@@ -55,6 +55,7 @@ const MemberEvent = S.Union([MemberJoined.Event, RoleChanged.Event, MemberRemove
   $I.annotate("MemberEvent", { description: "An event recorded on a member" }),
   S.toTaggedUnion("_tag")
 )
+type MemberEvent = typeof MemberEvent.Type
 
 /** What every instance of each aggregate recorded, as a `sometimes` rule sees it. */
 type Sometimes = (all: {
@@ -62,7 +63,7 @@ type Sometimes = (all: {
     readonly events: ReadonlyArray<OrganizationEvent>
   }>
   readonly Member: ReadonlyArray<{
-    readonly events: ReadonlyArray<typeof MemberEvent.Type>
+    readonly events: ReadonlyArray<MemberEvent>
   }>
   readonly MemberAccount: ReadonlyArray<{
     readonly events: ReadonlyArray<AccountClaimed.Event | AccountReleased.Event>
