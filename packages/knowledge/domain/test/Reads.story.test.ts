@@ -6,6 +6,7 @@
 
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 
 import {
@@ -18,6 +19,8 @@ import {
   queueStory,
   versionStory
 } from "./readStory.ts"
+
+const encodeReply = S.encodeSync(S.fromJsonString(S.Unknown))
 
 it.effect(
   "44. the queue counts distinct sessions and sources and drops withdrawn steps",
@@ -53,10 +56,10 @@ it.effect(
   "45. only the private queue carries the proposal note",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const { queue, item, mine, versions, blockers, pulse, measures } = yield* privacyStory("review-only-5e73")
-    expect(JSON.stringify(queue)).toContain("review-only-5e73")
+    expect(encodeReply(queue)).toContain("review-only-5e73")
     for (const reply of [item, mine, versions, blockers, pulse, measures]) {
       expect(reply).toBeDefined()
-      expect(JSON.stringify(reply)).not.toContain("review-only-5e73")
+      expect(encodeReply(reply)).not.toContain("review-only-5e73")
     }
   })
 )

@@ -14,3 +14,7 @@ Two additional stories check the command inputs to those reads. Accepting a clai
 and leave a claim about another pull request pending. A
 [future start](../../../explorations/federated-knowledge/decisions/2026-12-09-a-proposal-starting-later-than-submit-time-is-refused.md)
 must be refused before it reaches the queue.
+
+The [hosted test job](https://github.com/beep-effect/inventory-import/actions/runs/49788210393/job/153390804004)
+on `cb2c5dc92a` reported each of 44 through 51 failing at the placeholder. The command tests also
+showed an acceptance without the matching rejection and a future start recorded as committed.

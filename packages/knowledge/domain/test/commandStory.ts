@@ -32,6 +32,7 @@ import { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
 import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
 import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
 import { Actor, CurrentActor } from "@inventory/knowledge-domain/Actor/Actor.context"
+import { knowledgeMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { Knowledge } from "@inventory/knowledge-domain/Knowledge.model"
 import { rulingDigest } from "@inventory/knowledge-domain/WorkItem/Digest.rules"
 import { isSelfAccepted } from "@inventory/knowledge-domain/WorkItem/Separation.rules"
@@ -43,6 +44,7 @@ import * as Submit from "@inventory/knowledge-domain/WorkItem/commands/SubmitPro
 import * as Withdraw from "@inventory/knowledge-domain/WorkItem/commands/WithdrawPublication.command"
 import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.value"
 import { Ruler } from "@inventory/knowledge-domain/WorkItem/values/Ruler.value"
+import { SessionLabel } from "@inventory/knowledge-domain/WorkItem/values/SessionLabel.value"
 import { Signed } from "@inventory/knowledge-domain/WorkItem/values/Signed.value"
 
 const Identity = LiteralKit([
@@ -66,6 +68,12 @@ interface Request {
   readonly actor: Identity
   readonly proposalId: string
   readonly pullRequest: number
+  readonly item: WorkItemRef
+  readonly evidence: EvidenceRef
+  readonly note?: string
+  readonly agentName: string
+  readonly harness: string
+  readonly model: string
   readonly state: "Blocked" | "Cleared"
   readonly correction?: "Changed" | number
   readonly start: number
@@ -92,7 +100,28 @@ interface Observation {
   readonly selfAccepted?: boolean
 }
 
+export const organizationId = OrganizationId.make("org_prairie")
+const other = OrganizationId.make("org_northline")
+export const item = WorkItemRef.make("goals/t-17#1")
+const otherItem = WorkItemRef.make("goals/t-17#2")
+const unknownDigest = Digest.make(Str.repeat("0", 64))
+export const evidence = EvidenceRef.make({
+  pointer: Pointer.cases.PullRequest.make({ number: 704, head: Str.repeat("b", 40) }),
+  digest: O.none(),
+  authorship: "Independent"
+})
+
+export const steps = A.map([1, 2, 3, 4, 5], (number) => ({
+  organizationId,
+  item: WorkItemRef.make(`goals/t-17#${number}`)
+}))
+export const currentDigest = Digest.make(Str.repeat("a", 64))
 export const submit = {
+  item,
+  agentName: "Assistant",
+  evidence,
+  harness: "Codex",
+  model: "A",
   action: "SubmitProposal",
   pullRequest: 704,
   now: 18,
@@ -128,17 +157,12 @@ export const clear = {
 } as const
 export const approve = { ...accept, id: "approve", proposalId: "p2", head: 1 } as const
 
-const organizationId = OrganizationId.make("org_prairie")
-const other = OrganizationId.make("org_northline")
-const item = WorkItemRef.make("goals/t-17#1")
-const otherItem = WorkItemRef.make("goals/t-17#2")
-const unknownDigest = Digest.make(Str.repeat("0", 64))
 const memberRole = (name: Identity) => {
   if (name === "Viewer") return "viewer"
   if (name === "Editor" || name === "EditorAgent") return "editor"
   return "admin"
 }
-const identity = (name: Identity) =>
+export const identity = (name: Identity) =>
   Actor.make({
     organizationId: name === "OtherOrganization" ? other : organizationId,
     memberId: MemberId.make(name),
@@ -159,11 +183,6 @@ const rechecker = Actor.make({
   agent: O.some(AgentRun.make({ agent: "Recheck", maxRole: "editor" }))
 })
 const dependency = Probe.cases.PullRequestState.make({ number: 704, is: "Merged" })
-const evidence = EvidenceRef.make({
-  pointer: Pointer.cases.PullRequest.make({ number: 704, head: Str.repeat("b", 40) }),
-  digest: O.none(),
-  authorship: "Independent"
-})
 const probesFor = (request: Request) => {
   const observation = O.fromUndefinedOr(request.probe)
   return observation.pipe(
@@ -178,20 +197,39 @@ const probesFor = (request: Request) => {
     O.toArray
   )
 }
-const submission = (request: Request) => {
+const actorFor = (request: Request) => {
   const actor = identity(request.actor)
+  return Actor.make({
+    organizationId: actor.organizationId,
+    memberId: actor.memberId,
+    role: actor.role,
+    agent: O.map(actor.agent, (run) => AgentRun.make({ agent: request.agentName, maxRole: run.maxRole }))
+  })
+}
+const submission = (request: Request) => {
+  const actor = actorFor(request)
   const memberId = actor.memberId
   const target = O.fromUndefinedOr(request.recheck)
   const proposer = O.match(target, {
     onSome: (against) =>
       Proposer.cases.Recheck.make({
         against,
-        result: ProbeResult.make({ probe: dependency, answer: "Fails", at: DateTime.makeUnsafe(request.now) })
+        result: ProbeResult.make({
+          probe: dependency,
+          answer: request.state === "Cleared" ? "Holds" : "Fails",
+          at: DateTime.makeUnsafe(request.now)
+        })
       }),
     onNone: () =>
       O.match(actor.agent, {
         onNone: () => Proposer.cases.Person.make({ memberId }),
-        onSome: (run) => Proposer.cases.Agent.make({ memberId, agent: run.agent, session: O.none(), model: O.none() })
+        onSome: (run) =>
+          Proposer.cases.Agent.make({
+            memberId,
+            agent: run.agent,
+            session: O.some(SessionLabel.make({ harness: request.harness, session: request.id })),
+            model: O.some(request.model)
+          })
       })
   })
   const correction = O.map(O.fromUndefinedOr(request.correction), (change) =>
@@ -199,17 +237,17 @@ const submission = (request: Request) => {
   )
   return Submit.Command.make({
     organizationId,
-    item,
+    item: request.item,
     head: request.head,
     proposalId: ProposalId.make(request.proposalId),
     state: request.state,
     reason: Reason.cases.WaitsOnPullRequest.make({ number: request.pullRequest }),
     validFrom: DateTime.makeUnsafe(request.start),
     correction,
-    support: [evidence],
+    support: [request.evidence],
     probes: probesFor(request),
     proposer,
-    note: O.none()
+    note: O.fromUndefinedOr(request.note)
   })
 }
 
@@ -235,7 +273,7 @@ const signatureFor = (request: Request) => (digest: Digest) => {
   const signedDigest = Result.getOrThrow(
     rulingDigest(
       request.action === "WithdrawPublication" && fault !== "ruling"
-        ? { ...context, ruling: "Withdraw", item: fault === "item" ? otherItem : item }
+        ? { ...context, ruling: "Withdraw", item: fault === "item" ? otherItem : request.item }
         : { ...context, ruling: signedAction(request), proposalDigest: fault === "digest" ? unknownDigest : digest }
     )
   )
@@ -250,7 +288,13 @@ const ruling = (request: Request) => (digest: Digest) => {
     agent: signer.agent,
     signed: signatureFor(request)(digest)
   })
-  const base = { organizationId, item, head: request.head, ruler, openedAt: DateTime.makeUnsafe(request.openedAt) }
+  const base = {
+    organizationId,
+    item: request.item,
+    head: request.head,
+    ruler,
+    openedAt: DateTime.makeUnsafe(request.openedAt)
+  }
   if (request.action === "WithdrawPublication") return Withdraw.Command.make(base)
   const review = { ...base, proposalId: ProposalId.make(request.proposalId), digest }
   return request.action === "AcceptProposal"
@@ -259,22 +303,40 @@ const ruling = (request: Request) => (digest: Digest) => {
 }
 
 // Each story owns its host, clock and submission receipts. Only the model remembers command ids.
-export const openStory = Effect.gen(function* () {
+export const openHost = Effect.gen(function* () {
   let now = 0
   let digests = HashMap.empty<string, Digest>()
-  let streamVersion = 0
+  let versions = HashMap.empty<string, number>()
+  let receipts: ReadonlyArray<{ readonly stream: string; readonly version: number }> = []
   const memory = InMemory.make({ manual: true, now: () => now })
-  const model = yield* Layer.build(Knowledge.layer(Layer.empty).pipe(Layer.provide(memory.layer)))
+  const model = yield* Layer.build(
+    Knowledge.layer(
+      knowledgeMemory({
+        steps,
+        probes: [],
+        evidence: [
+          {
+            organizationId,
+            pointer: evidence.pointer,
+            digest: currentDigest,
+            excerpt: "The dependency merged.",
+            author: O.none()
+          }
+        ]
+      })
+    ).pipe(Layer.provide(memory.layer))
+  )
   const client = Context.get(model, WorkItem)
-  const ref = WorkItem.ref(`${organizationId}/${item}`)
-  return Effect.fnUntraced(function* (request: Request): Effect.fn.Return<Observation> {
+  const send = Effect.fnUntraced(function* (request: Request): Effect.fn.Return<Observation> {
     now = request.now
+    const ref = WorkItem.ref(`${organizationId}/${request.item}`)
     const recheck = O.fromUndefinedOr(request.recheck)
     const actor = O.match(recheck, {
-      onNone: () => identity(request.actor),
+      onNone: () => actorFor(request),
       onSome: () => rechecker
     })
-    const receiptDigest = request.wrongDigest === true ? O.none<Digest>() : HashMap.get(digests, request.proposalId)
+    const receiptDigest =
+      request.wrongDigest === true ? O.none<Digest>() : HashMap.get(digests, `${request.item}/${request.proposalId}`)
     // A review of an unknown proposal still needs a signed digest to reach the lookup.
     const command =
       request.action === "SubmitProposal"
@@ -290,11 +352,16 @@ export const openStory = Effect.gen(function* () {
     const observed = Result.match(outcome, {
       onFailure: (error) => ({ result: error._tag, events: A.empty<string>(), receipt: O.none() }),
       onSuccess: (receipt) => {
-        const events =
-          receipt.version > streamVersion ? A.map(receipt.events, (event) => event._tag) : A.empty<string>()
-        streamVersion = Math.max(streamVersion, receipt.version)
+        const events = !O.exists(HashMap.get(versions, receipt.stream), (seen) => seen >= receipt.version)
+          ? A.map(receipt.events, (event) => event._tag)
+          : A.empty<string>()
+        if (A.isArrayNonEmpty(events)) {
+          versions = HashMap.set(versions, receipt.stream, receipt.version)
+          receipts = [{ stream: receipt.stream, version: receipt.version }]
+        }
         for (const event of receipt.events)
-          if ("proposal" in event) digests = HashMap.set(digests, event.proposal.proposalId, event.proposal.digest)
+          if ("proposal" in event)
+            digests = HashMap.set(digests, `${request.item}/${event.proposal.proposalId}`, event.proposal.digest)
         return { result: "Committed", events, receipt }
       }
     })
@@ -318,4 +385,6 @@ export const openStory = Effect.gen(function* () {
       ruled: A.fromIterable(state.ruled)
     }
   })
+  return { model, send, drain: memory.drain, receipts: () => receipts }
 })
+export const openStory = Effect.map(openHost, (host) => host.send)
