@@ -7,6 +7,27 @@
       "old": "const receipt = yield* workers.putScript(upload).pipe(Retry.none);",
       "new": "const receipt = yield* workers.putScript(upload);",
       "why": "inherits the deploy retry policy and replays an ambiguous guarded upload"
+    },
+    {
+      "key": "guarded-worker-adds-unlisted-class",
+      "file": "lib/Workers/WorkerProvider.js",
+      "old": "if (!className || !additions.includes(className) || bound.has(className) ||",
+      "new": "if (!className || bound.has(className) ||",
+      "why": "adds a class nobody listed to the retained Worker"
+    },
+    {
+      "key": "guarded-worker-skips-kept-ids-on-addition",
+      "file": "lib/Workers/WorkerProvider.js",
+      "old": "Effect.tap((actual) => assertSameRetainedWorker({ expected, actual, added }))",
+      "new": "Effect.tap((actual) => added.size > 0 ? Effect.void : assertSameRetainedWorker({ expected, actual, added }))",
+      "why": "reports an update that adds a class as done without comparing the Worker with the one it retained"
+    },
+    {
+      "key": "guarded-worker-forgets-saved-namespace",
+      "file": "lib/Workers/WorkerProvider.js",
+      "old": "if (className && id && !expectedIds.has(className) && additions.includes(className))",
+      "new": "if (className && id && additions.includes(className))",
+      "why": "takes whatever namespace a listed class has now, though staging recorded another for it"
     }
   ]
 }

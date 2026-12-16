@@ -6,6 +6,7 @@
 
 import { expect, layer } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -90,16 +91,26 @@ const fixture = (options: {
   readonly observe: (event: string) => Effect.Effect<void>
   readonly workerRefusal: O.Option<Provider.ProviderError>
   readonly workerCannotVerify?: boolean
+  readonly modelRevision?: number
 }) => {
-  const reconcile = ({ fqn, retainPhysical }: { readonly fqn: string; readonly retainPhysical?: boolean }) =>
+  const reconcile = ({
+    fqn,
+    retainPhysical,
+    retainPhysicalAdditions = []
+  }: {
+    readonly fqn: string
+    readonly retainPhysical?: boolean
+    readonly retainPhysicalAdditions?: ReadonlyArray<string>
+  }) =>
     Ref.update(options.reconciled, (applied) => [...applied, fqn]).pipe(
-      Effect.andThen(options.observe(`reconcile ${fqn} ${retainPhysical}`)),
+      Effect.andThen(options.observe(A.join([`reconcile ${fqn} ${retainPhysical}`, ...retainPhysicalAdditions], " "))),
       Effect.as({ id: fqn })
     )
-  const verifyPhysicalRetention = (output: Attr) => options.observe(`verify ${output.id}`)
-  const verifyWorker = (output: Attr) =>
+  const verifyPhysicalRetention = (output: Attr, additions: ReadonlyArray<string> = []) =>
+    options.observe(A.join([`verify ${output.id}`, ...additions], " "))
+  const verifyWorker = (output: Attr, additions: ReadonlyArray<string> = []) =>
     O.match(options.workerRefusal, {
-      onNone: () => verifyPhysicalRetention(output),
+      onNone: () => verifyPhysicalRetention(output, additions),
       onSome: Effect.fail
     })
   const read = ({ output }: { readonly output: Attr | undefined }) => Effect.succeed(output)
@@ -125,7 +136,9 @@ const fixture = (options: {
     },
     Effect.gen(function* () {
       yield* database("Database", { revision: 2 }).pipe(Alchemy.RemovalPolicy.protect())
-      yield* model("ModelWorker", { revision: 1 }).pipe(Alchemy.RemovalPolicy.protect(options.protectModel))
+      yield* model("ModelWorker", { revision: options.modelRevision ?? 1 }).pipe(
+        Alchemy.RemovalPolicy.protect(options.protectModel)
+      )
     })
   )
 }
@@ -176,6 +189,36 @@ layer(services)("retention on the applied Alchemy plan", (it) => {
       expect(applied).toEqual(["Database"])
       const sequence = yield* Ref.get(events)
       expect(sequence).toEqual(["verify Database", "verify ModelWorker", "reconcile Database true"])
+    })
+  )
+
+  it.effect(
+    "gives each retained resource the additions its own flags name, at the check and at the update",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Effect.Error<Run>, TestServices> {
+      const reconciled = yield* Ref.make<ReadonlyArray<string>>([])
+      const events = yield* Ref.make<ReadonlyArray<string>>([])
+      const extra = ["--allow-added-storage", "ModelWorker=First.Domain", "--allow-added-storage", "ModelWorker=Second"]
+      yield* run(args({ model: "ModelWorker=Cloudflare.Worker", extra })).pipe(
+        Effect.provideService(StackModuleLoader, {
+          import: vi.fn<StackModuleLoader["import"]>().mockResolvedValue({
+            default: fixture({
+              reconciled,
+              retainModel: true,
+              protectModel: true,
+              offerModelAdoption: false,
+              modelRevision: 2,
+              workerRefusal: O.none(),
+              observe: (event) => Ref.update(events, (seen) => [...seen, event])
+            })
+          })
+        }),
+        Effect.scoped
+      )
+      const sequence = yield* Ref.get(events)
+      expect(A.take(sequence, 2)).toEqual(["verify Database", "verify ModelWorker First.Domain Second"])
+      expect(new Set(A.drop(sequence, 2))).toEqual(
+        new Set(["reconcile Database true", "reconcile ModelWorker true First.Domain Second"])
+      )
     })
   )
 
@@ -235,6 +278,18 @@ layer(services)("retention on the applied Alchemy plan", (it) => {
     },
     { ...base, description: "a different resource name", required: "OtherWorker=Cloudflare.Worker" },
     { ...base, description: "a different resource type", required: "ModelWorker=Cloudflare.D1Database" },
+    {
+      ...base,
+      description: "an addition to a resource the deploy does not retain",
+      extra: ["--allow-added-storage", "OtherWorker=First.Domain"],
+      refusal: "Use FQN=name for --allow-added-storage"
+    },
+    {
+      ...base,
+      description: "an addition without a name",
+      extra: ["--allow-added-storage", "ModelWorker="],
+      refusal: "Use FQN=name for --allow-added-storage"
+    },
     {
       ...base,
       description: "drift repair before the plan",

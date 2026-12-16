@@ -7,6 +7,7 @@
 import { expect, layer } from "@effect/vitest"
 import { assertDefined, assertFailure, assertInstanceOf, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -192,6 +193,7 @@ type TopologyRead<A = ReadonlyArray<unknown>> = {
 }
 
 type TopologyFixture = {
+  readonly additions: ReadonlyArray<string>
   readonly desired: ReadonlyArray<Workers.DurableObjectNamespaceWorkerBinding>
   readonly retiringBindings: ReadonlyArray<Workers.Worker["Binding"]>
   readonly stored: Workers.Worker["Attributes"]["durableObjectNamespaces"]
@@ -282,6 +284,7 @@ const foreignNamespace = {
 }
 
 const ownedTopology = {
+  additions: [],
   desired: [ownedBinding],
   retiringBindings: [],
   stored: worker.durableObjectNamespaces,
@@ -594,6 +597,168 @@ const refusedAcknowledgments = [
   }
 ] satisfies ReadonlyArray<TopologyFixture & { readonly description: string; readonly refusal: string }>
 
+/** The Worker gains `Second`, which the deploy names as an addition it accepts. */
+const addedTopology = {
+  ...ownedTopology,
+  additions: ["Second"],
+  desired: [ownedBinding, secondBinding],
+  settings: afterUploadRead({ before: [ownedSettings], after: [ownedSettings, secondSettings] }),
+  registry: afterUploadRead({ before: [sqliteNamespace], after: [sqliteNamespace, secondNamespace] }),
+  receiptExports: {
+    Island: { type: "durable-object", storage: "sqlite" },
+    Second: { type: "durable-object", storage: "sqlite" }
+  }
+} satisfies TopologyFixture
+/** An earlier upload added `Second` and was cut off before its namespace ID was saved. */
+const interruptedTopology = {
+  ...addedTopology,
+  settings: repeatedRead([ownedSettings, secondSettings]),
+  registry: repeatedRead([sqliteNamespace, secondNamespace])
+} satisfies TopologyFixture
+
+const acceptedAdditions = [
+  { ...addedTopology, description: "adds a listed class and keeps the existing namespace" },
+  {
+    ...addedTopology,
+    description: "waits for an added namespace the registry lists late, without repeating PUT",
+    registry: { ...addedTopology.registry, firstAfterPut: [sqliteNamespace] }
+  },
+  {
+    ...addedTopology,
+    description: "adds a listed class whose uploaded version is checked by its ID",
+    uploadVersion: syntheticVersionId,
+    versionBindings: [ownedSettings, secondSettings]
+  },
+  {
+    ...interruptedTopology,
+    description: "takes up a listed class that an interrupted upload left without a saved ID"
+  },
+  {
+    ...interruptedTopology,
+    description: "updates as before once a listed class has its saved ID",
+    additions: ["Island", "Second"],
+    stored: twoNamespaces
+  }
+] satisfies ReadonlyArray<TopologyFixture & { readonly description: string }>
+
+const refusedAdditions = [
+  {
+    ...addedTopology,
+    description: "refuses an added class the list does not name",
+    additions: ["Other"],
+    refusal: changedTopology
+  },
+  {
+    ...interruptedTopology,
+    description: "refuses an unsaved namespace the list does not name",
+    additions: [],
+    refusal: unverifiedNamespaces
+  },
+  {
+    ...addedTopology,
+    description: "refuses a listed class that replaces an existing one",
+    desired: [secondBinding],
+    refusal: changedTopology
+  },
+  {
+    ...addedTopology,
+    description: "refuses a listed class that renames an existing one",
+    desired: [{ ...secondBinding, renamedFrom: "Island" }],
+    refusal: changedTopology
+  },
+  {
+    ...addedTopology,
+    description: "refuses a listed class under an existing binding name",
+    desired: [{ ...ownedBinding, className: "Second" }],
+    refusal: changedTopology
+  },
+  {
+    ...addedTopology,
+    description: "refuses a listed class that another Worker hosts",
+    desired: [ownedBinding, { ...secondBinding, scriptName: foreignWorker }],
+    refusal: changedTopology
+  },
+  {
+    ...addedTopology,
+    description: "refuses a listed class bound to a chosen namespace ID",
+    desired: [ownedBinding, { ...secondBinding, namespaceId: secondNamespaceId }],
+    refusal: changedTopology
+  },
+  {
+    ...addedTopology,
+    description: "refuses a listed class moved from another Worker",
+    desired: [ownedBinding, { ...secondBinding, transferredFrom: foreignWorker }],
+    refusal: changedTopology
+  },
+  {
+    ...addedTopology,
+    description: "refuses a listed class on the legacy backend",
+    desired: [ownedBinding, { ...secondBinding, storage: "legacy-kv" }],
+    refusal: changedTopology
+  },
+  {
+    ...ownedTopology,
+    description: "refuses a second binding for a listed class the Worker already holds",
+    additions: ["Island"],
+    desired: [ownedBinding, { ...ownedBinding, name: "ALIAS" }],
+    refusal: changedTopology
+  },
+  {
+    ...ownedTopology,
+    description: "refuses a listed class whose saved namespace ID has changed",
+    additions: ["Island"],
+    settings: repeatedRead([{ ...ownedSettings, namespace_id: replacementNamespaceId }]),
+    registry: repeatedRead([{ ...sqliteNamespace, id: replacementNamespaceId }]),
+    refusal: unverifiedNamespaces
+  },
+  {
+    ...ownedTopology,
+    description: "refuses a listed class whose saved namespace is gone",
+    additions: ["Island"],
+    settings: repeatedRead([]),
+    registry: repeatedRead([]),
+    refusal: unverifiedNamespaces
+  }
+] satisfies ReadonlyArray<TopologyFixture & { readonly description: string; readonly refusal: string }>
+
+const refusedAddedAcknowledgments = [
+  {
+    ...addedTopology,
+    description: "refuses an existing namespace replaced while a listed class is added",
+    settings: afterUploadRead({
+      before: [ownedSettings],
+      after: [{ ...ownedSettings, namespace_id: replacementNamespaceId }, secondSettings]
+    }),
+    registry: afterUploadRead({
+      before: [sqliteNamespace],
+      after: [{ ...sqliteNamespace, id: replacementNamespaceId }, secondNamespace]
+    }),
+    refusal: postUploadUnverifiedNamespaces
+  },
+  {
+    ...addedTopology,
+    description: "refuses when the added namespace never appears",
+    settings: repeatedRead([ownedSettings]),
+    registry: repeatedRead([sqliteNamespace]),
+    refusal: postUploadUnverifiedNamespaces
+  },
+  {
+    ...addedTopology,
+    description: "refuses an added namespace on the legacy backend after PUT",
+    registry: afterUploadRead({
+      before: [sqliteNamespace],
+      after: [sqliteNamespace, { ...secondNamespace, use_sqlite: false }]
+    }),
+    refusal: postUploadUnverifiedNamespaces
+  },
+  {
+    ...addedTopology,
+    description: "refuses a PUT receipt without the added class",
+    receiptExports: { Island: { type: "durable-object", storage: "sqlite" } },
+    refusal: "The guarded Worker upload succeeded, but Cloudflare returned different Durable Object exports."
+  }
+] satisfies ReadonlyArray<TopologyFixture & { readonly description: string; readonly refusal: string }>
+
 const reconcileTopology = Effect.fnUntraced(function* (fixture: TopologyFixture): Effect.fn.Return<
   {
     readonly result: Result.Result<Workers.Worker["Attributes"], Provider.ProviderError>
@@ -664,7 +829,8 @@ const reconcileTopology = Effect.fnUntraced(function* (fixture: TopologyFixture)
       ],
       session: noopSession,
       protected: true,
-      retainPhysical: true
+      retainPhysical: true,
+      retainPhysicalAdditions: fixture.additions
     })
     .pipe(Effect.provideService(HttpClient.HttpClient, testClient), Effect.result)
   const bodies = yield* Ref.get(uploaded)
@@ -1013,6 +1179,67 @@ layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage p
         fixture.refusal
       )
       expect(bodies).toEqual([])
+    })
+  )
+
+  it.effect.each(acceptedAdditions)(
+    "$description",
+    Effect.fnUntraced(function* (
+      fixture: (typeof acceptedAdditions)[number]
+    ): Effect.fn.Return<void, never, TestServices> {
+      const { result, bodies, requests } = yield* reconcileTopology(fixture)
+      assertSuccess(
+        Result.map(result, (attrs) => attrs.durableObjectNamespaces),
+        twoNamespaces
+      )
+      expect(bodies).toEqual([
+        expect.objectContaining({
+          exports: {
+            Island: { type: "durable-object", storage: "sqlite" },
+            Second: { type: "durable-object", storage: "sqlite" }
+          }
+        })
+      ])
+      expect(A.filter(requests, (request) => request === topologyPut)).toEqual([topologyPut])
+    })
+  )
+
+  it.effect.each(refusedAdditions)(
+    "$description",
+    Effect.fnUntraced(function* (
+      fixture: (typeof refusedAdditions)[number]
+    ): Effect.fn.Return<void, never, TestServices> {
+      const { result, bodies } = yield* reconcileTopology(fixture)
+      assertFailure(
+        Result.mapError(result, (error) => error.message),
+        fixture.refusal
+      )
+      expect(bodies).toEqual([])
+    })
+  )
+
+  it.effect.each(refusedAddedAcknowledgments)(
+    "$description",
+    Effect.fnUntraced(function* (
+      fixture: (typeof refusedAddedAcknowledgments)[number]
+    ): Effect.fn.Return<void, never, TestServices> {
+      // The provider waits about 35 seconds for an added namespace; the test does not.
+      const { result, requests } = yield* Effect.clockWith((clock) =>
+        Effect.provideService(reconcileTopology(fixture), Clock.Clock, {
+          currentTimeMillisUnsafe: () => clock.currentTimeMillisUnsafe(),
+          currentTimeMillis: clock.currentTimeMillis,
+          currentTimeNanosUnsafe: () => clock.currentTimeNanosUnsafe(),
+          currentTimeNanos: clock.currentTimeNanos,
+          monotonicTimeNanosUnsafe: () => clock.monotonicTimeNanosUnsafe(),
+          monotonicTimeNanos: clock.monotonicTimeNanos,
+          sleep: () => Effect.void
+        })
+      )
+      assertFailure(
+        Result.mapError(result, (error) => error.message),
+        fixture.refusal
+      )
+      expect(A.filter(requests, (request) => request === topologyPut)).toEqual([topologyPut])
     })
   )
 
