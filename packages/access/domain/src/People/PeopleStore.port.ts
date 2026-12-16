@@ -256,6 +256,8 @@ const byName = Order.combine(
 /**
  * A stored membership under an account in one organization
  *
+ * @see {@link AccountMembership.Encoded} for the stored row it is read from.
+ *
  * @category models
  */
 export class AccountMembership extends S.Opaque<AccountMembership, { readonly brand: unique symbol }>()(
@@ -271,6 +273,8 @@ export class AccountMembership extends S.Opaque<AccountMembership, { readonly br
 export declare namespace AccountMembership {
   /**
    * The stored membership read by the add handler.
+   *
+   * @see {@link AccountMembership} for the membership it decodes to.
    *
    * @category models
    */
