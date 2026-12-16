@@ -99,6 +99,11 @@ export const directoryRecords = {
   }
 } satisfies BetterAuthPlugin
 
+/**
+ * One directory link as its PostgreSQL row reads: the bound account, the role asked for and the revisions seen.
+ *
+ * @category models
+ */
 export type Link = typeof directoryLink.$inferSelect
 const notBound = () => new APIError("FORBIDDEN", { message: "Directory identity has no approved organization binding" })
 

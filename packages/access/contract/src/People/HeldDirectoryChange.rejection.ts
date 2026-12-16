@@ -10,7 +10,8 @@ import { Sentence } from "@inventory/kernel/Text"
 
 import { $I } from "../internal/identity.ts"
 
-/** A requested directory review action was refused.
+/**
+ * A directory review action was refused
  *
  * @category errors
  */

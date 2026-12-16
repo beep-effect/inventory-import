@@ -24,7 +24,8 @@ const fields = {
   arrivedAt: Instant.pipe(S.annotateKey({ description: "When the directory change was held" }))
 }
 
-/** The identity of one reviewable directory revision.
+/**
+ * The identity of one reviewable directory revision
  *
  * @category models
  */
@@ -79,7 +80,8 @@ class ViewerGrant extends S.Opaque<ViewerGrant, { readonly brand: unique symbol 
   }).pipe($I.annotate("ViewerGrant", { description: "The directory requests the viewer role for a current member" }))
 ) {}
 
-/** A directory change held for an organization's admin.
+/**
+ * A directory change held for an organization's admin
  *
  * @category models
  */
