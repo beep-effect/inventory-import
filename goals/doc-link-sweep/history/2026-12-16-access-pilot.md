@@ -166,3 +166,13 @@ position and the store that writes it once. On three earlier-round splits, the e
 the account overview to the claim rule and both events, from the groups overview to the team
 and role types, and from `joinedRow` to the adoption check. All targets resolved in a focused
 TypeScript check. These edits still need independent readings.
+
+The next run saved 18 more readings in 12 minutes 5 seconds. Reader 1 returned an invalid set of
+verdicts for a batch in `PeopleStore.port.ts`. The loop rejected it and resumed from 98 saved
+readings on the same revision. The rejected response contributes no verdicts.
+
+After three unresolved rounds on `SetRoleWrite`, both readers requested a link to `lineFor`.
+Its Details now separate the candidate `RoleLine` for each prior role from the selection made
+when the write lands. The link to `SetRoleWrite.Encoded` still describes the representation.
+Other paired findings covered the founding write, command routing, removal and lookup errors,
+the query handler, the founding reads and the in-memory list.
