@@ -11,8 +11,8 @@
     {
       "key": "guarded-worker-adds-unlisted-class",
       "file": "lib/Workers/WorkerProvider.js",
-      "old": "if (!className || !additions.includes(className) || bound.has(className) ||",
-      "new": "if (!className || bound.has(className) ||",
+      "old": "if (!additions.includes(className)) {",
+      "new": "if (false) {",
       "why": "adds a class nobody listed to the retained Worker"
     },
     {
@@ -25,9 +25,30 @@
     {
       "key": "guarded-worker-forgets-saved-namespace",
       "file": "lib/Workers/WorkerProvider.js",
-      "old": "if (className && id && !expectedIds.has(className) && additions.includes(className))",
-      "new": "if (className && id && additions.includes(className))",
+      "old": "if (className && id && useSqlite && !expectedIds.has(className) && additions.includes(className))",
+      "new": "if (className && id && useSqlite && additions.includes(className))",
       "why": "takes whatever namespace a listed class has now, though staging recorded another for it"
+    },
+    {
+      "key": "guarded-worker-takes-up-legacy-class",
+      "file": "lib/Workers/WorkerProvider.js",
+      "old": "if (className && id && useSqlite && !",
+      "new": "if (className && id && !",
+      "why": "accepts, on the next deploy, a class refused for its legacy storage"
+    },
+    {
+      "key": "guarded-worker-gives-up-on-late-listing",
+      "file": "lib/Workers/WorkerProvider.js",
+      "old": "times: added.size > 0 ? 20 : 2,",
+      "new": "times: 2,",
+      "why": "fails after the upload while Cloudflare has yet to list the new namespace"
+    },
+    {
+      "key": "guarded-worker-inspects-without-additions",
+      "file": "lib/Workers/WorkerProvider.js",
+      "old": "Effect.asVoid(readRetainedWorker(output, additions))",
+      "new": "Effect.asVoid(readRetainedWorker(output, []))",
+      "why": "refuses every deploy after an interrupted upload"
     }
   ]
 }

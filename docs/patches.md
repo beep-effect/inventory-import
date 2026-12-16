@@ -53,7 +53,8 @@ removals, renames, transfers and retirements. The guard also refuses dispatch, p
 
 A guarded Worker may gain a class only when `--allow-added-storage ModelWorker=<class>` names it, one flag a class.
 The class must be new to the Worker, hosted by it and stored in SQLite. Every class with a recorded namespace ID
-must still have that ID before the upload, in its receipt and after it. When an upload lands but the deploy stops
+must still have that ID before and after the upload; the receipt, which carries no IDs, must show the same classes
+and storage. When an upload lands but the deploy stops
 before it is recorded, the next deploy takes the listed class as that upload's. Cloudflare can list a new namespace
 late, so an upload that adds one is checked for up to about 35 seconds. The staging command in
 `.github/workflows/fleet-deploy.yml` holds the reviewed list. `packages/infra/test/AddedStorage.test.ts` fails when

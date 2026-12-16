@@ -35,6 +35,7 @@ const reviewed = A.map(
   ([className]) => className
 )
 
+// literal-case: Cloudflare's own name for this kind of binding.
 const DurableObjectBinding = S.Struct({ type: S.Literal("durable_object_namespace"), className: S.String })
 
 const inOrder = (names: ReadonlyArray<string>) => A.sort(A.dedupe(names), Order.String)

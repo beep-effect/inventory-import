@@ -11,6 +11,7 @@ import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
@@ -188,6 +189,8 @@ type TopologyRead<A = ReadonlyArray<unknown>> = {
   readonly initial: A
   readonly later: A
   readonly firstAfterPut: A
+  /** How many reads after the upload still answer `firstAfterPut`: one when left out. */
+  readonly laggingReads?: number
   readonly afterPut: A
   readonly terminal: A
 }
@@ -241,7 +244,7 @@ const readTopology = <A>({
   if (A.contains(preceding, topologyDeployments)) return values.terminal
   if (A.contains(preceding, topologyPut)) {
     const reads = A.filter(preceding, (request) => request === route)
-    return reads.length === 2 ? values.firstAfterPut : values.afterPut
+    return reads.length < 2 + (values.laggingReads ?? 1) ? values.firstAfterPut : values.afterPut
   }
   return A.contains(preceding, route) ? values.later : values.initial
 }
@@ -353,6 +356,8 @@ const acceptedTopologies = [
   }
 >
 
+const unlistedClass = (className: string) =>
+  `The guarded Worker does not have the Durable Object class ${className}. Name a new class in --allow-added-storage.`
 const changedTopology =
   "A guarded Worker update cannot change Durable Object namespace topology. Use an authorized migration."
 const unverifiedNamespaces = "The retained storage namespace identities could not be verified."
@@ -621,7 +626,7 @@ const acceptedAdditions = [
   {
     ...addedTopology,
     description: "waits for an added namespace the registry lists late, without repeating PUT",
-    registry: { ...addedTopology.registry, firstAfterPut: [sqliteNamespace] }
+    registry: { ...addedTopology.registry, firstAfterPut: [sqliteNamespace], laggingReads: 4 }
   },
   {
     ...addedTopology,
@@ -646,12 +651,18 @@ const refusedAdditions = [
     ...addedTopology,
     description: "refuses an added class the list does not name",
     additions: ["Other"],
-    refusal: changedTopology
+    refusal: unlistedClass("Second")
   },
   {
     ...interruptedTopology,
     description: "refuses an unsaved namespace the list does not name",
     additions: [],
+    refusal: unverifiedNamespaces
+  },
+  {
+    ...interruptedTopology,
+    description: "refuses a listed class that an interrupted upload left on the legacy backend",
+    registry: repeatedRead([sqliteNamespace, { ...secondNamespace, use_sqlite: false }]),
     refusal: unverifiedNamespaces
   },
   {
@@ -1106,7 +1117,7 @@ layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage p
       } else if (additive) {
         assertFailure(
           Result.mapError(result, (error) => error.message),
-          "A guarded Worker update cannot change Durable Object namespace topology. Use an authorized migration."
+          unlistedClass("Extra")
         )
         expect(requests).toEqual([workerRead, workerList, namespaceList])
       } else if (ambiguous) {
@@ -1146,6 +1157,39 @@ layer(providers, { excludeTestServices: true })("the pinned Cloudflare storage p
           namespaceList
         ])
       }
+    })
+  )
+
+  it.effect.each([
+    { description: "accepts a listed class", additions: ["Second"], refusal: O.none() },
+    { description: "refuses a class the list does not name", additions: [], refusal: O.some(unverifiedNamespaces) }
+  ])(
+    "$description that an interrupted upload left, before the plan is applied",
+    Effect.fnUntraced(function* ({
+      additions,
+      refusal
+    }: {
+      readonly additions: ReadonlyArray<string>
+      readonly refusal: O.Option<string>
+    }): Effect.fn.Return<void, never, TestServices> {
+      const seen = yield* Ref.make<ReadonlyArray<string>>([])
+      const provider = yield* workerProvider
+      assertDefined(provider.verifyPhysicalRetention)
+      const result = yield* provider.verifyPhysicalRetention(worker, additions).pipe(
+        Effect.provideService(
+          HttpClient.HttpClient,
+          client({
+            seen,
+            replies: {
+              [workerRead]: () => success({ bindings: interruptedTopology.settings.initial }),
+              [workerList]: () => success([{ id: workerName, tag: workerId }]),
+              [namespaceList]: () => success(interruptedTopology.registry.initial)
+            }
+          })
+        ),
+        Effect.result
+      )
+      expect(O.map(Result.getFailure(result), (error) => error.message)).toEqual(refusal)
     })
   )
 
