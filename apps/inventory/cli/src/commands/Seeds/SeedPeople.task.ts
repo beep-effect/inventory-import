@@ -279,7 +279,10 @@ const confirmAddResponse = Effect.fnUntraced(function* (input: {
   return yield* confirmAddOutcome({ ...input, answer })
 })
 
-/** Add only a person whose stored id and role both agree with the initial People list. */
+/**
+ * Add a stored person at the role the People list held when seeding began. The add changes nothing for the person:
+ * it is how a founded organization's record takes them up, so a later role change or removal is not refused.
+ */
 const addStoredPerson = Effect.fnUntraced(function* (input: {
   readonly connection: SiteConnection
   readonly cookies: Cookies.Cookies
@@ -293,18 +296,20 @@ const addStoredPerson = Effect.fnUntraced(function* (input: {
   const identity = { memberId, name }
   const held = storedMember({ actual: input.stored, memberId })
   if (O.isNone(held)) return SeedPersonOutcome.cases.LeftOut.make(identity)
-  if (held.value.role !== role) return SeedPersonOutcome.cases.KeptRole.make({ ...identity, heldRole: held.value.role })
-  const what = `Adding ${person.name} to ${organization.name} as ${person.role}`
+  const heldRole = held.value.role
+  const what = `Adding ${name} to ${organization.name} as ${heldRole}`
   const response = yield* exchange({
     ...input.connection,
     cookies: input.cookies,
     what,
     method: "POST",
     path: peoplePath,
-    body: { email: person.email, role: person.role }
+    body: { email: person.email, role: heldRole }
   })
-  yield* confirmAddResponse({ ...input, response, what })
-  return SeedPersonOutcome.cases.Adopted.make({ ...identity, role })
+  yield* confirmAddResponse({ ...input, person: { ...person, role: heldRole }, response, what })
+  return heldRole === role
+    ? SeedPersonOutcome.cases.Adopted.make({ ...identity, role })
+    : SeedPersonOutcome.cases.KeptRole.make({ ...identity, heldRole })
 })
 
 /** Check whether the final list agrees with one person's seed outcome. */
@@ -348,12 +353,14 @@ const seedOrganization = Effect.fnUntraced(function* (input: {
   readonly connection: SiteConnection
   readonly organization: SeedOrganization
   readonly adminPassword: SeedSecret
-}): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
+}): Effect.fn.Return<number, CommandFailed, HttpClient.HttpClient> {
   const { organization } = input
   const session = yield* openOrganization(input)
   yield* Console.log(`${organization.name} (${organization.id})`)
   const { memberId, name, role } = organization.admin
-  const leftAsItIs = Console.log(`  Organization left as it is: ${name} is no longer its admin under the stored id.`)
+  const leftAsItIs = Console.log(
+    `  Organization left as it is: ${name} is no longer its admin under the stored id.`
+  ).pipe(Effect.as(1))
   if (O.isNone(session)) return yield* leftAsItIs
 
   const cookies = session.value
@@ -374,7 +381,14 @@ const seedOrganization = Effect.fnUntraced(function* (input: {
   const actual = yield* waitForRoster({ readPeople, organization, outcomes })
   yield* logRoster(actual)
   for (const outcome of others) yield* reportOutcome(outcome)
+  return A.filter(others, (outcome) => !SeedPersonOutcome.guards.Adopted(outcome)).length
 })
+
+/** Say whether every organization and person is as the seed writes them, or how many were left as they were. */
+const seedVerdict = (left: number): string =>
+  left === 0
+    ? "Seeded as written: every organization and person is as the seed has them."
+    : `Seeded in part: ${left} left as they were, each named above.`
 
 /** Print an organization's roster in the order the site returned it. */
 const logRoster = Effect.fnUntraced(function* (actual: ReadonlyArray<Person>): Effect.fn.Return<void> {
@@ -417,9 +431,12 @@ const seedAtSite = Effect.fnUntraced(function* (input: {
     discard: true
   })
 
-  for (const organization of organizations) {
-    yield* seedOrganization({ connection, organization, adminPassword: input.adminPassword })
-  }
+  const left = yield* Effect.forEach(
+    organizations,
+    (organization) => seedOrganization({ connection, organization, adminPassword: input.adminPassword }),
+    { concurrency: 1 }
+  )
+  yield* Console.log(seedVerdict(A.reduce(left, 0, (sum, one) => sum + one)))
 })
 
 /** Run the site part of seeding with isolated cookie jars and fixed-origin requests. @category programs */
