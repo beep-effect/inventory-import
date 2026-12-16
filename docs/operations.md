@@ -87,6 +87,19 @@ the signed-in browser. Never save or share the consent URL or device code.
    sole account ID with `STAGING_CLOUDFLARE_ACCOUNT_ID`. Check the scopes, then read back the deploy
    token's policy and verify access to the staging resource before deploying.
 
+## Rotating the production deploy token
+
+Check the expiry before a release. The production deploy uses the
+[dedicated user-owned token](releasing.md#production-deploy-credential) to manage the site's HTTPS redirect.
+Keep the replacement scoped to the production account and just the `beep-effect.com` zone. Verify the owner,
+expiry, account and zone in Cloudflare, then verify that the token can read the site's Page Rule. A successful
+account check alone did not establish that access on v0.8.0.
+
+Keep the value in 1Password. Update the reference in the ignored local settings if the item changes. Review
+the repository stack plan against the protected environment before applying any credential change. Leave
+preview and staging credentials alone. Check the approved deployment and the site's HTTP redirect before
+retiring the previous token. Record the next expiry without recording any secret value.
+
 ## The plan
 
 One line for each resource and what a deploy would do to it:

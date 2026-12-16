@@ -51,6 +51,13 @@ export const localEnvFile = "packages/infra/env/op.env.local"
 export const previewTokenName = "PREVIEW_CLOUDFLARE_API_TOKEN"
 
 /**
+ * The local reference to the expiring user-owned token for production deployments.
+ *
+ * @category constants
+ */
+export const productionTokenName = "PRODUCTION_CLOUDFLARE_API_TOKEN"
+
+/**
  * The variable, in `op.env.local`, of the previews' account id.
  *
  * @category constants

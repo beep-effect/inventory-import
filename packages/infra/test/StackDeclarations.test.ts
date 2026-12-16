@@ -112,6 +112,7 @@ const signUpList = "invite@example.test"
 const modelKeyValue = "synthetic-model-key"
 
 const repoSettings = {
+  PRODUCTION_CLOUDFLARE_API_TOKEN: "synthetic-production-token",
   PRODUCTION_CLOUDFLARE_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
   PREVIEW_CLOUDFLARE_ACCOUNT_ID: "fedcba9876543210fedcba9876543210",
   PREVIEW_CLOUDFLARE_API_TOKEN: "synthetic-preview-token",
@@ -135,9 +136,7 @@ const cacheSettings = {
 }
 
 const mintedPassword = "synthetic-minted-password"
-const productionToken = "synthetic-production-token"
 const upstream = {
-  ProductionDeployToken: { value: Redacted.make(productionToken) },
   SignInSecret: { text: Redacted.make("synthetic-sign-in") },
   TestAccountPassword: { text: Redacted.make(mintedPassword) },
   TelemetryTraces: { name: "synthetic-traces" },
@@ -223,7 +222,7 @@ layer(
         ["TURBO_CACHE_WRITE_TOKEN", "TurboCacheWrite"]
       ])
       const supplied = [
-        ["ProductionCloudflareToken", productionToken],
+        ["ProductionCloudflareToken", repoSettings.PRODUCTION_CLOUDFLARE_API_TOKEN],
         ["PreviewCloudflareToken", repoSettings.PREVIEW_CLOUDFLARE_API_TOKEN],
         ["StagingCloudflareToken", repoSettings.STAGING_CLOUDFLARE_API_TOKEN],
         ["ProductionModelKey", modelKeyValue],
@@ -259,21 +258,7 @@ layer(
         ["TURBO_CACHE_API", undefined, cacheSettings.TURBO_CACHE_API],
         ["TURBO_CACHE_TEAM", undefined, "inventory"]
       ])
-      const token = stack.resources.ProductionDeployToken
-      assertDefined(token)
-      expect(token.Props).toMatchObject({
-        accountId: "0123456789abcdef0123456789abcdef",
-        policies: [
-          { resources: { "com.cloudflare.api.account.0123456789abcdef0123456789abcdef": "*" } },
-          {
-            resources: {
-              "com.cloudflare.api.account.0123456789abcdef0123456789abcdef": {
-                "com.cloudflare.api.account.zone.*": "*"
-              }
-            }
-          }
-        ]
-      })
+      expect(stack.resources).not.toHaveProperty("ProductionDeployToken")
       expect(resourceProps(stack, "Repository")).toMatchObject({ allowAutoMerge: false, deleteBranchOnMerge: true })
     })
   )
@@ -522,6 +507,11 @@ layer(
 const withoutSignUp = R.remove(repoSettings, "SIGN_UP")
 const withoutAccess = R.remove(repoSettings, "PREVIEW_ACCESS")
 const withoutToken = R.remove(repoSettings, "PREVIEW_CLOUDFLARE_API_TOKEN")
+const withoutProductionToken = R.remove(repoSettings, "PRODUCTION_CLOUDFLARE_API_TOKEN")
+const missingProductionToken =
+  "Set PRODUCTION_CLOUDFLARE_API_TOKEN to an expiring user-owned token for the production account and the beep-effect.com zone. On a workstation, add its 1Password reference to packages/infra/env/op.env.local."
+const sharedProductionToken =
+  "Set PRODUCTION_CLOUDFLARE_API_TOKEN to a dedicated production token that differs from both preview and staging."
 const withoutPassword = R.remove(repoSettings, "PREVIEW_TEST_ACCOUNT_PASSWORD")
 for (const { name, env, defect } of [
   {
@@ -538,6 +528,11 @@ for (const { name, env, defect } of [
     name: "no list of who may open a preview",
     env: { ...withoutAccess, DEPLOY_WITHOUT_MODEL_KEY: "true" },
     defect: MissingPreviewAccess.make({ stage: anyPreviewStage, variable: "PREVIEW_ACCESS", reason: "Unset" })
+  },
+  {
+    name: "no Cloudflare token for production",
+    env: { ...withoutProductionToken, DEPLOY_WITHOUT_MODEL_KEY: "true" },
+    defect: StagingIsolationRefused.make({ message: missingProductionToken })
   },
   {
     name: "no Cloudflare token for previews",
@@ -580,6 +575,21 @@ for (const { name, env, defect } of [
 }
 
 for (const { name, env, message } of [
+  {
+    name: "a blank production token",
+    env: R.singleton("PRODUCTION_CLOUDFLARE_API_TOKEN", " \t "),
+    message: missingProductionToken
+  },
+  {
+    name: "the preview token reused for production",
+    env: R.singleton("PRODUCTION_CLOUDFLARE_API_TOKEN", repoSettings.PREVIEW_CLOUDFLARE_API_TOKEN),
+    message: sharedProductionToken
+  },
+  {
+    name: "the staging token reused for production",
+    env: R.singleton("PRODUCTION_CLOUDFLARE_API_TOKEN", repoSettings.STAGING_CLOUDFLARE_API_TOKEN),
+    message: sharedProductionToken
+  },
   {
     name: "a blank staging token",
     env: R.singleton("STAGING_CLOUDFLARE_API_TOKEN", " \t "),
