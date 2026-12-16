@@ -450,7 +450,7 @@ function FilterFieldSelector<TData extends RowData>({
   onFilterUpdate
 }: FilterFieldSelectorProps<TData>) {
   const dir = useDirection()
-  const label = column.columnDef.meta?.label ?? "Select field"
+  const label = column.columnDef.meta?.label ?? column.id
   return (
     <Faceted
       open={open}

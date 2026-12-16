@@ -289,7 +289,7 @@ describe("a table menu's field choosers", () => {
       menu: "kit's Filter, of a column without a label,",
       presses: ["Filter", "Add filter"],
       element: h(KitMenus, { labelled: false }),
-      named: "Select field filter field"
+      named: "name filter field"
     }
   ])(
     "the $menu menu names its chooser with the field it shows",
