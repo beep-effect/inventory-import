@@ -170,6 +170,7 @@ export const openPage = (input: {
     pathname: "/",
     search: "",
     href: "http://localhost/",
+    hash: "",
     assign: (to: string) => left.push(to),
     reload: () => {
       MutableRef.update(reloads, Num.increment)
@@ -180,6 +181,7 @@ export const openPage = (input: {
     location.pathname = url.pathname
     location.search = url.search
     location.href = url.href
+    location.hash = url.hash
   }
   goTo(null, "", input.at)
   const window = Object.assign(new EventTarget(), {

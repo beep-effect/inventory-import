@@ -37,7 +37,9 @@ const workspaceScreen = Effect.all([loadChunk(workspace), ready], { concurrency:
   Effect.map(([module]) => module.default)
 )
 
-const DemoEntryScreen = React.lazy(() => import("./DemoEntry.component.tsx"))
+const demoEntryScreen = loadChunk(() => import("./DemoEntry.component.tsx")).pipe(
+  Effect.map((module) => module.DemoEntryScreen)
+)
 
 const pageTitle = ({ consent, device }: { readonly consent: boolean; readonly device: boolean }): string => {
   if (consent) return "Allow access"
@@ -116,7 +118,7 @@ export default function App() {
             </AppShell>
           }
         >
-          <DemoEntryScreen>{signedIn}</DemoEntryScreen>
+          <LazyScreen screen={demoEntryScreen} props={{ children: signedIn }} />
         </React.Suspense>
       ) : (
         signedIn

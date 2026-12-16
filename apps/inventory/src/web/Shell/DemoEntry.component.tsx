@@ -4,23 +4,32 @@
  * @packageDocumentation
  */
 
-import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtom, useAtomRefresh, useAtomSet, useAtomSubscribe, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
-import * as React from "react"
+import type * as React from "react"
 
 import { session, sessionView, signedInAsked, stalePage } from "@inventory/access-web/Session/Session.atoms"
 import { DemoSignIn } from "@inventory/access-web/Session/values/DemoSignIn.value"
 import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
-import { demoSampleFor } from "@inventory/catalog-web/Upload/DemoSample.atoms"
 import { Button } from "@inventory/ui/components/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@inventory/ui/components/card"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 
 import { AppShell } from "./AppShell.component.tsx"
-import { addDemoPasskey, currentDemo, demoRedemption, openDemo } from "./DemoEntry.atoms.ts"
-import { demoEntry, forgetDemoEntry } from "./DemoLaunch.browser.ts"
+import {
+  addDemoPasskey,
+  currentDemo,
+  demoClosed,
+  demoEntered,
+  demoReady,
+  demoRedemption,
+  dismissDemo,
+  enterDemo,
+  openDemo
+} from "./DemoEntry.atoms.ts"
+import { demoEntry } from "./DemoLaunch.browser.ts"
 
 interface Dismiss {
   readonly close: () => void
@@ -29,9 +38,6 @@ interface Dismiss {
 function PasskeyOffer({ close }: Dismiss) {
   const [passkey, addPasskey] = useAtom(addDemoPasskey)
   const checking = useAtomValue(signedInAsked)
-  React.useEffect(() => {
-    if (AsyncResult.isSuccess(passkey)) close()
-  }, [close, passkey])
 
   return (
     <Dialog
@@ -59,7 +65,7 @@ function PasskeyOffer({ close }: Dismiss) {
         >
           {passkey.waiting ? "Adding passkey…" : "Add a passkey"}
         </Button>
-        <Button type="button" variant="quiet" disabled={passkey.waiting} onClick={close}>
+        <Button type="button" variant="quiet" disabled={passkey.waiting} onClick={() => close()}>
           Skip for now
         </Button>
       </DialogContent>
@@ -84,7 +90,7 @@ function OpenButton({ close }: Dismiss) {
       >
         Open my workspace
       </Button>
-      <Button variant="quiet" type="button" onClick={close}>
+      <Button variant="quiet" type="button" onClick={() => close()}>
         Return to sign in
       </Button>
     </>
@@ -99,7 +105,7 @@ function CheckAgain({ close }: Dismiss) {
       <Button type="button" variant="outline" onClick={askAgain}>
         Check session again
       </Button>
-      <Button variant="quiet" type="button" onClick={close}>
+      <Button variant="quiet" type="button" onClick={() => close()}>
         Continue to Inventory
       </Button>
     </>
@@ -116,6 +122,12 @@ function LinkBody({ close }: Dismiss) {
   if (checking || SessionView.guards.Loading(view)) return <p role="status">Checking your session…</p>
   if (DemoSignIn.is.Opened(state))
     return O.isSome(matched) ? <p role="status">Opening your workspace…</p> : <CheckAgain close={close} />
+  return <ReviewLink close={close} />
+}
+
+function ReviewLink({ close }: Dismiss) {
+  const view = useAtomValue(sessionView)
+  const state = useAtomValue(demoRedemption)
   if (!SessionView.guards.SignedOut(view) || DemoSignIn.is.AccountOpen(state))
     return (
       <>
@@ -123,7 +135,7 @@ function LinkBody({ close }: Dismiss) {
           You're already signed in here. Open the email link in a private window, or save your work, sign out, and
           reopen the link from your email.
         </p>
-        <Button variant="quiet" type="button" onClick={close}>
+        <Button variant="quiet" type="button" onClick={() => close()}>
           Return to your current session
         </Button>
       </>
@@ -136,7 +148,7 @@ function LinkBody({ close }: Dismiss) {
           If you’ve opened your workspace before, choose “Email me a sign-in link” on the sign-in page. For an unused
           invitation, ask the sender for a new one.
         </p>
-        <Button variant="quiet" type="button" onClick={close}>
+        <Button variant="quiet" type="button" onClick={() => close()}>
           Return to sign in
         </Button>
       </>
@@ -144,43 +156,21 @@ function LinkBody({ close }: Dismiss) {
   return <OpenButton close={close} />
 }
 
-function useDemoOpening({ close, active }: Dismiss & { readonly active: boolean }) {
-  const opened = useAtomValue(currentDemo)
-  const checking = useAtomValue(signedInAsked)
-  const offerSample = useAtomSet(demoSampleFor)
-  const view = useAtomValue(sessionView)
-  const [entered, setEntered] = React.useState(false)
-  React.useEffect(() => {
-    if (!active || entered || checking || O.isNone(opened)) return
-    if (!SessionView.guards.Ready(view) || O.isSome(view.error)) return
-    setEntered(true)
-    if (opened.value.firstUse) offerSample(O.some(opened.value.member))
-    if (!opened.value.firstUse || !O.exists(view.features, (site) => O.contains(site.passkey, true))) close()
-  }, [active, checking, close, entered, offerSample, opened, view])
-  return entered
-}
-
 /**
  * Wait for the signed-in member to match the receipt before offering the food sample or a passkey.
  *
  * @category constructors
  */
-export default function DemoEntryScreen({ children }: { readonly children: React.ReactNode }) {
-  const [closed, setClosed] = React.useState(false)
-  const close = React.useCallback(() => {
-    forgetDemoEntry()
-    setClosed(true)
-  }, [])
+export function DemoEntryScreen({ children }: { readonly children: React.ReactNode }) {
+  const closed = useAtomValue(demoClosed)
+  const entered = useAtomValue(demoEntered)
+  const close = useAtomSet(dismissDemo)
+  const enter = useAtomSet(enterDemo)
   const stale = useAtomValue(stalePage)
-  const view = useAtomValue(sessionView)
   const matching = useAtomValue(currentDemo)
-  const disabled = O.exists(view.features, (site) => !O.contains(site.demoLinks, true))
-  const entered = useDemoOpening({ close, active: !closed && !disabled && O.isNone(stale) })
-  React.useEffect(() => {
-    if (disabled) close()
-  }, [close, disabled])
+  useAtomSubscribe(demoReady, enter, { immediate: true })
 
-  if (closed || disabled) return <>{children}</>
+  if (closed) return <>{children}</>
   if (entered)
     return (
       <>

@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { useAtom } from "@effect/atom-react"
+import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
@@ -12,7 +12,6 @@ import * as React from "react"
 
 import { DemoMailbox } from "@inventory/access-contract/Session/values/DemoMailbox.value"
 import { readScalarForm } from "@inventory/form/ScalarForm.browser"
-import { controlParts } from "@inventory/ui/components/ControlParts.data"
 import { Button } from "@inventory/ui/components/button"
 import {
   Dialog,
@@ -23,15 +22,18 @@ import {
   DialogTitle,
   DialogTrigger
 } from "@inventory/ui/components/dialog"
+import { Field, FieldLabel } from "@inventory/ui/components/field"
+import { Input } from "@inventory/ui/components/input"
 
-import { askForDemoLink } from "./DemoLinkRequest.atoms.ts"
+import { DemoMailScope } from "./DemoLinkRequest.atoms.ts"
 
 const readMailbox = readScalarForm(DemoMailbox)
 
 function RequestForm() {
   const id = React.useId()
-  const [invalid, setInvalid] = React.useState(false)
-  const [result, send] = useAtom(askForDemoLink)
+  const form = useAtomValue(DemoMailScope.use())
+  const [invalid, setInvalid] = useAtom(form.invalid)
+  const [result, send] = useAtom(form.ask)
 
   if (AsyncResult.isSuccess(result))
     return (
@@ -55,14 +57,10 @@ function RequestForm() {
         }
       }}
     >
-      <div className="grid gap-2">
-        <label htmlFor={id} className="text-sm font-medium">
-          Email address
-        </label>
-        {/* Keep the address in a native input, outside the kit's agent and value bindings. */}
-        <input
+      <Field data-agent-secret>
+        <FieldLabel htmlFor={id}>Email address</FieldLabel>
+        <Input
           id={id}
-          className={controlParts.Input.className}
           name="email"
           type="email"
           autoComplete="email"
@@ -76,7 +74,7 @@ function RequestForm() {
             Enter a valid email address.
           </p>
         ) : null}
-      </div>
+      </Field>
       {AsyncResult.isFailure(result) ? (
         <p role="alert">We couldn't accept the request. Wait a moment and try again.</p>
       ) : null}
@@ -97,7 +95,7 @@ function RequestForm() {
  *
  * @category constructors
  */
-export default function DemoLinkRequest() {
+export function DemoLinkRequest() {
   return (
     <Dialog>
       <DialogTrigger render={<Button type="button" variant="quiet" size="sm" />}>Email me a sign-in link</DialogTrigger>
@@ -106,7 +104,9 @@ export default function DemoLinkRequest() {
           <DialogTitle>Email me a sign-in link</DialogTitle>
           <DialogDescription>Use the email address where you received your invitation.</DialogDescription>
         </DialogHeader>
-        <RequestForm />
+        <DemoMailScope.Provider>
+          <RequestForm />
+        </DemoMailScope.Provider>
       </DialogContent>
     </Dialog>
   )

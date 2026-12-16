@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as ScopedAtom from "@effect/atom-react/ScopedAtom"
 import * as Atom from "effect/reactivity/Atom"
 
 import type { DemoMailbox } from "@inventory/access-contract/Session/values/DemoMailbox.value"
@@ -11,8 +12,13 @@ import type { DemoMailbox } from "@inventory/access-contract/Session/values/Demo
 import { requestDemoLink } from "../Session/DemoLink.browser.ts"
 
 /**
- * Send a sign-in link request and remember its generic result.
+ * Keep the validation and generic result only while this request dialog is open.
  *
  * @category programs
  */
-export const askForDemoLink = Atom.fn((mailbox: DemoMailbox) => requestDemoLink(mailbox))
+export const DemoMailScope = ScopedAtom.make(() =>
+  Atom.make({
+    invalid: Atom.make(false),
+    ask: Atom.fn((mailbox: DemoMailbox) => requestDemoLink(mailbox))
+  })
+)

@@ -23,6 +23,7 @@ import {
 } from "@inventory/access-web/Session/Session.atoms"
 import { DemoSignIn } from "@inventory/access-web/Session/values/DemoSignIn.value"
 import { SessionView } from "@inventory/access-web/Session/values/SessionView.value"
+import { demoSampleFor } from "@inventory/catalog-web/Upload/DemoSample.atoms"
 import { memberKey } from "@inventory/client/Member.atoms"
 
 import { demoEntry, forgetDemoEntry } from "./DemoLaunch.browser.ts"
@@ -44,6 +45,63 @@ export const demoRedemption = Atom.make<DemoSignIn>(DemoSignIn.Enum.Idle).pipe(A
 export const currentDemo = Atom.make((get) => {
   const member = get(memberKey)
   return O.filter(get(openedSession), (opened) => O.contains(member, opened.member))
+})
+
+/**
+ * The launch is over, even if the workspace remounts.
+ *
+ * @category constants
+ */
+export const demoClosed = Atom.make(false).pipe(Atom.keepAlive)
+
+/**
+ * The session matched and the workspace may be displayed.
+ *
+ * @category constants
+ */
+export const demoEntered = Atom.make(false).pipe(Atom.keepAlive)
+
+/**
+ * Forget the link and receipt without disturbing the member's saved progress or sample.
+ *
+ * @category programs
+ */
+export const dismissDemo = Atom.fnSync((_: void, get) => {
+  forgetDemoEntry()
+  get.set(demoClosed, true)
+  get.set(openedSession, O.none())
+})
+
+const disabled = Atom.map(sessionView, (view) => O.exists(view.features, (site) => !O.contains(site.demoLinks, true)))
+
+/**
+ * Advance only once the current session has settled, or dismiss a link on a site without invitations.
+ *
+ * @category constants
+ */
+export const demoReady = Atom.readable((get) => {
+  if (get(demoClosed) || get(demoEntered)) return false
+  if (get(disabled)) return true
+  if (get(signedInAsked) || O.isSome(get(stalePage))) return false
+  const view = get(sessionView)
+  return SessionView.guards.Ready(view) && O.isNone(view.error) && O.isSome(get(currentDemo))
+})
+
+/**
+ * Offer a first import only to the verified member, before closing or showing the passkey dialog.
+ *
+ * @category programs
+ */
+export const enterDemo = Atom.fnSync((ready: boolean, { registry }) => {
+  if (!ready || !registry.get(demoReady)) return
+  if (registry.get(disabled)) return registry.set(dismissDemo, undefined)
+  const opened = registry.get(currentDemo)
+  if (O.isNone(opened)) return
+  registry.set(demoEntered, true)
+  if (!opened.value.firstUse) return registry.set(dismissDemo, undefined)
+  registry.set(demoSampleFor, O.some(opened.value.member))
+  const passkey = O.exists(registry.get(sessionView).features, (site) => O.contains(site.passkey, true))
+  if (!passkey) registry.set(dismissDemo, undefined)
 })
 
 const mayRedeem = (input: {
@@ -110,6 +168,7 @@ export const addDemoPasskey = Atom.fn((_: void, get) =>
     if (!O.exists(view.features, (site) => O.contains(site.passkey, true)))
       return Effect.fail(DemoSignIn.Enum.Unavailable)
     return memberPasskeys.add("Inventory import").pipe(
+      Effect.tap(() => Effect.sync(() => registry.set(dismissDemo, undefined))),
       Effect.asVoid,
       Effect.mapError(() => DemoSignIn.Enum.Unavailable)
     )

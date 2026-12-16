@@ -9,20 +9,17 @@ import { useAtomSet } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
-import * as React from "react"
-
 import { Button } from "@inventory/ui/components/button"
 import { Separator } from "@inventory/ui/components/separator"
 
 import { signInViewWords } from "../Access/AuthWords.data.ts"
 import { PasskeySignIn } from "../Session/Passkey.component.tsx"
+import { DemoLinkRequest } from "./DemoLinkRequest.component.tsx"
 import { LastLoginHint } from "./LastLoginHint.component.tsx"
 import { signInView } from "./SignIn.atoms.ts"
 import type { SignInProps } from "./SignIn.screen.tsx"
 import { SocialSignIn } from "./SocialSignIn.component.tsx"
 import type { SignInView } from "./values/SignInView.value.ts"
-
-const DemoLinkRequest = React.lazy(() => import("./DemoLinkRequest.component.tsx"))
 
 type OtherSignInMethodsProps = SignInProps
 
@@ -71,11 +68,7 @@ export function OtherSignInMethods({ features }: OtherSignInMethodsProps) {
             {signInViewWords[view].open}
           </Button>
         ))}
-        {O.exists(features, (site) => O.contains(site.demoLinks, true)) ? (
-          <React.Suspense fallback={null}>
-            <DemoLinkRequest />
-          </React.Suspense>
-        ) : null}
+        {O.exists(features, (site) => O.contains(site.demoLinks, true)) ? <DemoLinkRequest /> : null}
         {emailCode ? <LastLoginHint method="email-otp" /> : null}
       </nav>
     </div>

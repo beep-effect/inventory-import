@@ -5,12 +5,13 @@
  * @packageDocumentation
  */
 
-import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtomSet, useAtomSubscribe, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import { member } from "@inventory/client/Member.atoms"
 import { useSavedProgress } from "@inventory/review/SavedProgress/SavedProgress.hook"
+import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { PageHeader, PageHeaderContent, PageHeaderLine, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
 
 import { PastImportsShort } from "../Activity/PastImports.component.tsx"
@@ -18,7 +19,7 @@ import { catalogRuntime } from "../Catalog.runtime.ts"
 import { resultOf } from "../Catalog/Drawn.rules.ts"
 import { NewerVersion } from "../Catalog/NewerVersion.component.tsx"
 import { openImports as openImportsRead } from "../Import/Imports.atoms.ts"
-import { useDemoSample } from "./DemoSample.hook.ts"
+import { DemoSampleScope, demoSampleReady } from "./DemoSample.runtime.ts"
 import { startUpload, uploadProblem } from "./Upload.atoms.ts"
 import * as UploadState from "./Upload.state.ts"
 import { UploadBox } from "./UploadBox.component.tsx"
@@ -29,6 +30,12 @@ import { uploadState } from "./UploadProgress.atoms.ts"
 import { UploadSamples } from "./UploadSamples.component.tsx"
 import { continueOffered, stoppedOf } from "./UploadStep.rules.ts"
 import { sendFile, takeSample } from "./UploadStep.runtime.ts"
+
+function DemoSample() {
+  const receive = useAtomValue(DemoSampleScope.use())
+  useAtomSubscribe(demoSampleReady, receive, { immediate: true })
+  return null
+}
 
 /**
  * The permissions that control the upload stage and its read-only view.
@@ -57,7 +64,6 @@ export function UploadStep(props: UploadStepProps) {
   const sayProblem = useAtomSet(uploadProblem)
   // Every file somebody loaded and has not confirmed, each on its own: coming back resumes one or removes it.
   const imports = useAtomValue(openImportsRead)
-  useDemoSample({ scope, progress, imports, start })
   const openImports = resultOf(imports)
   const views = O.match(openImports.data, { onNone: A.empty, onSome: (data) => data.views })
   const busy = UploadState.isBusy(state)
@@ -87,6 +93,11 @@ export function UploadStep(props: UploadStepProps) {
       data-takes-files={takes ? "" : undefined}
       className="relative h-full overflow-y-auto"
     >
+      {props.canImport && !props.viewOnly && O.isSome(scope) ? (
+        <DemoSampleScope.Provider key={progressKey(scope.value)} value={{ scope: scope.value, progress, start }}>
+          <DemoSample />
+        </DemoSampleScope.Provider>
+      ) : null}
       <div className="mx-auto flex w-full max-w-2xl flex-col pb-8">
         <PageHeader>
           <PageHeaderContent>
