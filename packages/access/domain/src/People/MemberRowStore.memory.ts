@@ -40,8 +40,8 @@ import { Role } from "@inventory/kernel/Role"
 
 import { $I } from "../internal/identity.ts"
 import type { MemberRowStoreShape } from "./MemberRowStore.port.ts"
-import { adoptable, MemberRowStore } from "./MemberRowStore.port.ts"
-import { lineIdOf, MemberRowWrite } from "./values/MemberRowWrite.value.ts"
+import { MemberRowStore, adoptable } from "./MemberRowStore.port.ts"
+import { MemberRowWrite, lineIdOf } from "./values/MemberRowWrite.value.ts"
 import { MemberRowsMark } from "./values/MemberRowsMark.value.ts"
 
 /**

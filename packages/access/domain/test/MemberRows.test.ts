@@ -24,9 +24,9 @@ import * as Ref from "effect/Ref"
 import {
   MemberAt,
   MemberRowsMemory,
-  memberRowsMemory,
   MemberRowsState,
   StoredMember,
+  memberRowsMemory,
   writeOnce
 } from "@inventory/access-domain/People/MemberRowStore.memory"
 import { MemberRowStore } from "@inventory/access-domain/People/MemberRowStore.port"
