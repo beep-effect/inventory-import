@@ -27,7 +27,8 @@ import {
   confirmedPurchasingRequest,
   needsPurchasingMember,
   purchasingRequest,
-  purchasingWrite
+  purchasingWrite,
+  savedSampleSignIn
 } from "./Purchasing.rules.ts"
 
 /**
@@ -149,7 +150,7 @@ export const purchasingRoutes = (binding: PurchasingBinding | undefined) =>
           return yield* proxy({ request: source, member: { organizationId, memberId } })
         },
         Effect.provideService(Digest.Digest, digest),
-        Effect.catchTag("NotSignedIn", () => Effect.succeed(answer(401)("Sign in again to open this saved sample."))),
+        Effect.catchTag("NotSignedIn", () => Effect.succeed(answer(401)(savedSampleSignIn))),
         Effect.orElseSucceed(() => answer(503)("The exercise could not be opened. Try again."))
       )
       yield* router.add("GET", "/purchasing", handle(false))

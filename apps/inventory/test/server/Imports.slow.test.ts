@@ -458,22 +458,28 @@ layer(PurchasingSampleApp)("the food supplier sample", (it) => {
         body: O.none()
       }).pipe(as("mem_unknown"))
       expect(saved.status).toBe(401)
+      expect(saved.json).toMatchObject({ message: "Sign in again to open this saved sample." })
       expect(saved.headers.has("set-cookie")).toBe(false)
-      const guest = yield* send({
-        method: "POST",
-        path: "/purchasing/api/guest",
-        actingAs: O.none(),
-        headers,
-        body: O.some({ item: "FR-114" })
-      }).pipe(as("mem_unknown"))
-      expect(guest.status).toBe(200)
-      expect(guest.json).toMatchObject({
-        path: "/api/desk",
-        hasSession: false,
-        hasExercise: false,
-        hasPrincipal: false,
-        hasOffer: false
-      })
+      for (const [actor, actingAs] of [
+        ["mem_unknown", O.none()],
+        ["mem_marcus", O.some("mem_marcus")]
+      ] as const) {
+        const guest = yield* send({
+          method: "POST",
+          path: "/purchasing/api/guest",
+          actingAs,
+          headers,
+          body: O.some({ item: "FR-114" })
+        }).pipe(as(actor))
+        expect(guest.status).toBe(200)
+        expect(guest.json).toMatchObject({
+          path: "/api/desk",
+          hasSession: false,
+          hasExercise: false,
+          hasPrincipal: false,
+          hasOffer: false
+        })
+      }
     })
   )
 

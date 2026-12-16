@@ -16,6 +16,14 @@ const prefix = "/purchasing/"
 const service = "https://purchasing.internal"
 const sessionHeader = "X-Purchasing-Session"
 const principalHeader = "X-Purchasing-Principal"
+
+/**
+ * A protected read keeps the saved exercise available to its original member.
+ *
+ * @category constants
+ */
+export const savedSampleSignIn = "Sign in again to open this saved sample."
+
 // Count every named occurrence before accepting a value. A malformed second cookie must not disappear.
 const sessionOf = (request: Request) => {
   const cookies = A.flatMap(O.toArray(O.fromNullishOr(request.headers.get("cookie"))), (header) =>
@@ -150,7 +158,7 @@ const sessionHeaders = Effect.fnUntraced(function* ({
   const headers = new Headers()
   if (O.isSome(cookie)) headers.set(sessionHeader, cookie.value)
   if (!isMember(cookie)) return headers
-  if (O.isNone(member)) return deny(401)("Sign in again to reopen this saved sample.")
+  if (O.isNone(member)) return deny(401)(savedSampleSignIn)
   const identity = yield* principal(member.value)
   headers.set(principalHeader, identity)
   return headers

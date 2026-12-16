@@ -8,22 +8,32 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
+import { browserLocks } from "@beep/browser/Window"
+
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { cancelBody, request } from "@inventory/client/Http.browser"
+import { holdLock } from "@inventory/client/Locks.browser"
 
-/**
- * Explain the refusal without exposing server details or blaming a saved item for a network problem.
- *
- * @category formatting
- */
-export const purchasingProblem = (status: number): string => {
-  if (status === 401) return "Sign in again, then open Purchasing from this import."
-  if (status === 403) return "Open the sample in a workspace where you can edit items."
-  if (status === 409) return "Refresh the result and check that the three sample items are unchanged."
-  if (status === 429) return "Too many attempts. Wait a minute before opening Purchasing again."
-  return "Purchasing could not open. Try again in a minute."
-}
+import { purchasingProblem } from "./ResultWords.rules.ts"
+
+// The desk takes this same lock before it opens a guest exercise. A confirmed launch must wait
+// for an earlier guest response to finish setting its cookie, even in another tab.
+const claimSelection = Effect.gen(function* () {
+  const available = browserLocks()
+  if (O.isNone(available)) return
+  const claimed = yield* holdLock({
+    locks: available.value,
+    name: "inventory:purchasing:selection",
+    options: { mode: "exclusive" }
+  }).pipe(
+    Effect.timeoutOrElse({ duration: "30 seconds", orElse: () => Effect.succeed(false) }),
+    Effect.catchTag("LockRefused", () =>
+      Effect.logDebug("The browser refused the Purchasing lock").pipe(Effect.as(false))
+    )
+  )
+  if (!claimed) return yield* Effect.fail("Purchasing is busy in another tab. Wait a moment and try again.")
+})
 
 // Keep the action pending until navigation actually begins. A cancelled navigation can recover.
 const waitForNavigation = Effect.callback<void>((resume) => {
@@ -34,11 +44,13 @@ const waitForNavigation = Effect.callback<void>((resume) => {
 
 const leaving = Effect.try({
   try: () => window.location.assign("/purchasing/#lineage/RQ-1042"),
-  catch: () => "Navigation refused"
+  catch: () => "NavigationRefused"
 }).pipe(
   Effect.andThen(waitForNavigation),
-  Effect.timeout("30 seconds"),
-  Effect.tapError(() => Effect.logDebug("Navigation to Purchasing was interrupted")),
+  Effect.timeoutOrElse({ duration: "30 seconds", orElse: () => Effect.fail("NavigationTimeout") }),
+  Effect.tapError((reason) =>
+    Effect.logDebug("Navigation to Purchasing was interrupted").pipe(Effect.annotateLogs("error.type", reason))
+  ),
   Effect.mapError(() => "Purchasing did not open. Try again.")
 )
 
@@ -56,7 +68,11 @@ export const openPurchasing = Atom.fn(
       credentials: "same-origin",
       redirect: "error"
     }).pipe(
-      Effect.tapError(() => Effect.logDebug("Could not reach Purchasing to open the confirmed sample")),
+      Effect.tapError((error) =>
+        Effect.logDebug("Could not reach Purchasing to open the confirmed sample").pipe(
+          Effect.annotateLogs("error.type", error.reason._tag)
+        )
+      ),
       Effect.mapError(() => "Could not reach Purchasing. Check your connection and try again."),
       Effect.tap((response) =>
         O.match(O.fromNullishOr(response.body), {
@@ -66,6 +82,8 @@ export const openPurchasing = Atom.fn(
       ),
       Effect.flatMap((response) =>
         response.status === 200 ? leaving : Effect.fail(purchasingProblem(response.status))
-      )
+      ),
+      (launch) => Effect.andThen(claimSelection, launch),
+      Effect.scoped
     )
 )

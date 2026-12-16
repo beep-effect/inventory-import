@@ -6,7 +6,7 @@
 
 import { expect, it } from "@effect/vitest"
 
-import { purchasingProblem } from "@inventory/catalog-web/Result/Purchasing.atoms"
+import { purchasingProblem } from "@inventory/catalog-web/Result/ResultWords.rules"
 
 it("only asks the person to check saved items when the batch changed", () => {
   expect(purchasingProblem(401)).toContain("Sign in again")

@@ -94,6 +94,13 @@ layer(Digest.layerWebCrypto)("the purchasing website boundary", (it) => {
       const refused = yield* purchasingRequest({ request: navigate, member })
       assertTrue(refused instanceof Response)
       expect(refused.status).toBe(404)
+      const elapsed = post("api/guest")
+      elapsed.headers.delete("cookie")
+      const fresh = yield* purchasingRequest({ request: elapsed })
+      assertTrue(fresh instanceof Request)
+      expect(fresh.url).toBe("https://purchasing.internal/api/desk")
+      expect(fresh.headers.has("X-Purchasing-Session")).toBe(false)
+      expect(fresh.headers.has("X-Purchasing-Principal")).toBe(false)
     })
   )
 
