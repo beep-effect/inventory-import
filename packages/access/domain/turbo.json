@@ -75,6 +75,7 @@
         "src/**/*.{command,event,state,transition,union,rejection}.ts",
         "src/**/*.{model,rules,api,middleware,context,value}.ts",
         "src/**/*.{projection,port,memory}.ts",
+        "src/**/*.query.ts",
         "test/**/*.verify.test.ts",
         "test/people.ts",
         "test/**/*.lock.json",
