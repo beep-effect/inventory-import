@@ -21,7 +21,11 @@ import { Template, filesOf } from "../Scratch/ScratchTemplates.data.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import { codeFiles } from "./internal/listed.ts"
 import type { SchemaOperationIssue } from "./internal/schemaOperationsCode.ts"
-import { readsSchemaOperations, scanSchemaOperations } from "./internal/schemaOperationsCode.ts"
+import {
+  mayReadSchemaOperations,
+  readsSchemaOperations,
+  scanSchemaOperations
+} from "./internal/schemaOperationsCode.ts"
 import { isVendoredUi } from "./internal/uiPackages.ts"
 
 const sources = (file: string): boolean => readsSchemaOperations(file) && !isVendoredUi(file)
@@ -62,8 +66,9 @@ const packageSources = () => {
 export const schemaOperationHints = Effect.fn("SchemaOperations.hints")(function* (input: {
   readonly root: string
   readonly file: string
+  readonly source: string
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
-  if (!sources(input.file)) return []
+  if (!sources(input.file) || !mayReadSchemaOperations(input)) return []
   const vendored = yield* hashedKitFiles()
   const excluded = HashSet.fromIterable(vendored)
   if (HashSet.has(excluded, input.file)) return []

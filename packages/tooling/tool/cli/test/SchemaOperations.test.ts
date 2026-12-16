@@ -28,7 +28,7 @@ import { hookCommand } from "../src/commands/Hook/Hook.command.ts"
 import { within } from "../src/commands/Hook/Hook.task.ts"
 import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
 import { schemaOperationsCommand } from "../src/commands/Laws/Laws.command.ts"
-import { scanSchemaOperations } from "../src/commands/Laws/internal/schemaOperationsCode.ts"
+import { mayReadSchemaOperations, scanSchemaOperations } from "../src/commands/Laws/internal/schemaOperationsCode.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 import { HookIO } from "./support/hookIO.ts"
 import { json } from "./support/tree.ts"
@@ -59,6 +59,24 @@ const scan = (source: string) =>
       { file: `${virtual}/caller.ts`, source }
     ]
   })
+
+it("avoids loading imports for edits without an operation site", () => {
+  const file = "packages/example/src/Leaf.ts"
+  const source = 'import type { Big } from "./Big"; export type Leaf = Pick<Big, "key">'
+  expect(mayReadSchemaOperations({ file, source })).toBe(false)
+  expect(mayReadSchemaOperations({ file, source: 'import "./init"; export const label = "is()"' })).toBe(false)
+})
+
+it.each([
+  'import { read as go } from "./reexport"; go(Wire)',
+  'const decode = (Wire["decodeEffect"] as Decoder)',
+  "const guard = Wire.guards.Ready",
+  'const empty: Label = ""',
+  "const initial = Wire.make({ value: 0 })",
+  'const view = <span>{new FormData(form).get("name")}</span>'
+])("keeps semantic advice for %s", (source) => {
+  expect(mayReadSchemaOperations({ file: "packages/example/src/View.tsx", source })).toBe(true)
+})
 
 it("reports only reads of native form snapshots, including immutable aliases and dynamic keys", () => {
   const source = [
