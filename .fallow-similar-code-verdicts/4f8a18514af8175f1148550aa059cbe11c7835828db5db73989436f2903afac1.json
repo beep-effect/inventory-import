@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4f8a18514af8175f1148550aa059cbe11c7835828db5db73989436f2903afac1",
+  "review_key": "similar-code:review:v1:078b038f3a697e93fd3377e26e868c44aa999bb9d7566ed182ec3eb032df40a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Opposite halves of the words of a shared run. agreedItems builds the shared struct's items from the first copy, dropping a field's description where any other copy's differs. overridesOf lists, for one copy, the fields whose description differs from the shared struct's, which that copy re-declares after its spread. Both compare descriptions by position; one writes the shared side, the other the per-copy side."
+}

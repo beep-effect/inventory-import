@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:273ff581e4fbfd2a234d9df184131983e09018da76bded14e15c03c1d702ceeb",
+  "review_key": "similar-code:review:v1:938a52d571d326242a16963b5043db04ea4f75f874b9977cdc04b09612ed825f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "same-responsibility",
+  "rationale": "Both pick base, base2, base3 and so on until a name is free, the same naming rule. What 'taken' means differs: sdkSchema's checks the SDK's declaration names and the literal lists hoisted so far in the mutable generation state, during reading; modelPlan's checks an immutable HashSet of entry names, during run sharing. A shared helper would take a taken-predicate and save about four lines of a recursion over two private, module-local call sites; kept apart so each module keeps its own state model."
+}

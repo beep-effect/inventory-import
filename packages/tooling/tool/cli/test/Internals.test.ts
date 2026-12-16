@@ -159,14 +159,38 @@ describe("laws internals", () => {
             exports: { "./package.json": "./src/Serve.ts" }
           }),
           "packages/runner/src/bin.main.ts": 'import { serve } from "./Serve.ts"\nexport const main = serve\n',
+          "packages/runner/src/Helper.ts": "export const helper = 2\n",
           "packages/runner/src/Serve.ts": "export const serve = 1\n"
         },
         report(only("unexported-public"))
       )
       expect(said.failed).toBe(true)
       expect(printed(said)).toContain(
-        "err: unexported-public  packages/runner  packages/runner/src/bin.main.ts:1  outside internal/, and no key opens it"
+        "err: unexported-public  packages/runner  packages/runner/src/Helper.ts:1  outside internal/, and no key opens it"
       )
+      expect(printed(said)).not.toContain("packages/runner/src/bin.main.ts:1")
+    })
+  )
+
+  it.effect(
+    "leaves a library's own CLI entry and commands unexported",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const said = yield* inTree(
+        {
+          "packages/runner/package.json": json({
+            name: "@t/runner",
+            exports: { "./package.json": "./package.json", "./Serve": "./src/Serve.ts" }
+          }),
+          "packages/runner/src/bin.main.ts":
+            'import { generate } from "./Generate.command.ts"\nexport const main = generate\n',
+          "packages/runner/src/Generate.command.ts":
+            'import { serve } from "./Serve.ts"\nexport const generate = serve\n',
+          "packages/runner/src/Serve.ts": "export const serve = 1\n",
+          "packages/runner/src/internal/identity.ts": identity
+        },
+        report(only("unexported-public"))
+      )
+      expect(said.failed).toBe(false)
     })
   )
 

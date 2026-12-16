@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d8f9e7e253bc6e1ce0f2ff7b688367bcb6e2a500594d2cc4de8f2efcb42dd4e5",
+  "review_key": "similar-code:review:v1:9d6b9cbddd3e47c4661ec24bee9bc934c78817906e98223b18ba2dc296248909",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "schemaForTypeReference dispatches a type reference by its name (Array, Record, Promise, or another name) and calls withArgument for the generic ones; withArgument reads the type argument at an index and wraps its schema, or reads unknown when it is missing. A dispatcher and its helper."
+}

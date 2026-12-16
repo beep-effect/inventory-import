@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:73ed45dcc5e6a6c5959dfa88b9a34cc02336807573c2eac017902083dcb5d588",
+  "review_key": "similar-code:review:v1:49da31e877b9baeb93ea1da049774d28a372c6b2b8d4a437a5bf4526a073594e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literalsOf (ontology Pointers) reads an Effect SchemaAST union and keeps its string literals; literalValuesOf (box sdkSchema) reads a TypeScript compiler union type node, keeps string, number and boolean literals, excludes null, dedupes and wants two or more. Different input trees (SchemaAST against ts.TypeNode) in unrelated packages."
+}

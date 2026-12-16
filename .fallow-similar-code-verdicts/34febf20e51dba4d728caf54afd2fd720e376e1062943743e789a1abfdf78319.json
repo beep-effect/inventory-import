@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:34febf20e51dba4d728caf54afd2fd720e376e1062943743e789a1abfdf78319",
+  "review_key": "similar-code:review:v1:07e36b8b0eae46ab2c930b0fbdfd6d03e24147d95a6805b0a00a38fc5cf15e99",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both put a spread where fields were. replaced rewrites the copies of a partial run inside one sequence, keeping the items before and after each copy. identicalOne replaces a whole struct that equals an earlier one with a single spread of it, across all sequences. replaced works on positions within a sequence; identicalOne on whole sequences."
+}

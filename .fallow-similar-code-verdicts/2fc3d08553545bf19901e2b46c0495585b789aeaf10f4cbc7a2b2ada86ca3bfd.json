@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2fc3d08553545bf19901e2b46c0495585b789aeaf10f4cbc7a2b2ada86ca3bfd",
+  "review_key": "similar-code:review:v1:9c83651e3dcd8f22c36c401008dae491639c950e0283e438d1f27d47bde3deed",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Test helpers over the same MutableRef: keepSignal writes the value the stand-in client was given, kept only when it is an AbortSignal; signalHolds reads the kept signal and asks a check of it. One writes and one reads."
+}

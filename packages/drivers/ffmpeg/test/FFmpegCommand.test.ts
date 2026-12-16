@@ -1,6 +1,6 @@
 /**
  * The argument builders write the exact ffmpeg and ffprobe command lines each operation runs, with the optional parts
- * present only when their value is.
+ * present only when their value is and each codec, dither and container given its own settings.
  *
  * @packageDocumentation
  */
@@ -94,10 +94,42 @@ describe("@beep/ffmpeg command lines", () => {
       timestamp: "1.25",
       videoPath: "./capture.webm"
     })
+    assertTrue(A.contains(scaled, "-vf"))
     assertTrue(A.contains(scaled, "scale='min(iw,960)':-2"))
   })
 
   it("cuts a clip per codec preset, with -t only when a duration is given", () => {
+    deepStrictEqual(
+      buildExtractClipArgs({
+        codec: "h264",
+        duration: "2",
+        outputPath: "./clips/drag.mp4",
+        start: "1.5",
+        videoPath: "./capture.webm"
+      }),
+      [
+        "-hide_banner",
+        "-nostdin",
+        "-y",
+        "-ss",
+        "1.5",
+        "-i",
+        "./capture.webm",
+        "-t",
+        "2",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "23",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        "./clips/drag.mp4"
+      ]
+    )
     deepStrictEqual(
       buildExtractClipArgs({
         codec: "vp9",
@@ -135,6 +167,7 @@ describe("@beep/ffmpeg command lines", () => {
     })
     assertFalse(A.contains(whole, "-t"))
     assertTrue(A.contains(whole, "libx264"))
+    assertSome(A.last(whole), "./clips/full.mp4")
   })
 
   it("leaves the clip duration and the frame width unset when a request names none", () => {
@@ -147,7 +180,7 @@ describe("@beep/ffmpeg command lines", () => {
     )
   })
 
-  it("renders a GIF through a palette, with bayer dithering at scale five", () => {
+  it("renders a GIF through a palette, with bayer dithering at scale five and other dithers as named", () => {
     deepStrictEqual(
       buildRenderGifArgs(
         BuildRenderGifArgsOptions.make({
@@ -176,6 +209,23 @@ describe("@beep/ffmpeg command lines", () => {
         "gif",
         "./clips/drag.gif"
       ]
+    )
+    const floyd = buildRenderGifArgs(
+      BuildRenderGifArgsOptions.make({
+        dither: "floyd_steinberg",
+        duration: "2",
+        fps: "15",
+        outputPath: "./clips/drag.gif",
+        start: "0",
+        videoPath: "./capture.webm",
+        width: 480
+      })
+    )
+    assertTrue(
+      A.contains(
+        floyd,
+        "[0:v] fps=15,scale=480:-1:flags=lanczos,split [a][b];[a] palettegen=stats_mode=diff [p];[b][p] paletteuse=dither=floyd_steinberg"
+      )
     )
   })
 
@@ -210,6 +260,35 @@ describe("@beep/ffmpeg command lines", () => {
   })
 
   it("remuxes with metadata, adding use_metadata_tags only when asked", () => {
+    deepStrictEqual(
+      buildWriteContainerMetadataArgs(
+        BuildWriteContainerMetadataArgsOptions.make({
+          metadata: [
+            MetadataPair.make({ key: "BEEP_QA_SESSION_ID", value: "session-42" }),
+            MetadataPair.make({ key: "BEEP_QA_ROUND", value: "3" })
+          ],
+          outputPath: "./tagged/capture.webm",
+          useMetadataTags: false,
+          videoPath: "./capture.webm"
+        })
+      ),
+      [
+        "-hide_banner",
+        "-nostdin",
+        "-y",
+        "-i",
+        "./capture.webm",
+        "-map",
+        "0",
+        "-c",
+        "copy",
+        "-metadata",
+        "BEEP_QA_SESSION_ID=session-42",
+        "-metadata",
+        "BEEP_QA_ROUND=3",
+        "./tagged/capture.webm"
+      ]
+    )
     deepStrictEqual(
       buildWriteContainerMetadataArgs(
         BuildWriteContainerMetadataArgsOptions.make({

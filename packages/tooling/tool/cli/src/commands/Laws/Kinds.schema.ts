@@ -538,8 +538,9 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
   // two commands sit on its own `bin.main.ts`.
   command: Kind.make({
     declares: "one Domain.Command, its events and its rejections",
-    heldBy: [...words, "ontology", "tool"],
+    heldBy: [...words, "ontology", "tool", "driver"],
     elsewhere: {
+      driver: "one command of the terminal for that driver alone: its flags and the Effect it runs",
       ontology: "one command of the terminal: its flags and the Effect it runs",
       tool: "one command of the terminal: its flags and the Effect it runs"
     },
@@ -798,9 +799,10 @@ const kindRecords: { readonly [Ending in KindEnding]: Kind } = {
   // A web package's is an entry: the spreadsheet reader's worker (the UI layers' batch of kinds).
   main: Kind.make({
     declares: "a process's entry: it wires the Layers and runs. A host holds only src/bin.main.ts",
-    heldBy: ["web", "ontology", "tool", "app", "host"],
+    heldBy: ["web", "ontology", "tool", "app", "host", "driver"],
     elsewhere: {
       web: "an entry: the spreadsheet reader's worker",
+      driver: "the driver's own CLI, whose commands concern that driver alone",
       host: "the host's single src/bin.main.ts, launched as a separate process"
     },
     importedBy: everyone,
