@@ -24,6 +24,7 @@ import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { Stream, err, out } from "../../Report.schema.ts"
+import { gitHooksDir } from "../../internal/gitHooks.ts"
 import { DriverKind } from "./Conflicts.schema.ts"
 import { driverCommand, driverKindOf, driverName, driverWords } from "./Driver.data.ts"
 import { KeepaliveStep, keepaliveCommand, keepaliveKey, keepaliveStepOf } from "./Keepalive.schema.ts"
@@ -142,6 +143,22 @@ export const failsTheMerge = (line: Line): boolean => line.to === "Err"
 /** Worktrees on earlier commits share the config but do not have the command. */
 const regenerate =
   "test ! -f packages/tooling/tool/cli/src/commands/Conflicts/Regenerate.task.ts || bun run beep conflicts regenerate"
+
+const preMergeHookMarker = "# beep-merge-pages"
+
+const preMergeFallbackScript = A.join(
+  [
+    "#!/bin/sh",
+    preMergeHookMarker,
+    "set -eu",
+    "if git hook list pre-merge-commit >/dev/null 2>&1; then",
+    "  exit 0",
+    "fi",
+    `${regenerate} --automatic`,
+    ""
+  ],
+  "\n"
+)
 
 /**
  * The clean-up of orphaned package folders as git's `post-checkout` and `post-merge` hooks run it. It does nothing
@@ -265,13 +282,26 @@ export const installDriver = Effect.fn("Driver.install")(function* (): Effect.fn
       })
   }
   const hooks = yield* repo.run("git", ["hook", "list", "pre-merge-commit"])
-  if (hooks.code !== 0)
+  if (hooks.code !== 0) {
+    const hooksDir = yield* gitHooksDir
+    if (O.isSome(hooksDir)) {
+      const file = repo.join(hooksDir.value, "pre-merge-commit")
+      const exists = yield* repo.exists(file)
+      const managed = exists ? Str.includes(preMergeHookMarker)(yield* repo.text(file)) : true
+      if (managed) {
+        yield* repo.write(file, preMergeFallbackScript)
+        const mode = yield* repo.run("chmod", ["755", file])
+        if (mode.code === 0)
+          return [out(said(`conflicts install OK  merge.${driverName}.driver is ${driverCommand}`)), ...troubles]
+      }
+    }
     return [
       out(
         `${said("conflicts install: driver registered")}. Automatic page regeneration needs Git with configurable hooks (2.54+). Use git merge --no-commit and bun run beep conflicts regenerate before committing on older Git.`
       ),
       ...troubles
     ]
+  }
   return [out(said(`conflicts install OK  merge.${driverName}.driver is ${driverCommand}`)), ...troubles]
 })
 
