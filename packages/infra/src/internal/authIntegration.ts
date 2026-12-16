@@ -128,7 +128,7 @@ export const integrationSwitchRefusal = (input: {
 export const trialOperators = Config.Redacted("AUTH_INTEGRATION_OPERATOR_EMAILS").pipe(Config.option)
 
 /**
- * The named operators a stage binds to both Workers: on a preview and on staging, the auth trial's list as the deploy
+ * The named operators a stage binds to both Workers: on a preview and on staging, the operator list the deploy
  * sets it, where an operator founds an organization through the access model's admin path; on a trial stage, the list
  * its trial `declared`; none on any other stage.
  *
