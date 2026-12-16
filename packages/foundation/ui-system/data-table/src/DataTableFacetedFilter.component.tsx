@@ -11,7 +11,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import { PlusCircle, XCircle } from "lucide-react"
-import type * as React from "react"
+import * as React from "react"
 
 import * as English from "@beep/locale/English"
 
@@ -77,6 +77,10 @@ export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
   const dir = useDirection()
   const labels = O.fromUndefinedOr(props.labels)
   const hasSelection = A.isReadonlyArrayNonEmpty(props.selected)
+  // A combobox is not named by the words inside it, so the trigger takes the popup's name, and the values chosen
+  // describe it.
+  const name = O.match(labels, { onNone: () => `${props.title} filter`, onSome: (words) => words.dialog })
+  const chosenId = React.useId()
   const onValueChange = (value: string | string[] | undefined) =>
     props.onChange(
       A.isArray(value)
@@ -97,7 +101,11 @@ export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
       items={A.map(props.options, (option) => ({ label: option.label, value: option.value }))}
       multiple
     >
-      <FacetedTrigger render={<Button variant="outline" className="max-w-full shrink" />}>
+      <FacetedTrigger
+        aria-label={name}
+        aria-describedby={hasSelection ? chosenId : undefined}
+        render={<Button variant="outline" className="max-w-full shrink" />}
+      >
         {hasSelection ? (
           <span
             aria-hidden="true"
@@ -115,7 +123,7 @@ export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
             <Separator orientation="vertical" className="mx-0.5 data-vertical:h-4 data-vertical:self-center" />
             <FacetedValue>
               {(selected) => (
-                <FacetedBadgeList className="min-w-0 flex-nowrap">
+                <FacetedBadgeList id={chosenId} className="min-w-0 flex-nowrap">
                   {selected.labels.length > 2 ? (
                     <FacetedBadge>
                       <bdi>
@@ -138,11 +146,7 @@ export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
           </>
         )}
       </FacetedTrigger>
-      <FacetedContent
-        aria-label={O.match(labels, { onNone: () => `${props.title} filter`, onSome: (words) => words.dialog })}
-        dir={dir}
-        className="w-auto max-w-80 min-w-50"
-      >
+      <FacetedContent aria-label={name} dir={dir} className="w-auto max-w-80 min-w-50">
         <FacetedInput placeholder={props.title} />
         <FacetedList className="max-h-full">
           <FacetedEmpty>

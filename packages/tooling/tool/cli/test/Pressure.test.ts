@@ -207,7 +207,7 @@ describe("a window's refusals", () => {
     expect(report.byCheck).toEqual([])
   })
 
-  it("reads a CI refusal when the tell first sent it, and leaves its write unknown", () => {
+  it("groups Fleet and earlier refusals by check but keeps each job's first delivery and unknown write", () => {
     const ended = at("2026-12-10T12:14:00.000Z")
     const job = (name: string) =>
       WorkflowJob.make({
@@ -228,10 +228,11 @@ describe("a window's refusals", () => {
       })
     const report = reportOf({
       records: [],
-      jobs: [job("The root laws"), job("Fallow audit"), job("Check, test and build")],
+      jobs: [job("The root laws"), job("Fleet / The root laws"), job("Fallow audit"), job("Check, test and build")],
       told: [
         told({ job: "The root laws", toldAt: "2026-12-10T12:15:00.000Z", outcome: "Sent" }),
         told({ job: "The root laws", toldAt: "2026-12-10T12:14:40.000Z", outcome: "Sent" }),
+        told({ job: "Fleet / The root laws", toldAt: "2026-12-10T12:14:50.000Z", outcome: "Sent" }),
         told({ job: "Fallow audit", toldAt: "2026-12-10T12:14:30.000Z", outcome: "Unreachable" })
       ],
       late: () => true
@@ -239,15 +240,21 @@ describe("a window's refusals", () => {
     const reads = A.map(report.refusals, (one) => [one.check, O.map(one.read, DateTime.formatIso), one.written])
     expect(reads).toEqual([
       ["The root laws", O.some("2026-12-10T12:14:40.000Z"), O.none()],
+      ["The root laws", O.some("2026-12-10T12:14:50.000Z"), O.none()],
       ["Fallow audit", O.none(), O.none()],
       ["Check, test and build", O.none(), O.none()]
     ])
     expect(report.lateComplete).toBe(0)
-    expect(report.lateIncomplete).toBe(3)
+    expect(report.lateIncomplete).toBe(4)
+    expect(report.shares).toHaveLength(3)
+    expect(report.shares).toContainEqual(expect.objectContaining({ check: "The root laws", count: 2, of: 4 }))
+    expect(report.byCheck).toContainEqual(
+      expect.objectContaining({ check: "The root laws", timing: expect.objectContaining({ unknown: 2, samples: 0 }) })
+    )
     const lines = pressureLines(pressureTakeOf({ ...week, report }))
     expect(A.some(lines, (line) => line === "The root laws  ci  ci  write unknown")).toBe(true)
     expect(A.some(lines, (line) => line === "Fallow audit  ci  ci  write or read unknown")).toBe(true)
-    expect(A.some(lines, (line) => line === "late with an unknown end: 1 (write unknown)")).toBe(true)
+    expect(A.some(lines, (line) => line === "late with an unknown end: 2 (write unknown)")).toBe(true)
   })
 
   it("holds a workflow whose refusing step is the late list and whose edit stage is the hook", () => {

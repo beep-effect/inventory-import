@@ -235,6 +235,7 @@ const GroupItem = (props: GroupItemProps) => {
         })}
       >
         <FacetedTrigger
+          aria-label={`${props.label} ${groupWords.field}`}
           render={
             <Button aria-controls={listboxId} variant="outline" title={props.label} className="w-56 min-w-0 shrink" />
           }

@@ -78,7 +78,7 @@ export const lawTasks = Effect.fn("Check.lawTasks")(function* (): Effect.fn.Retu
  */
 export const longestLaws: ReadonlyArray<string> = [
   `${lawPackage}#promises:check`, // 182 to 192 s
-  `${lawPackage}#ledger-laws:check`, // the 25 ledger laws, one after another
+  `${lawPackage}#ledger-laws:check`, // the 23 ledger laws, one after another
   `${lawPackage}#dual:check` // 105 to 164 s inside ledger-laws:check before it became a task of its own
 ]
 

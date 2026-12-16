@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e6c09c0c8aed8ed1987154f40a71407abd9cbf4af689c98e60510612fc79611",
+  "review_key": "similar-code:review:v1:de655aa035df55ab916c2919fd326a7db387599d628f7d976ad7f53f9cdfc918",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSortMenuContent is the kit's whole sort popover, its trigger, its heading, Add and Reset; DataTableSortItem is one sort's row inside it. The menu draws the item."
+}

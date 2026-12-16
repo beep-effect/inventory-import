@@ -1,8 +1,7 @@
 /**
  * The four laws on comments: provenance, paths, the decision pointer with its `governs:` list, and the hazard form.
  * Each refuses its places at their lines and passes what it does not read (code in a fence, a string, a web address,
- * a module's path, a prose comment). Provenance and paths hold their ledgers, which only fall; pointers and hazards
- * have none, so a ledger written by hand changes nothing.
+ * a module's path, a prose comment). None of the four keeps a ledger, so a ledger written by hand changes nothing.
  *
  * @packageDocumentation
  */
@@ -12,7 +11,6 @@ import { assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -20,6 +18,8 @@ import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
   LedgerWritten,
+  commentPaths,
+  commentPathsSentence,
   commentPathsSpec,
   decisionPointers,
   decisionPointersSentence,
@@ -225,7 +225,7 @@ describe("each law over a tree", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const clean = yield* inTree(
         { "goals/ui-grammar/SPEC.md": "# x\n", "packages/x/src/a.ts": provenanceClean },
-        inRepository({ ledger: O.some("ledgers/provenance.json"), law: provenanceLaw })
+        inRepository({ ledger: O.none(), law: provenanceLaw })
       )
       expect(clean).toEqual([expect.stringContaining("out: provenance:check OK")])
       const refused = yield* inTree(
@@ -234,7 +234,7 @@ describe("each law over a tree", () => {
           "packages/x/src/a.ts": "// As ui-grammar asked.\nexport const a = 1\n",
           "packages/x/test/a.test.ts": "// Benjamin's case.\nexport const b = 1\n"
         },
-        inRepository({ ledger: O.some("ledgers/provenance.json"), law: provenanceLaw })
+        inRepository({ ledger: O.none(), law: provenanceLaw })
       )
       expect(refused).toEqual([
         expect.stringContaining("err: provenance:check FAIL"),
@@ -245,34 +245,27 @@ describe("each law over a tree", () => {
   )
 
   it.effect(
-    "provenance holds a listed file at its number, refuses a file that gained one, and asks for a number lowered",
+    "provenance and comment-paths have no ledger: one written by hand, at the root or in a package, lets no place through",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const listed = "packages/x/src/a.ts"
-      const ledger = "packages/x/ledgers/provenance.json"
-      const marked = (count: number) =>
-        A.join(
-          A.makeBy(count, (i) => `// Chosen on 2026-11-2${i}.\nexport const a${i} = 1\n`),
-          ""
-        )
-      const at = (count: number) =>
-        inTree(
-          {
-            "packages/x/package.json": json({ name: "x" }),
-            [ledger]: json(R.singleton(listed, 2)),
-            [listed]: marked(count)
-          },
-          inRepository({ ledger: O.some(ledger), law: provenanceLaw })
-        )
-      const held = yield* at(2)
-      expect(held).toEqual([expect.stringContaining("out: provenance:check OK")])
-      const grew = yield* at(3)
-      expect(grew).toContain(
-        `err: ${listed}  breaks the rule in 3 places, more than the 2 ledgers/provenance.json holds it to: a listed file may only lose places. Fix the new ones`
-      )
-      const fell = yield* at(1)
-      expect(fell).toContain(
-        `err: ${listed}  breaks the rule in 1 places, fewer than the 2 ledgers/provenance.json holds it to: lower its number to 1`
-      )
+      const commentPathsLaw = Effect.map(commentPaths, (found) => printed(render(commentPathsSentence)(found)))
+      const tree: Tree = {
+        "packages/x/package.json": json({ name: "x" }),
+        "packages/x/src/a.ts": "// Chosen on 2026-11-29 in packages/x/src/a.ts.\nexport const a = 1\n",
+        "ledgers/provenance.json": json({ "packages/x/src/a.ts": 1 }),
+        "packages/x/ledgers/provenance.json": json({ "packages/x/src/a.ts": 1 }),
+        "ledgers/comment-paths.json": json({ "packages/x/src/a.ts": 1 }),
+        "packages/x/ledgers/comment-paths.json": json({ "packages/x/src/a.ts": 1 })
+      }
+      const provenanceSaid = yield* inTree(tree, inRepository({ ledger: O.none(), law: provenanceLaw }))
+      expect(provenanceSaid).toEqual([
+        expect.stringContaining("err: provenance:check FAIL"),
+        `err: packages/x/src/a.ts:1  ${provenanceSpec([]).instead}`
+      ])
+      const commentPathsSaid = yield* inTree(tree, inRepository({ ledger: O.none(), law: commentPathsLaw }))
+      expect(commentPathsSaid).toEqual([
+        expect.stringContaining("err: comment-paths:check FAIL"),
+        `err: packages/x/src/a.ts:1  ${commentPathsSpec.instead}`
+      ])
     })
   )
 
@@ -413,8 +406,9 @@ describe("a comment law's ledger", () => {
     "the first ledger counts files with findings separately from the total places and retains their paths",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const clean = { "src/clean.ts": provenanceClean }
-      const target = { check: withGoals.check, ledger: "ledgers/provenance.json" }
-      const empty = yield* inGitTree(clean, firstLedger(withGoals))
+      const withLedger: ListedSpec = { ...withGoals, ledger: O.some("ledgers/readonly.json") }
+      const target = { check: withLedger.check, ledger: "ledgers/readonly.json" }
+      const empty = yield* inGitTree(clean, firstLedger(withLedger))
       expect(empty).toEqual(LedgerWritten.cases.Wrote.make({ ...target, files: 0, places: 0 }))
       const populated = yield* inGitTree(
         {
@@ -423,7 +417,7 @@ describe("a comment law's ledger", () => {
           "src/b.ts": "// Built in step 4 of the plan.\nexport const b = 1\n"
         },
         Effect.gen(function* () {
-          const report = yield* firstLedger(withGoals)
+          const report = yield* firstLedger(withLedger)
           const content = yield* readLedger(target.ledger)
           return { report, content }
         })
@@ -439,20 +433,20 @@ describe("a comment law's ledger", () => {
       const said = yield* inTree(
         {
           "packages/x/package.json": json({ name: "x" }),
-          "packages/x/ledgers/provenance.json": json({ "packages/x/src/a.ts": 1 })
+          "packages/x/ledgers/readonly.json": json({ "packages/x/src/a.ts": 1 })
         },
         Effect.gen(function* () {
           const repo = yield* Repo
-          const changed = yield* writeLedger({ shard: "ledgers/provenance.json", ledger: {} })
+          const changed = yield* writeLedger({ shard: "ledgers/readonly.json", ledger: {} })
           return {
             changed,
-            root: yield* repo.text(repo.join(repo.root, "ledgers/provenance.json")),
-            part: yield* repo.exists(repo.join(repo.root, "packages/x/ledgers/provenance.json"))
+            root: yield* repo.text(repo.join(repo.root, "ledgers/readonly.json")),
+            part: yield* repo.exists(repo.join(repo.root, "packages/x/ledgers/readonly.json"))
           }
         })
       )
       expect(said).toEqual({
-        changed: ["ledgers/provenance.json", "packages/x/ledgers/provenance.json"],
+        changed: ["ledgers/readonly.json", "packages/x/ledgers/readonly.json"],
         root: "{}\n",
         part: false
       })

@@ -28,7 +28,6 @@ import type { CoreQuota } from "../Ci/CensusQuota.schema.ts"
 import { CiGitHub } from "../Ci/CiGitHub.service.ts"
 import { EditRecords } from "../Hook/EditRecords.service.ts"
 import { ToldRecord } from "../Orchestrator/ToldRecord.service.ts"
-import { bareJobName } from "./CiPartition.schema.ts"
 import { partitions } from "./CiPartitions.data.ts"
 import { lateChecks } from "./LateChecks.data.ts"
 import type { PressureTake } from "./Pressure.schema.ts"
@@ -100,7 +99,7 @@ const makePressure = Effect.fn("Pressure.make")(function* (): Effect.fn.Return<
       records: kept,
       jobs: A.flatMap(read.reads, (one) => one.jobs),
       told,
-      late: (check) => HashSet.has(late, bareJobName(check))
+      late: (check) => HashSet.has(late, check)
     })
     const complete = read.plan.left === 0
     return {

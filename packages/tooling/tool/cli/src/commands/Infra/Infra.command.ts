@@ -141,11 +141,12 @@ export const infraSetupCommand = Command.make(
 )
 
 const planFile = Argument.String("file").pipe(
-  Argument.withDescription("The file `alchemy deploy --dry-run` printed the stage's plan to")
+  Argument.withDescription("The file `alchemy deploy --dry-run` or `alchemy plan` printed the plan to")
 )
 
 /**
- * `infra plan-check <file>`: guards the app's database and the model Worker's Durable Object records.
+ * `infra plan-check <file>`: guards the app's database, the model Worker's Durable Object records, and GitHub's
+ * repository with its environments.
  *
  * @category programs
  */
@@ -161,11 +162,11 @@ export const infraPlanCheckCommand = Command.make(
   (args) => Effect.flatMap(planCheck(args), emit(PlanFinding.planSentence))
 ).pipe(
   Command.withDescription(
-    "Check that a printed plan keeps the database and model Worker. Use `--require-existing-data` for staging to verify both resources remain managed by Alchemy."
+    "Check that a printed plan keeps the database and model Worker, and that a plan of GitHub's stacks (`packages/infra/src/GitHub.stack.ts`, `AuthTrialWorkflow.stack.ts`) keeps the repository and its environments: one that replaces, deletes or orphans any of them is refused. Only the app's deploys run it by themselves; run it by hand on GitHub's plans. Use `--require-existing-data` for staging to verify both resources remain managed by Alchemy."
   ),
   example({
     words: "plan.txt",
-    does: "Refuses the plan in plan.txt when it deletes or replaces the database or model Worker"
+    does: "Refuses the plan in plan.txt when it deletes, replaces or orphans the database, the model Worker, or GitHub's repository or an environment of it"
   })
 )
 

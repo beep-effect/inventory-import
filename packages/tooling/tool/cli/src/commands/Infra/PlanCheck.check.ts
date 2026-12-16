@@ -6,6 +6,9 @@
  *
  * **Details**
  *
+ * It also refuses a plan of the repository's stack that would replace, delete or forget the repository or one of its
+ * environments. That stack is deployed from a workstation, so no workflow asks for this: a person runs it.
+ *
  * Must not break: a plan it cannot read is refused, never passed. A deploy that goes ahead because the printed plan
  * changed its shape is the failure this file exists to stop.
  *
@@ -53,6 +56,43 @@ export const databaseResource = "Database"
 export const modelWorkerResource = "ModelWorker"
 
 /**
+ * What the stacks keep on GitHub that must outlive a plan: the repository and its environments
+ *
+ * **Details**
+ *
+ * Each is the name its stack declares it by: the hosted trials' stack declares `AuthIntegration`, the repository's
+ * the others. The test compares them with both stacks' source, so an environment added or renamed there also requires
+ * updating the guard. No app stage's plan names any of them.
+ *
+ * @see {@link RepositoryResource.Encoded} for the encoded form
+ * @category models
+ */
+export const RepositoryResource = LiteralKit([
+  "Repository",
+  "Production",
+  "Preview",
+  "Staging",
+  "TurboCacheWrite",
+  "AuthIntegration"
+]).pipe(
+  $I.annotate("RepositoryResource", {
+    description: "What the stacks keep on GitHub that must outlive a plan: the repository and its environments"
+  })
+)
+
+export type RepositoryResource = typeof RepositoryResource.Type
+
+export declare namespace RepositoryResource {
+  /**
+   * The encoded form accepted by the `RepositoryResource` schema.
+   *
+   * @see {@link RepositoryResource} for the schema that accepts it
+   * @category models
+   */
+  export type Encoded = "Repository" | "Production" | "Preview" | "Staging" | "TurboCacheWrite" | "AuthIntegration"
+}
+
+/**
  * What a plan does to one resource, in Alchemy's words
  *
  * @category models
@@ -80,12 +120,12 @@ export declare namespace PlanAction {
  * The three that end with the Worker on a database that holds nothing: `delete` removes it, `replace` makes a new
  * empty one in its place, and `orphaned` drops it from the state, so the next deploy makes a new empty one. The same
  * three end with the model's Worker on Durable Objects that hold nothing: a Worker's objects are its own and go with
- * it.
+ * it. For the repository and its environments they put the live one at risk of a delete, or forget it.
  */
-const losesRows = S.is(PlanAction.pick(["replace", "delete", "orphaned"]))
+const losesResource = S.is(PlanAction.pick(["replace", "delete", "orphaned"]))
 
 /**
- * Whether a printed plan keeps the database's rows and the models' records
+ * Whether a printed plan keeps the database's rows, the models' records and the repository's settings
  *
  * **Details**
  *
@@ -103,12 +143,16 @@ export const PlanFinding = S.TaggedUnion({
   LosesModels: {
     action: PlanAction.pipe(S.annotateKey({ description: "What the plan does to the model's Worker" }))
   },
+  LosesRepositorySettings: {
+    resource: RepositoryResource.pipe(S.annotateKey({ description: "The repository or the environment it names" })),
+    action: PlanAction.pipe(S.annotateKey({ description: "What the plan does to it" }))
+  },
   Unreadable: {
     why: S.String.pipe(S.annotateKey({ description: "What the text lacks that a printed plan has" }))
   }
 }).pipe(
   $I.annotate("PlanFinding", {
-    description: "Whether a printed plan keeps the database's rows and the models' records"
+    description: "Whether a printed plan keeps the database's rows, the models' records and the repository's settings"
   }),
   withStatics((schema) => ({
     /**
@@ -118,7 +162,9 @@ export const PlanFinding = S.TaggedUnion({
      */
     planSentence: schema.match({
       Keeps: ({ resources }) =>
-        out(`infra plan-check OK  the plan names ${resources} resources and keeps the database's rows`),
+        out(
+          `infra plan-check OK  the plan names ${resources} resources and loses none this guards: the database, the model's Worker, GitHub's repository and its environments`
+        ),
       LosesDatabase: ({ action }) =>
         err(
           PlanAction.is.create(action) || PlanAction.is.adopted(action)
@@ -130,6 +176,10 @@ export const PlanFinding = S.TaggedUnion({
           PlanAction.is.create(action) || PlanAction.is.adopted(action)
             ? "infra plan-check REFUSED  the plan must keep the existing model Worker in staging's Alchemy state. Verify its Durable Objects and state before retrying. Nothing was deployed."
             : `infra plan-check REFUSED  the plan would ${action} the model's Worker, and every record its models keep in its Durable Objects would go with it. Nothing was deployed. If this is meant, deploy from a workstation.`
+        ),
+      LosesRepositorySettings: ({ resource, action }) =>
+        err(
+          `infra plan-check REFUSED  the plan says [${resource}] ${action}, and GitHub's repository or an environment with its secrets must outlive a plan. Nothing was deployed. If this is meant, first look for a replacement that stopped half way (docs/operations.md, "The repository's own plan"), then deploy from a workstation.`
         ),
       Unreadable: ({ why }) =>
         err(
@@ -209,6 +259,30 @@ export declare namespace PlanFinding {
     }
   }
   /**
+   * Narrows `PlanFinding` to records whose `_tag` is `"LosesRepositorySettings"`. Read the decoded payload from
+   * `resource` and `action`.
+   *
+   * @category models
+   */
+  export type LosesRepositorySettings = Extract<PlanFinding, { readonly _tag: "LosesRepositorySettings" }>
+  /**
+   * The wire representation of the `LosesRepositorySettings` case of `PlanFinding` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace LosesRepositorySettings {
+    /**
+     * The `LosesRepositorySettings` case of `PlanFinding` in its serialized form, with `resource` and `action`.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "LosesRepositorySettings"
+      readonly resource: RepositoryResource.Encoded
+      readonly action: PlanAction.Encoded
+    }
+  }
+  /**
    * Narrows `PlanFinding` to records whose `_tag` is `"Unreadable"`. Read the decoded payload from `why`.
    *
    * @category models
@@ -235,7 +309,12 @@ export declare namespace PlanFinding {
    *
    * @category models
    */
-  export type Encoded = Keeps.Encoded | LosesDatabase.Encoded | LosesModels.Encoded | Unreadable.Encoded
+  export type Encoded =
+    | Keeps.Encoded
+    | LosesDatabase.Encoded
+    | LosesModels.Encoded
+    | LosesRepositorySettings.Encoded
+    | Unreadable.Encoded
 }
 
 /** The escape character a terminal's colour code starts with. */
@@ -410,6 +489,24 @@ const strictRows = (lines: ReadonlyArray<string>) => {
   )
 }
 
+type NamedRow = O.Option.Value<ReturnType<typeof named>>
+
+/**
+ * The rows read, when none that loses something went unread: for each such action the summary's count is the number of
+ * its rows. A binding never prints one of these, so the counts are exact.
+ */
+const everyLoss = (input: { readonly summary: string; readonly rows: ReadonlyArray<NamedRow> }) =>
+  O.match(readSummary(bareLine(input.summary)), {
+    onNone: () => Result.fail(unreadable("invalid plan summary")),
+    onSome: (counts) => {
+      const isRead = (action: PlanAction) =>
+        A.countBy(input.rows, (row) => row.action === action) === O.getOrElse(R.get(counts, `to ${action}`), () => 0)
+      return A.every(A.filter(PlanAction.literals, losesResource), isRead)
+        ? Result.succeed(input.rows)
+        : Result.fail(unreadable("the summary counts a loss whose row was not read, or a row one it does not count"))
+    }
+  })
+
 const planResources = (input: { readonly printed: string; readonly requireExistingData: boolean }) => {
   const lines = Str.split("\n")(Str.replace(colourCodes, "")(input.printed))
   const summary = A.findFirst(lines, Str.includes("Plan: "))
@@ -419,13 +516,20 @@ const planResources = (input: { readonly printed: string; readonly requireExisti
   const parsed = input.requireExistingData
     ? strictRows(lines)
     : Result.succeed(A.filterMap(lines, Filter.fromPredicateOption(named)))
+  const read = Result.flatMap(parsed, (rows) => everyLoss({ summary: summary.value, rows }))
   const empty = Str.includes("Plan: no resources")(summary.value)
   return Result.flatMap(parsed, (resources) =>
-    A.isReadonlyArrayEmpty(resources) && !empty
-      ? Result.fail(unreadable("the plan names no resource"))
-      : Result.succeed(resources)
+    A.isReadonlyArrayEmpty(resources) && !empty ? Result.fail(unreadable("the plan names no resource")) : read
   )
 }
+
+const repositoryLoss = (resources: ReadonlyArray<{ readonly resource: string; readonly action: PlanAction }>) =>
+  A.findFirst(RepositoryResource.literals, (resource) =>
+    pipe(
+      A.findFirst(resources, (one) => one.resource === resource && losesResource(one.action)),
+      O.map(({ action }): PlanFinding => PlanFinding.cases.LosesRepositorySettings.make({ resource, action }))
+    )
+  )
 
 const inspectPlan = (input: { readonly printed: string; readonly requireExistingData: boolean }): PlanFinding => {
   const parsed = planResources(input)
@@ -443,20 +547,22 @@ const inspectPlan = (input: { readonly printed: string; readonly requireExisting
       resources,
       (one) =>
         one.resource === name &&
-        (losesRows(one.action) ||
+        (losesResource(one.action) ||
           (input.requireExistingData && (PlanAction.is.create(one.action) || PlanAction.is.adopted(one.action))))
     )
   return pipe(
     loses(databaseResource),
     O.map(({ action }): PlanFinding => PlanFinding.cases.LosesDatabase.make({ action })),
     O.orElse(() => O.map(loses(modelWorkerResource), ({ action }) => PlanFinding.cases.LosesModels.make({ action }))),
+    O.orElse(() => repositoryLoss(resources)),
     O.getOrElse(() => PlanFinding.cases.Keeps.make({ resources: A.length(resources) }))
   )
 }
 
 /**
  * Reads a printed plan. No `Plan:` line is not a plan (the command failed, or its output changed); a plan that says
- * it changes something and names no resource is not one this can judge.
+ * it changes something and names no resource is not one this can judge, and nor is one whose summary counts more
+ * resources replaced, deleted or orphaned than it names: the row that is missing may be the one guarded.
  *
  * **Example** (Refusing a plan that replaces the database)
  *

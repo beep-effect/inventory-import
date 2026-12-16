@@ -8,5 +8,12 @@
     "types": ["@cloudflare/workers-types/experimental", "vite/client"],
     "moduleResolution": "bundler"
   },
-  "include": ["src/server", "src/api", "src/domain", "src/internal/identity.ts", "test/server/WebsiteStartup.test.ts"]
+  "include": [
+    "src/server",
+    "src/api",
+    "src/domain",
+    "src/internal/identity.ts",
+    "test/server/WebsiteStartup.test.ts",
+    "test/server/fixtures"
+  ]
 }

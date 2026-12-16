@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:798e37f26f9d42795e7f8f7a5d859ec58e1ef744a8e07c47a6e906d4d05bef40",
+  "review_key": "similar-code:review:v1:b119af5a922a13b762529fece34c6a423208852be59f0d402e53746d2340106e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "account allows a deploy job the account's own permission groups (Workers, D1, the secrets store) on the account; zones allows production's job the zone groups (routes, DNS, Page Rules) on every zone of the account, a nested map. Two Cloudflare token policies with other groups and another shape of resource."
+}

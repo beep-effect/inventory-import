@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:344628ab40ea4b223226f1110c4c526da9df46b2faf02d21b84deadcd1d52602",
+  "review_key": "similar-code:review:v1:7ec4faa60546684d2c61499621768f74e20d3b9469032bb60ce10d7ec554e3aa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "@inventory/data-table's SelectFilterValue edits the texts of one filter menu row's draft; the kit's DataTableFacetedFilterContent is a toolbar button that sets a TanStack column's filter, with badges and Clear. Another package, another state and another place on screen."
+}

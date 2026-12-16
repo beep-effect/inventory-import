@@ -36,6 +36,7 @@ import type { ProviderService } from "alchemy/Provider"
 import { Cli } from "alchemy/Report"
 import type { State } from "alchemy/State"
 
+import { authTrialWorkflow } from "@beep/infra/AuthTrialWorkflow"
 import { github } from "@beep/infra/GitHub"
 import { InfraStage } from "@beep/infra/InfraStage"
 import { GivenLocalSettings, KeptAcrossRestarts, inventory } from "@beep/infra/Inventory"
@@ -289,6 +290,19 @@ layer(
   )
 
   it.effect(
+    "leaves the repository and its environments on GitHub when their records are replaced or dropped",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Effect.Services<typeof declarations>> {
+      const stack = yield* declarations
+      const policyOf = (id: string) => O.map(R.get(stack.resources, id), (resource) => resource.RemovalPolicy)
+      expect(A.map(["Repository", "Production", "Preview", "Staging", "TurboCacheWrite"], policyOf)).toEqual(
+        A.replicate(O.some("retain"), 5)
+      )
+      // A key or a setting this stack stops declaring still leaves GitHub.
+      expect(A.map(["ProductionModelKey", "TurboCacheApi"], policyOf)).toEqual(A.replicate(O.some("destroy"), 2))
+    })
+  )
+
+  it.effect(
     "requires the CI jobs on main and protects release tags and branches",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Effect.Services<typeof declarations>> {
       const stack = yield* declarations
@@ -389,6 +403,36 @@ layer(
         creation: true,
         update: true
       })
+    })
+  )
+})
+
+layer(
+  declarationLayer({
+    stage: "auth-integration",
+    env: {
+      PREVIEW_CLOUDFLARE_ACCOUNT_ID: repoSettings.PREVIEW_CLOUDFLARE_ACCOUNT_ID,
+      PREVIEW_CLOUDFLARE_API_TOKEN: repoSettings.PREVIEW_CLOUDFLARE_API_TOKEN,
+      AUTH_INTEGRATION_NEON_ORG: "synthetic-neon-organization",
+      NEON_API_KEY: "synthetic-neon-key"
+    }
+  })
+)("the hosted trials' GitHub declarations", (it) => {
+  it.effect(
+    "leave the environment on GitHub when its record is replaced or dropped, and retire its credentials",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Config.ConfigError,
+      Effect.Services<typeof authTrialWorkflow> | Alchemy.Stack
+    > {
+      yield* authTrialWorkflow
+      const stack = yield* Alchemy.Stack
+      expect(resourceProps(stack, "AuthIntegration")).toMatchObject({
+        name: "auth-integration",
+        deploymentBranchPolicy: mainOnly
+      })
+      expect(stack.resources.AuthIntegration).toHaveProperty("RemovalPolicy", "retain")
+      expect(stack.resources.NeonApiKey).toHaveProperty("RemovalPolicy", "destroy")
     })
   )
 })

@@ -93,7 +93,7 @@ jobs:
       # (6 MB of the 21 MB a group's scan leaves, 2026-12-10).
       - name: Every function's vector
         continue-on-error: true
-        run: bun run beep ci similar-code-scan HEAD~5 "$RUNNER_TEMP/similar-code.json"
+        run: bun run beep ci similar-code-scan HEAD~5 "$RUNNER_TEMP/similar-code"
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.vectors.outputs.cache-hit != 'true' }}
         with:

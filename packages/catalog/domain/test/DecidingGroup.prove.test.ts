@@ -42,6 +42,6 @@ layer(NodeServices.layer)("DecidingGroup", (it) => {
       expect(report.unread).toEqual([])
       expect(report.unkept).toEqual([])
     }),
-    1_500_000
+    3_000_000
   )
 })

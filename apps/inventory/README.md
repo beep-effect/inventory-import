@@ -8,7 +8,7 @@ From the repository root, run `bun run --cwd . dev` and open the printed HTTPS U
 
 ## Boundaries
 
-This site serves the browser and API. Use the root launcher to include the model Worker when checking live updates.
+This site serves the browser and API. Its own `dev` command runs the models in memory, live updates included. Use the root launcher to run them in the model Worker, which keeps what they hold.
 
 ## Verify
 

@@ -538,6 +538,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
   // every file. Each waits for the CLI's `transit`, which folds in the kit and libraries it imports.
   it.effect.each([
     { law: "cause-string", reads: "code" },
+    { law: "comment-paths", reads: "code" },
     { law: "decision-pointers", reads: "every file" },
     { law: "die", reads: "code" },
     { law: "dual", reads: "code" },
@@ -549,6 +550,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
     { law: "module-headers", reads: "code" },
     { law: "native-arrays", reads: "code" },
     { law: "opaque-structs", reads: "code" },
+    { law: "provenance", reads: "code" },
     { law: "reporting", reads: "code" },
     { law: "runs", reads: "code" },
     { law: "schema-types", reads: "code" },

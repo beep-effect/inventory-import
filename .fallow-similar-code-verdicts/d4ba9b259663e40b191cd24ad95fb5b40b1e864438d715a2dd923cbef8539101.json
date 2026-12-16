@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d4ba9b259663e40b191cd24ad95fb5b40b1e864438d715a2dd923cbef8539101",
+  "review_key": "similar-code:review:v1:d5ba2f16fd6a8d4217cdb684d84722faba4cde8fad8d63b6acc84cffad37b86a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "plain is for a job that runs no turbo of its own: no width, no shared cache, no times; packageChecks sets each of these for turbo. Two rows of settings of one schema, RunnerSettings."
+}

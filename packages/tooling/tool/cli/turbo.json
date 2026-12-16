@@ -229,12 +229,14 @@
       "outputs": []
     },
     // No comment names a repository path: code is named in backticks or linked (`beep laws comment-paths`;
-    // docs/building.md, "Comments and documentation"), but in the files its ledger lists.
+    // docs/building.md, "Comments and documentation").
     "comment-paths:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/**/.gitignore",
+        "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -242,9 +244,9 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
-        "$TURBO_ROOT$/**/ledgers/comment-paths.json",
-        "$TURBO_ROOT$/{apps,packages}/**/package.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
@@ -1231,12 +1233,14 @@
       "outputs": []
     },
     // No comment carries a date, a person's name, a goal, a plan step or a pull request number (`beep laws
-    // provenance`), but in the files its ledger lists: the goals' folders name the goals.
+    // provenance`): the goals' folders name the goals.
     "provenance:check": {
-      // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
-      "cache": false,
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
       "inputs": [
-        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/**/.gitignore",
+        "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "$TURBO_ROOT$/goals/**",
@@ -1245,9 +1249,9 @@
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
-        "$TURBO_ROOT$/**/ledgers/provenance.json",
-        "$TURBO_ROOT$/{apps,packages}/**/package.json",
-        "src/**"
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
       ],
       "outputs": []
     },
