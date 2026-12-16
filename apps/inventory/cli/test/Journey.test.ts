@@ -11,13 +11,16 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import type * as PlatformError from "effect/PlatformError"
 import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
+import type { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
 import { Journey } from "../src/commands/Journey/Journey.service.ts"
 import { keptEvidence } from "../src/commands/Journey/TakeBackKept.command.ts"
 import { differences } from "../src/commands/Journey/TwoReviewers.rules.ts"
@@ -34,8 +37,13 @@ const played = (input: { readonly args: ReadonlyArray<string>; readonly chrome: 
     env: { CHROME_PATH: input.chrome }
   })
 
-it.effect("keeps a partial take-back run separate from a previous successful record", () =>
-  Effect.gen(function* () {
+it.effect(
+  "keeps a partial take-back run separate from a previous successful record",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    PlatformError.PlatformError | JourneyFailed,
+    FileSystem.FileSystem | Scope.Scope
+  > {
     const fs = yield* FileSystem.FileSystem
     const root = yield* fs.makeTempDirectoryScoped()
     const directory = `${root}/take-back-kept`
@@ -50,7 +58,7 @@ it.effect("keeps a partial take-back run separate from a previous successful rec
     expect(original).toBe("first")
     const record = yield* fs.readFileString(`${first}/record.txt`)
     expect(record).toBe("passed")
-  }).pipe(built(NodeServices.layer))
+  }, built(NodeServices.layer))
 )
 
 describe("journey, run through its command line", () => {
