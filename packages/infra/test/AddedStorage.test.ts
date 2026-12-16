@@ -14,7 +14,7 @@ import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Order from "effect/Order"
-import * as S from "effect/Schema"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import * as Alchemy from "alchemy"
@@ -35,8 +35,7 @@ const reviewed = A.map(
   ([className]) => className
 )
 
-// literal-case: Cloudflare's own name for this kind of binding.
-const DurableObjectBinding = S.Struct({ type: S.Literal("durable_object_namespace"), className: S.String })
+const stagingInventory = inventory.pipe(InfraStage.provided, refusalsAsConfig)
 
 const inOrder = (names: ReadonlyArray<string>) => A.sort(A.dedupe(names), Order.String)
 
@@ -45,17 +44,19 @@ layer(declarationLayer({ stage: "staging", env: { STAGING_TEST_ACCOUNT_PASSWORD:
   (it) => {
     it.effect(
       "are the ones it held and the ones its deploy is told it may add",
-      Effect.fnUntraced(function* () {
-        yield* inventory.pipe(InfraStage.provided, refusalsAsConfig)
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Effect.Error<typeof stagingInventory>,
+        Effect.Services<typeof stagingInventory> | Alchemy.Stack
+      > {
+        yield* stagingInventory
         const stack = yield* Alchemy.Stack
         const bound = stack.bindings.ModelWorker
         assertDefined(bound)
-        const declared = A.map(
-          A.filter(
-            A.flatMap(bound, ({ data }) => data.bindings ?? []),
-            S.is(DurableObjectBinding)
-          ),
-          ({ className }) => className
+        const declared = A.filterMap(
+          A.flatMap(bound, ({ data }) => A.flatten(A.fromNullishOr(data.bindings))),
+          (binding) =>
+            binding.type === "durable_object_namespace" ? Result.succeed(binding.className) : Result.failVoid
         )
         expect(inOrder(declared)).toEqual(inOrder([...heldBeforeTheList, ...reviewed]))
       })

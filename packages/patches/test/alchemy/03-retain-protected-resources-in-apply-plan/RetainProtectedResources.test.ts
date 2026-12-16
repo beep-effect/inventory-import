@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -83,6 +84,10 @@ const priorState = ({
   attr: { id: fqn }
 })
 
+/** An observed event, followed by the storage the command allows the resource to gain. */
+const withAdditions = (event: string) => (additions: ReadonlyArray<string> | undefined) =>
+  A.join([event, ...A.flatten(A.fromNullishOr(additions))], " ")
+
 const fixture = (options: {
   readonly reconciled: Ref.Ref<ReadonlyArray<string>>
   readonly retainModel: boolean
@@ -91,28 +96,28 @@ const fixture = (options: {
   readonly observe: (event: string) => Effect.Effect<void>
   readonly workerRefusal: O.Option<Provider.ProviderError>
   readonly workerCannotVerify?: boolean
-  readonly modelRevision?: number
+  readonly modelRevision: number
 }) => {
   const reconcile = ({
     fqn,
     retainPhysical,
-    retainPhysicalAdditions = []
+    retainPhysicalAdditions
   }: {
     readonly fqn: string
     readonly retainPhysical?: boolean
     readonly retainPhysicalAdditions?: ReadonlyArray<string>
   }) =>
     Ref.update(options.reconciled, (applied) => [...applied, fqn]).pipe(
-      Effect.andThen(options.observe(A.join([`reconcile ${fqn} ${retainPhysical}`, ...retainPhysicalAdditions], " "))),
+      Effect.andThen(options.observe(withAdditions(`reconcile ${fqn} ${retainPhysical}`)(retainPhysicalAdditions))),
       Effect.as({ id: fqn })
     )
   const verified = ({
     output,
-    additions = []
+    additions
   }: {
     readonly output: Attr
-    readonly additions?: ReadonlyArray<string>
-  }) => options.observe(A.join([`verify ${output.id}`, ...additions], " "))
+    readonly additions?: ReadonlyArray<string> | undefined
+  }) => options.observe(withAdditions(`verify ${output.id}`)(additions))
   const read = ({ output }: { readonly output: Attr | undefined }) => Effect.succeed(output)
   const readModel = options.offerModelAdoption ? () => Effect.succeed({ id: "ModelWorker" }) : read
   const remove = () => unexpected("A protected resource was removed")
@@ -137,7 +142,7 @@ const fixture = (options: {
           ...(options.workerCannotVerify === true
             ? {}
             : {
-                verifyPhysicalRetention: (output, additions = []) =>
+                verifyPhysicalRetention: (output, additions) =>
                   O.match(options.workerRefusal, {
                     onNone: () => verified({ output, additions }),
                     onSome: Effect.fail
@@ -149,7 +154,7 @@ const fixture = (options: {
     },
     Effect.gen(function* () {
       yield* database("Database", { revision: 2 }).pipe(Alchemy.RemovalPolicy.protect())
-      yield* model("ModelWorker", { revision: options.modelRevision ?? 1 }).pipe(
+      yield* model("ModelWorker", { revision: options.modelRevision }).pipe(
         Alchemy.RemovalPolicy.protect(options.protectModel)
       )
     })
@@ -191,6 +196,7 @@ layer(services)("retention on the applied Alchemy plan", (it) => {
               retainModel: true,
               protectModel: true,
               offerModelAdoption: false,
+              modelRevision: 1,
               workerRefusal: O.none(),
               observe: (event) => Ref.update(events, (seen) => [...seen, event])
             })
@@ -229,9 +235,10 @@ layer(services)("retention on the applied Alchemy plan", (it) => {
       )
       const sequence = yield* Ref.get(events)
       expect(A.take(sequence, 2)).toEqual(["verify Database", "verify ModelWorker First.Domain Second"])
-      expect(new Set(A.drop(sequence, 2))).toEqual(
-        new Set(["reconcile Database true", "reconcile ModelWorker true First.Domain Second"])
-      )
+      expect(A.sort(A.drop(sequence, 2), Order.String)).toEqual([
+        "reconcile Database true",
+        "reconcile ModelWorker true First.Domain Second"
+      ])
     })
   )
 
@@ -241,6 +248,7 @@ layer(services)("retention on the applied Alchemy plan", (it) => {
     retainModel: true,
     protectModel: true,
     offerModelAdoption: false,
+    modelRevision: 1,
     required: requiredWorker,
     extra: [],
     observe: () => Effect.void,

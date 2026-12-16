@@ -189,8 +189,8 @@ type TopologyRead<A = ReadonlyArray<unknown>> = {
   readonly initial: A
   readonly later: A
   readonly firstAfterPut: A
-  /** How many reads after the upload still answer `firstAfterPut`: one when left out. */
-  readonly laggingReads?: number
+  /** How many reads after the upload still answer `firstAfterPut`. */
+  readonly laggingReads: number
   readonly afterPut: A
   readonly terminal: A
 }
@@ -215,6 +215,7 @@ const repeatedRead = <A>(value: A): TopologyRead<A> => ({
   initial: value,
   later: value,
   firstAfterPut: value,
+  laggingReads: 1,
   afterPut: value,
   terminal: value
 })
@@ -244,7 +245,7 @@ const readTopology = <A>({
   if (A.contains(preceding, topologyDeployments)) return values.terminal
   if (A.contains(preceding, topologyPut)) {
     const reads = A.filter(preceding, (request) => request === route)
-    return reads.length < 2 + (values.laggingReads ?? 1) ? values.firstAfterPut : values.afterPut
+    return reads.length < 2 + values.laggingReads ? values.firstAfterPut : values.afterPut
   }
   return A.contains(preceding, route) ? values.later : values.initial
 }
