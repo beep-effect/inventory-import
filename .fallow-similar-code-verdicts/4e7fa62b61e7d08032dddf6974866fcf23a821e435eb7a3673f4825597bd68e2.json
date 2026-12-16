@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4e7fa62b61e7d08032dddf6974866fcf23a821e435eb7a3673f4825597bd68e2",
+  "review_key": "similar-code:review:v1:86ed64d3601e2210a737b204b2563a582399af47f88e34d6a82cfc5180ac68b4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "forwarded resolves public names through aliases and wildcard exports to defining source spans. dependencies records immediate module edges, including a nested import type in a private declaration with no corresponding export. Replacing those edges with final declaration spans would skip intermediate barrels and leave receipts valid after a barrel changes. The two traversals share a checker lookup but require different symbols and outputs."
+}
