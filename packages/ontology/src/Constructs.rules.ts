@@ -471,9 +471,8 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
   const terms = termsOf(vocabulary)
   const under = (namespace: string) => (iri: string) => Str.startsWith(namespace)(iri)
   const underBase = (iri: string): boolean => iri === vocabulary.base || under(`${vocabulary.base}/`)(iri)
-  const registry = R.values(w3)
   const known = (iri: string): boolean =>
-    underBase(iri) || under(vocabulary.gist.namespace)(iri) || A.some(registry, (namespace) => under(namespace)(iri))
+    underBase(iri) || under(vocabulary.gist.namespace)(iri) || R.some(w3, (namespace) => under(namespace)(iri))
   const annotationHomes = [w3.skos, w3.dcterms]
   const document = FileKind.match(kind, {
     Owl: () => O.some(ontologyIri(vocabulary)),
@@ -560,8 +559,7 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
     return placed ? [] : [found(subject, "Namespace", "the subject is no term, no document and no node of the graph")]
   }
   // Only this exact declaration may use a registry datatype as its subject.
-  const declaresDate =
-    kind === "Owl" && A.some(R.values(vocabulary.datatypeProperties), (entry) => entry.datatype === "xsd:date")
+  const declaresDate = kind === "Owl" && R.some(vocabulary.datatypeProperties, (entry) => entry.datatype === "xsd:date")
   const subjectFindings: {
     (subject: Iri): (statement: ParsedTriple) => ReadonlyArray<ConstructFinding>
     (statement: ParsedTriple, subject: Iri): ReadonlyArray<ConstructFinding>
@@ -616,7 +614,7 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
     const object = statement.object
     return ParsedNode.guards.Iri(object) &&
       statement.predicate !== type &&
-      A.some(registry, (namespace) => under(namespace)(object.iri)) &&
+      R.some(w3, (namespace) => under(namespace)(object.iri)) &&
       !(statement.predicate === term("rdfs", "range") && under(w3.xsd)(object.iri))
       ? [
           found(

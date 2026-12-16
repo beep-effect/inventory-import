@@ -52,7 +52,7 @@ import { nameOf, nodes, syntaxNodeTypes, typeIs } from "./tryCode.ts"
 export interface Owner {
   readonly name: string
   readonly dir: string
-  readonly exports: Readonly<Record<string, unknown>>
+  readonly exports: R.ReadonlyRecord<string, unknown>
 }
 
 /**
@@ -63,7 +63,7 @@ export interface Owner {
  */
 export const asOwner = (workspace: {
   readonly dir: string
-  readonly manifest: { readonly name: O.Option<string>; readonly exports: Readonly<Record<string, unknown>> }
+  readonly manifest: { readonly name: O.Option<string>; readonly exports: R.ReadonlyRecord<string, unknown> }
 }): ReadonlyArray<Owner> =>
   workspace.manifest.name.pipe(
     O.toArray,
@@ -93,7 +93,7 @@ export interface Layout {
  *
  * @category constants
  */
-export const reactNames: Readonly<Record<string, string>> = {
+export const reactNames: R.ReadonlyRecord<string, string> = {
   react: "React",
   "react-dom": "ReactDOM",
   "react-dom/client": "ReactDOMClient",
@@ -500,7 +500,7 @@ const seenAs: {
     scope: {
       readonly declarations: ReadonlyArray<Node>
       readonly used: ReadonlyArray<string>
-      readonly renames: Readonly<Record<string, string>>
+      readonly renames: R.ReadonlyRecord<string, string>
     },
     above: Node | undefined
   ): (node: Node) => Seen
@@ -509,7 +509,7 @@ const seenAs: {
     scope: {
       readonly declarations: ReadonlyArray<Node>
       readonly used: ReadonlyArray<string>
-      readonly renames: Readonly<Record<string, string>>
+      readonly renames: R.ReadonlyRecord<string, string>
     },
     above: Node | undefined
   ): Seen
@@ -520,7 +520,7 @@ const seenAs: {
     scope: {
       readonly declarations: ReadonlyArray<Node>
       readonly used: ReadonlyArray<string>
-      readonly renames: Readonly<Record<string, string>>
+      readonly renames: R.ReadonlyRecord<string, string>
     },
     above: Node | undefined
   ): Seen => {

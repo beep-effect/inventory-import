@@ -10,6 +10,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -62,7 +63,7 @@ export const prePushProcess = Effect.fn("PrePush.process")(function* (call: {
   readonly cwd: string
   readonly command: string
   readonly args: ReadonlyArray<string>
-  readonly env?: Readonly<Record<string, string | undefined>> | undefined
+  readonly env?: R.ReadonlyRecord<string, string | undefined> | undefined
   readonly live?: boolean
   readonly guarded?: boolean
 }): Effect.fn.Return<PrePushProcessResult, RepoError | Config.ConfigError, ChildProcessSpawner.ChildProcessSpawner> {

@@ -16,6 +16,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
@@ -132,7 +133,7 @@ interface ModelMetadataShape {
 class ModelMetadata extends Context.Service<ModelMetadata, ModelMetadataShape>()($T.id("ModelMetadata")) {}
 
 /** A config provider over the given environment; an empty value counts as unset. */
-const configFrom = (env: Readonly<Record<string, string>>): Layer.Layer<never> =>
+const configFrom = (env: R.ReadonlyRecord<string, string>): Layer.Layer<never> =>
   ConfigProvider.layer(ConfigProvider.fromEnv({ env }))
 
 /** The request body's text, when the client sent it as bytes. */
@@ -199,8 +200,8 @@ const malformedFixture = Layer.unwrap(
 
 /** The model names and vector size the live layers resolve from the given environments. */
 const resolvedMetadata = Effect.fnUntraced(function* (input: {
-  readonly languageEnv: Readonly<Record<string, string>>
-  readonly embeddingEnv: Readonly<Record<string, string>>
+  readonly languageEnv: R.ReadonlyRecord<string, string>
+  readonly embeddingEnv: R.ReadonlyRecord<string, string>
   readonly dimensions: number
 }): Effect.fn.Return<ModelMetadataShape, Config.ConfigError | S.SchemaError, Scope.Scope> {
   const languageContext = yield* Layer.build(OpenAiLanguageModelLive.pipe(Layer.provide(configFrom(input.languageEnv))))
@@ -213,7 +214,7 @@ const resolvedMetadata = Effect.fnUntraced(function* (input: {
   return ModelMetadata.of({ languageModelName, embeddingModelName, dimensions })
 })
 
-const keyOnly = { [OPENAI_API_KEY_ENV]: "fixture" }
+const keyOnly = R.singleton(OPENAI_API_KEY_ENV, "fixture")
 
 const defaultMetadataFixture = Layer.effect(
   ModelMetadata,

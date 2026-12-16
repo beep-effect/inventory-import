@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { ChangeState } from "./values/ChangeState.value.ts"
 
 /**
@@ -11,7 +13,7 @@ import type { ChangeState } from "./values/ChangeState.value.ts"
  *
  * @category constants
  */
-export const changeStateWords: Readonly<Record<Exclude<ChangeState, "Applied">, string>> = {
+export const changeStateWords: R.ReadonlyRecord<Exclude<ChangeState, "Applied">, string> = {
   Proposed: "proposed",
   Accepted: "accepted"
 }

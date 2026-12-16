@@ -425,7 +425,7 @@ export const patternKeys = Effect.fn("PatternKeys.patternKeys")(function* (): Ef
       const text = yield* repo.text(repo.join(repo.root, where))
       const manifest = yield* repo.json(Manifest)(repo.join(repo.root, where))
       const placeOf = (key: string) => `${where}:${keyLine(text, key)}`
-      const readings = A.map(R.toEntries(manifest.exports), ([key, target]) => ({
+      const readings = R.collect(manifest.exports, (key, target) => ({
         key,
         reading: readKey({ dir: ui.dir, layer: ui.layer, key, target })
       }))

@@ -220,9 +220,10 @@ export const ledgersLowered = Effect.fn("Sweep.ledgersLowered")(function* (
       if (Result.isFailure(ledger)) return [SweepFinding.cases.Unlisted.make({ why: ledger.failure })]
       const read = yield* linesOf(spec)
       if (Result.isFailure(read)) return [SweepFinding.cases.Unlisted.make({ why: read.failure })]
-      const now = R.fromEntries(
-        A.map(read.success, ({ file, found }): [string, number] => [file, A.length(found) - exceptedIn(spec)(file)])
-      )
+      const now = R.fromIterableWith(read.success, ({ file, found }): [string, number] => [
+        file,
+        A.length(found) - exceptedIn(spec)(file)
+      ])
       const rose = A.flatMap(R.toEntries(now), ([file, count]) => {
         const held = O.getOrElse(R.get(ledger.success, file), () => 0)
         return count > held ? [SweepFinding.cases.Rose.make({ ledger: path, file, held, now: count })] : []

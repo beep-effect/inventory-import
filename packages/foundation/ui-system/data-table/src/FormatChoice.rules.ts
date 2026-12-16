@@ -11,6 +11,7 @@ import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
@@ -285,7 +286,7 @@ export const formatChoicesFor: {
    */
   (
     parameters: FormatParameters,
-    properties: Readonly<Record<PropertyApiName, PropertyDefinition>>
+    properties: R.ReadonlyRecord<PropertyApiName, PropertyDefinition>
   ): (property: PropertyDescription) => ReadonlyArray<FormatChoice>
   /**
    * Data-first: the property, the parameters and the other properties.
@@ -305,14 +306,14 @@ export const formatChoicesFor: {
   (
     property: PropertyDescription,
     parameters: FormatParameters,
-    properties: Readonly<Record<PropertyApiName, PropertyDefinition>>
+    properties: R.ReadonlyRecord<PropertyApiName, PropertyDefinition>
   ): ReadonlyArray<FormatChoice>
 } = dual(
   3,
   (
     property: PropertyDescription,
     parameters: FormatParameters,
-    properties: Readonly<Record<PropertyApiName, PropertyDefinition>>
+    properties: R.ReadonlyRecord<PropertyApiName, PropertyDefinition>
   ): ReadonlyArray<FormatChoice> => {
     const type = property.definition.dataType
     const candidates: ReadonlyArray<FormatChoice> = PropertyType.guards.Boolean(type)

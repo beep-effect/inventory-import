@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
@@ -39,7 +41,7 @@ export declare namespace FailedKind {
  *
  * @category constants
  */
-export const failedAction: { readonly [Kind in FailedKind]: string } = {
+export const failedAction: R.ReadonlyRecord<FailedKind, string> = {
   Confirm: "ImportFailed",
   TakeBack: "TakeBackFailed"
 }

@@ -9,6 +9,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { BunExtension } from "@beep/lockfiles/BunExtension"
@@ -62,14 +63,14 @@ const buildSampleDocument = (input: {
       workspaces: {},
       packages: { effect: [`effect@${input.sample.version}`, "", {}] },
       trustedDependencies: input.sample.trusted,
-      overrides: { effect: input.sample.override }
+      overrides: R.singleton("effect", input.sample.override)
     },
     pnpm: {
       lockfileVersion: "9.0",
       importers: { ".": {} },
-      packages: { [`effect@${input.sample.version}`]: {} },
-      snapshots: { [`effect@${input.sample.version}`]: {} },
-      overrides: { effect: input.sample.override }
+      packages: R.singleton(`effect@${input.sample.version}`, {}),
+      snapshots: R.singleton(`effect@${input.sample.version}`, {}),
+      overrides: R.singleton("effect", input.sample.override)
     },
     yarn: {
       __metadata: { version: 8 },
@@ -90,12 +91,18 @@ const assertFormatExtension = (input: {
   if (input.format === "bun") {
     assert.deepStrictEqual(
       input.parsed.extension,
-      BunExtension.make({ trustedDependencies: input.sample.trusted, overrides: { effect: input.sample.override } })
+      BunExtension.make({
+        trustedDependencies: input.sample.trusted,
+        overrides: R.singleton("effect", input.sample.override)
+      })
     )
     return
   }
   if (input.format === "pnpm") {
-    assert.deepStrictEqual(input.parsed.extension, PnpmExtension.make({ overrides: { effect: input.sample.override } }))
+    assert.deepStrictEqual(
+      input.parsed.extension,
+      PnpmExtension.make({ overrides: R.singleton("effect", input.sample.override) })
+    )
   }
 }
 

@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -148,19 +149,19 @@ describe("the package quality loop's four laws", () => {
       const fresh = yield* inTree({ "packages/tooling/x/src/a.ts": matched(1) }, inRepository(law, spec))
       expect(fresh).toContain(`err: packages/tooling/x/src/a.ts:1  ${optionIdentitySpec.instead}`)
       const held = yield* inTree(
-        { "packages/tooling/x/ledgers/option-identity.json": json({ [listed]: 2 }), [listed]: matched(2) },
+        { "packages/tooling/x/ledgers/option-identity.json": json(R.singleton(listed, 2)), [listed]: matched(2) },
         inRepository(law, spec)
       )
       expect(held).toEqual([expect.stringContaining("out: option-identity:check OK")])
       const grew = yield* inTree(
-        { "packages/tooling/x/ledgers/option-identity.json": json({ [listed]: 2 }), [listed]: matched(3) },
+        { "packages/tooling/x/ledgers/option-identity.json": json(R.singleton(listed, 2)), [listed]: matched(3) },
         inRepository(law, spec)
       )
       expect(grew).toContain(
         `err: ${listed}  breaks the rule in 3 places, more than the 2 packages/tooling/x/ledgers/option-identity.json holds it to: a listed file may only lose places. Fix the new ones`
       )
       const fell = yield* inTree(
-        { "packages/tooling/x/ledgers/option-identity.json": json({ [listed]: 2 }), [listed]: matched(1) },
+        { "packages/tooling/x/ledgers/option-identity.json": json(R.singleton(listed, 2)), [listed]: matched(1) },
         inRepository(law, spec)
       )
       expect(fell).toContain(

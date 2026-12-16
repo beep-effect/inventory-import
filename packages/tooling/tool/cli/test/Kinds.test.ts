@@ -116,8 +116,8 @@ describe("the registry of kinds", () => {
     expect(place({ file: "src/Model/Allowance.gateway.ts", layer: "domain", ui: false })).toEqual(
       Placement.cases.Renamed.make({ ending: "gateway", to: "port" })
     )
-    expect(A.every(R.values(renamed), (to) => R.has(kinds, to))).toBe(true)
-    expect(A.some(R.keys(renamed), (from) => R.has(kinds, from))).toBe(false)
+    expect(R.every(renamed, (to) => R.has(kinds, to))).toBe(true)
+    expect(R.some(renamed, (_, from) => R.has(kinds, from))).toBe(false)
   })
 
   // The rule the experiment wrote its table of importers from: a screen never loads a port, a handler or an in-memory
@@ -280,11 +280,11 @@ describe("the registry of kinds", () => {
   } as const
 
   it("says what each UI row's file holds, on every UI row and on no other", () => {
-    const said = A.filterMap(
-      R.toEntries(kinds),
-      Filter.fromPredicateOption(([ending, kind]) => O.map(kind.uiHolds, (holds) => [ending, holds] as const))
+    const said = R.filterMap(
+      kinds,
+      Filter.fromPredicateOption((kind) => kind.uiHolds)
     )
-    expect(R.fromEntries(said)).toEqual(uiRows)
+    expect(said).toEqual(uiRows)
     const uiLayers: ReadonlyArray<Layer> = ["web", "review", "app", "library"]
     for (const ending of R.keys(uiRows)) {
       expect(
@@ -308,8 +308,8 @@ describe("the registry of kinds", () => {
   })
 
   it("gives every kind a layer that holds it and someone who may import it", () => {
-    expect(A.filter(R.toEntries(kinds), ([, kind]) => A.isReadonlyArrayEmpty(kind.heldBy))).toEqual([])
-    expect(A.filter(R.toEntries(kinds), ([, kind]) => A.isReadonlyArrayEmpty(kind.importedBy))).toEqual([])
+    expect(R.toEntries(R.filter(kinds, (kind) => A.isReadonlyArrayEmpty(kind.heldBy)))).toEqual([])
+    expect(R.toEntries(R.filter(kinds, (kind) => A.isReadonlyArrayEmpty(kind.importedBy)))).toEqual([])
   })
 
   it("writes one pattern key for each kind a package opens", () => {

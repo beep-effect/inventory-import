@@ -39,7 +39,7 @@ import { linesOf } from "./lines.ts"
  *
  * @category models
  */
-export type Node = Readonly<Record<string, unknown>> & {
+export type Node = R.ReadonlyRecord<string, unknown> & {
   readonly type: string
   readonly start: number
   readonly end: number
@@ -126,7 +126,7 @@ export const stringField: {
    * stringField("value")({ type: "Literal", value: "" }) // => O.some("")
    * ```
    */
-  (key: string): (node: Readonly<Record<string, unknown>>) => O.Option<string>
+  (key: string): (node: R.ReadonlyRecord<string, unknown>) => O.Option<string>
   /**
    * Data-first. Ignoring a numeric literal when looking for text.
    *
@@ -139,8 +139,8 @@ export const stringField: {
    * stringField({ type: "Literal", value: 3 }, "value") // => O.none()
    * ```
    */
-  (node: Readonly<Record<string, unknown>>, key: string): O.Option<string>
-} = dual(2, (node: Readonly<Record<string, unknown>>, key: string): O.Option<string> =>
+  (node: R.ReadonlyRecord<string, unknown>, key: string): O.Option<string>
+} = dual(2, (node: R.ReadonlyRecord<string, unknown>, key: string): O.Option<string> =>
   O.liftPredicate(node[key], P.isString)
 )
 

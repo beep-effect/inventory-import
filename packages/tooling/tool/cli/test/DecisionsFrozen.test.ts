@@ -354,7 +354,7 @@ describe("the freeze against main, in a repository", () => {
     "refuses an Answer changed on a branch of Markdown alone, with the file, the line and the way to supersede it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
-        { [file]: answered },
+        R.singleton(file, answered),
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* onMain()
@@ -378,7 +378,7 @@ describe("the freeze against main, in a repository", () => {
     "refuses a decision main holds as answered that the branch removed, and holds a brand-new one",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
-        { [file]: answered },
+        R.singleton(file, answered),
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* onMain()
@@ -398,7 +398,7 @@ describe("the freeze against main, in a repository", () => {
     "holds a new decision only, and says nothing was compared outside a git checkout",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const held = yield* inTree(
-        { [file]: answered },
+        R.singleton(file, answered),
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* onMain()
@@ -406,7 +406,7 @@ describe("the freeze against main, in a repository", () => {
           return yield* Effect.map(freeze(), render(freezeSentence))
         })
       )
-      const outside = yield* inTree({ [file]: answered }, Effect.map(freeze(), render(freezeSentence)))
+      const outside = yield* inTree(R.singleton(file, answered), Effect.map(freeze(), render(freezeSentence)))
       expect(printed(held)).toEqual([expect.stringContaining("out: docs:check OK  the 0 decisions main holds")])
       expect(printed(outside)).toEqual([
         "out: docs:check OK  the decisions were not compared with main: this folder is not a git checkout"
@@ -432,8 +432,8 @@ describe("supersedes: and superseded_by:", () => {
   const fresh = "explorations/a/decisions/2026-12-04-new.md"
   const research = "explorations/a/research/01-report.md"
   const text = (front: ReadonlyArray<string>) => decision({ front, body: "Answer: yes.\n" })
-  const checked = (files: Readonly<Record<string, string>>) =>
-    supersession(A.map(R.toEntries(files), ([name, content]) => ({ file: name, text: content }))).findings
+  const checked = (files: R.ReadonlyRecord<string, string>) =>
+    supersession(R.collect(files, (name, content) => ({ file: name, text: content }))).findings
 
   it.effect(
     "reads an identifier and a part, writes each back as it was, and refuses a path with .md and an empty part",
@@ -540,7 +540,7 @@ describe("supersedes: and superseded_by:", () => {
         [fresh]: claims
       })
     ).toEqual([DecisionsFinding.cases.StateStale.make({ file: old, line: 5 })])
-    expect(checked({ [old]: text(["state: superseded"]) })).toEqual([
+    expect(checked(R.singleton(old, text(["state: superseded"])))).toEqual([
       DecisionsFinding.cases.StateUnmarked.make({ file: old, line: 5 })
     ])
   })
@@ -580,15 +580,18 @@ describe("supersedes: and superseded_by:", () => {
   })
 
   it("refuses a decision that supersedes itself, and a ring of decisions each superseding the next whole", () => {
-    const self = checked({
-      [old]: text([
-        "state: superseded",
-        "supersedes:",
-        '  - "explorations/a/decisions/2026-11-29-old"',
-        "superseded_by:",
-        '  - "explorations/a/decisions/2026-11-29-old"'
-      ])
-    })
+    const self = checked(
+      R.singleton(
+        old,
+        text([
+          "state: superseded",
+          "supersedes:",
+          '  - "explorations/a/decisions/2026-11-29-old"',
+          "superseded_by:",
+          '  - "explorations/a/decisions/2026-11-29-old"'
+        ])
+      )
+    )
     expect(self).toEqual([
       DecisionsFinding.cases.SelfNamed.make({ file: old, line: 6 }),
       DecisionsFinding.cases.Unclaimed.make({ file: old, line: 8, entry: "explorations/a/decisions/2026-11-29-old" })
@@ -715,7 +718,7 @@ describe("supersedes: and superseded_by:", () => {
     // A state: superseded with no mark naming the whole is refused in every file, the ones once set by hand included.
     const byHand =
       "explorations/ideal-architecture/decisions/2026-11-30-plain-vite-runs-the-model-worker-beside-the-site.md"
-    expect(checked({ [byHand]: text(["state: superseded"]) })).toEqual([
+    expect(checked(R.singleton(byHand, text(["state: superseded"])))).toEqual([
       DecisionsFinding.cases.StateUnmarked.make({ file: byHand, line: 5 })
     ])
     // The same values in a file the list does not name are refused.
@@ -736,7 +739,7 @@ describe("supersedes: and superseded_by:", () => {
     ])
     // A kept file's key given another value is checked as every value is.
     const registry = "explorations/merge-conflicts/decisions/2026-11-29-no-law-registry.md"
-    expect(checked({ [registry]: text(["state: answered", 'supersedes: "Another sentence"']) })).toEqual([
+    expect(checked(R.singleton(registry, text(["state: answered", 'supersedes: "Another sentence"'])))).toEqual([
       unread({ file: registry, value: "Another sentence" })
     ])
   })
@@ -1007,7 +1010,7 @@ describe("the comparison with main the plan law and the freeze share", () => {
     "refuses a checkout with no main, in the freeze and in the plan law",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const answer = yield* inTree(
-        { [file]: answered },
+        R.singleton(file, answered),
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* repo.run("git", ["init", "-q", "-b", "work"])
@@ -1031,7 +1034,7 @@ describe("the comparison with main the plan law and the freeze share", () => {
     "refuses a shallow clone, where main's history may be missing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
-        { [file]: answered },
+        R.singleton(file, answered),
         Effect.gen(function* () {
           const upstream = yield* Repo
           yield* onMain()
@@ -1066,7 +1069,7 @@ describe("the comparison with main the plan law and the freeze share", () => {
     "compares nothing before a first commit, or on a branch that shares no history with main",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const answer = yield* inTree(
-        { [file]: answered },
+        R.singleton(file, answered),
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* onMain()
@@ -1091,23 +1094,26 @@ describe("the comparison with main the plan law and the freeze share", () => {
 
   const renames: ReadonlyArray<{
     readonly name: string
-    readonly files: Readonly<Record<string, string>>
+    readonly files: R.ReadonlyRecord<string, string>
     readonly refusal: string
   }> = [
-    { name: "pure rename", files: { [moved]: answered }, refusal: "" },
+    { name: "pure rename", files: R.singleton(moved, answered), refusal: "" },
     {
       name: "permitted new key",
-      files: { [moved]: Str.replace("state: answered", "state: answered\nreversal: Write a new decision")(answered) },
+      files: R.singleton(
+        moved,
+        Str.replace("state: answered", "state: answered\nreversal: Write a new decision")(answered)
+      ),
       refusal: ""
     },
     {
       name: "choice field added",
-      files: { [moved]: Str.replace("state: answered", "state: answered\nasked: dialog")(answered) },
+      files: R.singleton(moved, Str.replace("state: answered", "state: answered\nasked: dialog")(answered)),
       refusal: "a rename may not change the decision"
     },
     {
       name: "changed word",
-      files: { [moved]: Str.replace("this.", "that.")(answered) },
+      files: R.singleton(moved, Str.replace("this.", "that.")(answered)),
       refusal: "a rename may not change the decision"
     },
     { name: "two candidates", files: { [moved]: answered, [copy]: answered }, refusal: "ambiguous" }
@@ -1116,7 +1122,7 @@ describe("the comparison with main the plan law and the freeze share", () => {
     "compares a missing decision with its new paths: $name",
     Effect.fnUntraced(function* ({ files, refusal }): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
-        { [file]: answered },
+        R.singleton(file, answered),
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* onMain()

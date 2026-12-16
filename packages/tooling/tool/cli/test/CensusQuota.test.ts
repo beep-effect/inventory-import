@@ -18,6 +18,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -179,7 +180,10 @@ const jobsSaid = (jobs: ReadonlyArray<WorkflowJob>): ReadonlyArray<readonly [str
 const cacheOver = (files: MutableHashMap.MutableHashMap<string, string>) =>
   makeCensusCache.pipe(
     Effect.provideService(FileSystem.FileSystem, memoryFileSystem(files)),
-    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv({ env: { XDG_CACHE_HOME: "/cache" } }))
+    Effect.provideService(
+      ConfigProvider.ConfigProvider,
+      ConfigProvider.fromEnv({ env: R.singleton("XDG_CACHE_HOME", "/cache") })
+    )
   )
 
 /** A read from GitHub that counts how often it was made and gives `jobs`. */

@@ -99,7 +99,7 @@ export const promisesLeftOut: ReadonlyArray<string> = [
  *
  * @category constants
  */
-export const promiseEntryPoints: Readonly<Record<string, string>> = {
+export const promiseEntryPoints: R.ReadonlyRecord<string, string> = {
   "packages/infra/src/internal/appLoader.ts":
     "the private preview loader fetch handler that Cloudflare calls and awaits",
   "packages/drivers/agent-record-ingest/src/internal/worker.ts":

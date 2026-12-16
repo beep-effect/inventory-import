@@ -1,6 +1,6 @@
 /**
  * The header view: the first record names the columns, every later record becomes an object of own properties keyed
- * by those names. `R.fromEntries` makes own properties, so a heading named `__proto__` is data, never a prototype.
+ * by those names. `R.fromIterableWith` writes headings as own properties, so a heading named `__proto__` is data, never a prototype.
  * A short record fills its missing cells with ""; a long record's extra cells have no heading and are dropped.
  *
  * @packageDocumentation
@@ -95,15 +95,13 @@ export const toHeaderRows = (table: {
       if (A.isReadonlyArrayNonEmpty(problems)) return Result.fail(problems)
       return Result.succeed(
         A.map(A.drop(table.records, 1), (record) =>
-          R.fromEntries(
-            A.map(headings, (name, index): readonly [string, string] => [
-              name,
-              O.match(O.fromNullishOr(record[index]), {
-                onNone: () => CsvWrittenCell.empty,
-                onSome: (text) => text
-              })
-            ])
-          )
+          R.fromIterableWith(headings.entries(), ([index, name]): readonly [string, string] => [
+            name,
+            O.match(O.fromNullishOr(record[index]), {
+              onNone: () => CsvWrittenCell.empty,
+              onSome: (text) => text
+            })
+          ])
         )
       )
     }

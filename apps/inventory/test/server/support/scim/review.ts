@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Queue from "effect/Queue"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -43,11 +44,11 @@ export const openReview = Effect.fn("test.openReview")(function* (input: {
       })
     ])
   )
-  const editor = { headers: { cookie: input.editor }, consistency: "strong" } as const
+  const editor = { headers: R.singleton("cookie", input.editor), consistency: "strong" } as const
   yield* server.BeginUpload({ uploadId: importId, rows: 1, pieces: 1 }, editor)
   const staged = yield* server.StageImport({ importId, fileName: "upgrade.csv", rows: 1, columns }, editor)
   const frames = yield* Queue.unbounded<unknown>()
-  const watching = yield* member.ImportStatus.watch(importId, { headers: { cookie: input.cookie } }).pipe(
+  const watching = yield* member.ImportStatus.watch(importId, { headers: R.singleton("cookie", input.cookie) }).pipe(
     Stream.take(2),
     Stream.runForEach((frame) => Queue.offer(frames, frame)),
     Effect.result,

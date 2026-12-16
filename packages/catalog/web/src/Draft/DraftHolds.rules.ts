@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Combiner from "effect/Combiner"
 import * as Filter from "effect/Filter"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
@@ -798,19 +799,25 @@ export const decidedAgain: {
 
 // -- What the screen shows -------------------------------------------------------------------------------------------
 
+const latestChanges = R.makeReducerUnion<string, RowChanges[string]>(Combiner.last())
+
 /**
  * The person's changes that are not in a picture the screen has read yet, the latest over the earliest.
  *
  * @category getters
  */
-export const mine = (draft: State): RowChanges => ({
-  ...landedRows(draft),
-  ...changesOf(flying(draft)),
-  ...changesOf(draft.unsent),
-  ...R.filterMap(draft.lines, (_line, rowId) =>
-    O.match(shownSide(draft, rowId), { onNone: () => Result.failVoid, onSome: (side) => Result.succeed(side.decision) })
-  )
-})
+export const mine = (draft: State): RowChanges =>
+  latestChanges.combineAll([
+    landedRows(draft),
+    changesOf(flying(draft)),
+    changesOf(draft.unsent),
+    R.filterMap(draft.lines, (_line, rowId) =>
+      O.match(shownSide(draft, rowId), {
+        onNone: () => Result.failVoid,
+        onSome: (side) => Result.succeed(side.decision)
+      })
+    )
+  ])
 
 /**
  * What the screen shows: the server's decisions as held, with the person's own changes over them.
@@ -838,7 +845,7 @@ export interface LineShown extends Pick<Line, "sides" | "theirs"> {
  *
  * @category getters
  */
-export const linesShown = (draft: State): Readonly<Record<string, LineShown>> =>
+export const linesShown = (draft: State): R.ReadonlyRecord<string, LineShown> =>
   R.map(draft.lines, (line, rowId) =>
     Struct.assign(line, {
       going: O.map(R.get(flying(draft), rowId), (side) => side.decision),

@@ -7,6 +7,7 @@ import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
@@ -64,7 +65,7 @@ layer(
         path: "/api/v1/assistant/view",
         actingAs: O.some("mem_dana"),
         body: O.some(viewRequest("sort by name")),
-        headers: { origin: testOrigin }
+        headers: R.singleton("origin", testOrigin)
       })
       expect(answer.status).toBe(500)
       expect(answer.headers.get("x-content-type-options")).toBe("nosniff")

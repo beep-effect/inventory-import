@@ -212,8 +212,7 @@ interface CountedValue {
 
 const rankedCounts = (counts: R.ReadonlyRecord<string, number>): ReadonlyArray<CountedValue> =>
   pipe(
-    R.toEntries(counts),
-    A.map(([value, count]): CountedValue => ({ count, value })),
+    R.collect(counts, (value, count): CountedValue => ({ count, value })),
     A.sortBy(
       descendingNumber((entry: CountedValue) => entry.count),
       ascendingString((entry: CountedValue) => entry.value)

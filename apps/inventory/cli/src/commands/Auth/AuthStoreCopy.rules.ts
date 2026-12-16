@@ -32,7 +32,7 @@ import { AuthStoreTable } from "./AuthStoreCopy.schema.ts"
  *
  * @category models
  */
-export type StoredRow = Readonly<Record<string, unknown>>
+export type StoredRow = R.ReadonlyRecord<string, unknown>
 
 const readJson = UnknownValue.FromJson.decodeUnknownOption
 
@@ -102,7 +102,7 @@ const asInteger = (value: unknown): O.Option<unknown> =>
   P.isNumber(value) && Number.isInteger(value) ? O.some(value) : O.none()
 
 /** How a present D1 value reads as each PostgreSQL kind, or none when it does not. */
-const readAs: Readonly<Record<PostgresKind, (value: unknown) => O.Option<unknown>>> = {
+const readAs: R.ReadonlyRecord<PostgresKind, (value: unknown) => O.Option<unknown>> = {
   text: (value) => (P.isString(value) ? O.some(value) : O.none()),
   bool: asBoolean,
   int4: asInteger,
@@ -132,22 +132,20 @@ export const postgresRow = (input: {
   readonly row: StoredRow
 }): Result.Result<Record<string, unknown>, string> =>
   Result.all(
-    R.fromEntries(
-      A.map(input.columns, (column) => [
-        column.name,
-        Result.fromOption(
-          postgresValueOf({ kind: column.kind, value: input.row[column.name] }),
-          () =>
-            `${input.table}.${column.name} of row ${String(input.row["id"])} does not read as ${column.kind}. Nothing was copied.`
-        )
-      ])
-    )
+    R.fromIterableWith(input.columns, (column) => [
+      column.name,
+      Result.fromOption(
+        postgresValueOf({ kind: column.kind, value: input.row[column.name] }),
+        () =>
+          `${input.table}.${column.name} of row ${String(input.row["id"])} does not read as ${column.kind}. Nothing was copied.`
+      )
+    ])
   )
 
 const unreadable = () => "unreadable"
 
 /** How a present value of each PostgreSQL kind prints, so the same stored meaning prints alike in either store. */
-const printAs: Readonly<Record<PostgresKind, (value: unknown) => string>> = {
+const printAs: R.ReadonlyRecord<PostgresKind, (value: unknown) => string> = {
   text: canonicalJson,
   bool: (value) => O.match(asBoolean(value), { onNone: unreadable, onSome: String }),
   int4: String,

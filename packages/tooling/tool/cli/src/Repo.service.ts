@@ -113,7 +113,7 @@ class RunOptions extends S.Opaque<RunOptions, { readonly brand: unique symbol }>
 interface RunOptionsInput {
   readonly cwd?: string
   readonly stdin?: string
-  readonly env?: Readonly<Record<string, string>>
+  readonly env?: R.ReadonlyRecord<string, string>
 }
 
 /**

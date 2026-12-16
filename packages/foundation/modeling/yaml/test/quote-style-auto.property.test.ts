@@ -3,6 +3,7 @@ import { assertSuccess, strictEqual } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -78,7 +79,7 @@ describe('quoteStyle "auto"', () => {
     Effect.fnUntraced(function* ([chars]): Effect.fn.Return<void, YamlStringifyError> {
       const key = A.join(chars, "")
       if (startsWithDocumentMarker(key)) return
-      const document = { [key]: 1 }
+      const document = R.singleton(key, 1)
       const stringify1 = yield* Yaml.stringifyWith(document, autoInOracleSequenceLayout)
       strictEqual(stringify1, stringify(document, { lineWidth: 0 }))
     }),

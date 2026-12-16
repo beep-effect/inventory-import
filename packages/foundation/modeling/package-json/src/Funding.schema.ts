@@ -54,28 +54,28 @@ class FundingFields extends S.Opaque<FundingFields, { readonly brand: unique sym
 }
 
 const sameExtensions: {
-  (original: Readonly<Record<string, unknown>>, current: Readonly<Record<string, unknown>>): boolean
-  (current: Readonly<Record<string, unknown>>): (original: Readonly<Record<string, unknown>>) => boolean
+  (original: R.ReadonlyRecord<string, unknown>, current: R.ReadonlyRecord<string, unknown>): boolean
+  (current: R.ReadonlyRecord<string, unknown>): (original: R.ReadonlyRecord<string, unknown>) => boolean
 } = dual(
   2,
-  (original: Readonly<Record<string, unknown>>, current: Readonly<Record<string, unknown>>): boolean =>
-    R.keys(original).length === R.keys(current).length &&
+  (original: R.ReadonlyRecord<string, unknown>, current: R.ReadonlyRecord<string, unknown>): boolean =>
+    R.size(original) === R.size(current) &&
     A.every(R.toEntries(current), ([key, value]) =>
       O.exists(R.get(original, key), (originalValue) => originalValue === value)
     )
 )
 
 const isFaithfulObject: {
-  (wire: { readonly [k: string]: unknown }, funding: Funding): boolean
-  (funding: Funding): (wire: { readonly [k: string]: unknown }) => boolean
-} = dual(2, (wire: { readonly [k: string]: unknown }, funding: Funding): boolean => {
+  (wire: R.ReadonlyRecord<string, unknown>, funding: Funding): boolean
+  (funding: Funding): (wire: R.ReadonlyRecord<string, unknown>) => boolean
+} = dual(2, (wire: R.ReadonlyRecord<string, unknown>, funding: Funding): boolean => {
   if (wire.url !== funding.url) return false
   if ((P.isString(wire.type) ? wire.type : undefined) !== funding.type) return false
   return sameExtensions(restOf(wire, KNOWN_FUNDING_KEYS), P.isUndefined(funding.rest) ? {} : funding.rest)
 })
 
 const isStringExpressible = (funding: Funding): boolean =>
-  P.isUndefined(funding.type) && R.isEmptyRecord(P.isUndefined(funding.rest) ? {} : funding.rest)
+  P.isUndefined(funding.type) && R.isEmptyReadonlyRecord(P.isUndefined(funding.rest) ? {} : funding.rest)
 
 const encodeEntry = (funding: Funding): EntryWire => {
   const wire = Funding.wireOf(funding)
@@ -102,7 +102,7 @@ const decodeEntry = (input: EntryWire): Effect.Effect<Funding, SchemaIssue.Issue
         const funding = Funding.make({
           ...(P.isNotUndefined(fields.type) ? { type: fields.type } : {}),
           url: fields.url,
-          ...(!R.isEmptyRecord(rest) ? { rest } : {})
+          ...(!R.isEmptyReadonlyRecord(rest) ? { rest } : {})
         })
         Funding.rememberWire(funding, input)
         return funding

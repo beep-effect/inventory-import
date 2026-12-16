@@ -242,7 +242,7 @@ export declare namespace AnthropicToolJsonResponse {
 }
 
 /** The counts a provider reported, without the keys it set to undefined. */
-const reportedCounts = (counts: Readonly<Record<string, number | undefined>>): Readonly<Record<string, number>> =>
+const reportedCounts = (counts: R.ReadonlyRecord<string, number | undefined>): R.ReadonlyRecord<string, number> =>
   R.getSomes(R.map(counts, O.fromUndefinedOr))
 
 const isFinishPart = <Tools extends Record<string, Tool.Any>, ParametersMode extends Response.ToolParametersMode>(

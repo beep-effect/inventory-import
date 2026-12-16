@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -97,11 +98,15 @@ describe("YamlLintConfig", () => {
       ["indentation", "spaces"]
     ] as const
     for (const [rule, field] of numericOptionsWithTheSameBound) {
-      const r = S.decodeResult(YamlLintConfig)({ rules: { [rule]: { [field]: -2 } } })
+      const r = S.decodeResult(YamlLintConfig)({
+        rules: R.singleton<string, R.ReadonlyRecord<string, number>>(rule, R.singleton<string, number>(field, -2))
+      })
       assertFailure(r, r.pipe(Result.flip, Result.getOrThrow))
     }
     for (const rule of ["colon-spacing", "hyphen-spacing"] as const) {
-      const r = S.decodeResult(YamlLintConfig)({ rules: { [rule]: { maxSpacesAfter: 0 } } })
+      const r = S.decodeResult(YamlLintConfig)({
+        rules: R.singleton<string, { readonly maxSpacesAfter: number }>(rule, { maxSpacesAfter: 0 })
+      })
       const rFailure = r.pipe(Result.flip, Result.getOrThrow)
       assert.include(
         rFailure.message,

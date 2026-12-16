@@ -439,7 +439,7 @@ export const quoted = (name: string): string => `"${Str.replaceAll('"', '""')(na
  * The SQL type of a column of each value type, per dialect. MySQL compares text without regard to case unless told to
  * compare its bytes, and Redshift's TEXT is 256 characters, so the longest text it keeps is asked for.
  */
-const columnTypes: Readonly<Record<Dialect, Readonly<Record<ValueType, string>>>> = {
+const columnTypes: R.ReadonlyRecord<Dialect, R.ReadonlyRecord<ValueType, string>> = {
   postgres: { integer: "BIGINT", decimal: "DOUBLE PRECISION", boolean: "BOOLEAN", string: "TEXT", json: "TEXT" },
   mysql: {
     integer: "BIGINT",
@@ -464,7 +464,7 @@ const columnTypes: Readonly<Record<Dialect, Readonly<Record<ValueType, string>>>
 }
 
 /** The SQL type of a column of a key or an index, which MySQL makes only of a text with a longest length. */
-const keyTypes: Readonly<Record<Dialect, Readonly<Record<ValueType, string>>>> = {
+const keyTypes: R.ReadonlyRecord<Dialect, R.ReadonlyRecord<ValueType, string>> = {
   ...columnTypes,
   mysql: {
     ...columnTypes.mysql,
@@ -568,7 +568,7 @@ const never = "1 = 0"
 const always = "1 = 1"
 
 /** How a value of each datatype is kept. */
-const valueTypes: Readonly<Record<XsdDatatype, ValueType>> = {
+const valueTypes: R.ReadonlyRecord<XsdDatatype, ValueType> = {
   "xsd:integer": "integer",
   "xsd:decimal": "decimal",
   "xsd:string": "string",
@@ -587,7 +587,7 @@ export const typeOfSchema = (schema: S.Top): ValueType => valueTypes[dataRangeOf
 const recursive: ReadonlyArray<Dialect> = ["postgres", "sqlite", "mysql"]
 
 /** A dialect's name, as its engine is called. */
-const nameOf: Readonly<Record<Dialect, string>> = {
+const nameOf: R.ReadonlyRecord<Dialect, string> = {
   postgres: "Postgres",
   mysql: "MySQL",
   sqlite: "SQLite",

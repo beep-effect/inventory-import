@@ -145,10 +145,10 @@ const relationshipXml = (relationship: {
 const mainRelationships = (target: string): string =>
   relationshipsXml(relationshipXml({ id: "main", target, type: "officeDocument" }))
 
-const textParts = (parts: Readonly<Record<string, string>>): Record<string, Uint8Array> =>
+const textParts = (parts: R.ReadonlyRecord<string, string>): Record<string, Uint8Array> =>
   R.map(parts, (text) => strToU8(text))
 
-const zipText = (parts: Readonly<Record<string, string>>): Uint8Array => zipSync(textParts(parts))
+const zipText = (parts: R.ReadonlyRecord<string, string>): Uint8Array => zipSync(textParts(parts))
 
 /** A one-member archive written as a stream, so its sizes follow the data in a data descriptor. */
 const streamedDocx = (member: { readonly content: string; readonly stored: boolean }): Uint8Array => {
@@ -458,17 +458,20 @@ describe("@beep/doc-text DOCX text", () => {
     },
     {
       archive: () =>
-        zipSync({
-          ...textParts({
-            "[Content_Types].xml":
-              '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="png" ContentType="image/png"/></Types>',
-            "word/_rels/document.xml.rels": relationshipsXml(
-              relationshipXml({ id: "photo1", target: "media/photo.png", type: "image" })
-            ),
-            "word/document.xml": embeddedImageDocument
-          }),
-          "word/media/photo.png": new Uint8Array(10 * 1024 * 1024)
-        }),
+        zipSync(
+          R.set(
+            textParts({
+              "[Content_Types].xml":
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="png" ContentType="image/png"/></Types>',
+              "word/_rels/document.xml.rels": relationshipsXml(
+                relationshipXml({ id: "photo1", target: "media/photo.png", type: "image" })
+              ),
+              "word/document.xml": embeddedImageDocument
+            }),
+            "word/media/photo.png",
+            new Uint8Array(10 * 1024 * 1024)
+          )
+        ),
       expected: "document with embedded photos",
       name: "a referenced 10 MiB embedded image, without expanding media"
     },
@@ -539,13 +542,16 @@ describe("@beep/doc-text DOCX text", () => {
   it.effect(
     "keeps custom document relationships and leaves the caller's binary members untouched",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
-      const bytes = zipSync({
-        ...textParts({
-          "_rels/.rels": mainRelationships("word/main.part"),
-          "word/main.part": documentXml("custom document text")
-        }),
-        "word/media/image.png": new Uint8Array([137, 80, 78, 71, 60, 0, 255])
-      })
+      const bytes = zipSync(
+        R.set(
+          textParts({
+            "_rels/.rels": mainRelationships("word/main.part"),
+            "word/main.part": documentXml("custom document text")
+          }),
+          "word/media/image.png",
+          new Uint8Array([137, 80, 78, 71, 60, 0, 255])
+        )
+      )
       const original = new Uint8Array(bytes)
       const text = yield* docxText({ bytes })
       assertTrue(text.pipe(O.exists(Str.includes("custom document text"))))

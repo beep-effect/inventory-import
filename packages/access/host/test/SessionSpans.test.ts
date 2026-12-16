@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Tracer from "effect/Tracer"
@@ -50,7 +51,7 @@ const danaSignedIn = BetterAuthTest.signedIn(danaSession(sevenDayExpiry))
 /** One endpoint behind `Identity`, whose handler opens a span of its own: what a real endpoint's service call is. */
 class ProbeApi extends HttpApi.make("probe").add(
   HttpApiGroup.make("probe")
-    .add(HttpApiEndpoint.get("who", "/who", { success: S.String, headers: { [actingAsHeader]: S.String } }))
+    .add(HttpApiEndpoint.get("who", "/who", { success: S.String, headers: R.singleton(actingAsHeader, S.String) }))
     .middleware(Identity)
 ) {}
 
@@ -107,7 +108,7 @@ const probeCarriesIds = Effect.fnUntraced(function* (): Effect.fn.Return<
 > {
   const client = yield* HttpApiTest.groups(ProbeApi, ["probe"])
   const { spans } = yield* RecordedSpans
-  const who = yield* client.probe.who({ headers: { [actingAsHeader]: "mem_dana" } })
+  const who = yield* client.probe.who({ headers: R.singleton(actingAsHeader, "mem_dana") })
   expect(who).toBe("mem_dana")
   const identity = A.filter(spans, (span) => span.name === "Identity.provide")
   const inside = A.filter(spans, (span) => span.name === "Probe.inside")

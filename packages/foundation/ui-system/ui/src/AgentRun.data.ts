@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { RunStatus } from "./values/RunStatus.value.ts"
 
 /**
@@ -11,4 +13,4 @@ import type { RunStatus } from "./values/RunStatus.value.ts"
  *
  * @category constants
  */
-export const statusWords: Readonly<Record<RunStatus, string>> = { Running: "Running", Done: "Done", Failed: "Failed" }
+export const statusWords: R.ReadonlyRecord<RunStatus, string> = { Running: "Running", Done: "Done", Failed: "Failed" }

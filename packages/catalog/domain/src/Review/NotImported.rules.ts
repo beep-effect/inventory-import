@@ -68,7 +68,7 @@ export const notImportedCsv = (input: {
     A.map(input.table.columns, (column) => column.label),
     [say(ReviewNotice.cases.DownloadRow.make({})), say(ReviewNotice.cases.DownloadReason.make({}))]
   )
-  const byNumber = R.fromEntries(A.map(input.table.rows, (row) => [`${row.rowNumber}`, row] as const))
+  const byNumber = R.fromIterableBy(input.table.rows, (row) => `${row.rowNumber}`)
   const body = keepSome(input.rows, (held) =>
     O.map(R.get(byNumber, `${held.rowNumber}`), (row): CsvRecord =>
       A.appendAll(

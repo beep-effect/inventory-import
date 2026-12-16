@@ -201,7 +201,7 @@ export const withSanitizedToolSpan: {
   )
 )
 
-type JsonObject = Readonly<Record<string, unknown>>
+type JsonObject = R.ReadonlyRecord<string, unknown>
 
 const mcpSessionIdHeader = "mcp-session-id" as const
 
@@ -281,7 +281,9 @@ const toolJsonSchema = (render: { readonly schema: S.Constraint; readonly strict
       referencePolicy: referencedIdentifier
     })
   )
-  return R.isEmptyRecord(document.definitions) ? document.schema : { ...document.schema, $defs: document.definitions }
+  return R.isEmptyReadonlyRecord(document.definitions)
+    ? document.schema
+    : { ...document.schema, $defs: document.definitions }
 }
 
 const omitRequestServices = Context.omit(

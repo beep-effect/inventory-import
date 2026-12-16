@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Struct from "effect/Struct"
 
 import { onTestFinished, vi } from "vitest"
@@ -63,7 +64,7 @@ describe("who answered the assistant", () => {
 // and the columns the assistant left, never dropped.
 describe("a conversation kept as version 1", () => {
   it("comes back with its entries, who answered as a case, and its columns", () => {
-    const kept: Record<string, string> = {}
+    const kept: Record<string, string> = R.empty<string, string>()
     onTestFinished(() => {
       vi.unstubAllGlobals()
     })

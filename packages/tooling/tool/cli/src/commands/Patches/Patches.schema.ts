@@ -267,9 +267,10 @@ const patchReadOf = (text: string): PatchRead => {
     }
     return state
   })
-  const values = R.fromEntries(
-    A.map(headerFields, (name) => [name, O.flatMap(R.get(read.fields, name), HeaderText.decodeOption)] as const)
-  )
+  const values = R.fromIterableWith(headerFields, (name) => [
+    name,
+    O.flatMap(R.get(read.fields, name), HeaderText.decodeOption)
+  ])
   const valueOf = (name: (typeof headerFields)[number]) => O.flatten(R.get(values, name))
   const touched = A.dedupe(
     A.filterMap(

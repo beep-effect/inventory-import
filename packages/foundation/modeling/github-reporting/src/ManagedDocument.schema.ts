@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -232,7 +233,7 @@ export declare namespace ManagedDocumentError {
   }
 }
 
-const KIND_PROSE: Readonly<Record<ManagedDocumentErrorKind, string>> = {
+const KIND_PROSE: R.ReadonlyRecord<ManagedDocumentErrorKind, string> = {
   UnterminatedRegion: "Managed region is never closed",
   OrphanedEnd: "Region end marker closes no open region",
   OverlappingRegions: "Managed region opens inside another",
@@ -243,7 +244,7 @@ const KIND_PROSE: Readonly<Record<ManagedDocumentErrorKind, string>> = {
   TrailingCarriageReturn: "Region content ends in a bare carriage return that LF rendering cannot preserve"
 }
 
-const REGION_KIND_BY_SECTION_REASON: Readonly<Record<SectionParseError["reason"], ManagedDocumentErrorKind>> = {
+const REGION_KIND_BY_SECTION_REASON: R.ReadonlyRecord<SectionParseError["reason"], ManagedDocumentErrorKind> = {
   UnterminatedSection: "UnterminatedRegion",
   OrphanedEnd: "OrphanedEnd",
   OverlappingSections: "OverlappingRegions",
@@ -571,7 +572,7 @@ export class ManagedDocument extends S.Class<ManagedDocument, { readonly brand: 
    *
    * @category getters
    */
-  entry(key: string): O.Option<{ readonly content: string; readonly meta: Readonly<Record<string, string>> }> {
+  entry(key: string): O.Option<{ readonly content: string; readonly meta: R.ReadonlyRecord<string, string> }> {
     return O.map(
       A.findFirst(this.ownRegions(), (candidate) => candidate.key === key),
       (found) => ({
@@ -616,7 +617,7 @@ export class ManagedDocument extends S.Class<ManagedDocument, { readonly brand: 
   get regions(): ReadonlyArray<{
     readonly key: string
     readonly content: string
-    readonly meta: Readonly<Record<string, string>>
+    readonly meta: R.ReadonlyRecord<string, string>
   }> {
     return this.ownRegions()
   }
@@ -672,7 +673,7 @@ export class ManagedDocument extends S.Class<ManagedDocument, { readonly brand: 
    * @category combinators
    */
   withRegionsResult(
-    entries: ReadonlyArray<readonly [key: string, content: string, meta?: Readonly<Record<string, string>>]>
+    entries: ReadonlyArray<readonly [key: string, content: string, meta?: R.ReadonlyRecord<string, string>]>
   ): Result.Result<ManagedDocument, ManagedDocumentError> {
     const parsed = this.scan()
     if (Result.isFailure(parsed)) {
@@ -715,7 +716,7 @@ export class ManagedDocument extends S.Class<ManagedDocument, { readonly brand: 
    * @category combinators
    */
   withRegions(
-    entries: ReadonlyArray<readonly [key: string, content: string, meta?: Readonly<Record<string, string>>]>
+    entries: ReadonlyArray<readonly [key: string, content: string, meta?: R.ReadonlyRecord<string, string>]>
   ): Effect.Effect<ManagedDocument, ManagedDocumentError> {
     return Effect.fromResult(this.withRegionsResult(entries))
   }
@@ -748,7 +749,7 @@ export class ManagedDocument extends S.Class<ManagedDocument, { readonly brand: 
   private ownRegions(): ReadonlyArray<{
     readonly key: string
     readonly content: string
-    readonly meta: Readonly<Record<string, string>>
+    readonly meta: R.ReadonlyRecord<string, string>
   }> {
     const parsed = this.scan()
     if (Result.isFailure(parsed)) {

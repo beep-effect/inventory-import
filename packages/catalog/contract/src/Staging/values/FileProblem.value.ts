@@ -9,6 +9,7 @@
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -137,7 +138,7 @@ export const fileProblemTitle: {
  *
  * @category constants
  */
-export const fileProblemTitles: Readonly<Record<FileProblemKind, string>> = {
+export const fileProblemTitles: R.ReadonlyRecord<FileProblemKind, string> = {
   WrongType: "This file is not a spreadsheet",
   Empty: "This file has no rows",
   NoHeaderRow: "No column names found",

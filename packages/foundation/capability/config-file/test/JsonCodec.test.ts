@@ -4,6 +4,7 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { ConfigCodecError } from "@beep/config-file/ConfigCodec"
@@ -41,7 +42,7 @@ describe("JsonCodec", () => {
   it.effect(
     "fails with operation Stringify on a circular value",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
-      const circular: Record<string, unknown> = {}
+      const circular: Record<string, unknown> = R.empty<string, unknown>()
       circular.self = circular
       const error = yield* Effect.flip(JsonCodec.stringify(circular))
       assert.strictEqual(error.operation, "Stringify")

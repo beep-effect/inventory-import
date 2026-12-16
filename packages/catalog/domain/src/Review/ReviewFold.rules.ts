@@ -213,7 +213,7 @@ export const applyPatch: {
           accepted: [...without(d.accepted, column), column]
         })
       ),
-    Edit: ({ column, value }) => RowDecision.fromParts(Struct.assign(d, { edits: { ...d.edits, [column]: value } })),
+    Edit: ({ column, value }) => RowDecision.fromParts(Struct.assign(d, { edits: R.set(d.edits, column, value) })),
     LeaveOut: () =>
       RowDecision.fromParts(Struct.assign(d, { place: RowPlace.cases.LeftOut.make({ wasKept: hasKeep(d) }) })),
     Keep: () => RowDecision.fromParts(Struct.assign(d, { place: RowPlace.cases.Kept.make({}) })),
@@ -377,7 +377,7 @@ export const coveredIn: {
  * @category getters
  */
 export const fold = (instances: Instances): SavedDecisions => {
-  const own = A.map(R.toEntries(instances.own), ([row, own]) => [row, own.decision] as const)
+  const own = R.collect(instances.own, (row, own) => [row, own.decision] as const)
   const patches = Iterable.flatMap(A.sort(instances.groups, byChange), (group) =>
     group.undoneAt === 0
       ? Iterable.flatMap(group.parts, ({ rows, patch }) =>

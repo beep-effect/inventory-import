@@ -4,6 +4,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Sink from "effect/Sink"
 import * as Stdio from "effect/Stdio"
@@ -20,7 +21,7 @@ import { $I } from "../../src/internal/identity.ts"
 export interface HookIOShape {
   readonly reset: (input: {
     readonly stdin: string
-    readonly env?: Readonly<Record<string, string>>
+    readonly env?: R.ReadonlyRecord<string, string>
   }) => Effect.Effect<void>
   readonly output: Effect.Effect<string>
 }

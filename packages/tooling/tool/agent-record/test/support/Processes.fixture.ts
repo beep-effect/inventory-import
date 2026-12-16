@@ -47,7 +47,7 @@ export const printed = (stdout: string) => O.some({ stdout, code: 0 })
  */
 export const answerOf =
   (script: {
-    readonly exact: Readonly<Record<string, string>>
+    readonly exact: R.ReadonlyRecord<string, string>
     readonly prefixes: ReadonlyArray<readonly [string, string]>
   }) =>
   (command: { readonly program: string; readonly args: ReadonlyArray<string> }) => {

@@ -58,9 +58,9 @@ export interface UpstreamBundle {
   /** Report resource names (PascalCase) from TocJsonObject_v1.json. */
   readonly reportResources: ReadonlyArray<string>
   /** Map from PascalCase resource name to lowercase URL slug from TocJsonObject_v1.json. */
-  readonly resourceSlugs: Readonly<Record<string, string>>
+  readonly resourceSlugs: R.ReadonlyRecord<string, string>
   /** Map from PascalCase resource name -> raw operation group (CREATE/READ/...) -> entries. */
-  readonly entities: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<RawUpstreamOperation>>>>>
+  readonly entities: R.ReadonlyRecord<string, R.ReadonlyRecord<string, ReadonlyArray<RawUpstreamOperation>>>
 }
 
 const toPascalResource = (resource: string): string => (resource === "Exchangerate" ? "ExchangeRate" : resource)
@@ -92,7 +92,7 @@ const splitPathAndStaticQuery = (
   rawUrl: string
 ): {
   readonly path: string
-  readonly staticQuery: Readonly<Record<string, string>>
+  readonly staticQuery: R.ReadonlyRecord<string, string>
 } => {
   const parts = Str.split("?")(rawUrl)
   const rawPath = O.getOrElse(A.head(parts), () => rawUrl)
@@ -122,7 +122,7 @@ const splitPathAndStaticQuery = (
 const sourceUrlFor = (input: {
   readonly resource: string
   readonly isReport: boolean
-  readonly slugs: Readonly<Record<string, string>>
+  readonly slugs: R.ReadonlyRecord<string, string>
   readonly curations: CurationsFile
 }): string => {
   const slug = O.getOrElse(R.get(input.slugs, input.resource), () => toLower(input.resource))
@@ -199,7 +199,7 @@ const classifyItemVariant = (input: {
       ? O.some("Bundle")
       : O.none()
   return O.map(variant, (kind) => {
-    const byGroup: Readonly<Record<string, ActionClassification>> = {
+    const byGroup: R.ReadonlyRecord<string, ActionClassification> = {
       CREATE: makeClassification({
         action: `Create${kind}`,
         operationId: `createItem${kind}`,
@@ -261,7 +261,7 @@ const classifyTaxClassification = (raw: RawUpstreamOperation): ActionClassificat
   })
 }
 
-const staticSpecialResources: Readonly<Record<string, ActionClassification>> = {
+const staticSpecialResources: R.ReadonlyRecord<string, ActionClassification> = {
   Batch: makeClassification({
     action: "Batch",
     operationId: "executeBatch",
@@ -326,7 +326,7 @@ const classifyStandardAction = (input: {
   const pascal = toPascalResource(input.resource)
   const sparse = isSparseOperation(input.raw)
   const isVoid = isVoidOperation(input.raw)
-  const table: Readonly<Record<string, ActionClassification>> = {
+  const table: R.ReadonlyRecord<string, ActionClassification> = {
     UPLOAD: makeClassification({
       action: "Upload",
       operationId: "uploadAttachable",
@@ -401,7 +401,7 @@ const makeReportOperation = (input: {
   readonly title: string
   readonly method: InventoryHttpMethod
   readonly path: string
-  readonly staticQuery: Readonly<Record<string, string>>
+  readonly staticQuery: R.ReadonlyRecord<string, string>
   readonly sourceUrl: string
   readonly upstream: UpstreamBundle
   readonly curations: CurationsFile
@@ -629,7 +629,7 @@ export const compileInventory = (input: {
   })
 }
 
-const factoryByAction: Readonly<Record<string, string>> = {
+const factoryByAction: R.ReadonlyRecord<string, string> = {
   Upload: "uploadOp",
   Download: "downloadOp",
   Pdf: "entityPdfOp",
@@ -663,7 +663,7 @@ const factoryNameFor = (op: InventoryOpItem): string => {
   return Str.includes("{entityId}")(op.path) ? "entityReadOp" : "readNoIdOp"
 }
 
-const serializeStaticQuery = (query: Readonly<Record<string, string>>): string => {
+const serializeStaticQuery = (query: R.ReadonlyRecord<string, string>): string => {
   const entries = R.toEntries(query)
   if (A.isReadonlyArrayEmpty(entries)) return "{}"
   const pairs = A.map(entries, ([k, v]) => `${quote(k)}: ${quote(v)}`)
@@ -707,6 +707,8 @@ export const renderOperationsSchemaTs = (inventory: OperationInventory): string 
       " *",
       " * @packageDocumentation",
       " */",
+      "",
+      'import type * as R from "effect/Record"',
       "",
       'import type { QuickBooksAttachableUploadPart, QuickBooksBatchItemRequest, QuickBooksJsonRecord, QuickBooksRequestOptions } from "./QuickBooksModel.schema.ts"',
       'import type { QuickBooksQueryPagination } from "./QuickBooksPagination.rules.ts"',
@@ -819,7 +821,7 @@ export const renderOperationsSchemaTs = (inventory: OperationInventory): string 
       " */",
       "export interface ReportQueryInput {",
       "  /** Query parameters such as start_date, end_date, date_macro, accounting_method or summarize_column_by. */",
-      "  readonly params?: Readonly<Record<string, string>>",
+      "  readonly params?: R.ReadonlyRecord<string, string>",
       "  /** Optional per-call request options. */",
       "  readonly options?: QuickBooksRequestOptions",
       "}",
@@ -907,7 +909,7 @@ export const renderOperationsSchemaTs = (inventory: OperationInventory): string 
       " */",
       "export const QuickBooksOperationSpecs = {",
       A.join(specEntries, ",\n"),
-      "} as const satisfies Readonly<Record<string, OperationWireSpec>>",
+      "} as const satisfies R.ReadonlyRecord<string, OperationWireSpec>",
       "",
       "/**",
       " * Union of all pinned QuickBooks Online Accounting API operation identifiers.",
@@ -1297,7 +1299,7 @@ export const renderOperationsServiceTs = (inventory: OperationInventory): string
   )
 }
 
-const groupFixtureArguments: Readonly<Record<string, string>> = {
+const groupFixtureArguments: R.ReadonlyRecord<string, string> = {
   Report: `{ params: { start_date: "2026-01-01", end_date: "2026-12-09" } }`,
   Batch: `{ items: [QuickBooksBatchItemRequest.make({ bId: "b1", payload: { operation: "create", Customer: { DisplayName: "A" } } }), QuickBooksBatchItemRequest.make({ bId: "b2", payload: { operation: "create", Customer: { DisplayName: "B" } } })], options: QuickBooksRequestOptions.make({ requestId: O.some("req-batch-1") }) }`,
   ChangeDataCapture: `{ entities: ["Customer", "Invoice"], changedSince: "2026-12-01" }`,
@@ -1305,7 +1307,7 @@ const groupFixtureArguments: Readonly<Record<string, string>> = {
   Query: `{ query: "SELECT * FROM Customer" }`
 }
 
-const actionFixtureArguments: Readonly<Record<string, string>> = {
+const actionFixtureArguments: R.ReadonlyRecord<string, string> = {
   Upload: `{ parts: [QuickBooksAttachableUploadPart.make({ fileName: "receipt.pdf", contentType: "application/pdf", bytes: new TextEncoder().encode("PDFDATA"), metadata: O.some({ FileName: "receipt.pdf", ContentType: "application/pdf" }) })] }`,
   Download: `{ entityId: "42" }`,
   Send: `{ entityId: "42", sendTo: "ap@example.com" }`,
@@ -1359,6 +1361,7 @@ export const renderContractManifestTs = (inventory: OperationInventory): string 
       "",
       'import type * as Effect from "effect/Effect"',
       'import * as O from "effect/Option"',
+      'import type * as R from "effect/Record"',
       'import * as Stream from "effect/Stream"',
       "",
       'import type { QuickBooksApiError } from "@beep/quickbooks-online/Errors"',
@@ -1378,7 +1381,7 @@ export const renderContractManifestTs = (inventory: OperationInventory): string 
       "  readonly group: string",
       '  readonly method: "GET" | "POST"',
       "  readonly path: string",
-      "  readonly staticQuery: Readonly<Record<string, string>>",
+      "  readonly staticQuery: R.ReadonlyRecord<string, string>",
       "  readonly requestEncoding: string",
       "  readonly responseEncoding: string",
       "  readonly envelopeKey: string",
@@ -1510,8 +1513,8 @@ export const diffInventories = (input: {
   readonly expected: OperationInventory
   readonly actual: OperationInventory
 }): ReadonlyArray<QuickBooksCheckFinding> => {
-  const expectedMap = R.fromEntries(A.map(input.expected.operations, (op) => [op.operationId, op] as const))
-  const actualMap = R.fromEntries(A.map(input.actual.operations, (op) => [op.operationId, op] as const))
+  const expectedMap = R.fromIterableBy(input.expected.operations, (op) => op.operationId)
+  const actualMap = R.fromIterableBy(input.actual.operations, (op) => op.operationId)
 
   const addedOrChanged = A.getSomes(
     A.map(input.expected.operations, (op) => {
@@ -1551,52 +1554,49 @@ export const diffInventories = (input: {
   return A.appendAll(addedOrChanged, removed)
 }
 
-const parseRawEntityOperations = (rawQbo: Readonly<Record<string, unknown>>): UpstreamBundle["entities"] =>
-  R.fromEntries(
-    A.getSomes(
-      A.map(R.toEntries(rawQbo), ([resource, def]) => {
-        if (!P.isObject(def)) return O.none()
-        const ops = R.get(def, "operations").pipe(O.filter(P.isObject))
-        if (O.isNone(ops)) return O.none()
-        const parsedGroups = R.fromEntries(
-          A.getSomes(
-            A.map(R.toEntries(ops.value), ([groupKey, list]) => {
-              if (!A.isArray(list)) return O.none()
-              const entries = A.getSomes(
-                A.map(list, (item) => {
-                  if (!P.isObject(item)) return O.none()
-                  const definition = R.get(item, "definition").pipe(O.filter(P.isObject))
-                  return O.some<RawUpstreamOperation>({
-                    name: R.get(item, "name").pipe(
-                      O.filter(P.isString),
-                      O.getOrElse(() => "")
-                    ),
-                    operation: definition.pipe(
-                      O.flatMap((d) => R.get(d, "Operation")),
-                      O.filter(P.isString),
-                      O.getOrElse(() => "")
-                    ),
-                    contentType: definition.pipe(
-                      O.flatMap((d) => R.get(d, "Content type")),
-                      O.filter(P.isString),
-                      O.getOrElse(() => "")
-                    )
-                  })
-                })
-              )
-              return O.some([groupKey, entries] as const)
+// Capture sibling values before parsing nested fields, since the public input may have getters.
+const parseRawEntityOperations = (rawQbo: R.ReadonlyRecord<string, unknown>): UpstreamBundle["entities"] =>
+  R.getSomes(
+    R.fromIterableWith(R.toEntries(rawQbo), ([resource, def]) => {
+      if (!P.isObject(def)) return [resource, O.none()]
+      const ops = R.get(def, "operations").pipe(O.filter(P.isObject))
+      if (O.isNone(ops)) return [resource, O.none()]
+      const parsedGroups = R.getSomes(
+        R.fromIterableWith(R.toEntries(ops.value), ([groupKey, list]) => {
+          if (!A.isArray(list)) return [groupKey, O.none()]
+          const entries = A.getSomes(
+            A.map(list, (item) => {
+              if (!P.isObject(item)) return O.none()
+              const definition = R.get(item, "definition").pipe(O.filter(P.isObject))
+              return O.some<RawUpstreamOperation>({
+                name: R.get(item, "name").pipe(
+                  O.filter(P.isString),
+                  O.getOrElse(() => "")
+                ),
+                operation: definition.pipe(
+                  O.flatMap((d) => R.get(d, "Operation")),
+                  O.filter(P.isString),
+                  O.getOrElse(() => "")
+                ),
+                contentType: definition.pipe(
+                  O.flatMap((d) => R.get(d, "Content type")),
+                  O.filter(P.isString),
+                  O.getOrElse(() => "")
+                )
+              })
             })
           )
-        )
-        return O.some([resource, parsedGroups] as const)
-      })
-    )
+          return [groupKey, O.some(entries)]
+        })
+      )
+      return [resource, O.some(parsedGroups)]
+    })
   )
 
 const childAttributesOf = (input: {
-  readonly parent: Readonly<Record<string, unknown>>
+  readonly parent: R.ReadonlyRecord<string, unknown>
   readonly key: string
-}): O.Option<Readonly<Record<string, unknown>>> =>
+}): O.Option<R.ReadonlyRecord<string, unknown>> =>
   R.get(input.parent, input.key).pipe(
     O.filter(P.isObject),
     O.flatMap((node) => R.get(node, "childAttributes")),
@@ -1604,10 +1604,10 @@ const childAttributesOf = (input: {
   )
 
 const parseTocMetadata = (
-  tocJson: Readonly<Record<string, unknown>>
+  tocJson: R.ReadonlyRecord<string, unknown>
 ): O.Option<{
   readonly reportResources: ReadonlyArray<string>
-  readonly resourceSlugs: Readonly<Record<string, string>>
+  readonly resourceSlugs: R.ReadonlyRecord<string, string>
 }> =>
   childAttributesOf({ parent: tocJson, key: "qbo" }).pipe(
     O.flatMap((parent) => childAttributesOf({ parent, key: "accounting" })),
@@ -1620,9 +1620,7 @@ const parseTocMetadata = (
           onSome: (children) =>
             R.fromEntries(
               A.getSomes(
-                A.map(R.toEntries(children), ([slug, name]) =>
-                  P.isString(name) ? O.some([name, slug] as const) : O.none()
-                )
+                R.collect(children, (slug, name) => (P.isString(name) ? O.some([name, slug] as const) : O.none()))
               )
             )
         }),

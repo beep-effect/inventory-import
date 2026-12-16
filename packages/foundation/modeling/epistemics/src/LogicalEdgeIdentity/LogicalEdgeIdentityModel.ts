@@ -49,8 +49,8 @@ const absentScopeMarker = "<none>"
  * import { makeEdgeEndpoint } from "@beep/epistemics/EdgeEndpoint/EdgeEndpointModel"
  * import { makeLogicalEdgeIdentity } from "@beep/epistemics/LogicalEdgeIdentity/LogicalEdgeIdentityModel"
  * import * as Identity from "@beep/identity/Identity"
+ * import * as R from "effect/Record"
  * import * as S from "effect/Schema"
- * import * as Struct from "effect/Struct"
  *
  * const identity = Identity.make("@beep/scratch")
  * const endpoints = makeEdgeEndpoint({
@@ -59,7 +59,7 @@ const absentScopeMarker = "<none>"
  * })
  * const { LogicalEdgeIdentitySchema } = makeLogicalEdgeIdentity({ identity, EdgeEndpoint: endpoints.EdgeEndpoint })
  *
- * Struct.keys(LogicalEdgeIdentitySchema.fields).length // => 7
+ * R.size(LogicalEdgeIdentitySchema.fields) // => 7
  * ```
  *
  * @category constructors
@@ -161,7 +161,7 @@ const encodeScope: (scope: O.Option<string>) => string = O.match({
 
 const byEntryKey = Order.mapInput(Order.String, ([key]: readonly [string, string]) => key)
 
-const encodeQualifiers = (qualifiers: { readonly [key: string]: string }): string =>
+const encodeQualifiers = (qualifiers: R.ReadonlyRecord<string, string>): string =>
   pipe(
     R.toEntries(qualifiers),
     A.sort(byEntryKey),

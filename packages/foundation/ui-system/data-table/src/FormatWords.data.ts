@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { DatetimePreset, NumberRatio, NumberScale } from "@beep/table-schema/ValueFormatValues"
 
 /**
@@ -49,8 +51,8 @@ export const formatWords = {
   readonly menu: string
   readonly default: string
   readonly standard: string
-  readonly scale: { readonly [K in NumberScale]: string }
-  readonly ratio: { readonly [K in NumberRatio]: string }
+  readonly scale: R.ReadonlyRecord<NumberScale, string>
+  readonly ratio: R.ReadonlyRecord<NumberRatio, string>
   readonly currency: string
   readonly currencyCompact: string
   readonly unit: string
@@ -59,7 +61,7 @@ export const formatWords = {
   readonly labels: string
   readonly duration: string
   readonly timecode: string
-  readonly preset: { readonly [K in DatetimePreset]: string }
+  readonly preset: R.ReadonlyRecord<DatetimePreset, string>
   readonly pattern: string
   readonly inZone: string
   readonly inItsZone: string

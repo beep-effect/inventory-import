@@ -88,8 +88,8 @@ describe("row completion at entry", () => {
       )
     })
     const rows = [row]
-    const rechecks: Array<Readonly<Record<string, string>>> = []
-    const recheck = O.some(({ cells }: { readonly cells: Readonly<Record<string, string>> }) => {
+    const rechecks: Array<R.ReadonlyRecord<string, string>> = []
+    const recheck = O.some(({ cells }: { readonly cells: R.ReadonlyRecord<string, string> }) => {
       rechecks.push(cells)
       return O.none<Problem>()
     })

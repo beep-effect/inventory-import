@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -205,14 +206,14 @@ export declare namespace SpanValue {
  *
  * @category models
  */
-export type SpanAttributes = { readonly [K in SpanKey]?: SpanValue }
+export type SpanAttributes = Partial<R.ReadonlyRecord<SpanKey, SpanValue>>
 
 /**
  * Registered log annotations and their values.
  *
  * @category models
  */
-export type LogAttributes = { readonly [K in LogKey]?: SpanValue }
+export type LogAttributes = Partial<R.ReadonlyRecord<LogKey, SpanValue>>
 
 /**
  * A span key that may label a metric: a bounded set of words, never an id
@@ -263,7 +264,7 @@ export declare namespace MetricLabel {
  *
  * @category models
  */
-export type MetricLabels = { readonly [K in MetricLabel]?: string }
+export type MetricLabels = Partial<R.ReadonlyRecord<MetricLabel, string>>
 
 /**
  * The kind of a span: internal, server, client, producer or consumer

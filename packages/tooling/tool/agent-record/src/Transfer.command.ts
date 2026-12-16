@@ -189,10 +189,13 @@ export const enrollCommand = Command.make(
 )
 
 const groupClones = (pairs: ReadonlyArray<{ readonly repository: string; readonly clone: string }>) =>
-  A.map(R.toEntries(A.groupBy(pairs, (pair) => pair.repository)), ([repository, items]) => ({
-    repository,
-    clones: A.map(items, (item) => item.clone)
-  }))
+  R.collect(
+    A.groupBy(pairs, (pair) => pair.repository),
+    (repository, items) => ({
+      repository,
+      clones: A.map(items, (item) => item.clone)
+    })
+  )
 
 const quantity = (count: number) => (unit: string) => `${count} ${unit}${count === 1 ? "" : "s"}`
 

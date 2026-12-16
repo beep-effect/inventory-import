@@ -53,7 +53,7 @@ const actionLabel = S.optionalKey(S.String).pipe(
 )
 
 /** The words Activity shows for each action the app records. */
-const activityWords: Readonly<Record<string, string>> = {
+const activityWords: R.ReadonlyRecord<string, string> = {
   AddedPerson: "Added a person",
   ChangedRole: "Changed a role",
   CreatedTeam: "Created a team",

@@ -36,7 +36,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "10 seconds" })("@beep/annotation ass
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AssembleError | DecodeError, Digest.Digest> {
       const document = yield* codec.assemble(fixtureParts)
       expect(document.anchors.pipe(HashMap.keys, HashSet.fromIterable)).toEqual(
-        HashSet.fromIterable(A.map(R.values(fixtureRows), occurrenceOf))
+        HashSet.fromIterable(R.collect(fixtureRows, (_key, value) => occurrenceOf(value)))
       )
       expect(document.annotations.pipe(HashMap.keys, HashSet.fromIterable)).toEqual(
         HashSet.fromIterable(A.map(fixtureAnnotations, annotationIdOf))

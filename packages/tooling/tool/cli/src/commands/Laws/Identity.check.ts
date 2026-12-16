@@ -162,9 +162,9 @@ export const identityLaw = Effect.fn("Identity.check")(function* (flags: {
                 // A persisted literal can differ from its binding. Hold the file when its proposed name still collides.
                 const before = A.groupBy(namesIn(plan), (one) => one.name)
                 const after = A.groupBy(namesIn({ file: plan.file, source: fixed.source }), (one) => one.name)
-                const blocked = A.findFirst(
-                  R.toEntries(after),
-                  ([name, places]) =>
+                const blocked = R.findFirst(
+                  after,
+                  (places, name) =>
                     HashMap.has(conflicts, name) &&
                     places.length >
                       R.get(before, name).pipe(

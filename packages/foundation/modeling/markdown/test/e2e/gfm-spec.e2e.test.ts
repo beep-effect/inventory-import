@@ -40,7 +40,9 @@ const EXTENSIONS_SECTIONS_GREEN: ReadonlyArray<string> = [
 
 const TERMINATION_ONLY: HashSet.HashSet<number> = HashSet.make(20)
 
-const bySection = (examples: ReadonlyArray<SpecExample>): Record<string, ReadonlyArray<SpecExample>> =>
+const bySection = (
+  examples: ReadonlyArray<SpecExample>
+): R.ReadonlyRecord.GroupByResult<string, A.NonEmptyReadonlyArray<SpecExample>> =>
   A.groupBy(examples, (example) => example.section)
 
 const runCorpus = (args: {

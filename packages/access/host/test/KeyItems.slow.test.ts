@@ -13,6 +13,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -203,7 +204,7 @@ const issueKey = Effect.fnUntraced(function* (input: {
 const callItems = (input: {
   readonly send: RouteSend
   readonly organizationId: string
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
 }) =>
   input.send(
     new Request(`${issuer}${apiKeyItemsPathOf(input.organizationId)}`, {
@@ -215,7 +216,7 @@ const callItems = (input: {
 const expectRefusal = Effect.fnUntraced(function* (input: {
   readonly send: RouteSend
   readonly organizationId: string
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
   readonly status: number
   readonly reason: ApiKeyRefused["reason"]
 }): Effect.fn.Return<void, AuthCallFailed> {
@@ -234,7 +235,7 @@ const expectItems = Effect.fnUntraced(function* (input: {
   const response = yield* callItems({
     send: input.send,
     organizationId: input.organizationId,
-    headers: { [apiKeyHeader]: input.apiKey }
+    headers: R.singleton(apiKeyHeader, input.apiKey)
   })
   expect(response.status).toBe(200)
   const body = yield* readJson(ItemsBody)(response)
@@ -291,7 +292,7 @@ describe("KeyItemsRoute", () => {
           yield* expectRefusal({
             send,
             organizationId: prairie,
-            headers: { [apiKeyHeader]: "inv_not_a_real_key" },
+            headers: R.singleton(apiKeyHeader, "inv_not_a_real_key"),
             status: 401,
             reason: "Invalid"
           })
@@ -316,7 +317,7 @@ describe("KeyItemsRoute", () => {
           yield* expectRefusal({
             send,
             organizationId: northline,
-            headers: { [apiKeyHeader]: firstOrgKey.key },
+            headers: R.singleton(apiKeyHeader, firstOrgKey.key),
             status: 403,
             reason: "WrongOrganization"
           })
@@ -341,7 +342,7 @@ describe("KeyItemsRoute", () => {
           yield* expectRefusal({
             send,
             organizationId: prairie,
-            headers: { [apiKeyHeader]: firstOrgKey.key },
+            headers: R.singleton(apiKeyHeader, firstOrgKey.key),
             status: 401,
             reason: "Invalid"
           })
@@ -367,7 +368,7 @@ describe("KeyItemsRoute", () => {
           yield* expectRefusal({
             send,
             organizationId: northline,
-            headers: { [apiKeyHeader]: personalKey.key },
+            headers: R.singleton(apiKeyHeader, personalKey.key),
             status: 403,
             reason: "WrongOrganization"
           })
@@ -385,7 +386,7 @@ describe("KeyItemsRoute", () => {
           yield* expectRefusal({
             send,
             organizationId: prairie,
-            headers: { [apiKeyHeader]: personalKey.key },
+            headers: R.singleton(apiKeyHeader, personalKey.key),
             status: 403,
             reason: "MemberRemoved"
           })
@@ -394,7 +395,7 @@ describe("KeyItemsRoute", () => {
           const unavailable = yield* callItems({
             send,
             organizationId: prairie,
-            headers: { [apiKeyHeader]: secondOrgKey.key }
+            headers: R.singleton(apiKeyHeader, secondOrgKey.key)
           })
           expect(unavailable.status).toBe(503)
         }),

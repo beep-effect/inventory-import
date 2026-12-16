@@ -7,6 +7,7 @@
 
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 
 import type { OffsetUnit, Position, UnitConversionRefusal } from "../OffsetUnit.ts"
@@ -21,7 +22,7 @@ const utf8Width = (scalar: string): number =>
 
 type Converted = Result.Result<readonly [start: number, end: number], UnitConversionRefusal>
 
-const COUNTER: { readonly [Unit in OffsetUnit]: 0 | 1 | 2 } = {
+const COUNTER: R.ReadonlyRecord<OffsetUnit, 0 | 1 | 2> = {
   Utf16CodeUnit: 0,
   UnicodeCodePoint: 1,
   Utf8Byte: 2

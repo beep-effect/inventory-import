@@ -8,6 +8,7 @@
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { useDataTable } from "@inventory/ui/hooks/use-data-table"
@@ -30,7 +31,7 @@ export function useItemsTable(input: {
 }) {
   const columns = useAtomValue(itemColumnsOf(input.canImport))
   // On a phone the rows are cards, one line a value: there is room for all of them.
-  const fits = useAtomValue(firstFits)
+  const fits: R.ReadonlyRecord<string, boolean> = useAtomValue(firstFits)
   const kept = useAtomValue(keptColumns)
   return useDataTable({
     data: A.fromIterable(input.rows),
@@ -39,7 +40,10 @@ export function useItemsTable(input: {
     pageCount: VendoredTable.pageCount(input.pageCount),
     urlState: true,
     initialState: {
-      columnVisibility: O.match(kept, { onNone: () => ({ ...fits }), onSome: (kept) => ({ ...fits, ...kept }) })
+      columnVisibility: O.match(kept, {
+        onNone: () => ({ ...fits }),
+        onSome: (kept) => R.union(fits, kept, (_, saved) => saved)
+      })
     },
     // Items are read here, never acted on in bulk: no row can be selected.
     enableRowSelection: false,

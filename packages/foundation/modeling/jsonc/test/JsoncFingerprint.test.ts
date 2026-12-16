@@ -5,6 +5,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Digest from "effect/crypto/Digest"
@@ -210,7 +211,7 @@ describe("JsoncFingerprint", () => {
     })
 
     it("fails typed when a getter throws, at the member's path, and still reads benign getters", () => {
-      const root: Record<string, unknown> = {}
+      const root: Record<string, unknown> = R.empty<string, unknown>()
       Object.defineProperty(root, "boom", {
         enumerable: true,
         get() {
@@ -380,10 +381,10 @@ describe("JsoncFingerprint", () => {
 
     it("reads a shared failing subgraph once per level, not once per path", () => {
       let reads = 0
-      let node: Record<string, unknown> = { leaf: undefined }
+      let node: Record<string, unknown> = R.singleton("leaf", undefined)
       for (let level = 0; level < 12; level++) {
         const child = node
-        const parent: Record<string, unknown> = {}
+        const parent: Record<string, unknown> = R.empty<string, unknown>()
         const read = (): Record<string, unknown> => {
           reads++
           return child
@@ -421,7 +422,7 @@ describe("JsoncFingerprint", () => {
         ["UnrepresentableValue", "/a"],
         "regression: checking every key for unpaired surrogates before any read let a later key beat an earlier member's failure"
       )
-      const throwingFirst: Record<string, unknown> = { [loneHigh]: 1 }
+      const throwingFirst: Record<string, unknown> = R.singleton(loneHigh, 1)
       Object.defineProperty(throwingFirst, "a", {
         enumerable: true,
         get() {
@@ -431,7 +432,7 @@ describe("JsoncFingerprint", () => {
       const getterError = failure(throwingFirst)
       assert.deepStrictEqual([getterError.code, getterError.path], ["UnrepresentableValue", "/a"])
       const order: Array<string> = []
-      const logged: Record<string, unknown> = {}
+      const logged: Record<string, unknown> = R.empty<string, unknown>()
       Object.defineProperty(logged, "a", {
         enumerable: true,
         get: () => {
@@ -452,7 +453,7 @@ describe("JsoncFingerprint", () => {
     })
 
     it("fails typed on cyclic and deeply nested values via the depth cap", () => {
-      const cyclic: Record<string, unknown> = {}
+      const cyclic: Record<string, unknown> = R.empty<string, unknown>()
       cyclic.self = cyclic
       assert.strictEqual(failure(cyclic).code, "NestingDepthExceeded")
       let deep: unknown = 1
@@ -522,7 +523,7 @@ describe("JsoncFingerprint", () => {
     })
 
     it("refuses nesting past the cap and cyclic values, whatever the options", () => {
-      const cyclic: Record<string, unknown> = {}
+      const cyclic: Record<string, unknown> = R.empty<string, unknown>()
       cyclic.self = cyclic
       let deep: unknown = 1
       for (let i = 0; i < 300; i++) {

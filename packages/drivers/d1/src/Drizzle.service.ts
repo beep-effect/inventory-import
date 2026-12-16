@@ -114,7 +114,7 @@ const answeredBy = (built: unknown): ReadonlyArray<Answered> => {
     })
   }
   if (P.hasProperty(config, "fields") && P.isObject(config.fields)) {
-    return A.map(R.toEntries(config.fields), ([key, field]) => ({ key, field }))
+    return R.collect(config.fields, (key, field) => ({ key, field }))
   }
   return []
 }

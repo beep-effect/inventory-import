@@ -27,7 +27,7 @@ export interface SayableCases {
   /** A case, with its `_tag`. */
   readonly Type: { readonly _tag: string }
   /** For each case's name, whether a value is that case: how a case is told apart without reading its `_tag`. */
-  readonly guards: { readonly [Case in string]: (u: unknown) => boolean }
+  readonly guards: R.ReadonlyRecord<string, (u: unknown) => boolean>
 }
 
 /**
@@ -64,7 +64,7 @@ export type CaseOf<T> = T extends { readonly _tag: infer Tag extends string } ? 
  *
  * @category models
  */
-export type Catalog<Cases extends Sayable> = { readonly [Case in CaseOf<Cases["Type"]>]: string }
+export type Catalog<Cases extends Sayable> = R.ReadonlyRecord<CaseOf<Cases["Type"]>, string>
 
 /**
  * A translation: any of the cases, each a whole entry with its text, the hash of the English it was made from, how it
@@ -77,9 +77,7 @@ export type Catalog<Cases extends Sayable> = { readonly [Case in CaseOf<Cases["T
  *
  * @category models
  */
-export type Translation<Cases extends Sayable> = {
-  readonly [Case in CaseOf<Cases["Type"]>]?: Entry.Encoded
-}
+export type Translation<Cases extends Sayable> = Partial<R.ReadonlyRecord<CaseOf<Cases["Type"]>, Entry.Encoded>>
 
 /**
  * The names of a case's parameters: every field but its `_tag`.
@@ -203,14 +201,14 @@ export type Book<Cases extends Sayable> = {
   readonly en: Catalog<Cases>
   /** How a parameter is written, where the reader's formatters do not write it. */
   readonly parameters?: ParameterWords<Cases>
-} & { readonly [Language in Translated]: Translation<Cases> }
+} & R.ReadonlyRecord<Translated, Translation<Cases>>
 
 // Lengths separate the fields even when the message itself contains a newline or a catalog key.
 const field = (value: string): string => `${value.length}:${value}`
 type TextBook = {
   readonly en: Readonly<Record<string, string>>
-  readonly es: Readonly<Record<string, { readonly text: string }>>
-  readonly "es-MX": Readonly<Record<string, { readonly text: string }>>
+  readonly es: R.ReadonlyRecord<string, { readonly text: string }>
+  readonly "es-MX": R.ReadonlyRecord<string, { readonly text: string }>
 }
 const bookLines = ({
   group,
@@ -226,9 +224,8 @@ const bookLines = ({
     texts
   }: {
     readonly language: string
-    readonly texts: Readonly<Record<string, string>>
-  }) =>
-    A.map(R.toEntries(texts), ([key, text]) => field(group) + field(name) + field(language) + field(key) + field(text))
+    readonly texts: R.ReadonlyRecord<string, string>
+  }) => R.collect(texts, (key, text) => field(group) + field(name) + field(language) + field(key) + field(text))
   return [
     ...lines({ language: "en", texts: book.en }),
     ...lines({ language: "es", texts: R.map(book.es, (entry) => entry.text) }),
@@ -239,7 +236,7 @@ const bookLines = ({
  *
  * @category converting
  */
-export const catalogEditionOf = (groups: Readonly<Record<string, Readonly<Record<string, TextBook>>>>): SourceHash => {
+export const catalogEditionOf = (groups: R.ReadonlyRecord<string, R.ReadonlyRecord<string, TextBook>>): SourceHash => {
   const entries = A.flatMap(R.toEntries(groups), ([group, books]) =>
     A.flatMap(R.toEntries(books), ([name, book]) => bookLines({ group, name, book }))
   )

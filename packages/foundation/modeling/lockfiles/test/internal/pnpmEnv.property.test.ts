@@ -9,6 +9,7 @@ import { assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { ConfigDependencyLock } from "@beep/lockfiles/ConfigDependencyLock"
@@ -38,6 +39,7 @@ it.effect.prop(
   "env readers preserve pinned versions, specifiers and integrity through idempotent YAML rendering",
   [sampleArbitrary],
   Effect.fnUntraced(function* ([sample]): Effect.fn.Return<void, unknown> {
+    const snapshotKey: string = `pnpm@${sample.version}`
     const document = {
       lockfileVersion: 9,
       importers: {
@@ -47,10 +49,10 @@ it.effect.prop(
         }
       },
       packages: {
-        [`pnpm@${sample.version}`]: { resolution: { integrity: sample.integrity } },
+        [snapshotKey]: { resolution: { integrity: sample.integrity } },
         [`config@${sample.version}`]: { resolution: { integrity: sample.integrity } }
       },
-      snapshots: { [`pnpm@${sample.version}`]: {} }
+      snapshots: R.singleton(snapshotKey, {})
     }
     const text = yield* renderWithSeparator(document)
     const stringified = yield* Yaml.stringify(document)

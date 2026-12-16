@@ -20,6 +20,7 @@ import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
 
@@ -143,7 +144,7 @@ describe("check baseline's rounds", () => {
 const original = "export const bucket = 1\n"
 
 /** A tree with the one-file case's file, committed on main, with origin/main where HEAD is. */
-const baselineTree = { [baselineFile]: original }
+const baselineTree = R.singleton(baselineFile, original)
 
 /** Points origin/main at HEAD, so the tree stands where the one-file case counts from. */
 const atOriginMain = Effect.gen(function* () {

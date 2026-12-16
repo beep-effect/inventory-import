@@ -305,8 +305,7 @@ const deviceGrant = (expected: ExpectedGrant): BetterAuthPlugin => ({
         accessToken: (input) =>
           claimedOrganization(input).pipe(
             O.toArray,
-            A.map((organizationId) => ["organization_id", organizationId] as const),
-            R.fromEntries
+            R.fromIterableBy(() => "organization_id")
           )
       }
     })

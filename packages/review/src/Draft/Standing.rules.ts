@@ -58,7 +58,7 @@ export const leaveOut = (decision: O.Option<ReviewDecision>): ReviewDecision =>
  */
 export type Recheck = (input: {
   readonly row: ReviewRow
-  readonly cells: Readonly<Record<string, string>>
+  readonly cells: R.ReadonlyRecord<string, string>
 }) => O.Option<Problem>
 
 /**
@@ -197,7 +197,7 @@ const rowChanges = (input: {
     }
   )
   const typedEdits = A.flatMap(O.toArray(decision), (choice) =>
-    A.map(R.toEntries(choice.edits), ([column, value]) => ({
+    R.collect(choice.edits, (column, value) => ({
       column,
       value,
       mark: typedMark(originText(original, column), value)
@@ -209,9 +209,9 @@ const rowChanges = (input: {
     ? row.cells
     : {
         ...row.cells,
-        ...R.fromEntries(A.map(writes, (item) => [item.column, item.value] as const))
+        ...R.fromIterableWith(writes, (item) => [item.column, item.value] as const)
       }
-  const marks = R.fromEntries(A.map(writes, (item) => [item.column, item.mark] as const))
+  const marks = R.fromIterableWith(writes, (item) => [item.column, item.mark] as const)
   const auto = A.some(active, (fix) => !accepted(fix))
   const took = A.isReadonlyArrayNonEmpty(taken) || A.some(active, accepted)
   return { marks, written, pending, settled, auto, took, typed: A.isReadonlyArrayNonEmpty(typedEdits) }
@@ -360,10 +360,11 @@ const build: {
     const proposal = O.flatMap(problem, Problem.fixOf)
     const marks =
       O.isSome(proposal) && !leftOutRow(decision)
-        ? {
-            ...changes.marks,
-            [proposal.value.column]: proposalMark(proposal.value, originText(cells, proposal.value.column))
-          }
+        ? R.set(
+            changes.marks,
+            proposal.value.column,
+            proposalMark(proposal.value, originText(cells, proposal.value.column))
+          )
         : changes.marks
     const common = { row, cells, original, written: changes.written, marks }
     const { out, reason, keptBy } = exclusion({ ...context, keeper: remaining.keeper })
@@ -405,9 +406,9 @@ export function viewRows(input: {
   // Read once into a record, then looked up per row: at 50,000 rows a HashMap lookup per row (twice per decision
   // press, once in `act` and once for the screen) made a press measurably slower. Row ids are the region's own. Each
   // decision is wrapped once here, so a row with none is the one shared `none` and no row allocates on its lookup.
-  const byRow: Readonly<Record<string, O.Option<ReviewDecision>>> = decisions.pipe(
-    HashMap.map((decision) => O.some(decision)),
-    R.fromEntries
+  const byRow: R.ReadonlyRecord<string, O.Option<ReviewDecision>> = R.fromIterableWith(
+    decisions,
+    ([rowId, decision]) => [rowId, O.some(decision)]
   )
   // Missing decisions remain None; existing wrapped decisions are reused without copying.
   Object.setPrototypeOf(byRow, null)

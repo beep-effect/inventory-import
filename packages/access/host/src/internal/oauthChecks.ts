@@ -4,7 +4,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
@@ -31,9 +30,9 @@ const stored = (column: AnySQLiteColumn) => {
  */
 export const oauthChecks = (source: {
   readonly table: string
-  readonly columns: Readonly<Record<string, AnySQLiteColumn>>
+  readonly columns: R.ReadonlyRecord<string, AnySQLiteColumn>
 }) =>
-  A.map(R.toEntries(source.columns), ([name, column]) => {
+  R.collect(source.columns, (name, column) => {
     const { table } = source
     if (name === "id") return check(`${table}_${name}_shape`, shape(column))
     if (Str.endsWith("At")(name) || column.getSQLType() === "date")

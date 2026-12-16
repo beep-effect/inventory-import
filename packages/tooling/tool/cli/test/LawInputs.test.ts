@@ -27,11 +27,9 @@ const own = "packages/tooling/tool/cli/turbo.json"
 
 /** The whole-tree laws but `leftOut` as tasks that name nothing, as the tooling package declares them. */
 const wholeTreeBut = (leftOut: ReadonlyArray<string>) =>
-  R.fromEntries(
-    A.map(
-      A.filter(WholeTreeLaw.literals, (task) => !A.contains(leftOut, task)),
-      (task) => [task, { cache: false }] as const
-    )
+  R.fromIterableWith(
+    A.filter(WholeTreeLaw.literals, (task) => !A.contains(leftOut, task)),
+    (task) => [task, { cache: false }] as const
   )
 
 const wholeTree = wholeTreeBut([])

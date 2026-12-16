@@ -7,6 +7,8 @@
  * the summary's "N rows read", the import button's words. A number the screen does not show is never read from the
  * app's state.
  */
+import * as R from "effect/Record"
+
 import { always, extract } from "@antithesishq/bombadil"
 import { actions, registerCustomAction, weighted } from "@antithesishq/bombadil/browser"
 import { back, clicks, inputs, reload, scroll } from "@antithesishq/bombadil/browser/defaults/actions"
@@ -35,7 +37,7 @@ const countIn = (text: string): number | null => {
 const shownCounts = extract((state) => {
   const group = state.document.querySelector('[data-slot="toggle-group"][aria-label="Show"]')
   if (group === null) return null
-  const tabs: Record<string, number> = {}
+  const tabs: Record<string, number> = R.empty<string, number>()
   for (const tab of Array.from(group.querySelectorAll("button"))) {
     const number = tab.querySelector(".tabular-nums")
     if (number === null) continue

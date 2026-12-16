@@ -12,6 +12,7 @@ import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Scheduler from "effect/Scheduler"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -71,7 +72,7 @@ const accepted: Answer = (request) =>
   Effect.succeed(
     HttpClientResponse.fromWeb(
       request,
-      new Response("{}", { status: 200, headers: { "content-type": "application/json" } })
+      new Response("{}", { status: 200, headers: R.singleton("content-type", "application/json") })
     )
   )
 
@@ -663,7 +664,7 @@ it.effect(
       { "http.route": "other", "http.response.status_class": "4xx" },
       { "http.route": "/api/v1/items", "http.response.status_class": "5xx" }
     ]) {
-      const dimensions = { ...labels, "http.request.method": "GET" }
+      const dimensions = R.set(labels, "http.request.method", "GET")
       const count = yield* Meter.read(httpRequests, dimensions).pipe(
         Effect.provideService(Metric.MetricRegistry, registry)
       )

@@ -378,7 +378,7 @@ function* styleMatches(options: {
   }
 }
 
-const invalidAttribute = (attributes: Readonly<Record<string, string>>): O.Option<string> =>
+const invalidAttribute = (attributes: R.ReadonlyRecord<string, string>): O.Option<string> =>
   O.map(
     A.findFirst(
       R.toEntries(attributes),
@@ -926,7 +926,7 @@ export class SectionDialect extends S.Class<SectionDialect, { readonly brand: un
   private marker(options: {
     readonly edge: "BEGIN" | "END"
     readonly id: SectionId
-    readonly attributes?: Readonly<Record<string, string>>
+    readonly attributes?: R.ReadonlyRecord<string, string>
   }): string {
     const literal = spellingFor(this.spellings(), options.id.key)
     if (O.isSome(literal)) {
@@ -936,7 +936,7 @@ export class SectionDialect extends S.Class<SectionDialect, { readonly brand: un
       onNone: () => "",
       onSome: (attributes) =>
         A.join(
-          A.map(R.toEntries(attributes), ([name, value]) => ` ${name}="${value}"`),
+          R.collect(attributes, (name, value) => ` ${name}="${value}"`),
           ""
         )
     })

@@ -98,7 +98,7 @@ const validateBuiltinOptions: {
   return Result.isFailure(decoded) ? `Invalid options for rule "${id}": ${String(decoded.failure)}` : undefined
 })
 
-const validateRulesMap = (rules: { readonly [id: string]: YamlLintRuleSetting }): string | undefined => {
+const validateRulesMap = (rules: R.ReadonlyRecord<string, YamlLintRuleSetting>): string | undefined => {
   for (const [id, entry] of R.toEntries(rules)) {
     const error = id === "parse-validity" ? validateParseValidityEntry(entry) : validateBuiltinOptions(id, entry)
     if (P.isNotUndefined(error)) return error
@@ -1430,7 +1430,7 @@ export class YamlLint {
    * import * as Result from "effect/Result";
    *
    * const resolved = YamlLint.resolveStrictWith(StyleEvidence.empty, YamlLintConfig.make({ rules: {} }));
-   * R.keys(Result.getOrThrow(resolved).rules).length // => 0
+   * R.size(Result.getOrThrow(resolved).rules) // => 0
    * ```
    *
    * @category configuration
@@ -1448,7 +1448,7 @@ export class YamlLint {
      * import * as Result from "effect/Result"
      *
      * const resolved = pipe(StyleEvidence.empty, YamlLint.resolveStrictWith(YamlLintConfig.make({ rules: {} })))
-     * R.keys(Result.getOrThrow(resolved).rules).length // => 0
+     * R.size(Result.getOrThrow(resolved).rules) // => 0
      * ```
      */
     (base: YamlLintConfig): (evidence: StyleEvidence) => Result.Result<YamlLintConfig, YamlStyleConflictError>
@@ -1463,7 +1463,7 @@ export class YamlLint {
      * import * as Result from "effect/Result"
      *
      * const resolved = YamlLint.resolveStrictWith(StyleEvidence.empty, YamlLintConfig.make({ rules: {} }))
-     * R.keys(Result.getOrThrow(resolved).rules).length // => 0
+     * R.size(Result.getOrThrow(resolved).rules) // => 0
      * ```
      */
     (evidence: StyleEvidence, base: YamlLintConfig): Result.Result<YamlLintConfig, YamlStyleConflictError>
@@ -1604,7 +1604,7 @@ export class YamlLint {
    * import * as Result from "effect/Result";
    *
    * const inferred = YamlLint.inferStrictWith("", YamlLint.builtins, YamlLintConfig.make({ rules: {} }));
-   * R.keys(Result.getOrThrow(inferred).rules).length // => 0
+   * R.size(Result.getOrThrow(inferred).rules) // => 0
    * ```
    *
    * @category configuration
@@ -1622,7 +1622,7 @@ export class YamlLint {
      * import * as Result from "effect/Result"
      *
      * const inferred = pipe("", YamlLint.inferStrictWith(YamlLint.builtins, YamlLintConfig.make({ rules: {} })))
-     * R.keys(Result.getOrThrow(inferred).rules).length // => 0
+     * R.size(Result.getOrThrow(inferred).rules) // => 0
      * ```
      */
     (
@@ -1640,7 +1640,7 @@ export class YamlLint {
      * import * as Result from "effect/Result"
      *
      * const inferred = YamlLint.inferStrictWith("", YamlLint.builtins, YamlLintConfig.make({ rules: {} }))
-     * R.keys(Result.getOrThrow(inferred).rules).length // => 0
+     * R.size(Result.getOrThrow(inferred).rules) // => 0
      * ```
      */
     (

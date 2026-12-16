@@ -124,7 +124,7 @@ const newest = {
 type DepsRun = {
   readonly first: Report
   readonly second: Report
-  readonly files: Readonly<Record<string, string>>
+  readonly files: R.ReadonlyRecord<string, string>
   readonly installed: boolean
   readonly lock: string
 }

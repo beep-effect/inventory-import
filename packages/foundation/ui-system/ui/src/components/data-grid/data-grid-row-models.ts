@@ -13,6 +13,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { Row, RowData, RowModel, SortFn, SortFnDef, Table, TableFeatures } from "@tanstack/react-table"
@@ -241,7 +242,7 @@ const getShiftedRowModel: {
         if (row.index !== index) row.index = index
       } else {
         row = constructRow(table, table.getRowId(originalRow, index), originalRow, index, 0)
-        rowsById[row.id] = row
+        R.assignProperty(rowsById, row.id, row)
       }
       rows[index] = row
     }
@@ -296,7 +297,7 @@ const getCoreRowModel: {
 
       if (isSameShape) {
         const rowsById = previous.rowsById
-        for (const row of changedRows) rowsById[row.id] = row
+        for (const row of changedRows) R.assignProperty(rowsById, row.id, row)
         return { rows, flatRows: A.copy(rows), rowsById }
       }
     }
@@ -345,7 +346,7 @@ const getCoreRowModel: {
                   parentRow?.id
                 )
           rowModel.flatRows.push(row)
-          rowModel.rowsById[row.id] = row
+          R.assignProperty(rowModel.rowsById, row.id, row)
           rows.push(row)
 
           if (getSubRows != null) {

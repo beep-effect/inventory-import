@@ -740,8 +740,8 @@ export const readOntologyTerms = (input: { readonly file: string; readonly sourc
             ? ["property"]
             : []
     const skipped = node.type === "CallExpression" && countsCallee ? A.append(omit, "callee") : omit
-    const fields = A.filter(R.toEntries(node), ([key]) => key !== "parent" && !A.contains(skipped, key))
-    return A.flatMap(fields, ([, value]) =>
+    const fields = R.values(R.filter(node, (_, key) => key !== "parent" && !A.contains(skipped, key)))
+    return A.flatMap(fields, (value) =>
       A.isArray(value) ? A.reverse(A.filter(value, isNode)) : isNode(value) ? [value] : []
     )
   }

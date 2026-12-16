@@ -7,6 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -34,7 +35,7 @@ describe("locale laws", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const path = ledgerOf(spec)
         yield* inTree(
-          { [path]: json({ [file]: 1 }), [file]: code },
+          { [path]: json(R.singleton(file, 1)), [file]: code },
           Effect.gen(function* () {
             yield* onMain()
             const repo = yield* Repo
@@ -45,7 +46,7 @@ describe("locale laws", () => {
             yield* repo.write(source, code + "\n" + Str.replace(code, /^import[^;]+; /, ""))
             const grew = yield* listedLaw(spec)
             expect(grew).toContainEqual(ListedFinding.cases.Broken.make({}))
-            yield* repo.write(ledger, json({ [file]: 2 }))
+            yield* repo.write(ledger, json(R.singleton(file, 2)))
             const inflated = yield* listedLaw(spec)
             expect(A.some(inflated, ListedFinding.guards.Ledger)).toBe(true)
             yield* repo.write(source, "")

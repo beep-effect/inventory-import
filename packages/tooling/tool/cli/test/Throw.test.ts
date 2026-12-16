@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -166,7 +167,7 @@ describe("laws throw", () => {
     "refuses every throw statement, a tagged error's too, in every place it can stand, each at its line",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/catalog/model/src/Forms.ts"
-      const report = yield* inTree({ [file]: forms }, inRepository)
+      const report = yield* inTree(R.singleton(file, forms), inRepository)
       expect(report.failed).toBe(true)
       expect(printed(report)).toEqual([
         refused,
@@ -179,7 +180,7 @@ describe("laws throw", () => {
     "refuses a throw statement in a doc comment's example: under a tag, fenced, and in one that is no module",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/kernel/src/Root.ts"
-      const report = yield* inTree({ [file]: examples }, inRepository)
+      const report = yield* inTree(R.singleton(file, examples), inRepository)
       expect(printed(report)).toEqual([
         refused,
         `err: ${file}:5  ${inExample}`,
@@ -288,7 +289,7 @@ throw "no"
 // ${off("eslint", "-next-line", { rules: "no-console" })}
 throw new Error("no")
 `
-      const report = yield* inTree({ [file]: silenced }, inRepository)
+      const report = yield* inTree(R.singleton(file, silenced), inRepository)
       expect(printed(report)).toEqual([
         refused,
         `err: ${file}:1  a comment that turns a rule against throw off (eslint-disable-next-line): no comment does. Remove it`,
@@ -307,7 +308,7 @@ throw new Error("no")
       const report = yield* inTree(
         {
           [file]: script,
-          "throw-ledger.json": json({ files: { [file]: 1 } }),
+          "throw-ledger.json": json({ files: R.singleton(file, 1) }),
           ".oxlintrc.json": json({ ignorePatterns: [file] }),
           "beep.json": json({ laws: { throw: false } })
         },

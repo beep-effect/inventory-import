@@ -206,7 +206,7 @@ export const parsePnpm: {
     }
     yield* gatePnpmVersion(document)
     const validated = yield* PnpmLockfileRaw.decodeUnknownEffect(document).pipe(Effect.mapError(validationFailure))
-    if (R.isEmptyRecord(validated.importers)) {
+    if (R.isEmptyReadonlyRecord(validated.importers)) {
       return yield* Effect.fail(framingFailure("NoImporters", documents))
     }
     return yield* toFields(validated)
@@ -392,9 +392,9 @@ const importerEdges = (input: {
     A.flatMap(importerDepGroups(input.importer), (group) =>
       P.isUndefined(group)
         ? []
-        : A.map(
-            R.toEntries(group),
-            ([name, info]) =>
+        : R.collect(
+            group,
+            (name, info) =>
               [name, importerEdge({ importerPath: input.importerPath, name, info, index: input.index })] as const
           )
     )
@@ -408,19 +408,13 @@ const snapshotEdges = (input: {
     A.flatMap(input.sections, (section) =>
       P.isUndefined(section)
         ? []
-        : A.map(
-            R.toEntries(section),
-            ([name, version]) => [name, snapshotEdge({ name, version, index: input.index })] as const
-          )
+        : R.collect(section, (name, version) => [name, snapshotEdge({ name, version, index: input.index })] as const)
     )
   )
 
 const toSpecifierMap = (
-  deps: Readonly<Record<string, { readonly specifier: string; readonly version: string }>> | undefined
-): DependencyMap | undefined =>
-  P.isUndefined(deps)
-    ? undefined
-    : R.fromEntries(A.map(R.toEntries(deps), ([name, info]) => [name, info.specifier] as const))
+  deps: R.ReadonlyRecord<string, { readonly specifier: string; readonly version: string }> | undefined
+): DependencyMap | undefined => (P.isUndefined(deps) ? undefined : R.map(deps, (info) => info.specifier))
 
 const specifierSections = (importer: PnpmImporter): WorkspaceEntry.Encoded =>
   workspaceEntryOf({
@@ -470,7 +464,7 @@ const publishDirTargetsOf = (raw: PnpmLockfileRaw): MutableHashMap.MutableHashMa
 
 const emitPackage = (input: {
   readonly instanceId: string
-  readonly meta: PnpmPackageEntry | undefined
+  readonly meta?: PnpmPackageEntry
   readonly sections: ReadonlyArray<DependencyMap | undefined>
   readonly index: PnpmIndex
 }): Effect.Effect<ReadonlyArray<ResolvedPackage>, ParseFailure> =>
@@ -495,10 +489,8 @@ const emitPackage = (input: {
     }
   })
 
-const ownPackage = (input: { readonly raw: PnpmLockfileRaw; readonly key: string }): PnpmPackageEntry | undefined =>
-  P.isNotUndefined(input.raw.packages) && R.has(input.raw.packages, input.key)
-    ? input.raw.packages[input.key]
-    : undefined
+const ownPackage = (input: { readonly raw: PnpmLockfileRaw; readonly key: string }): O.Option<PnpmPackageEntry> =>
+  O.flatMap(O.fromUndefinedOr(input.raw.packages), (packages) => R.get(packages, input.key))
 
 const instancePackages = Effect.fnUntraced(function* (input: {
   readonly raw: PnpmLockfileRaw
@@ -511,7 +503,7 @@ const instancePackages = Effect.fnUntraced(function* (input: {
     ([key, snapshot]) =>
       emitPackage({
         instanceId: key,
-        meta: ownPackage({ raw: input.raw, key: withoutPeerSuffix(key) }),
+        ...O.getSomesStruct({ meta: ownPackage({ raw: input.raw, key: withoutPeerSuffix(key) }) }),
         sections: [snapshot.dependencies, snapshot.optionalDependencies],
         index: input.index
       }),

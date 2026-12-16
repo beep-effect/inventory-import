@@ -10,6 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
@@ -158,7 +159,7 @@ describe("the page's sections", () => {
 })
 
 /** A repository with the four package.json files the page reads and one law, `keys:check`, or a second given. */
-const repository = (extra: Readonly<Record<string, string>>) => ({
+const repository = (extra: R.ReadonlyRecord<string, string>) => ({
   "turbo.json": json({ tasks: {} }),
   "package.json": json({ workspaces: ["packages/*"], scripts: manifests[""] }),
   "apps/inventory/package.json": json({ scripts: manifests["apps/inventory"] }),

@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { Resolved } from "./Theme.atoms.ts"
 
 /**
@@ -11,14 +13,14 @@ import type { Resolved } from "./Theme.atoms.ts"
  *
  * @category constants
  */
-export const themeWords: Readonly<Record<Resolved, string>> = { Light: "light", Dark: "dark" }
+export const themeWords: R.ReadonlyRecord<Resolved, string> = { Light: "light", Dark: "dark" }
 
 /**
  * Map semantic keys to complete utilities so the CSS compiler can discover every treatment.
  *
  * @category constants
  */
-export const pillClasses: Readonly<Record<string, string>> = {
+export const pillClasses: R.ReadonlyRecord<string, string> = {
   "radius-chip": "rounded-chip",
   success: "bg-success",
   "success-foreground": "text-success-foreground",

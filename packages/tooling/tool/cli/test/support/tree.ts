@@ -73,7 +73,7 @@ export const testCache = TurboCache.layerOf({
 })
 
 /** File contents by path from the repository's root. */
-export type Tree = Readonly<Record<string, string>>
+export type Tree = R.ReadonlyRecord<string, string>
 
 /** JSON text for a file in a tree, written before any Effect runs: a value a test gives is always JSON. */
 /** A law's ledger file, for a test of a law that has one: a law with none has "", which no test writes. */

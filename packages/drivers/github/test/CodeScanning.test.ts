@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import type * as S from "effect/Schema"
 
@@ -18,7 +19,7 @@ describe("CodeScanning", () => {
   fixtureCase({
     name: "configure sends only the keys the caller set",
     layer: CodeScanning.layer,
-    fixtures: { request: { [SETUP_ROUTE]: Result.succeed({}) } },
+    fixtures: { request: R.singleton(SETUP_ROUTE, Result.succeed({})) },
     use: Effect.fnUntraced(function* (
       requested: ReadonlyArray<RecordedCall>
     ): Effect.fn.Return<void, GitHubError, CodeScanning | Repo> {
@@ -37,7 +38,7 @@ describe("CodeScanning", () => {
   fixtureCase({
     name: "configure sends every key when every key is set",
     layer: CodeScanning.layer,
-    fixtures: { request: { [SETUP_ROUTE]: Result.succeed({}) } },
+    fixtures: { request: R.singleton(SETUP_ROUTE, Result.succeed({})) },
     use: Effect.fnUntraced(function* (
       requested: ReadonlyArray<RecordedCall>
     ): Effect.fn.Return<void, GitHubError, CodeScanning | Repo> {
@@ -66,7 +67,7 @@ describe("CodeScanning", () => {
   fixtureCase({
     name: "languages returns the names, in GitHub's order",
     layer: CodeScanning.layer,
-    fixtures: { request: { [LANGUAGES_ROUTE]: Result.succeed({ TypeScript: 12000, Go: 300 }) } },
+    fixtures: { request: R.singleton(LANGUAGES_ROUTE, Result.succeed({ TypeScript: 12000, Go: 300 })) },
     use: Effect.fnUntraced(function* (
       requested: ReadonlyArray<RecordedCall>
     ): Effect.fn.Return<void, GitHubError, CodeScanning | Repo> {
@@ -80,7 +81,7 @@ describe("CodeScanning", () => {
   fixtureCase({
     name: "resolves Repo per call, so a scoped override is honoured",
     layer: CodeScanning.layer,
-    fixtures: { request: { [LANGUAGES_ROUTE]: Result.succeed({}) } },
+    fixtures: { request: R.singleton(LANGUAGES_ROUTE, Result.succeed({})) },
     use: Effect.fnUntraced(function* (
       requested: ReadonlyArray<RecordedCall>
     ): Effect.fn.Return<void, GitHubError, CodeScanning | Repo> {

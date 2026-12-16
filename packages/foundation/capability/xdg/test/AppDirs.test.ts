@@ -19,6 +19,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { providedBy } from "@beep/layer-tests/ProvidedBy"
@@ -198,7 +199,9 @@ describe("AppDirs", () => {
           assertTrue(refused)
         }
         for (const kind of AppDirKind.literals) {
-          const refused = yield* AppDirOverrides.decodeUnknownEffect({ [kind]: 1 }).pipe(Effect.isFailure)
+          const refused = yield* AppDirOverrides.decodeUnknownEffect(R.singleton<string, number>(kind, 1)).pipe(
+            Effect.isFailure
+          )
           assertTrue(refused)
         }
         for (const input of [{ namespace: "" }, { namespace: "my/app" }, { namespace: "myapp", native: false }]) {
@@ -213,16 +216,18 @@ describe("AppDirs", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         for (const kind of AppDirKind.literals) {
           for (const path of ["relative", "./dir", "", " /padded", "~/dir", "C:relative"]) {
-            const overrideRefused = yield* AppDirOverrides.decodeUnknownEffect({ [kind]: path }).pipe(Effect.isFailure)
+            const overrideRefused = yield* AppDirOverrides.decodeUnknownEffect(
+              R.singleton<string, typeof path>(kind, path)
+            ).pipe(Effect.isFailure)
             assertTrue(overrideRefused)
             const optionsRefused = yield* AppDirsOptions.decodeUnknownEffect({
               namespace: "myapp",
-              dirs: { [kind]: path }
+              dirs: R.singleton<string, typeof path>(kind, path)
             }).pipe(Effect.isFailure)
             assertTrue(optionsRefused)
           }
           for (const path of ["/abs", "C:\\Users\\ada", "D:/data", "\\\\server\\share"]) {
-            const overrides = yield* AppDirOverrides.decodeUnknownEffect({ [kind]: path })
+            const overrides = yield* AppDirOverrides.decodeUnknownEffect(R.singleton<string, typeof path>(kind, path))
             assertSome(overrides[kind], path)
           }
         }

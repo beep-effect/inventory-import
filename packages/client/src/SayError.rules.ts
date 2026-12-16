@@ -69,7 +69,7 @@ export type Said = {
  * @category models
  */
 export type FailureOptions = {
-  readonly fields: Readonly<Record<string, string>>
+  readonly fields: R.ReadonlyRecord<string, string>
   readonly reader?: WordsShape | undefined
   readonly refusal?: ((error: unknown) => O.Option<RefusalWords>) | undefined
 }
@@ -494,7 +494,7 @@ const rejectedRequest = ({
 }: {
   readonly reader: WordsShape
   readonly rejected: RequestRejected
-  readonly fields: Readonly<Record<string, string>>
+  readonly fields: R.ReadonlyRecord<string, string>
 }): Said => {
   const sayFailure = reader.say(failures)
   const moreRequestIssues = additionalIssues(reader)

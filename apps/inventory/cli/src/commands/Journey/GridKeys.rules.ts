@@ -10,6 +10,7 @@ import * as Duration from "effect/Duration"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -38,13 +39,13 @@ export interface KeyCase {
   readonly keys: ReadonlyArray<string>
   /** Whether the edit is then kept: Enter, or Control+Enter in the long-text editor. */
   readonly commit: boolean
-  readonly holds: Readonly<Record<Editor, string>>
+  readonly holds: R.ReadonlyRecord<Editor, string>
 }
 
 const nbsp = String.fromCharCode(160)
 
 /** What each row holds before it is typed on. */
-const untouched: Readonly<Record<Editor, string>> = {
+const untouched: R.ReadonlyRecord<Editor, string> = {
   text: 'string "ab"',
   number: 'number "12"',
   url: 'string "https://a.example"',

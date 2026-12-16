@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
@@ -125,9 +126,7 @@ const started = Effect.gen(function* () {
   yield* git("push", "-q", "origin", "main")
 })
 
-const files = {
-  "apps/inventory/package.json": appFile("0.6.1")
-}
+const files = R.singleton("apps/inventory/package.json", appFile("0.6.1"))
 
 /** What `releasing` reads after a release: what it printed, the branch it is on, the tags and the branches. */
 interface Released {
@@ -261,10 +260,11 @@ describe("release", () => {
 
   it.effect("the real check is `bun run check:full` from the root, and what it exits with stops the release", () =>
     inTree(
-      {
-        ...files,
-        "package.json": json({ name: "root", workspaces: ["packages/*"], scripts: { "check:full": "exit 3" } })
-      },
+      R.set(
+        files,
+        "package.json",
+        json({ name: "root", workspaces: ["packages/*"], scripts: { "check:full": "exit 3" } })
+      ),
       Effect.gen(function* () {
         yield* started
         const result = yield* releasing("minor", ReleaseCheck.layer)
@@ -760,10 +760,11 @@ describe("release", () => {
 
   it.effect("the release commit moves the lockfile's copy of the app's version, and nothing else in it", () =>
     inTree(
-      {
-        ...files,
-        "bun.lock": `{\n  "workspaces": {\n    "apps/inventory": {\n      "name": "@inventory/app",\n      "version": "0.6.1",\n      "dependencies": { "x": "1" },\n    },\n    "packages/a": { "name": "a", "version": "0.6.1" },\n  },\n}\n`
-      },
+      R.set(
+        files,
+        "bun.lock",
+        `{\n  "workspaces": {\n    "apps/inventory": {\n      "name": "@inventory/app",\n      "version": "0.6.1",\n      "dependencies": { "x": "1" },\n    },\n    "packages/a": { "name": "a", "version": "0.6.1" },\n  },\n}\n`
+      ),
       Effect.gen(function* () {
         yield* started
         yield* releasing("minor", green)
@@ -1012,10 +1013,11 @@ describe("release verify, the production deploy's guard", () => {
       /** release/0.7 cut by hand from main, with what `change` does in its one release commit, tagged v0.7.0. */
       const cutByHand = <E>(change: Effect.Effect<void, E, Repo>) =>
         inTree(
-          {
-            ...files,
-            "bun.lock": `{\n  "workspaces": {\n    "apps/inventory": {\n      "name": "@inventory/app",\n      "version": "0.6.1",\n      "dependencies": { "x": "1" },\n    },\n    "packages/a": { "name": "a", "version": "0.6.1" },\n  },\n}\n`
-          },
+          R.set(
+            files,
+            "bun.lock",
+            `{\n  "workspaces": {\n    "apps/inventory": {\n      "name": "@inventory/app",\n      "version": "0.6.1",\n      "dependencies": { "x": "1" },\n    },\n    "packages/a": { "name": "a", "version": "0.6.1" },\n  },\n}\n`
+          ),
           Effect.gen(function* () {
             yield* started
             yield* git("switch", "-q", "-c", "release/0.7")

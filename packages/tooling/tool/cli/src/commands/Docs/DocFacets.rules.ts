@@ -192,7 +192,7 @@ const fromCliCommand = (head: Head): boolean => Str.endsWith("cli/Command")(head
 const errorClasses: ReadonlyArray<string> = ["TaggedErrorClass", "ErrorClass", "TaggedError", "Error"]
 
 // What a class's base says it is, the first rule that matches its head deciding.
-const domainKitRoles: Readonly<Record<string, DocCategory.Encoded>> = {
+const domainKitRoles: R.ReadonlyRecord<string, DocCategory.Encoded> = {
   Rejection: "errors",
   RequestContext: "services"
 }

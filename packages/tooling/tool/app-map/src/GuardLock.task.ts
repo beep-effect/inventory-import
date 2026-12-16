@@ -211,7 +211,7 @@ const lockObject = (object: unknown): void => {
 }
 
 // The same messages, looked up by a type read off an object at run time.
-const refusedByType: Readonly<Record<string, ReadonlyArray<string>>> = refusedMessages
+const refusedByType: R.ReadonlyRecord<string, ReadonlyArray<string>> = refusedMessages
 
 const isRefusedMessage = (input: {
   readonly type: string

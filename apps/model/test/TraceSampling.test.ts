@@ -2,12 +2,13 @@ import { expect, it } from "@effect/vitest"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { TraceSamplingSetting, traceSamplingRate } from "@inventory/model-app/TraceSampling"
 
-const read = (settings: Readonly<Record<string, string>>) =>
+const read = (settings: R.ReadonlyRecord<string, string>) =>
   traceSamplingRate.parse(ConfigProvider.fromUnknown(settings, { preserveEmptyStrings: true }))
 
 it.effect("samples every trace with the setting missing", () =>

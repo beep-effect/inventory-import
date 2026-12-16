@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
@@ -337,7 +338,7 @@ layer(TestConsole.layer)("check affects through the root command", (it) => {
   it.effect("prints the dependency file changed in a commit after the base", () => {
     const file = "packages/leaf/tracked.ts"
     return inTree(
-      { ...commandTree, [file]: "export const before = 1\n" },
+      R.set(commandTree, file, "export const before = 1\n"),
       Effect.gen(function* () {
         const repo = yield* Repo
         yield* onMain()

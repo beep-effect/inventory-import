@@ -13,7 +13,7 @@ import * as Str from "effect/String"
 
 import { ComponentDescription } from "@beep/kit-description/ComponentDescription"
 
-const resolve = (bindings: Readonly<Record<string, string>>) => (tokens: ReadonlyArray<string>) =>
+const resolve = (bindings: R.ReadonlyRecord<string, string>) => (tokens: ReadonlyArray<string>) =>
   pipe(
     tokens,
     A.map((token) => {
@@ -47,15 +47,10 @@ export const kitChoice =
       accessibility: ComponentDescription.accessibility.Native.make({})
     })
     const bind = (styles: Readonly<Record<Key, string>>) => {
-      const bindings = pipe(
-        options,
-        A.map((key) => [token(key), styles[key]] as const),
-        R.fromEntries
-      )
-      const treatments = pipe(
+      const bindings = R.fromIterableWith(options, (key) => [token(key), styles[key]] as const)
+      const treatments = R.fromIterableWith(
         description.states,
-        A.map(([state, tokens]) => [state, resolve(bindings)(tokens)] as const),
-        R.fromEntries
+        ([state, tokens]) => [state, resolve(bindings)(tokens)] as const
       )
       return R.map(styles, (_, key) => {
         const treatment = treatments[Str.pascalCase(key)]
@@ -67,12 +62,12 @@ export const kitChoice =
     return { description, initial, bind }
   }
 
-type Treatments = Readonly<Record<string, string>> & { readonly Base: string }
+type Treatments = R.ReadonlyRecord<string, string> & { readonly Base: string }
 
 const partWith =
   (name: string) =>
   (accessibility: ComponentDescription["accessibility"], words: ComponentDescription["words"]) =>
-  (styles: Readonly<Record<string, string>>) => {
+  (styles: R.ReadonlyRecord<string, string>) => {
     const prefix = Str.kebabCase(name)
     const entries = R.toEntries(styles)
     const key = (state: string) => `${prefix}-${Str.kebabCase(state)}`
@@ -84,11 +79,7 @@ const partWith =
       words,
       accessibility
     })
-    const theme = pipe(
-      entries,
-      A.map(([state, value]) => [key(state), value] as const),
-      R.fromEntries
-    )
+    const theme = R.fromIterableWith(entries, ([state, value]) => [key(state), value] as const)
     const layers = A.appendAll(
       description.tokens,
       A.flatMap(description.states, ([, tokens]) => tokens)
@@ -110,7 +101,7 @@ const partWith =
 export const kitPart = (name: string) => (styles: Treatments) =>
   partWith(name)(ComponentDescription.accessibility.Native.make({}), [])(styles)
 
-const named = (name: string) => (label: string) => (styles: Readonly<Record<string, string>>) => {
+const named = (name: string) => (label: string) => (styles: R.ReadonlyRecord<string, string>) => {
   const part = partWith(name)(ComponentDescription.accessibility.Named.make({ slot: "Label" }), [["Label", label]])(
     styles
   )

@@ -228,7 +228,7 @@ const VariantJson = S.fromJsonString(S.Record(S.String, S.String)).pipe(
   withStatics((codec) => ({ encodeOption: S.encodeOption(codec) }))
 )
 
-const variantText = (variant: { readonly [attribute: string]: string }): string =>
+const variantText = (variant: R.ReadonlyRecord<string, string>): string =>
   O.getOrElse(
     VariantJson.encodeOption(
       R.fromEntries(

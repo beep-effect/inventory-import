@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:88723a18830e4385b2915c4ea44b4408f810344fa56f1ec5756fd7b1fa3aadc5",
+  "review_key": "similar-code:review:v1:e443583110fff79aa688ba5c4631a0a5e538ccaaba7556b6c1ee8b01beaff383",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "written renders canonical text with sorted keys; valueOf builds the plain JS value. Different outputs."
+}

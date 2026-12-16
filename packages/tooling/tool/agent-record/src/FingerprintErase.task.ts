@@ -135,7 +135,10 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
       Digest.Digest
     > {
       const aliases = A.groupBy(group, (range): string => `${range.from}:${range.to}:${range.object.digest}`)
-      const ordered = A.sort(A.map(R.values(aliases), A.headNonEmpty), byOffset)
+      const ordered = A.sort(
+        R.collect(aliases, (_, group) => A.headNonEmpty(group)),
+        byOffset
+      )
       const initialSuffix: ReadonlyArray<{ readonly bytes: Uint8Array; readonly key: string }> = A.empty()
       const scanned = yield* Effect.reduce(
         ordered,
@@ -162,7 +165,7 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
             chunks: [...suffix, { key, bytes: bytes.subarray(0, target.byteLength - 1) }]
           })
           const matches = Iterable.flatMap(boundary, (id) =>
-            Iterable.map(aliases[id] ?? [], (occurrence) => occurrence.key)
+            Iterable.map(R.get(aliases, id).pipe(O.getOrElse(() => [])), (occurrence) => occurrence.key)
           )
           const pieces = A.append(suffix, { key, bytes })
           const keep = A.unfold({ index: pieces.length - 1, left: target.byteLength - 1 }, ({ index, left }) => {

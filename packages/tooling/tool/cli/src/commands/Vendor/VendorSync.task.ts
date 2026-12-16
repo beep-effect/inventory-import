@@ -305,7 +305,7 @@ const vendorClosure = Effect.fnUntraced(function* ({
   resolveSpecifier
 }: {
   readonly show: (file: string) => Effect.Effect<Uint8Array, RepoError>
-  readonly byName: Readonly<Record<string, KitPackage>>
+  readonly byName: R.ReadonlyRecord<string, KitPackage>
   readonly resolveSpecifier: (specifier: string) => Effect.Effect<O.Option<Chosen>, RepoError>
 }): Effect.fn.Return<
   { readonly chosen: ReadonlyArray<Chosen>; readonly introduced: ReadonlyArray<PatchImport> },
@@ -484,8 +484,8 @@ export const vendorSync: {
 
     // ── Resolution against the upstream export maps ───────────────────────────────────────────────────────────────
     const manifests = yield* upstreamManifests({ show, commit })
-    const byName = R.fromEntries(A.map(packages, (pkg) => [pkg.name, pkg] as const))
-    const exportsOf = (pkgName: string): Readonly<Record<string, unknown>> =>
+    const byName = R.fromIterableBy(packages, (pkg) => pkg.name)
+    const exportsOf = (pkgName: string): R.ReadonlyRecord<string, unknown> =>
       O.match(R.get(manifests, pkgName), { onNone: () => R.empty(), onSome: (manifest) => manifest.exports })
 
     /** Tests whether the target matches both sides of an export wildcard. */
@@ -512,10 +512,10 @@ export const vendorSync: {
         const target = exportsMap[subpath]
         return P.isString(target) ? O.some(repo.normalize(target)) : O.none()
       }
-      const best = A.reduce(
-        R.toEntries(exportsMap),
+      const best = R.reduce(
+        exportsMap,
         O.none<{ readonly prefix: string; readonly target: O.Option<string> }>(),
-        (found, [key, target]) => {
+        (found, target, key) => {
           const starAt = Str.indexOf("*")(key)
           if (O.isNone(starAt)) return found
           const star = starAt.value
@@ -593,7 +593,8 @@ export const vendorSync: {
     // stay written below, where `version-sync` keeps them: they are what a repository with no catalog is given.
     const rootPackage = yield* repo.text(repo.join(repo.root, "package.json"))
     const asked = vendoredSpec(cataloguedIn(rootPackage))
-    const asking = (entries: Record<string, string>) => R.map(entries, (version, name) => asked(name, version))
+    const asking = (entries: R.ReadonlyRecord<string, string>) =>
+      R.map(entries, (version, name) => asked(name, version))
     const versionOf = (name: string): string =>
       name === "type-fest" ? "^6.0.3" : name === "mime-db" ? "1.54.0" : "workspace:*"
     const versioned = (names: ReadonlyArray<string>) => A.map(names, (name) => [name, versionOf(name)] as const)
@@ -785,7 +786,7 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
       const exports = manifest.exports.pipe(
         O.match({
           onNone: () => R.empty<string, unknown>(),
-          onSome: (map): Readonly<Record<string, unknown>> => (P.isObject(map) && !A.isArray(map) ? map : R.empty())
+          onSome: (map): R.ReadonlyRecord<string, unknown> => (P.isObject(map) && !A.isArray(map) ? map : R.empty())
         }),
         R.toEntries,
         A.filter((entry): entry is [string, string] => P.isString(entry[1]) && A.contains(targets, entry[1]))

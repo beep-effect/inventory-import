@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -294,7 +295,7 @@ const callback = Effect.fnUntraced(function* ({
     send({
       auth,
       jar: started.jar,
-      request: new Request(target, { headers: { origin } })
+      request: new Request(target, { headers: R.singleton("origin", origin) })
     }),
     stubbed
   )

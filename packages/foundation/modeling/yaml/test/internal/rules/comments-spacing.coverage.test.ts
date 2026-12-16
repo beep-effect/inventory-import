@@ -1,6 +1,7 @@
 import { assert, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as R from "effect/Record"
 import * as Struct from "effect/Struct"
 
 import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
@@ -23,7 +24,7 @@ const direct: {
         )
       })
     ],
-    YamlLintConfig.make({ rules: { [commentsSpacing.id]: "error" } })
+    YamlLintConfig.make({ rules: R.singleton(commentsSpacing.id, "error") })
   )
 )
 

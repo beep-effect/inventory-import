@@ -54,7 +54,7 @@ const noFields = { empty: [], isEmpty: A.isReadonlyArrayEmpty }
  *
  * @category constants
  */
-export const noEdits = { empty: {}, isEmpty: R.isEmptyRecord }
+export const noEdits = { empty: {}, isEmpty: R.isEmptyReadonlyRecord }
 
 // What the stored `stored` flag can say. Left out, the person has not said (`undecided`).
 const StoredFlag = StoredChoiceKind.pick(["Keep", "Replace"])

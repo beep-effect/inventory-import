@@ -39,7 +39,7 @@ const SchemaObject = S.Record(S.String, S.Unknown).pipe(
     )
   }))
 )
-type FieldSchemas = Readonly<Record<string, Readonly<Record<string, unknown>>>>
+type FieldSchemas = R.ReadonlyRecord<string, R.ReadonlyRecord<string, unknown>>
 const itemFields = S.decodeUnknownEffect(S.Record(S.Literals(R.keys(StoredItem.fields)), SchemaObject))
 const vendorFields = S.decodeUnknownEffect(S.Record(S.Literals(R.keys(Vendor.fields)), SchemaObject))
 const codes = S.decodeUnknownEffect(S.NonEmptyArray(S.String))
@@ -148,16 +148,16 @@ export const catalogShapes = Effect.gen(function* () {
   const variants = yield* SchemaObject.Collection.decodeUnknownEffect(dimensions["anyOf"])
   const dimension = yield* Effect.fromOption(A.findFirst(variants, (x) => x["type"] === "object"))
   const axes = yield* SchemaObject.decodeUnknownEffect(dimension["properties"])
-  const sizes = A.filter(R.keys(axes), (key) => key !== "unit")
   const bounds = yield* Effect.forEach(
-    sizes,
-    (key) =>
-      SchemaObject.decodeUnknownEffect(axes[key]).pipe(
+    A.filter(R.toEntries(axes), ([key]) => key !== "unit"),
+    ([key, value]) =>
+      SchemaObject.decodeUnknownEffect(value).pipe(
         Effect.flatMap((axis) => requiredNumber(axis["exclusiveMinimum"])),
         Effect.map((bound) => ({ key, bound }))
       ),
     { concurrency: 1 }
   )
+  const sizes = A.map(bounds, ({ key }) => key)
   const uom = item.uom
   const unit = yield* SchemaObject.decodeUnknownEffect(axes["unit"])
   const baseCodes = yield* codes(uom["enum"])

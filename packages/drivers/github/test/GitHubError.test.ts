@@ -3,6 +3,7 @@ import { assertFalse, assertNone, assertSome, assertTrue } from "@effect/vitest/
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { GitHubError, GitHubValidationEntry, readRateLimitHeaders } from "@beep/github/GitHubError"
@@ -67,7 +68,7 @@ describe("GitHubError.fromOctokit", () => {
     const samples: ReadonlyArray<{ readonly input: unknown; readonly kind: GitHubError["kind"] }> = [
       { input: Object.assign([], { status: 404, message: "missing" }), kind: "Transport" },
       {
-        input: { status: 403, response: Object.assign([], { headers: { "retry-after": "2" } }) },
+        input: { status: 403, response: Object.assign([], { headers: R.singleton("retry-after", "2") }) },
         kind: "Unauthorized"
       },
       { input: { status: 403, response: { headers } }, kind: "Unauthorized" },
@@ -90,7 +91,7 @@ describe("GitHubError.fromOctokit", () => {
     const original = octokitRequestError({
       status: 422,
       message: "Validation Failed",
-      headers: { "retry-after": "2" },
+      headers: R.singleton("retry-after", "2"),
       errors: [{ resource: "Release", code: "already_exists", field: "tag_name" }]
     })
     const error = GitHubError.fromOctokit("objects", original, NOW)

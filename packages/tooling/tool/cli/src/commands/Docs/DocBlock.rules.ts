@@ -25,6 +25,7 @@ import * as Iterable from "effect/Iterable"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
@@ -651,7 +652,7 @@ const readSection =
       return addProblem(next, problem(index)("duplicate-section")(`${heading} may appear at most once`))
     return {
       ...next,
-      sections: { ...state.sections, [key]: O.getOrNull(step.value) },
+      sections: R.set(state.sections, key, O.getOrNull(step.value)),
       whenToUseIndex: key === "whenToUse" ? index : state.whenToUseIndex
     }
   }

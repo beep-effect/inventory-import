@@ -230,7 +230,7 @@ export type { BlockAt }
 export type { PickedAt }
 
 /** The library's makers by the name the package's index exports them under, which is also their module's name. */
-const makers: Readonly<Record<string, BlockKind>> = {
+const makers: R.ReadonlyRecord<string, BlockKind> = {
   View: "view",
   Query: "query",
   Projection: "projection",
@@ -252,7 +252,7 @@ const makers: Readonly<Record<string, BlockKind>> = {
 }
 
 /** The modules whose `Service` declares a block: a middleware, or a port. */
-const services: Readonly<Record<string, BlockKind>> = {
+const services: R.ReadonlyRecord<string, BlockKind> = {
   "effect/rpc/RpcMiddleware": "middleware",
   "effect/Context": "port"
 }
@@ -304,13 +304,13 @@ const moduleOf = (from: string): string =>
 /** How the file's names reach a maker: a namespace and the member that is the maker, or a name that is one. */
 interface Bindings {
   /** A namespace's local name, to the members of it that are makers. */
-  readonly namespaces: Readonly<Record<string, Readonly<Record<string, BlockKind>>>>
+  readonly namespaces: R.ReadonlyRecord<string, R.ReadonlyRecord<string, BlockKind>>
   /** A local name that is a maker itself. */
-  readonly names: Readonly<Record<string, BlockKind>>
+  readonly names: R.ReadonlyRecord<string, BlockKind>
 }
 
 /** The makers a module holds, by member name: the index's makers, a module's own `make`, or a `Service`. */
-const membersOf = (written: string): Readonly<Record<string, BlockKind>> => {
+const membersOf = (written: string): R.ReadonlyRecord<string, BlockKind> => {
   const from = moduleOf(written)
   return from === domain
     ? makers
@@ -318,7 +318,7 @@ const membersOf = (written: string): Readonly<Record<string, BlockKind>> => {
         onSome: (kind) => R.singleton("Service", kind),
         onNone: () =>
           O.match(
-            A.findFirst(R.toEntries(makers), ([name]) => from === `${domain}/${name}`),
+            R.findFirst(makers, (_, name) => from === `${domain}/${name}`),
             { onNone: () => R.empty<string, BlockKind>(), onSome: ([, kind]) => R.singleton("make", kind) }
           )
       })
@@ -336,13 +336,12 @@ const requiredOf = (declaration: Node): Bindings => {
         O.flatMap((reference) => childString(reference, "expression", "value")),
         O.match({ onNone: () => R.empty<string, BlockKind>(), onSome: membersOf })
       )
-  const namespaces =
-    R.size(members) > 0
-      ? childString(declaration, "id", "name").pipe(
-          O.map((local) => [local, members] as const),
-          O.toArray
-        )
-      : []
+  const namespaces = !R.isEmptyReadonlyRecord(members)
+    ? childString(declaration, "id", "name").pipe(
+        O.map((local) => [local, members] as const),
+        O.toArray
+      )
+    : []
   return { namespaces: R.fromEntries(namespaces), names: R.empty<string, BlockKind>() }
 }
 
@@ -365,7 +364,7 @@ const bindingsOf = (declaration: Node): Bindings => {
   })
   const kept = typeOnly(declaration) ? [] : A.filter(specifiersOf(declaration), (specifier) => !typeOnly(specifier))
   const namespaces = A.flatMap(kept, (specifier) =>
-    specifier.type === "ImportNamespaceSpecifier" && R.size(members) > 0
+    specifier.type === "ImportNamespaceSpecifier" && !R.isEmptyReadonlyRecord(members)
       ? childString(specifier, "local", "name").pipe(
           O.map((local) => [local, members] as const),
           O.toArray

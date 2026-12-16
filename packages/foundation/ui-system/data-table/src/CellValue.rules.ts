@@ -9,6 +9,7 @@ import * as Data from "effect/Data"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import type * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import type { PropertyDefinition } from "@beep/table-schema/Property"
@@ -36,7 +37,7 @@ const tagged =
     return guard(value) ? O.some(make({ value })) : O.none()
   }
 
-const toCellValue: { readonly [T in PropertyTypeKind]: (value: unknown) => O.Option<CellValue> } = {
+const toCellValue: R.ReadonlyRecord<PropertyTypeKind, (value: unknown) => O.Option<CellValue>> = {
   Boolean: tagged("Boolean"),
   Byte: tagged("Byte"),
   Short: tagged("Short"),

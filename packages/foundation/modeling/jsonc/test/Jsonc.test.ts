@@ -739,7 +739,7 @@ describe("Jsonc", () => {
     it.effect(
       "encode surfaces a SchemaError carrying the stringify message on a circular value",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
-        const value: Record<string, unknown> = {}
+        const value: Record<string, unknown> = R.empty<string, unknown>()
         value.self = value
         const error = yield* failureOf(Jsonc.JsoncFromString.encodeUnknownEffect(value))
         assertInstanceOf(error, S.SchemaError)
@@ -875,7 +875,7 @@ describe("Jsonc", () => {
   })
 
   describe("stringifyResult failure classification", () => {
-    const circular: Record<string, unknown> = {}
+    const circular: Record<string, unknown> = R.empty<string, unknown>()
     circular.self = circular
     const throwing = (error: Error) => ({
       toJSON: (): never => throwInTest(error)

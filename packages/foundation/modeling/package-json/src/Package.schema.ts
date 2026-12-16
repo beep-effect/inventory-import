@@ -55,7 +55,7 @@ import { $I } from "./internal/identity.ts"
 import { fieldValueStatics, makeWire, mapFieldStatics } from "./internal/wire.ts"
 
 const toHashMap = SchemaTransformation.transform({
-  decode: (record: { readonly [x: string]: string }) => HashMap.fromIterable(R.toEntries(record)),
+  decode: (record: R.ReadonlyRecord<string, string>) => HashMap.fromIterable(R.toEntries(record)),
   encode: (map: HashMap.HashMap<string, string>) => map.pipe(HashMap.toEntries, R.fromEntries)
 })
 
@@ -77,7 +77,7 @@ const toHashMap = SchemaTransformation.transform({
  * @category models
  */
 export const DependencyMapField = S.Record(S.String, S.String).pipe(
-  S.withDecodingDefaultKey(Effect.succeed<{ readonly [x: string]: string }>({})),
+  S.withDecodingDefaultKey(Effect.succeed<R.ReadonlyRecord<string, string>>(R.empty<string, string>())),
   S.decodeTo(S.HashMap(S.String, S.String), toHashMap),
   $I.annotate("DependencyMapField", {
     description: "A string-to-string map decoded to a HashMap, defaulting to an empty map when absent."
@@ -907,7 +907,7 @@ export class Package extends S.Class<Package, { readonly brand: unique symbol }>
    * @category constructors
    */
   static wireFor<Self extends Package, RD = never, RE = never>(
-    Class: S.Codec<Self, unknown, RD, RE> & { readonly fields: Readonly<Record<string, unknown>> }
+    Class: S.Codec<Self, unknown, RD, RE> & { readonly fields: R.ReadonlyRecord<string, unknown> }
   ): S.Codec<Self, { readonly [k: string]: unknown }, RD, RE> {
     return makeWire(Class)
   }

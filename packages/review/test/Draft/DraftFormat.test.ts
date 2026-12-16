@@ -13,6 +13,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { DecisionFlags, toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
@@ -74,7 +75,7 @@ it.effect(
         readonly kept?: boolean
         readonly accepted?: readonly string[]
         readonly reverted?: readonly string[]
-        readonly edits?: { readonly [x: string]: string }
+        readonly edits?: R.ReadonlyRecord<string, string>
       }
   > {
     const decision: ReviewDecision.Encoded = { place: open, accepted: [""], reverted: [], edits: {} }

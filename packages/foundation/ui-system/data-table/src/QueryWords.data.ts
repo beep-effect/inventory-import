@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { ConditionKind, Join } from "@beep/table-schema/Condition"
 import type { OperandFamily, PropertyOperator } from "@beep/table-schema/FilterPolicy"
 
@@ -105,7 +107,7 @@ export const queryWords = {
   notOffered: { before: "is not offered for", after: "." }
 } as const satisfies {
   readonly operators: {
-    readonly [K in ConditionKind]: { readonly [Op in (typeof operatorOrder)[K][number]]: string }
+    readonly [K in ConditionKind]: R.ReadonlyRecord<(typeof operatorOrder)[K][number], string>
   }
   readonly [key: string]: unknown
 }
@@ -115,7 +117,7 @@ export const queryWords = {
  *
  * @category constants
  */
-export const joinWords = { And: "and", Or: "or" } as const satisfies { readonly [K in Join]: string }
+export const joinWords = { And: "and", Or: "or" } as const satisfies R.ReadonlyRecord<Join, string>
 
 /**
  * The port's comparisons in today's words, lower case inside a refused query's sentence.
@@ -134,7 +136,7 @@ export const portOperatorWords = {
   ContainsText: "contains",
   StartsWith: "starts with",
   EndsWith: "ends with"
-} as const satisfies { readonly [K in PropertyOperator]: string }
+} as const satisfies R.ReadonlyRecord<PropertyOperator, string>
 
 /**
  * The kind of value a comparison takes, as a refused query's sentence names it.
@@ -145,7 +147,7 @@ export const familyWords = {
   Text: cellWords.kinds.String,
   Number: "a number",
   Boolean: cellWords.kinds.Boolean
-} as const satisfies { readonly [K in OperandFamily]: string }
+} as const satisfies R.ReadonlyRecord<OperandFamily, string>
 
 /**
  * The filter menu's title and the line under it, for a menu with filters and for one without.

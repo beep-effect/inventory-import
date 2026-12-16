@@ -126,7 +126,7 @@ const presentCopies = Effect.fn("Map.present")(function* (): Effect.fn.Return<
 const guides: R.ReadonlyRecord<string, KindGuide> = kindGuides
 
 /** Every kind's row, in the registry's order. */
-const kindRows: ReadonlyArray<KindRow> = A.map(R.toEntries(kinds), ([ending, kind]) => {
+const kindRows: ReadonlyArray<KindRow> = R.collect(kinds, (ending, kind) => {
   const guide = R.get(guides, ending)
   return KindRow.make({
     ending: `.${ending}.${kind.extension}`,

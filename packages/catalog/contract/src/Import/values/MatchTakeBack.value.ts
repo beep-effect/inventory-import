@@ -32,7 +32,7 @@ export const takenBackRowsNamed = 200
 type TakeBackParts = {
   readonly count: number
   readonly rows: ReadonlyArray<string>
-  readonly saved: O.Option<Readonly<Record<string, number>>>
+  readonly saved: O.Option<R.ReadonlyRecord<string, number>>
 }
 
 /**
@@ -45,7 +45,7 @@ const namesItsRowsOnce = S.makeFilter(
     entry.rows.length <= entry.count &&
     O.match(entry.saved, {
       onNone: () => true,
-      onSome: (saved) => A.every(R.keys(saved), (rowId) => A.contains(entry.rows, rowId))
+      onSome: (saved) => R.every(saved, (_, rowId) => A.contains(entry.rows, rowId))
     }),
   {
     title: "Each row named once",

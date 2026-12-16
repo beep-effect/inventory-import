@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import * as React from "react"
@@ -111,7 +112,7 @@ describe("the Upload step's saved progress", () => {
         '{"version":2,"step":"upload","file":{"name":"items_messy.csv","size":1797,"lastModified":0,"sheet":null},' +
         '"decided":0,"needed":0,"savedAt":"2026-11-29T12:00:00.000Z"}'
       const offered = "Stopped before it was saved. Continue reads it again from this browser."
-      const kept = yield* uploadStep({ [key]: stored })
+      const kept = yield* uploadStep(R.singleton(key, stored))
       const elsewhere = yield* uploadStep({ "progress:v1:org_prairie:mem_dana:import": stored })
       expect([
         Str.includes(offered)(kept.html),

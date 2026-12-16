@@ -4,6 +4,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
@@ -108,7 +109,7 @@ describe("rate-limit header properties", () => {
       assertSome(readRateLimitHeaders(canonical), parsed)
       for (const key of RATE_HEADER_NAMES) {
         const rendered = headerString(headers, key)
-        assert.strictEqual(headerString({ [key]: rendered }, key), rendered)
+        assert.strictEqual(headerString(R.singleton(key, rendered), key), rendered)
         assert.strictEqual(headerString(decodedHeaders, key), rendered)
       }
     }),

@@ -525,7 +525,7 @@ const C0_NOT_ALREADY_ESCAPED_BY_NAME = /[\x00-\x08\x0b\x0c\x0e-\x1f]/g
 
 const CANONICAL_ESCAPED_CODE_POINT = /[\x00-\x08\x0b\x0c\x0e-\x1f]|[^\x00-\x7e]/gu
 
-const YAML_1_2_NAMED_C0_ESCAPES_BY_CODE: Readonly<Record<string, string>> = {
+const YAML_1_2_NAMED_C0_ESCAPES_BY_CODE: R.ReadonlyRecord<string, string> = {
   "0": "0",
   "7": "a",
   "8": "b",
@@ -1059,7 +1059,7 @@ const pushBlockSeqItem: {
 
 function mustStartBelowKeyColon(value: unknown): boolean {
   if (A.isArray(value) && A.isReadonlyArrayNonEmpty(value)) return true
-  if (P.isObjectKeyword(value) && !P.isFunction(value) && !A.isArray(value) && A.isReadonlyArrayNonEmpty(R.keys(value)))
+  if (P.isObjectKeyword(value) && !P.isFunction(value) && !A.isArray(value) && !R.isEmptyReadonlyRecord(value))
     return true
   return false
 }

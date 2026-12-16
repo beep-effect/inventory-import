@@ -13,6 +13,7 @@ import type * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -180,7 +181,7 @@ const underLock = Effect.fn("Local.underLock")(function* (input: RouteInput): Ef
       "--",
       ...input.words
     ],
-    env: { INVENTORY_LOCAL_LOCK: input.lock }
+    env: R.singleton("INVENTORY_LOCAL_LOCK", input.lock)
   })
   if (code === 75) return yield* CommandFailed.make({ message: `A process is already starting ${input.publicUrl}.` })
   if (code !== 0) return yield* ToolExited.make({ tool: "local app", code })

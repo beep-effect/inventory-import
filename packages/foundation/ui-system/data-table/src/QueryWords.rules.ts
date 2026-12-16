@@ -235,6 +235,6 @@ export const operatorWord: {
    */
   (kind: ConditionKind, operator: ConditionOperator): O.Option<string>
 } = dual(2, (kind: ConditionKind, operator: ConditionOperator): O.Option<string> => {
-  const words: { readonly [Op in ConditionOperator]?: string } = queryWords.operators[kind]
+  const words: Partial<R.ReadonlyRecord<ConditionOperator, string>> = queryWords.operators[kind]
   return O.fromUndefinedOr(words[operator])
 })

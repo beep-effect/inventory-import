@@ -20,7 +20,7 @@ import type { ScalarChomp } from "../YamlNode.ts"
 import { findKeyIndent, foldBlockLines } from "./blockScalar.ts"
 import type { YamlToken, YamlTokenKind } from "./token.ts"
 
-const singleCharacterEscapes: Readonly<Record<string, string>> = {
+const singleCharacterEscapes: R.ReadonlyRecord<string, string> = {
   "\\": "\\",
   '"': '"',
   "/": "/",
@@ -41,9 +41,9 @@ const singleCharacterEscapes: Readonly<Record<string, string>> = {
   P: "\u2029"
 }
 
-const hexEscapeWidths: Readonly<Record<string, number>> = { x: 2, u: 4, U: 8 }
+const hexEscapeWidths: R.ReadonlyRecord<string, number> = { x: 2, u: 4, U: 8 }
 
-const chompIndicators: Readonly<Record<string, ScalarChomp>> = { "-": "strip", "+": "keep" }
+const chompIndicators: R.ReadonlyRecord<string, ScalarChomp> = { "-": "strip", "+": "keep" }
 
 const minimumKeptLinesAtWhitespaceOnlyEof = 1
 
@@ -1242,7 +1242,7 @@ export function createScanner(text: string): YamlScanner {
     return scanDoubleQuotedScalar()
   }
 
-  const contentScanners: Readonly<Record<string, () => YamlToken.Data | null>> = {
+  const contentScanners: R.ReadonlyRecord<string, () => YamlToken.Data | null> = {
     "#": scanHash,
     "-": scanDash,
     ".": scanDot,

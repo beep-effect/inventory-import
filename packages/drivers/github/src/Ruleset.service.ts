@@ -14,6 +14,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -401,7 +402,7 @@ export class Ruleset extends Context.Service<Ruleset, RulesetShape>()($I.id("Rul
 const isOwnedByRepository = (ruleset: { readonly source_type?: string | undefined }): boolean =>
   !RulesetSourceType.is.Organization(ruleset.source_type)
 
-const bodyOf = (payload: RulesetPayload.Encoded): { readonly [x: string]: unknown } => ({
+const bodyOf = (payload: RulesetPayload.Encoded): R.ReadonlyRecord<string, unknown> => ({
   name: payload.name,
   target: payload.target,
   enforcement: payload.enforcement,

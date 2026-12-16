@@ -19,6 +19,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -70,7 +71,7 @@ import { recorded, statusOf } from "./support/model.ts"
 import { upload } from "./support/upload.ts"
 
 const host = heldStores()
-const headers = { [actingAsHeader]: "mem_marcus" }
+const headers = R.singleton(actingAsHeader, "mem_marcus")
 
 /** Where the import's rows are, as `DraftRows` last wrote them, and the plans staged for it. */
 class Written extends S.Opaque<Written, { readonly brand: unique symbol }>()(

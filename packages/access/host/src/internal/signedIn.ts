@@ -9,6 +9,7 @@
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
@@ -80,7 +81,7 @@ export const signedIn = (session: O.Option<AuthSession>): Effect.Effect<O.Option
  *
  * @category converting
  */
-export const webHeadersOf = (headers: Readonly<Record<string, string>>): Headers => new Headers(headers)
+export const webHeadersOf = (headers: R.ReadonlyRecord<string, string>): Headers => new Headers(headers)
 
 /**
  * The session the reader middleware already resolved for this request, including a signed-out result.

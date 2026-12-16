@@ -74,7 +74,7 @@ export const reviewDraft = (input: {
       const decisions = carryDecisions({
         table,
         choices,
-        decisions: R.fromEntries(A.map(written.decisions, (row) => [row.row, row.decision] as const)),
+        decisions: R.fromIterableWith(written.decisions, (row) => [row.row, row.decision] as const),
         mode: ruleFixes,
         itemsOf: itemsOfRow
       })

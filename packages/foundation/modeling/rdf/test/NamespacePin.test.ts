@@ -32,7 +32,7 @@ it.layer(Digest.layerWebCrypto)("namespace pin digests", (it) => {
     "matches each pin's terms digest to the registry terms of its namespace",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Digest.Digest> {
       for (const pin of pins) {
-        const [, entry] = O.getOrThrow(A.findFirst(R.toEntries(RegistryVocab), ([prefix]) => prefix === pin.prefix))
+        const [, entry] = O.getOrThrow(R.findFirst(RegistryVocab, (_, prefix) => prefix === pin.prefix))
         const digest = yield* termsDigest(entry.terms)
         expect(digest, pin.prefix).toBe(pin.termsDigest)
       }

@@ -49,17 +49,17 @@ import { stage } from "./support/files.ts"
 
 const sourceOf: {
   (
-    flags: Readonly<Record<string, RowDecisionFlags.Encoded>>
+    flags: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>
   ): (suggestions: ReadonlyArray<Suggestion>) => Effect.Effect<SuggestSource>
   (
     suggestions: ReadonlyArray<Suggestion>,
-    flags: Readonly<Record<string, RowDecisionFlags.Encoded>>
+    flags: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>
   ): Effect.Effect<SuggestSource>
 } = dual(
   2,
   (
     suggestions: ReadonlyArray<Suggestion>,
-    flags: Readonly<Record<string, RowDecisionFlags.Encoded>>
+    flags: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>
   ): Effect.Effect<SuggestSource> =>
     Effect.map(stage(new File([messy], "items_messy.csv")), (table): SuggestSource => ({
       table,

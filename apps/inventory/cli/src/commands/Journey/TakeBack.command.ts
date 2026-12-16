@@ -16,6 +16,7 @@ import * as Formatter from "effect/Formatter"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -106,7 +107,7 @@ export declare namespace PressSeen {
 const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (input: {
   readonly page: Page
   readonly origin: string
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
   readonly limit: number
 }): Effect.fn.Return<{ readonly cut: boolean; readonly words: string }, StepThrew | JourneyFailed> {
   const { page, origin, headers, limit } = input
@@ -119,7 +120,7 @@ const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (i
   return yield* step(() =>
     page.request.post(`${origin}/api/v1/imports/${id}/take-back`, {
       data: { seen: press.seen, commandId },
-      headers: { ...headers, origin },
+      headers: R.set(headers, "origin", origin),
       maxRedirects: 0,
       timeout: limit
     })
@@ -143,7 +144,7 @@ const cutThenReload = Effect.fn("journey.takeBack.cutThenReload")(function* (inp
   readonly name: string
   readonly page: Page
   readonly origin: string
-  readonly headers: Readonly<Record<string, string>>
+  readonly headers: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<ReadonlyArray<string>, StepThrew | JourneyFailed> {
   const sent = yield* cutOffTakeBack({ ...input, limit: cutOffAfter })
   let read: ReadonlyArray<string> = []

@@ -78,7 +78,7 @@ const noneShapes: ReadonlyArray<string> = [
 ]
 
 /** The assert of the utils that says what `expect(G).toBe(b)` says of a guard, by `assertedAs`. */
-const guardHelpers: Readonly<Record<string, string>> = {
+const guardHelpers: R.ReadonlyRecord<string, string> = {
   "expect.toBe(true)": "assertTrue",
   "expect.toBe(false)": "assertFalse"
 }

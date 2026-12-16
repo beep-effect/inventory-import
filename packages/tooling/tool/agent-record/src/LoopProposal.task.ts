@@ -132,7 +132,7 @@ export const witnessedLoopCases = (input: {
     ),
     A.getSomes
   )
-  return { witnessed, sessionsRead: R.keys(sessions).length, candidatesRead: candidates.length }
+  return { witnessed, sessionsRead: R.size(sessions), candidatesRead: candidates.length }
 }
 
 /**
