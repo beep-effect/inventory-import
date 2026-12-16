@@ -13,18 +13,14 @@
  */
 
 import * as A from "effect/Array"
-import * as S from "effect/Schema"
 
 import * as MemberState from "./Member/Member.state.ts"
-import * as MemberJoined from "./Member/events/MemberJoined.event.ts"
-import * as MemberRemoved from "./Member/events/MemberRemoved.event.ts"
-import * as RoleChanged from "./Member/events/RoleChanged.event.ts"
+import { MemberEvent } from "./Member/events/MemberEvent.union.ts"
 import * as MemberAccountState from "./MemberAccount/MemberAccount.state.ts"
 import type * as AccountClaimed from "./MemberAccount/events/AccountClaimed.event.ts"
 import type * as AccountReleased from "./MemberAccount/events/AccountReleased.event.ts"
 import * as OrganizationState from "./Organization/Organization.state.ts"
 import { OrganizationEvent } from "./Organization/events/OrganizationEvent.union.ts"
-import { $I } from "./internal/identity.ts"
 
 /** One instance as a relation or an invariant sees it: its id and what it holds. */
 type Held<State> = { readonly id: string; readonly state: State }
@@ -49,13 +45,6 @@ type MembersAndClaims = {
 
 /** A model invariant over the instances of `Over`. */
 type Invariant<Over> = (all: Over) => boolean
-
-/** The member events whose case guards the explorer can read. */
-const MemberEvent = S.Union([MemberJoined.Event, RoleChanged.Event, MemberRemoved.Event]).pipe(
-  $I.annotate("MemberEvent", { description: "An event recorded on a member" }),
-  S.toTaggedUnion("_tag")
-)
-type MemberEvent = typeof MemberEvent.Type
 
 /** What every instance of each aggregate recorded, as a `sometimes` rule sees it. */
 type Sometimes = (all: {
