@@ -98,6 +98,8 @@
     { "path": "./packages/foundation/testing/span-tests/tsconfig.test.json" },
     { "path": "./packages/foundation/testing/layer-tests/tsconfig.test.json" },
     { "path": "./packages/drivers/google-workspace/tsconfig.test.json" },
-    { "path": "./packages/foundation/modeling/kit-description/tsconfig.test.json" }
+    { "path": "./packages/foundation/modeling/kit-description/tsconfig.test.json" },
+    { "path": "./packages/knowledge/contract/tsconfig.test.json" },
+    { "path": "./packages/knowledge/domain/tsconfig.test.json" }
   ]
 }
