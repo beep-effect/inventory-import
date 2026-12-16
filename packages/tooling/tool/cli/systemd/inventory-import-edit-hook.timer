@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh the shared inventory-import edit hook every five minutes
+
+[Timer]
+OnActiveSec=1min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target

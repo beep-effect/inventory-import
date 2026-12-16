@@ -87,6 +87,42 @@ whose dependencies are installed (`bun install`); in one without them it fails b
 
 No harness can undo an edit from this hook: each hears the refusal after the file is written.
 
+### Share one edit hook across worktrees
+
+An agent starts the CLI in its checkout. Once that checkout contains the shared loader, all five
+agents can use the same edit program from a dedicated checkout of `origin/main`. A running branch
+needs to pick up the loader once. Later hook updates need no branch merges. This covers edits only.
+An untagged `bun run beep hook edit` still exercises the local implementation.
+
+The [user service](../packages/tooling/tool/cli/systemd/inventory-import-edit-hook.service)
+fetches main in the background. Its [timer](../packages/tooling/tool/cli/systemd/inventory-import-edit-hook.timer)
+runs it every five minutes. It fast-forwards only the detached copy and skips tracked changes.
+A failed fetch leaves the last copy in place. Each edit selects a program before writing anything.
+If the copy is missing, has changed CLI sources, is outside the clone or has not landed on main,
+the local hook takes over. The edited worktree supplies the file, formatter and ledgers.
+An edit in a different clone still goes to that clone's hook.
+
+On a Linux workstation with the user manager running, run these commands once from the primary
+clone with dependencies installed. Use an unused directory for the dedicated checkout.
+
+```sh
+git fetch origin main
+runtime="$PWD/.claude/worktrees/beep-edit-runtime"
+git -c core.hooksPath=/dev/null worktree add --detach --lock --reason 'Shared edit hook' "$runtime" origin/main
+mkdir -p "$HOME/.config/systemd/user"
+printf 'EDIT_ROOT="%s"\nEDIT_HEAD="%s/HEAD"\n' "$runtime" "$(git -C "$runtime" rev-parse --absolute-git-dir)" > "$HOME/.config/inventory-import-edit-hook.env"
+install -m 0644 packages/tooling/tool/cli/systemd/inventory-import-edit-hook.* "$HOME/.config/systemd/user/"
+systemctl --user daemon-reload
+systemctl --user enable --now inventory-import-edit-hook.timer
+git config --local beep.editHookRoot "$runtime"
+```
+
+Check the last refresh with `journalctl --user -u inventory-import-edit-hook.service -n 10`.
+Compare `git -C "$(git config --local beep.editHookRoot)" rev-parse HEAD refs/remotes/origin/main`
+and check the recorded `hookDigest` across agents. To return to checkout-local hooks, run
+`git config --local --unset beep.editHookRoot` and
+`systemctl --user disable --now inventory-import-edit-hook.timer`.
+
 ## Query local telemetry from an agent
 
 Start the local Grafana stack with `bun run beep app telemetry up`. Before the first session, run

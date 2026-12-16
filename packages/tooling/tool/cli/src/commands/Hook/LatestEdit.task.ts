@@ -1,0 +1,80 @@
+/**
+ * Selects one edit program for a batch before any file is read or written. Only the clone's
+ * local Git configuration can nominate the checkout that supplies a shared program.
+ *
+ * @packageDocumentation
+ */
+
+import * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as Str from "effect/String"
+
+import type { RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
+import { PressureHarness } from "../Check/Pressure.schema.ts"
+import type { editHookMain } from "./EditOnce.task.ts"
+
+const sources = "packages/tooling/tool/cli/src"
+
+/**
+ * Whether a checkout shares the caller's Git directory. Two independent clones of the
+ * same remote must still judge their own files.
+ *
+ * @category programs
+ */
+export const linkedCheckout = Effect.fn("LatestEdit.linkedCheckout")(function* (
+  root: string
+): Effect.fn.Return<boolean, RepoError, Repo> {
+  const repo = yield* Repo
+  const args = ["rev-parse", "--path-format=absolute", "--git-common-dir"]
+  const here = yield* repo.run("git", args)
+  const there = yield* repo.run("git", args, { cwd: root })
+  return here.code === 0 && there.code === 0 && Str.isNonEmpty(here.stdout) && here.stdout === there.stdout
+})
+
+const nominatedRoot = Effect.fn("LatestEdit.nominatedRoot")(function* (): Effect.fn.Return<
+  O.Option<string>,
+  RepoError,
+  Repo | Path.Path
+> {
+  const path = yield* Path.Path
+  const repo = yield* Repo
+  const configured = yield* repo.run("git", ["config", "--local", "--get", "beep.editHookRoot"])
+  const root = Str.trim(configured.stdout)
+  if (configured.code !== 0 || !path.isAbsolute(root) || root === repo.root) return O.none()
+  if (!(yield* linkedCheckout(root))) return O.none()
+  const merged = yield* repo.run("git", ["merge-base", "--is-ancestor", "HEAD", "refs/remotes/origin/main"], {
+    cwd: root
+  })
+  if (merged.code !== 0) return O.none()
+  const changes = yield* repo.run("git", ["--no-optional-locks", "status", "--porcelain", "--", sources], { cwd: root })
+  return changes.code === 0 && Str.isEmpty(changes.stdout) ? O.some(root) : O.none()
+})
+
+/**
+ * Loads the shared edit program only for a named agent. A manual run or a relay stays local.
+ * Loading can fall back to the caller. Once the chosen program starts, no failure retries the edit.
+ *
+ * @category programs
+ */
+export const latestEdit = Effect.fn("LatestEdit.latestEdit")(function* (): Effect.fn.Return<
+  O.Option<typeof editHookMain>,
+  RepoError | PlatformError.BadArgument | Config.ConfigError,
+  Repo | Path.Path
+> {
+  const harness = yield* Config.option(Config.String("BEEP_EDIT_HARNESS")).parse(ConfigProvider.fromEnv())
+  if (!O.exists(harness, PressureHarness.is)) return O.none()
+  const root = yield* nominatedRoot()
+  if (O.isNone(root)) return O.none()
+  const repo = yield* Repo
+  const path = yield* Path.Path
+  const dir = repo.join(root.value, sources, "commands/Hook")
+  if (!(yield* repo.exists(repo.join(dir, "LatestEdit.task.ts")))) return O.none()
+  const url = yield* path.toFileUrl(repo.join(dir, "EditOnce.task.ts"))
+  const shared = yield* Effect.promise((): Promise<{ readonly editHookMain: typeof editHookMain }> => import(url.href))
+  return O.fromUndefinedOr(shared.editHookMain)
+})
