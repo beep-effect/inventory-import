@@ -1,6 +1,6 @@
 /**
- * Teams and defined roles over the in-memory twins: an admin groups this organization's members, a defined role can
- * only take plugin permissions away from its base, and the same person in another organization is left alone.
+ * Teams and defined roles over {@link accessMemory}: an admin groups this organization's members, a defined role
+ * can only take plugin permissions away from its base, and the same person in another organization is left alone.
  *
  * @packageDocumentation
  */

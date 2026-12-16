@@ -1,5 +1,5 @@
 /**
- * Generation from the access domain's production schemas and every tagged write outcome.
+ * Generate access values from production schemas, including {@link AccessSeedInput} and every tagged write outcome.
  *
  * @packageDocumentation
  */

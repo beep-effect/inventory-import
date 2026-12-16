@@ -17,6 +17,7 @@ import { $I } from "../../internal/identity.ts"
  * people see stays Better Auth's. Spaces are trimmed where the operator types it, before the command is sent, because
  * the prover does not read a trim.
  *
+ * @see {@link OrganizationName.Encoded} for the text supplied when naming an organization
  * @category models
  */
 export const OrganizationName = S.String.check(S.isMinLength(1), S.isMaxLength(200)).pipe(
@@ -27,6 +28,7 @@ export declare namespace OrganizationName {
   /**
    * The organization's name as text on the wire.
    *
+   * @see {@link OrganizationName} for the rules for accepting an organization name
    * @category models
    */
   export type Encoded = string

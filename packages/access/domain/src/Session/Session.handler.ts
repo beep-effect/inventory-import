@@ -19,9 +19,10 @@ import { MemberDirectory } from "./MemberDirectory.port.ts"
 import type { SignedInUser } from "./values/SignedInUser.value.ts"
 
 /**
- * The member a request acts as, or `NotSignedIn` with what to do: sign in, or join an organization. The identity
- * middleware's rule.
+ * The member a request acts as, or {@link NotSignedIn} with what to do: sign in, or join an organization. The
+ * identity middleware's rule.
  *
+ * @see {@link sessionState} for how the browser distinguishes a signed-out user from one without an organization
  * @category programs
  */
 export const actorOf = Effect.fnUntraced(function* (
@@ -40,7 +41,7 @@ export const actorOf = Effect.fnUntraced(function* (
 })
 
 /**
- * The session as the browser needs it, in one answer: the same membership rule as `actorOf`, never a failure.
+ * The session as the browser needs it, in one answer: the same membership rule as {@link actorOf}, never a failure.
  *
  * @category programs
  */
@@ -61,6 +62,7 @@ export const sessionState = Effect.fnUntraced(function* (asked: {
 /**
  * Every member of the actor's organization. Any member may read it.
  *
+ * @see {@link CurrentActor} for the membership that scopes this list
  * @category programs
  */
 export const membersOfActor = Effect.fnUntraced(function* (): Effect.fn.Return<

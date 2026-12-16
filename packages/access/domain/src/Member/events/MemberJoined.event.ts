@@ -22,6 +22,7 @@ import * as MemberState from "../Member.state.ts"
  *
  * Ids only: the person's name and email stay with their account, so nothing recorded here has to be erased.
  *
+ * @see {@link evolve} for how joining records the account and initial role
  * @category models
  */
 export class Event extends Domain.Event(
@@ -64,6 +65,7 @@ export class Event extends Domain.Event(
  * MemberState.guards.In(joined) && joined.role // => "admin"
  * ```
  *
+ * @see {@link Event} for the MemberJoined event applied to the prior state
  * @category combinators
  */
 export const evolve = evolveBy((s: MemberState.State, e: Event): MemberState.State =>

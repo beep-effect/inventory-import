@@ -1,5 +1,5 @@
 /**
- * Who a request acts as, and what the browser is told, over the in-memory directory.
+ * How {@link actorOf} identifies the caller and how {@link sessionState} presents the result to the browser.
  *
  * @packageDocumentation
  */

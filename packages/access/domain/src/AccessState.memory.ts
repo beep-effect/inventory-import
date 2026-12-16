@@ -1,7 +1,7 @@
 /**
- * The one in-memory state the twins of the three ports share, so a person added through the people store can sign in
+ * The one in-memory state the twins of the four ports share, so a person added through the people store can sign in
  * through the directory and their audit line reads back from the audit trail, as on D1. Public because
- * `Access.memory.ts` and the three ports' memory layers name its types; the one thing not to break is that the three
+ * `Access.memory.ts` and the four ports' memory layers name its types; the one thing not to break is that the four
  * twins share this one state.
  *
  * @packageDocumentation
@@ -56,6 +56,7 @@ const accountToSeed = SchemaGetter.transform(({ userId, name, email }: SeedField
  *
  * A sign-in account, including the email key normalized when the twin is seeded.
  *
+ * @see {@link MemoryAccount.Encoded} for the stored account fields including the lookup key
  * @category models
  */
 export class MemoryAccount extends S.Opaque<MemoryAccount, { readonly brand: unique symbol }>()(
@@ -95,6 +96,7 @@ export declare namespace MemoryAccount {
   /**
    * The account row as a seed supplies it to an in-memory service.
    *
+   * @see {@link MemoryAccount} for the schema that checks an account and its lookup key
    * @category models
    */
   export interface Encoded {
@@ -145,6 +147,7 @@ export declare namespace SeedAccount {
  * How a membership row stands to a sign-in account: linked to one, not linked to any yet (a seeded member before they
  * sign up), or removed, its link ended and the row kept for the audit trail.
  *
+ * @see {@link MembershipLink.Encoded} for the fields each account link state carries
  * @category models
  */
 export const MembershipLink = LiteralKit(["Linked", "Unlinked", "Removed"])
@@ -161,6 +164,7 @@ export declare namespace MembershipLink {
   /**
    * The account link, no link, or retained history after a membership is removed.
    *
+   * @see {@link MembershipLink} for the schema that distinguishes a removed link from an unlinked member
    * @category models
    */
   export type Encoded =
@@ -176,6 +180,7 @@ export declare namespace MembershipLink {
  *
  * A membership row, including its account link and joining time when known.
  *
+ * @see {@link MemoryMembership.Encoded} for the member, account link and joining time in a seed row
  * @category models
  */
 export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly brand: unique symbol }>()(
@@ -518,6 +523,7 @@ export declare namespace MemoryMembership {
   /**
    * The seed row for a membership with its account link and optional joining time.
    *
+   * @see {@link MemoryMembership} for the schema and operations on an in-memory membership
    * @category models
    */
   export interface Encoded {
@@ -542,6 +548,7 @@ export const emptyTable = <Schema extends S.Constraint>(row: Schema) =>
  *
  * Everything the access tables hold, in memory. Memberships are in creation order, and fresh tables are empty.
  *
+ * @see {@link AccessMemoryState.Encoded} for the optional tables in a state snapshot
  * @category models
  */
 export class AccessMemoryState extends S.Opaque<AccessMemoryState, { readonly brand: unique symbol }>()(
@@ -558,6 +565,7 @@ export declare namespace AccessMemoryState {
   /**
    * The seed tables as supplied. An omitted table starts empty.
    *
+   * @see {@link AccessMemoryState} for the schema that starts omitted tables empty
    * @category models
    */
   export interface Encoded {
@@ -568,7 +576,7 @@ export declare namespace AccessMemoryState {
 }
 
 /**
- * What the twins share: one reference to the access tables.
+ * One shared reference to the tables in {@link AccessMemoryState}.
  *
  * @category services
  */

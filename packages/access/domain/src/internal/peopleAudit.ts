@@ -21,6 +21,7 @@ import { $I } from "./identity.ts"
  *
  * The action recorded for a People audit line.
  *
+ * @see {@link PeopleAction.Encoded} for the action codes stored for membership changes
  * @category models
  */
 export const PeopleAction = LiteralKit(["AddedPerson", "ChangedRole", "RemovedPerson"]).pipe(
@@ -32,6 +33,7 @@ export declare namespace PeopleAction {
   /**
    * The action names stored for People audit entries.
    *
+   * @see {@link PeopleAction} for the schema that recognizes membership audit actions
    * @category models
    */
   export type Encoded = "AddedPerson" | "ChangedRole" | "RemovedPerson"
@@ -72,8 +74,9 @@ export declare namespace Said {
  * **Details**
  *
  * A change to an organization's people, as its audit line records it: whom it was, and their role before and after.
- * Each kind is said in one sentence of its own (`saidOf`).
+ * Each kind is said in one sentence of its own ({@link saidOf}).
  *
+ * @see {@link PeopleChange.Encoded} for the input fields for each membership change
  * @category models
  */
 export const PeopleChange = LiteralKit(["Added", "RoleChanged", "Removed"])
@@ -100,6 +103,7 @@ export declare namespace PeopleChange {
   /**
    * The inputs used to describe an organization membership change.
    *
+   * @see {@link PeopleChange} for the schema that interprets a change for the People audit log
    * @category models
    */
   export type Encoded =
@@ -116,6 +120,7 @@ export declare namespace PeopleChange {
 /**
  * What the audit line says of a change: its action, and its detail in the words each kind has always had.
  *
+ * @see {@link PeopleChange} for the changes that produce these audit lines
  * @category formatting
  */
 export const saidOf = PeopleChange.match({

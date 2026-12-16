@@ -1,5 +1,5 @@
 /**
- * The audit read reports the tenant's full count and a bounded list of its newest lines.
+ * {@link activityCount} counts all tenant activity while {@link recentActivity} returns only the newest lines.
  *
  * @packageDocumentation
  */

@@ -1,8 +1,8 @@
 /**
- * The founding of an organization, decided across the organization, its first admin's member record and the claim of
- * their account, and recorded on all three or on none. The one thing not to break: every check in `FoundOrganization.decide`
- * (`FoundOrganization.command.ts`) that refuses a founding has its rule in `Founding.transition.ts`, so a check that is
- * removed breaks a named rule under Verify.
+ * The founding of an organization, decided across the organization, its first admin's member record and the claim
+ * of their account, and recorded on all three or on none. The one thing not to break: every check in
+ * {@link FoundOrganization.decide} (`FoundOrganization.command.ts`) that refuses a founding has its rule in
+ * `Founding.transition.ts`, so a check that is removed breaks a named rule under Verify.
  *
  * @packageDocumentation
  */
@@ -33,6 +33,7 @@ import * as FoundOrganization from "./commands/FoundOrganization.command.ts"
  * `<organizationId>/<memberId>`, and the claim of their account, keyed `<organizationId>/<userId>`. The first admin is
  * never the operator who founds.
  *
+ * @see {@link FoundOrganization.decide} for the checks and events for this decision
  * @category models
  */
 export class Founding extends Domain.Decision(

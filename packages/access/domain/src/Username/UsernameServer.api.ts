@@ -12,6 +12,7 @@ import { Usernames } from "./Username.model.ts"
 /**
  * The binding-only address used by the authentication service.
  *
+ * @see {@link UsernameServerApi} for the operations registered at this address
  * @category constants
  */
 export const usernameServerPath = "/username/server"
@@ -19,6 +20,7 @@ export const usernameServerPath = "/username/server"
 /**
  * Private ownership lookups and sign-in name changes for Better Auth
  *
+ * @see {@link Usernames} for the decisions and queries behind the private API
  * @category models
  */
 export class UsernameServerApi extends Domain.Api(

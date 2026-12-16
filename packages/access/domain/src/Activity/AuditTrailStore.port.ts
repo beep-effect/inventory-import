@@ -1,7 +1,7 @@
 /**
- * The audit trail's read side. Lines are written by the store of the thing a line records, in the same atomic write,
- * never on their own, but for the line of a confirm or take-back that died (`ImportStore.failed`); this port only reads
- * them.
+ * The audit trail's read side returns {@link Activity} entries. Lines are written by the store of the thing a line
+ * records, in the same atomic write, never on their own, but for the line of a confirm or take-back that died
+ * (`ImportStore.failed`); this port only reads them.
  *
  * @packageDocumentation
  */
@@ -47,7 +47,7 @@ const newestFirst = Order.flip(Order.mapInput(DateTime.Order, (line: Activity) =
 export class AuditTrailStore extends Context.Service<AuditTrailStore, AuditTrailStoreShape>()(
   $I.id("AuditTrailStore")
 ) {
-  /** The audit trail over the shared in-memory state. */
+  /** The audit trail over the shared {@link AccessMemoryRef}. */
   static readonly memory: Layer.Layer<AuditTrailStore, never, AccessMemoryRef> = Layer.effect(
     AuditTrailStore,
     Effect.gen(function* () {

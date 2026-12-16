@@ -1,14 +1,14 @@
 /**
- * The change of a member's role and the removal of a member as stories on the access model in memory, with the
- * refusals the add of a person shares with them. Taken: an admin makes an editor an admin, demotes another admin while
- * one is left, removes an editor, and removes or demotes themselves while another admin is left; the role a member
- * holds already records nothing; a removal releases the member's account, so the person can be added again, and
- * leaves a claim another member holds as it is. Refused, every act where it applies: an operator of either kind, an
- * editor, an admin's agent, a sender naming another member, a sender the record no longer holds as an admin (demoted
- * or removed, the refusal holding the role the record holds now), another organization, a member removed or never
- * joined, a removal naming another account than the member's, and the only admin demoted or removed. The one thing
- * not to break: a story fails on a rejection no `rejected` names and on an event no `then` names, so a refused act is
- * shown to record nothing.
+ * The change of a member's role and the removal of a member as stories on the {@link Access} model in memory, with
+ * the refusals the add of a person shares with them. Taken: an admin makes an editor an admin, demotes another
+ * admin while one is left, removes an editor, and removes or demotes themselves while another admin is left; the
+ * role a member holds already records nothing; a removal releases the member's account, so the person can be added
+ * again, and leaves a claim another member holds as it is. Refused, every act where it applies: an operator of
+ * either kind, an editor, an admin's agent, a sender naming another member, a sender the record no longer holds as
+ * an admin (demoted or removed, the refusal holding the role the record holds now), another organization, a member
+ * removed or never joined, a removal naming another account than the member's, and the only admin demoted or
+ * removed. The one thing not to break: a story fails on a rejection no `rejected` names and on an event no `then`
+ * names, so a refused act is shown to record nothing.
  *
  * @packageDocumentation
  */

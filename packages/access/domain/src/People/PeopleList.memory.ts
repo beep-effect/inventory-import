@@ -50,6 +50,7 @@ const personOf = ([at, row]: readonly [MemberAt, StoredMember]): O.Option<Person
  * `PeopleList` over the rows `MemberRowsMemory` holds: every member of the organization still linked to an account,
  * by name.
  *
+ * @see {@link MemberRowsMemory} for the projected memberships this layer reads
  * @category layers
  */
 export const PeopleListMemory: Layer.Layer<PeopleList, never, MemberRowsMemory> = Layer.effect(

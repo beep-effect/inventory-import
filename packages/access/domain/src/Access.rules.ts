@@ -5,9 +5,9 @@
  *
  * **Details**
  *
- * The relation is proved, so it calls nothing the prover cannot read. The invariants and the `sometimes` rules are
- * searched, never proved: Verify runs them as they are written over the instances a short sequence of commands reaches.
- * The count of members who are not admins is not kept: nothing reads it, and an organization counts its admins only.
+ * The prover checks {@link AMemberWhoIsInIsCounted}. The invariants and the `sometimes` rules are searched, never
+ * proved: Verify runs them as they are written over the instances a short sequence of commands reaches. The count
+ * of members who are not admins is not kept: nothing reads it, and an organization counts its admins only.
  *
  * @packageDocumentation
  */
@@ -65,6 +65,7 @@ type Sometimes = (all: {
  * A member who is in is counted by their organization: the organization is founded, and when the member is an admin
  * it counts at least one admin.
  *
+ * @see {@link TheCountsAreTheMembers} for the count across all members
  * @category properties
  */
 export const AMemberWhoIsInIsCounted: (on: OrganizationAndMember) => boolean = ({ organization, member }) =>
@@ -78,6 +79,7 @@ export const AMemberWhoIsInIsCounted: (on: OrganizationAndMember) => boolean = (
 /**
  * Every founded organization's count of admins is the number of its members who are in as admins.
  *
+ * @see {@link AMemberWhoIsInIsCounted} for the relation proved for one member
  * @category properties
  */
 export const TheCountsAreTheMembers: Invariant<OrganizationsAndMembers> = (all) =>
@@ -101,6 +103,7 @@ export const TheCountsAreTheMembers: Invariant<OrganizationsAndMembers> = (all) 
  * Every member who is in holds their account's claim in their organization, keyed `<organizationId>/<userId>`, and
  * every claim held is a member's who is in, under that account.
  *
+ * @see {@link MemberAccountState.Held} for the member ID stored in each account claim
  * @category properties
  */
 export const TheClaimsAreTheMembers: Invariant<MembersAndClaims> = (all) =>
@@ -136,6 +139,7 @@ export const TheClaimsAreTheMembers: Invariant<MembersAndClaims> = (all) =>
 /**
  * An organization can be founded.
  *
+ * @see {@link OrganizationEvent} for the founding event this rule looks for
  * @category properties
  */
 export const AnOrganizationCanBeFounded: Sometimes = (all) =>
@@ -144,6 +148,7 @@ export const AnOrganizationCanBeFounded: Sometimes = (all) =>
 /**
  * A person can be added to an organization founded already.
  *
+ * @see {@link OrganizationEvent} for the addition recorded by the organization
  * @category properties
  */
 export const APersonCanBeAdded: Sometimes = (all) =>
@@ -152,6 +157,7 @@ export const APersonCanBeAdded: Sometimes = (all) =>
 /**
  * A member's role can be changed.
  *
+ * @see {@link MemberEvent} for the role change recorded on the member
  * @category properties
  */
 export const ARoleCanBeChanged: Sometimes = (all) =>
@@ -160,6 +166,7 @@ export const ARoleCanBeChanged: Sometimes = (all) =>
 /**
  * A member can be removed.
  *
+ * @see {@link MemberEvent} for the removal recorded on the member
  * @category properties
  */
 export const AMemberCanBeRemoved: Sometimes = (all) =>

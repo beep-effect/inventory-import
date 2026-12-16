@@ -10,6 +10,9 @@
  * rules and the `.state.ts` cases. The state is the union itself, not a suspended one, because the prover reads the
  * state's schema as it is written.
  *
+ * Each event updates {@link MemberState.State}. It records the account and role held during membership and the IDs
+ * retained after removal.
+ *
  * @packageDocumentation
  */
 

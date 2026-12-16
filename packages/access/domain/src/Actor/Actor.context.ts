@@ -28,6 +28,7 @@ import { $I } from "../internal/identity.ts"
  * `Impersonating` is an operator signed in as the person; `Named` is an account on the stage's operator list acting
  * under its own membership. Both are refused every change of people, as the People handlers refuse them today.
  *
+ * @see {@link OperatorPresence.Encoded} for the words used to record operator involvement
  * @category models
  */
 export const OperatorPresence = LiteralKit(["None", "Impersonating", "Named"]).pipe(
@@ -41,6 +42,7 @@ export declare namespace OperatorPresence {
   /**
    * The operator's presence as its word on the wire.
    *
+   * @see {@link OperatorPresence} for the schema that distinguishes impersonation from a named operator
    * @category models
    */
   export type Encoded = "None" | "Impersonating" | "Named"
@@ -55,6 +57,7 @@ export declare namespace OperatorPresence {
  * for the person, left out on the wire and read as `O.none()` for a person's own press. `operator` says whether an
  * operator is at the keyboard. No name and no email: what the model records holds ids only.
  *
+ * @see {@link Actor.Encoded} for the session fields supplied to a people decision
  * @category models
  */
 export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
@@ -76,6 +79,7 @@ export declare namespace Actor {
   /**
    * The `Actor` shape as it is encoded.
    *
+   * @see {@link Actor} for the schema that checks who acts on a member's behalf
    * @category models
    */
   export interface Encoded {
@@ -90,6 +94,7 @@ export declare namespace Actor {
 /**
  * The member asking, provided around every command about people by `Session`, and in a story by `Story.provide`.
  *
+ * @see {@link Actor} for the identity supplied by the session
  * @category services
  */
 export class CurrentActor extends Domain.RequestContext<CurrentActor>()(

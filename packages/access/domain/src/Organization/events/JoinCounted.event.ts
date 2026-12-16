@@ -24,6 +24,7 @@ import * as OrganizationState from "../Organization.state.ts"
  * `role` is the role they joined with, so the organization counts one admin more when it is admin; `by` is the admin
  * who added them.
  *
+ * @see {@link evolve} for when joining increases the administrator count
  * @category models
  */
 export class Event extends Domain.Event(
@@ -66,6 +67,7 @@ export class Event extends Domain.Event(
  * OrganizationState.guards.Founded(after) && after.admins // => 2
  * ```
  *
+ * @see {@link Event} for the JoinCounted event applied to the prior state
  * @category combinators
  */
 export const evolve = evolveBy((s: OrganizationState.State, e: Event): OrganizationState.State =>

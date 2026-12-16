@@ -49,11 +49,12 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * Three aggregates (`Organization`, `Member`, `MemberAccount`) and the four decisions that record on them, the
- * projection that writes each organization's people and their lines, and the two queries that read them back (`People`,
- * `AuditTrail`). Its relation is proved; its two invariants are searched over short sequences and never proved; each
- * `sometimes` rule says only that one sequence records that act's event.
+ * Three aggregates ({@link Organization}, {@link Member}, {@link MemberAccount}) and the four decisions that record
+ * on them, the projection that writes each organization's people and their lines, and the two queries that read
+ * them back (`People`, `AuditTrail`). Its relation is proved; its two invariants are searched over short sequences
+ * and never proved; each `sometimes` rule says only that one sequence records that act's event.
  *
+ * @see {@link AccessHandlers} for the projection and query handlers a host must provide
  * @category models
  */
 export class Access extends Domain.Model(
@@ -120,6 +121,7 @@ export type AccessHosted =
  * a service outside `AccessModelPorts` and the model's own blocks (a driver, SQL, another context's service) does not
  * type-check here.
  *
+ * @see {@link AccessModelPorts} for the stores needed to run the handlers
  * @category layers
  */
 export const AccessHandlers: Layer.Layer<AccessHandled, never, AccessModelPorts | AccessHosted> = Layer.mergeAll(

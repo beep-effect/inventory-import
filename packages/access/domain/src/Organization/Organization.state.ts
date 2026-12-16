@@ -20,6 +20,7 @@ const Status = LiteralKit(["Unfounded", "Founded"]).annotate({
 /**
  * An organization no founding was recorded for
  *
+ * @see {@link Unfounded.Encoded} for the status used before an organization is founded
  * @category models
  */
 export class Unfounded extends S.Opaque<Unfounded, { readonly brand: unique symbol }>()(
@@ -31,6 +32,7 @@ export declare namespace Unfounded {
   /**
    * The `Unfounded` shape as it is encoded.
    *
+   * @see {@link Unfounded} for the schema for an organization without a founding event
    * @category models
    */
   export interface Encoded {
@@ -46,6 +48,7 @@ export declare namespace Unfounded {
  * `admins` moves only with a member's role: up when a member becomes an admin, down when an admin is demoted or
  * removed. Its name is not kept here: the name people see stays Better Auth's.
  *
+ * @see {@link Founded.Encoded} for the stored administrator count after founding
  * @category models
  */
 export class Founded extends S.Opaque<Founded, { readonly brand: unique symbol }>()(
@@ -64,6 +67,7 @@ export declare namespace Founded {
   /**
    * The `Founded` shape as it is encoded.
    *
+   * @see {@link Founded} for the schema that checks the state of a founded organization
    * @category models
    */
   export interface Encoded {
@@ -75,6 +79,7 @@ export declare namespace Founded {
 /**
  * What one organization holds: not founded yet, or founded with its count of admins
  *
+ * @see {@link State.Encoded} for the status and fields before and after founding
  * @category models
  */
 export const State = Status.mapMembers(() => Tuple.make(Unfounded, Founded)).pipe(
@@ -88,13 +93,14 @@ export declare namespace State {
   /**
    * The unfounded or founded organization, told apart by its status.
    *
+   * @see {@link State} for the schema that distinguishes an unfounded organization from a founded one
    * @category models
    */
   export type Encoded = Unfounded.Encoded | Founded.Encoded
 }
 
 /**
- * The guards of `State`, one per case: the file read as a namespace reads as the state does.
+ * The guards of {@link State}, one per case: the file read as a namespace reads as the state does.
  *
  * @category predicates
  */
@@ -103,6 +109,7 @@ export const guards = State.guards
 /**
  * A founded organization keeps an admin: its count of admins is at least one.
  *
+ * @see {@link Founded} for the administrator count checked by this rule
  * @category properties
  */
 export const AnOrganizationKeepsAnAdmin = (s: State): boolean => State.guards.Unfounded(s) || s.admins >= 1

@@ -1,11 +1,10 @@
 /**
  * A person added as a member, decided across the organization, the member, the sender and the claim of the person's
  * account, and recorded on the member, the organization and the claim or on none. The one thing not to break: every
- * check in `AddMember.decide` (`AddMember.command.ts`) and `openAdding` that refuses an add has its rule in
- * `AddingMember.transition.ts`, or a story where the refusal changes no state (the same account under another role, or
- * another account under the id).
- * `Prove` checks a decision's rules only on a step that records, so a refusal or an add that records nothing is held
- * by a story.
+ * check in {@link AddMember.decide} (`AddMember.command.ts`) and `openAdding` that refuses an add has its rule in
+ * `AddingMember.transition.ts`, or a story where the refusal changes no state (the same account under another role,
+ * or another account under the id). `Prove` checks a decision's rules only on a step that records, so a refusal or
+ * an add that records nothing is held by a story.
  *
  * @packageDocumentation
  */
@@ -40,6 +39,7 @@ import * as AddMember from "./commands/AddMember.command.ts"
  * the claim of the account added, keyed `<organizationId>/<userId>`. An admin adding themselves names one member
  * instance twice, and both names read its one state.
  *
+ * @see {@link AddMember.decide} for the checks and events for this decision
  * @category models
  */
 export class AddingMember extends Domain.Decision(

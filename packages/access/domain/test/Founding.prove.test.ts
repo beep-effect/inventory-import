@@ -1,10 +1,9 @@
 /**
- * Proves `Founding`, the decision behind `FoundOrganization`, for every state of the organization, its first admin's
- * record and their account's claim and every input: an organization founded once, never with the operator's own
- * account, with one admin who is the account the command names and holds its claim, and every rule of the three
- * aggregates it records on. A rule that is no longer
- * proved fails here by name. What it holds is what must never happen; that a valid act is taken is a story's
- * (`Founding.story.test.ts`).
+ * Proves {@link Founding}, the decision behind `FoundOrganization`, for every state of the organization, its first
+ * admin's record and their account's claim and every input: an organization founded once, never with the operator's
+ * own account, with one admin who is the account the command names and holds its claim, and every rule of the three
+ * aggregates it records on. A rule that is no longer proved fails here by name. What it holds is what must never
+ * happen; that a valid act is taken is a story's (`Founding.story.test.ts`).
  *
  * @packageDocumentation
  */

@@ -23,6 +23,7 @@ import { OrganizationName } from "../values/OrganizationName.value.ts"
  * with, so the organization's events alone name its first admin; the first admin also joins by `MemberJoined`,
  * recorded on the member in the same decision.
  *
+ * @see {@link evolve} for the initial administrator count
  * @category models
  */
 export class Event extends Domain.Event(
@@ -67,6 +68,7 @@ export class Event extends Domain.Event(
  * OrganizationState.guards.Founded(founded) && founded.admins // => 1
  * ```
  *
+ * @see {@link Event} for the OrganizationFounded event applied to the prior state
  * @category combinators
  */
 export const evolve = (s: OrganizationState.State): OrganizationState.State =>

@@ -65,6 +65,8 @@ const GeneratedSettingText = S.Union([
  *
  * Decodes the SIGN_UP setting into its complete admission rule.
  *
+ * @see {@link SignUpSetting.Encoded} for the text accepted from the environment
+ * @see {@link SignUpRule} for the admission policy decoded from the setting
  * @category models
  */
 export const SignUpSetting = SignUpCodec.pipe(
@@ -92,6 +94,7 @@ export declare namespace SignUpSetting {
   /**
    * The environment setting's written form before it is decoded to an admission rule.
    *
+   * @see {@link SignUpSetting} for how the setting becomes an admission rule
    * @category models
    */
   export type Encoded = string

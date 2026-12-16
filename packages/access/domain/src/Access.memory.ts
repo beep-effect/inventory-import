@@ -1,6 +1,6 @@
 /**
- * The access context on in-memory twins of its three ports, sharing one state: a person added through the people
- * store signs in through the directory, and their audit line reads back from the audit trail, as on D1.
+ * The {@link accessMemory} layer supplies the four {@link AccessPorts}, sharing one state: a person added through
+ * the people store signs in through the directory, and their audit line reads back from the audit trail, as on D1.
  *
  * @packageDocumentation
  */
@@ -69,6 +69,7 @@ export {
  *
  * The accounts, memberships, and audit lines supplied to the access twin.
  *
+ * @see {@link AccessSeedInput.Encoded} for the tables a test can supply to the access services
  * @category models
  */
 export class AccessSeedInput extends S.Opaque<AccessSeedInput, { readonly brand: unique symbol }>()(
@@ -88,6 +89,7 @@ export declare namespace AccessSeedInput {
   /**
    * The optional seed tables supplied to the in-memory services. Email lookup keys are derived during decoding.
    *
+   * @see {@link AccessSeedInput} for how missing tables and account keys are filled in
    * @category models
    */
   export interface Encoded {
@@ -98,15 +100,15 @@ export declare namespace AccessSeedInput {
 }
 
 /**
- * The input to the in-memory twins.
+ * The input to {@link accessMemory} before {@link AccessSeedInput} fills in missing tables.
  *
  * @category models
  */
 export type AccessSeed = AccessSeedInput.Encoded
 
 /**
- * The three ports in memory, starting from `seed`. Also provides the state itself, so a test can read what was
- * written.
+ * The four {@link AccessPorts} in memory, starting from {@link AccessSeedInput}. Tests can inspect writes through
+ * the shared {@link AccessMemoryRef}.
  *
  * @category constructors
  */

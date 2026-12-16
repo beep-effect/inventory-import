@@ -1,9 +1,9 @@
 /**
- * `MemberRowStore` in memory: the twin a story, Verify and a test run `MemberRows` on. One state holds what D1's
- * `organization`, `member` and `activity` tables would, and a write is one step from a state to the next, as one
- * event's batch on D1 is one atomic batch. The one thing not to break: a write whose mark is among the marks writes
- * nothing, as the D1 batch's statements are conditional on its marker row, and every write that is made leaves its
- * mark.
+ * {@link MemberRowStore} in memory: the twin a story, Verify and a test run `MemberRows` on. One state holds what
+ * D1's `organization`, `member` and `activity` tables would, and a write is one step from a state to the next, as
+ * one event's batch on D1 is one atomic batch. The one thing not to break: a write whose mark is among the marks
+ * writes nothing, as the D1 batch's statements are conditional on its marker row, and every write that is made
+ * leaves its mark.
  *
  * **Details**
  *
@@ -443,6 +443,7 @@ const applied = Effect.fnUntraced(function* ({
  * after.lines.length // => 1
  * ```
  *
+ * @see {@link MemberRowsMark} for the event position used to recognize a repeated write
  * @category combinators
  */
 export const writeOnce = Effect.fnUntraced(function* ({
@@ -462,6 +463,7 @@ export const writeOnce = Effect.fnUntraced(function* ({
 /**
  * What `MemberRowsMemory` holds.
  *
+ * @see {@link MemberRowsMemory} for the service that exposes this state
  * @category services
  */
 export interface MemberRowsMemoryShape {
@@ -490,6 +492,7 @@ export class MemberRowsMemory extends Context.Service<MemberRowsMemory, MemberRo
 /**
  * `MemberRowStore` on the state `MemberRowsMemory` holds: each write made once, one step at a time.
  *
+ * @see {@link writeOnce} for how replayed events leave the rows unchanged
  * @category layers
  */
 export const MemberRowStoreMemory: Layer.Layer<MemberRowStore, never, MemberRowsMemory> = Layer.effect(
@@ -508,8 +511,9 @@ export const MemberRowStoreMemory: Layer.Layer<MemberRowStore, never, MemberRows
 )
 
 /**
- * `MemberRowStore` in memory with its own empty state, which a test reads through `MemberRowsMemory`.
+ * {@link MemberRowStore} in memory with its own empty state, which a test reads through `MemberRowsMemory`.
  *
+ * @see {@link MemberRowsMemory} for how a test can inspect the projected rows
  * @category layers
  */
 export const memberRowsMemory: Layer.Layer<MemberRowStore | MemberRowsMemory> = MemberRowStoreMemory.pipe(

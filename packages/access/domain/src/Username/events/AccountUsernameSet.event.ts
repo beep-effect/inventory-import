@@ -13,6 +13,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * The account now signs in with this name
  *
+ * @see {@link evolve} for how the account takes its new sign-in name
  * @category models
  */
 export class Event extends Domain.Event(

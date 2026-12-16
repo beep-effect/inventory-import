@@ -70,6 +70,7 @@ export const listPeople = Effect.fnUntraced(function* (): Effect.fn.Return<
  * with that email, or they are already a member with another role. Already there with the role asked for is the
  * same add: the person comes back and nothing is written.
  *
+ * @see {@link AddPersonOutcome} for how to distinguish a new membership from a refused add
  * @category programs
  */
 export const addPerson = Effect.fnUntraced(function* (
@@ -130,8 +131,8 @@ const personNamed: {
 )
 
 /**
- * Gives a member a role. Refused with `LastAdmin` when it would leave the organization with no admin; the audit
- * line is written only if the role was.
+ * Gives a member a role. Refused with {@link LastAdmin} when it would leave the organization with no admin; the
+ * audit line is written only if the role was.
  *
  * @category programs
  */
@@ -168,7 +169,7 @@ export const changeRole = Effect.fnUntraced(function* (change: {
 })
 
 /**
- * Removes a member from the organization. Refused with `LastAdmin` when it would leave no admin.
+ * Removes a member from the organization. Refused with {@link LastAdmin} when it would leave no admin.
  *
  * @category programs
  */

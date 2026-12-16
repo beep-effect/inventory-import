@@ -1,5 +1,5 @@
 /**
- * The problems a person sees when an add writes no membership.
+ * The {@link AddPersonProblem} cases a person sees when an add writes no membership.
  *
  * @packageDocumentation
  */

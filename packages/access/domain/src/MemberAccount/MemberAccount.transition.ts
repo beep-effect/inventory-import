@@ -2,6 +2,9 @@
  * The rules of every step of an account's claim: what a decision may make of the state before it. Each is written
  * with its type on its name: the lock keeps a rule's text, and this is that text.
  *
+ * These checks compare successive values of {@link MemberAccountState.State}. It records the difference between an
+ * available account and one claimed by a member.
+ *
  * @packageDocumentation
  */
 
@@ -15,6 +18,7 @@ type Rule = (transition: Transition) => boolean
 /**
  * A held claim never passes straight to another member: it is released first.
  *
+ * @see {@link MemberAccountState.Free} for the state a claim must pass through before another member holds it
  * @category properties
  */
 export const AClaimChangesHolderOnlyThroughFree: Rule = ({ before, after }) =>

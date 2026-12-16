@@ -1,7 +1,7 @@
 /**
- * An organization keeps an admin. The rule the People handlers and the in-memory store decide by; the D1 store
- * asserts the same condition inside the statement that writes, because two admins demoting each other at the same
- * moment are only refused there.
+ * {@link keepsAnAdmin} checks that a sign-in remains possible for an admin. The D1 store asserts the same condition
+ * inside the statement that writes, because two admins demoting each other at the same moment are only refused
+ * there.
  *
  * @packageDocumentation
  */
@@ -23,6 +23,7 @@ import { $I } from "../internal/identity.ts"
  *
  * A member as the rule sees them: who, with what role, and whether an account is linked (they can sign in).
  *
+ * @see {@link AdminCandidate.Encoded} for the role and sign-in eligibility used in the last-admin check
  * @category models
  */
 export class AdminCandidate extends S.Opaque<AdminCandidate, { readonly brand: unique symbol }>()(
@@ -35,6 +36,7 @@ export declare namespace AdminCandidate {
   /**
    * The member and sign-in eligibility used to check whether an administrator remains.
    *
+   * @see {@link AdminCandidate} for the schema that checks a potential administrator
    * @category models
    */
   export interface Encoded {
@@ -80,6 +82,7 @@ export const keepsAnAdmin = (change: {
 /**
  * The sentence for a change that would leave the organization with no admin.
  *
+ * @see {@link keepsAnAdmin} for the check behind this refusal
  * @category formatting
  */
 export const lastAdminSentence = (who: {

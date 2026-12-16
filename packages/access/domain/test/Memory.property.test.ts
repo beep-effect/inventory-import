@@ -1,5 +1,5 @@
 /**
- * Empty tables belong to the twin's schema; supplying one table preserves its rows and fills only the others.
+ * Empty tables come from {@link AccessMemoryState}; supplying one table preserves its rows and fills only the others.
  *
  * @packageDocumentation
  */

@@ -13,6 +13,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * The account that acquired this username
  *
+ * @see {@link evolve} for how the account becomes the owner
  * @category models
  */
 export class Event extends Domain.Event(

@@ -19,6 +19,7 @@ import * as MemberState from "../Member.state.ts"
  * The member is marked and their events are kept. Who removed them, and the role they held, are recorded on the
  * organization's `LeaveCounted`, in the same decision.
  *
+ * @see {@link evolve} for which identifiers survive removal
  * @category models
  */
 export class Event extends Domain.Event(
@@ -55,6 +56,7 @@ export class Event extends Domain.Event(
  * MemberState.guards.Removed(removed) && removed.memberId // => MemberId.make("m2")
  * ```
  *
+ * @see {@link Event} for the MemberRemoved event applied to the prior state
  * @category combinators
  */
 export const evolve = (s: MemberState.State): MemberState.State =>

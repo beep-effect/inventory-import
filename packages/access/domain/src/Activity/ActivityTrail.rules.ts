@@ -40,6 +40,8 @@ const newestFirst = Order.flip(Order.mapInput(DateTime.Order, (line: Activity) =
  * // => 500
  * ```
  *
+ * @see {@link trailPage} for the number of lines to keep after merging
+ * @see {@link newestTrail} for how the two sources are combined
  * @category getters
  */
 export const ownLinesToRead = (standIn: ReadonlyArray<ActivityId>): number => trailPage + standIn.length
@@ -93,6 +95,7 @@ export const ownLinesToRead = (standIn: ReadonlyArray<ActivityId>): number => tr
  * // => 1
  * ```
  *
+ * @see {@link ownLinesToRead} for how many trail lines to fetch before merging
  * @category combinators
  */
 export const newestTrail = (input: {

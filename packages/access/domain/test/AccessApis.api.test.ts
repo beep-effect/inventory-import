@@ -1,7 +1,8 @@
 /**
- * The access model's three Apis, as declared: a member's screen may send the change of a role and the removal of a
- * member and read the organization's people and audit trail, the site's server the add of a person, an operator the
- * founding, and together they serve every command of the model once. No Api a browser reaches serves the founding.
+ * The {@link Access} model's three Apis, as declared: a member's screen may send the change of a role and the
+ * removal of a member and read the organization's people and audit trail, the site's server the add of a person, an
+ * operator the founding, and together they serve every command of the model once. No Api a browser reaches serves
+ * the founding.
  *
  * @packageDocumentation
  */

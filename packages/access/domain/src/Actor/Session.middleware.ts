@@ -1,7 +1,7 @@
 /**
  * The middleware in front of every member command of the access model: it finds who is signed in and provides them
- * as `CurrentActor` (`Actor.context.ts`), or refuses with the kernel's `NotSignedIn`. The one thing not to break: no
- * member command is taken without it, so a decide never runs for nobody.
+ * as {@link CurrentActor}, or refuses with the kernel's {@link NotSignedIn}. The one thing not to break: no member
+ * command is taken without it, so a decide never runs for nobody.
  *
  * @packageDocumentation
  */
@@ -16,8 +16,8 @@ import { $I } from "../internal/identity.ts"
 import { CurrentActor } from "./Actor.context.ts"
 
 /**
- * The middleware every member command of the access model names: it provides `CurrentActor`, or fails with the
- * kernel's `NotSignedIn` when nobody is signed in, so no member command is taken.
+ * The middleware every member command of the access model names: it provides {@link CurrentActor}, or fails with
+ * the kernel's {@link NotSignedIn} when nobody is signed in, so no member command is taken.
  *
  * @category services
  */

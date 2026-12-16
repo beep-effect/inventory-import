@@ -1,5 +1,5 @@
 /**
- * What an operator may send to the access model: the founding of an organization. Declared, not served yet.
+ * What an operator may send to the {@link Access} model: the founding of an organization. Declared, not served yet.
  *
  * @packageDocumentation
  */
@@ -16,6 +16,7 @@ import { $I } from "./internal/identity.ts"
  *
  * Every kind it does not name is listed empty, because a kind left out is served whole.
  *
+ * @see {@link Access} for the model that handles founding an organization
  * @category models
  */
 export class AccessAdminApi extends Domain.Api(

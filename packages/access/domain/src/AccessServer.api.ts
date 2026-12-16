@@ -1,7 +1,7 @@
 /**
- * What the site's server may send to the access model: the add of a person, after it found their account by the email
- * typed. Served by the model's Worker at its own address, reached only over the service binding; nothing sends to it
- * yet.
+ * What the site's server may send to the {@link Access} model: the add of a person, after it found their account by
+ * the email typed. Served by the model's Worker at its own address, reached only over the service binding; nothing
+ * sends to it yet.
  *
  * @packageDocumentation
  */
@@ -20,6 +20,7 @@ import { $I } from "./internal/identity.ts"
  * account by its email. Every kind it does not name is listed empty, because a kind left
  * out is served whole.
  *
+ * @see {@link Access} for the model that handles adding members from the server
  * @category models
  */
 export class AccessServerApi extends Domain.Api(

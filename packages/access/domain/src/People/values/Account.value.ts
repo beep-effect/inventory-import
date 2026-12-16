@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * A sign-in account an email found: who to add, and the name they signed up with.
  *
+ * @see {@link Account.Encoded} for the account fields needed to construct a membership
  * @category models
  */
 export class Account extends S.Opaque<Account, { readonly brand: unique symbol }>()(
@@ -29,6 +30,7 @@ export declare namespace Account {
   /**
    * The sign-in account details used to construct a membership.
    *
+   * @see {@link Account} for the schema that checks the account behind a membership
    * @category models
    */
   export interface Encoded {

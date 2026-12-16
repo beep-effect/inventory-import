@@ -87,6 +87,7 @@ export class FounderIsTheOperator extends Domain.Rejection(
  * Only an operator sends it (`AdminSession`). `memberId` is the first admin's id in the organization and `userId` the
  * account they sign in with, which is never the operator's own.
  *
+ * @see {@link decide} for the checks that precede founding an organization
  * @category models
  */
 export class Command extends Domain.Command(
@@ -115,6 +116,7 @@ type Reads = {
 /**
  * Events recorded by `FoundOrganization`.
  *
+ * @see {@link Command} for the request that produces these events
  * @category models
  */
 export type Decided = ReadonlyArray<
@@ -126,6 +128,7 @@ export type Decided = ReadonlyArray<
 /**
  * Refusals returned by `FoundOrganization`.
  *
+ * @see {@link decide} for the order in which these refusals are checked
  * @category errors
  */
 export type Refusal = FounderIsTheOperator | AlreadyFounded
@@ -142,6 +145,8 @@ export type Refusal = FounderIsTheOperator | AlreadyFounded
  * nothing of it. Otherwise the organization records `OrganizationFounded`, by the operator's own account, the first
  * admin `MemberJoined`, as an admin, and their account's claim `AccountClaimed`.
  *
+ * @see {@link Decided} for the events returned after founding an organization
+ * @see {@link Refusal} for the reasons the request can fail
  * @category combinators
  */
 export const decide: {

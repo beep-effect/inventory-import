@@ -60,6 +60,7 @@ const activityOf: {
  * `AuditTrailStore` over the lines `MemberRowsMemory` holds: an organization's newest 500 people lines, newest first,
  * and how many it has.
  *
+ * @see {@link MemberRowsMemory} for the projected audit lines used by this store
  * @category layers
  */
 export const AuditTrailStoreOverMemberRows: Layer.Layer<AuditTrailStore, never, MemberRowsMemory> = Layer.effect(

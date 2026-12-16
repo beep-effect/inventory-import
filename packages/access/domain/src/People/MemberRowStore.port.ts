@@ -1,8 +1,8 @@
 /**
- * Where `MemberRows` writes what one organization's events say of its people: the organization's row and its first
- * admin, a member who joined, a member's role, a member's removal, and the people line each names. Each write carries
- * the place of the event it came from, so a write handed twice is written once: on D1 a marker row keyed by that
- * place, every other statement conditional on its absence (decision 18).
+ * Where the projection applies each {@link MemberRowWrite}: the organization's row and its first admin, a member
+ * who joined, a member's role, a member's removal, and the people line each names. Each write carries the place of
+ * the event it came from, so a write handed twice is written once: on D1 a marker row keyed by that place, every
+ * other statement conditional on its absence (decision 18).
  *
  * @packageDocumentation
  */
@@ -21,6 +21,7 @@ import type { MemberRowWrite } from "./values/MemberRowWrite.value.ts"
 /**
  * What `MemberRowStore` does.
  *
+ * @see {@link MemberRowStore} for the service a projection requests
  * @category services
  */
 export interface MemberRowStoreShape {
@@ -60,6 +61,7 @@ export interface MemberRowStoreShape {
  * (decision 19). An account that cannot be read for a founding or a join, a stored row linked to another account than
  * the one a founding or a join adds, a member row that is gone for a change of role or a removal, and an id the store cannot make for a line are defects too.
  *
+ * @see {@link MemberRowStoreShape.write} for the atomic write contract
  * @category services
  */
 export class MemberRowStore extends Context.Service<MemberRowStore, MemberRowStoreShape>()($I.id("MemberRowStore")) {}
@@ -73,6 +75,7 @@ export class MemberRowStore extends Context.Service<MemberRowStore, MemberRowSto
  * added. Any other stored row is a defect: the write dies, so nothing of it is stored. The memory twin and D1's
  * adapter both ask here, so the two refuse the same rows.
  *
+ * @see {@link MemberRowStoreShape.write} for when a write may adopt an existing row
  * @category programs
  */
 export const adoptable = Effect.fnUntraced(function* ({

@@ -16,6 +16,7 @@ import { PeopleListMemory } from "./People/PeopleList.memory.ts"
 /**
  * `MemberRowStore`, `PeopleList` and `AuditTrailStore` in memory over one empty `MemberRowsMemory`, which a test reads.
  *
+ * @see {@link MemberRowsMemory} for the state shared by the projection and both queries
  * @category layers
  */
 export const AccessModelStoresMemory: Layer.Layer<AccessModelPorts | MemberRowsMemory> = Layer.mergeAll(

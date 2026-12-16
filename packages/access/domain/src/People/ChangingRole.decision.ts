@@ -1,8 +1,8 @@
 /**
- * A member's role changed, decided across the organization, the member and the sender, and recorded on the member and
- * the organization or on neither. The one thing not to break: every check in `ChangeRole.decide`
- * (`ChangeRole.command.ts`) and `openMembership` that refuses a change has its rule in `ChangingRole.transition.ts`, so
- * a check that is removed breaks a named rule under Verify.
+ * A member's role changed, decided across the organization, the member and the sender, and recorded on the member
+ * and the organization or on neither. The one thing not to break: every check in {@link ChangeRole.decide}
+ * (`ChangeRole.command.ts`) and `openMembership` that refuses a change has its rule in
+ * `ChangingRole.transition.ts`, so a check that is removed breaks a named rule under Verify.
  *
  * @packageDocumentation
  */
@@ -30,6 +30,7 @@ import * as ChangeRole from "./commands/ChangeRole.command.ts"
  * It reads the organization, the member changed and the sender, both members keyed `<organizationId>/<memberId>`. An
  * admin changing their own role names one instance twice, and both names read its one state.
  *
+ * @see {@link ChangeRole.decide} for the checks and events for this decision
  * @category models
  */
 export class ChangingRole extends Domain.Decision(

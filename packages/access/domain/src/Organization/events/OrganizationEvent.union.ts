@@ -41,6 +41,7 @@ import * as RoleChangeCounted from "./RoleChangeCounted.event.ts"
  * OrganizationFounded.Event.is(joined) // => false
  * ```
  *
+ * @see {@link OrganizationEvent.Encoded} for the payloads recorded for founding and membership changes
  * @category models
  */
 export const OrganizationEvent = S.Union([
@@ -59,6 +60,7 @@ export declare namespace OrganizationEvent {
   /**
    * The `OrganizationEvent` shape as it is encoded.
    *
+   * @see {@link OrganizationEvent} for the schema that identifies the events an organization folds
    * @category models
    */
   export type Encoded =
