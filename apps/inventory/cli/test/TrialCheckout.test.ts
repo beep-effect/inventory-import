@@ -10,7 +10,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { stripeCheckoutFrames } from "../src/commands/Auth/TrialBrowser.task.ts"
-import { isCardFreeTrialCheckout, TrialCheckout } from "../src/commands/Auth/TrialCheckout.schema.ts"
+import { TrialCheckout, isCardFreeTrialCheckout } from "../src/commands/Auth/TrialCheckout.schema.ts"
 
 const decode = S.decodeUnknownOption(TrialCheckout)
 const id = "cs_test_Example123"

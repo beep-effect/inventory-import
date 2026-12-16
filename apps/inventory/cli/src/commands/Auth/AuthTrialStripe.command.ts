@@ -34,7 +34,7 @@ import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { step } from "../Journey/Journey.service.ts"
 import { stripeCheckoutFrames } from "./TrialBrowser.task.ts"
-import { isCardFreeTrialCheckout, TrialCheckout } from "./TrialCheckout.schema.ts"
+import { TrialCheckout, isCardFreeTrialCheckout } from "./TrialCheckout.schema.ts"
 import {
   decoded,
   failed,
