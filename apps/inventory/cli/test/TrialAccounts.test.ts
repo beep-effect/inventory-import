@@ -55,7 +55,7 @@ const orgsByUser: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
 const isOperator = (userId: string): boolean => userId === "usr_operator" || userId === "usr_operator_two"
 
 const parseCookies = (header: string): Record<string, string> => {
-  const out: Record<string, string> = {}
+  const out: Record<string, string> = R.empty<string, string>()
   return O.match(O.fromUndefinedOr(header), {
     onNone: () => out,
     onSome: (line) => {
@@ -121,7 +121,7 @@ interface BrowserAccountMatch {
 }
 
 const jsonResponse = (input: { readonly text: string; readonly status: number }): Response =>
-  new Response(input.text, { status: input.status, headers: { "content-type": "application/json" } })
+  new Response(input.text, { status: input.status, headers: R.singleton("content-type", "application/json") })
 
 const jsonWithCookies = (input: {
   readonly body: unknown
@@ -171,13 +171,13 @@ const makeStageFetch = (intercept: (input: InterceptInput) => O.Option<Response>
     seq += 1
     return `${prefix}-${seq}`
   }
-  const sessions: Record<string, SessionRecord> = {}
-  const trustGrants: Record<string, string> = {}
-  const handoffs: Record<string, HandoffRecord> = {}
-  const usernameOwner: Record<string, string> = {}
-  const ownerUsername: Record<string, string> = {}
-  const twoFactorActive: Record<string, boolean> = {}
-  const consumedBackupCodes: Record<string, boolean> = {}
+  const sessions: Record<string, SessionRecord> = R.empty<string, SessionRecord>()
+  const trustGrants: Record<string, string> = R.empty<string, string>()
+  const handoffs: Record<string, HandoffRecord> = R.empty<string, HandoffRecord>()
+  const usernameOwner: Record<string, string> = R.empty<string, string>()
+  const ownerUsername: Record<string, string> = R.empty<string, string>()
+  const twoFactorActive: Record<string, boolean> = R.empty<string, boolean>()
+  const consumedBackupCodes: Record<string, boolean> = R.empty<string, boolean>()
   const recoveryLog: Record<string, ReadonlyArray<RecoveryEntry>> = {
     usr_reviewer: [],
     usr_northline_only: [],
@@ -378,7 +378,7 @@ const makeStageFetch = (intercept: (input: InterceptInput) => O.Option<Response>
 
   const collectAccounts = (ctx: RouteContext): ReadonlyArray<BrowserAccountMatch> => {
     const items: Array<BrowserAccountMatch> = []
-    const seen: Record<string, boolean> = {}
+    const seen: Record<string, boolean> = R.empty<string, boolean>()
     const addToken = (tok: string) => {
       const rec = sessions[tok]
       if (!P.isUndefined(rec) && seen[tok] !== true) {
@@ -659,7 +659,7 @@ const makeStageFetch = (intercept: (input: InterceptInput) => O.Option<Response>
   }): Response => {
     const cookies = O.fromNullOr(input.request.headers.get("cookie")).pipe(
       O.map(parseCookies),
-      O.getOrElse((): R.ReadonlyRecord<string, string> => ({}))
+      O.getOrElse((): R.ReadonlyRecord<string, string> => R.empty())
     )
     const activeToken = O.fromUndefinedOr(cookies[sessionCookieName])
     const activeSession = activeToken.pipe(O.flatMap((token) => O.fromUndefinedOr(sessions[token])))

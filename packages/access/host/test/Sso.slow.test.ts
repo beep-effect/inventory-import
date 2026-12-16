@@ -558,7 +558,11 @@ const oidc = Effect.fnUntraced(function* (input: {
   target.searchParams.set("code", "stub")
   target.searchParams.set("state", state)
   const finished = yield* withIssuer({
-    run: send({ auth: input.auth, jar: started.jar, request: new Request(target, { headers: { origin } }) }),
+    run: send({
+      auth: input.auth,
+      jar: started.jar,
+      request: new Request(target, { headers: R.singleton("origin", origin) })
+    }),
     stubbed
   })
   return finished.response
@@ -571,7 +575,7 @@ const activeOrganization = Effect.fnUntraced(function* (input: {
   const response = yield* send({
     auth: input.auth,
     jar: input.jar,
-    request: new Request(`${origin}/api/auth/get-session`, { headers: { origin } })
+    request: new Request(`${origin}/api/auth/get-session`, { headers: R.singleton("origin", origin) })
   })
   const body = yield* text(response.response)
   const decoded = yield* OpenSession.FromJson.decodeEffect(body).pipe(Effect.mapError(rejectedAuthCall))
@@ -754,7 +758,7 @@ layer(cryptoLayer)("organization single sign-on", (it) => {
         auth,
         jar: Cookies.empty,
         request: new Request(`${origin}/api/auth/sso/saml2/sp/metadata?providerId=prairie-saml`, {
-          headers: { origin }
+          headers: R.singleton("origin", origin)
         })
       })
       const serviceProvider = yield* text(metadata.response)

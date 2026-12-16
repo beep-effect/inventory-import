@@ -13,7 +13,7 @@ import type * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -213,7 +213,7 @@ it.effect(
     const ran = yield* run({
       fetch,
       markVerified: store({ marked: 0, verified: 0 }).markVerified,
-      env: { ...env, AUTH_INTEGRATION_ENTRA_TENANT_ID: "not-a-tenant" }
+      env: R.set(env, "AUTH_INTEGRATION_ENTRA_TENANT_ID", "not-a-tenant")
     })
     assertFailure(
       ran.result,
@@ -230,7 +230,7 @@ it.effect(
     const ran = yield* run({
       fetch,
       markVerified: store({ marked: 0, verified: 0 }).markVerified,
-      env: { ...env, AUTH_INTEGRATION_TURNSTILE_HOST: "staging.example.com" }
+      env: R.set(env, "AUTH_INTEGRATION_TURNSTILE_HOST", "staging.example.com")
     })
     expect(ran.result._tag).toBe("Failure")
     expect(fetch).not.toHaveBeenCalled()

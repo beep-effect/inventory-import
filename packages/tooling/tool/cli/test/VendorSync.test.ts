@@ -211,7 +211,7 @@ describe("vendor sync", () => {
         yield* onMain()
         const sentinel = `${schemaDir}/src/sentinel.ts`
         yield* inTree(
-          { [sentinel]: "source sentinel" },
+          R.singleton(sentinel, "source sentinel"),
           Effect.gen(function* () {
             const repo = yield* Repo
             const refusal = yield* vendorSync(upstream.root, O.none()).pipe(Effect.flip)

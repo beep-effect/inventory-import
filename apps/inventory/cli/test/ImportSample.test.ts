@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
@@ -88,7 +89,7 @@ describe("import-sample, run through its command line", () => {
         tree: {},
         run: journey(["journey", "import-sample", "--origin", "http://localhost:1337"]).pipe(built(Journey.layer)),
         tools: noTools,
-        env: { CHROME_PATH: "/nope" }
+        env: R.singleton("CHROME_PATH", "/nope")
       })
       expect(ran.result).toEqual(
         Result.fail(

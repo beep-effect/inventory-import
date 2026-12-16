@@ -40,7 +40,7 @@ interface CapturedCall {
 }
 
 const makeSyntheticResponse = Effect.fnUntraced(function* (entry: ContractManifestEntry): Effect.fn.Return<Response> {
-  const headers = { intuit_tid: `tid-${entry.operationId}` }
+  const headers = R.singleton("intuit_tid", `tid-${entry.operationId}`)
   if (entry.responseEncoding === "PdfStream") {
     const pdfBytes = new TextEncoder().encode(`%PDF-1.4 ${entry.operationId}`)
     return new Response(pdfBytes, {
@@ -63,7 +63,7 @@ const makeSyntheticResponse = Effect.fnUntraced(function* (entry: ContractManife
   }
   const entity = { Id: "42", SyncToken: "0" }
   const time = "2026-12-09T00:00:00Z"
-  const entities = { [Str.isNonEmpty(entry.envelopeKey) ? entry.envelopeKey : "Customer"]: [entity] }
+  const entities = R.singleton(Str.isNonEmpty(entry.envelopeKey) ? entry.envelopeKey : "Customer", [entity])
   const fixtures: R.ReadonlyRecord<string, Record<string, unknown>> = {
     JsonEntity: entry.allowEmptyEnvelope ? { time } : { [entry.envelopeKey]: entity, time },
     JsonReport: { Header: { ReportName: entry.resource }, Columns: { Column: [] }, Rows: { Row: [] } },
@@ -205,7 +205,7 @@ describe("QuickBooks Online wire contract coverage (all 240 operations)", () => 
           jsonStatusResponse({
             status: 400,
             body: { Fault: { type: "ValidationFault", Error: [{ code: "2050", element: "Name" }] } },
-            headers: { intuit_tid: "tid-fixture" }
+            headers: R.singleton("intuit_tid", "tid-fixture")
           })
       })
       for (const entry of quickBooksContractManifest) {
@@ -251,7 +251,7 @@ describe("QuickBooks Online wire contract coverage (all 240 operations)", () => 
               ],
               time: "2026-12-09T12:00:00Z"
             },
-            headers: { intuit_tid: "tid-batch-partial" }
+            headers: R.singleton("intuit_tid", "tid-batch-partial")
           })
       })
 
@@ -362,7 +362,7 @@ describe("QuickBooks Online wire contract coverage (all 240 operations)", () => 
               }
             },
             status: 400,
-            headers: { intuit_tid: "tid-val-2050" }
+            headers: R.singleton("intuit_tid", "tid-val-2050")
           })
       })
 

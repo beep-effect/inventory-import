@@ -15,7 +15,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -293,7 +293,7 @@ export const opened = Effect.fn("journey.opened")(function* (input: {
   )
   const headers = input.gate.pipe(
     O.map(accessHeaders),
-    O.getOrElse((): R.ReadonlyRecord<string, string> => ({}))
+    O.getOrElse((): R.ReadonlyRecord<string, string> => R.empty())
   )
   return { fs, pages, page, problems, headers }
 })

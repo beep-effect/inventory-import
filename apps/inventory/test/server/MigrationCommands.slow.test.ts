@@ -18,6 +18,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -68,7 +69,7 @@ const fixture = Effect.gen(function* () {
     app.capture({
       command: "bun",
       args: ["cli/src/bin.main.ts", "db", ...args],
-      env: { XDG_CONFIG_HOME: path.join(root, "config") }
+      env: R.singleton("XDG_CONFIG_HOME", path.join(root, "config"))
     })
   return { run, app, fs, root, path }
 })

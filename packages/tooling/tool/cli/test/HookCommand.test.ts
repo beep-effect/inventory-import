@@ -165,7 +165,7 @@ layer(services, { timeout: "60 seconds" })("hook bash, run as Claude Code runs i
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Services> {
       const runs = yield* Effect.forEach(
         ["git push --force", "git push origin main", "git push origin v0.7.0"],
-        (command) => hooked({ hook: "bash", stdin: bash(command), env: { HOME: "/home/someone" } }),
+        (command) => hooked({ hook: "bash", stdin: bash(command), env: R.singleton("HOME", "/home/someone") }),
         { concurrency: 1 }
       )
       A.forEach(runs, (ran) => {
@@ -675,8 +675,16 @@ layer(services, { timeout: "60 seconds" })("hook schema-idiom, run as Claude Cod
         tool_name: "Write",
         tool_input: { file_path: path.join(folder, "wire.ts"), content: schemaSource }
       })
-      const first = yield* hooked({ hook: "schema-idiom", stdin: payload, env: { XDG_RUNTIME_DIR: runtime } })
-      const again = yield* hooked({ hook: "schema-idiom", stdin: payload, env: { XDG_RUNTIME_DIR: runtime } })
+      const first = yield* hooked({
+        hook: "schema-idiom",
+        stdin: payload,
+        env: R.singleton("XDG_RUNTIME_DIR", runtime)
+      })
+      const again = yield* hooked({
+        hook: "schema-idiom",
+        stdin: payload,
+        env: R.singleton("XDG_RUNTIME_DIR", runtime)
+      })
       const target = path.join(runtime, "target.json")
       yield* fs.writeFileString(target, "{}")
       yield* fs.symlink(target, path.join(runtime, "link.json"))

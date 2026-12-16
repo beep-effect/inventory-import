@@ -211,7 +211,14 @@ const sessionSettings = Effect.fn("Map.sessionSettings")(function* (
     const decision = guard({
       target,
       records: RecordList.make({ target: target.id, entries: [] }),
-      req: GuardRequest.make({ url, method: "GET", headers: {}, apiRequestsLastMinute: 0, socket: false, signingIn })
+      req: GuardRequest.make({
+        url,
+        method: "GET",
+        headers: R.empty<string, string>(),
+        apiRequestsLastMinute: 0,
+        socket: false,
+        signingIn
+      })
     })
     if (!Decision.guards.Pass(decision))
       return yield* Effect.fail("A configured session URL is outside the target policy.")

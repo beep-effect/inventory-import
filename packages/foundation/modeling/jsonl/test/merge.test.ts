@@ -154,8 +154,11 @@ describe("isRecordLike", () => {
   })
 
   it("reads Symbol.toStringTag as the object's tag only when it is a string", () => {
-    assert.isTrue(isRecordLike({ [Symbol.toStringTag]: 1 }), "a non-string tag leaves a plain object")
-    assert.isTrue(isRecordLike({ [Symbol.toStringTag]: "Object" }), "the Object tag is a plain object")
-    assert.isFalse(isRecordLike({ [Symbol.toStringTag]: "Custom" }), "any other tag is a built-in-like container")
+    assert.isTrue(isRecordLike(R.singleton(Symbol.toStringTag, 1)), "a non-string tag leaves a plain object")
+    assert.isTrue(isRecordLike(R.singleton(Symbol.toStringTag, "Object")), "the Object tag is a plain object")
+    assert.isFalse(
+      isRecordLike(R.singleton(Symbol.toStringTag, "Custom")),
+      "any other tag is a built-in-like container"
+    )
   })
 })

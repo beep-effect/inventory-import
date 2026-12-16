@@ -104,7 +104,7 @@ describe("inference identity regressions", () => {
     for (const base of [
       YamlLintConfig.make({ rules: {} }),
       YamlLintConfig.make({
-        rules: R.fromEntries([["__proto__", "warning"] as const])
+        rules: R.singleton<"__proto__", "warning">("__proto__", "warning")
       })
     ]) {
       for (const config of [
@@ -120,7 +120,7 @@ describe("inference identity regressions", () => {
         }
       }
     }
-    const off = YamlLintConfig.make({ rules: R.fromEntries([["__proto__", "off"] as const]) })
+    const off = YamlLintConfig.make({ rules: R.singleton<"__proto__", "off">("__proto__", "off") })
     assert.deepStrictEqual(YamlLint.resolveLenientWith(evidence, off), off)
     assert.deepStrictEqual(Result.getOrThrow(YamlLint.resolveStrictWith(evidence, off)), off)
   })

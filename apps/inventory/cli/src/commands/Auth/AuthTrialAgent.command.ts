@@ -15,7 +15,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -173,7 +173,7 @@ const registerAgent = Effect.fn("TrialAgent.registerAgent")(function* (input: {
     method: "POST",
     path: "/api/auth/agent/register",
     status: 200,
-    headers: { authorization: `Bearer ${hostJwt}` },
+    headers: R.singleton("authorization", `Bearer ${hostJwt}`),
     body: { name: input.name, mode: "delegated" },
     what: input.what
   })
@@ -260,7 +260,7 @@ const executeCapability = Effect.fn("TrialAgent.executeCapability")(function* (i
     method: "POST",
     path: "/api/auth/capability/execute",
     status: input.status,
-    headers: { authorization: `Bearer ${agentJwt}` },
+    headers: R.singleton("authorization", `Bearer ${agentJwt}`),
     body: { capability: agentListItemsCapability, arguments: { organizationId: input.organizationId } },
     what: input.what
   })

@@ -237,7 +237,7 @@ describe("XdgConfig.savePath", () => {
       const { layer } = harness({
         ...nothing,
         present: ["/srv/ada/.config/myapp/rc.json"],
-        files: { "/srv/ada/.config/myapp/rc.json": `{"port":4242}` }
+        files: R.singleton("/srv/ada/.config/myapp/rc.json", `{"port":4242}`)
       })
       const saved = yield* Effect.gen(function* () {
         const config = yield* AppConfig

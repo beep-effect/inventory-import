@@ -16,7 +16,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
@@ -269,7 +269,7 @@ const installCheckout = Effect.fn("PrePush.install")(function* ({
       cwd: directory,
       command: "bun",
       args: ["install", "--frozen-lockfile"],
-      env: { TMPDIR: lease.tmp },
+      env: R.singleton("TMPDIR", lease.tmp),
       live: true
     })
   yield* install(cwd)
@@ -522,7 +522,7 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
     cwd: baseline,
     command: "bun",
     args: ["run", "--silent", "beep", "laws", "workflow-fingerprints"],
-    env: { TMPDIR: lease.tmp }
+    env: R.singleton("TMPDIR", lease.tmp)
   })
   const controlCache = yield* prepareStepCache(lease.tmp)
   yield* Console.log(`UNTOUCHED MAIN ${base} for draft exception ${draft.repair}`)

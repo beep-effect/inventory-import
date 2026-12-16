@@ -38,6 +38,9 @@ example dispositions and independent alternatives.
 The [readonly outcomes](readonly.tsv) extend this table. The [batch proof](history/2026-12-15-readonly.md)
 records the consumer counterexample and verification commands.
 
+The [construction ledger](construction.tsv) and [proof](history/2026-12-15-construction.md)
+cover single entries, empty dictionaries and updates.
+
 Keep the baseline ID across moves. Assign new IDs outside the original range
 after checking for an existing lead. Track reviews through resolution. Record a
 migration, evidence of prior resolution, or a justified exclusion for each lead.
@@ -54,6 +57,11 @@ controls for fixture selection.
 | COUNT-01 | REC-3382, 3748, 3777 | Length of R.keys → R.size | Resolved Record keys and built-in length or Effect Array length | Same count without reading values | Strict severity count | Membership check still needs every rule | [CLI proof](history/2026-12-15-launch.md) | CLI 70974c7033 | Typed law candidate |
 | TYPE-01 | REC-3315, 3317, 3319, 3466, 3467, 3646–3648, 3770–3772 | Readonly mapped dictionary → R.ReadonlyRecord | Concrete string or finite literal keys, homogeneous value | Required keys and shallow readonly access | CI job lookup | REC-0221 generic input | [CLI proof](history/2026-12-15-launch.md) | CLI 70974c7033 | Check resolved types before blocking |
 | TYPE-01 | [Readonly batch](readonly.tsv) | Readonly of Record → R.ReadonlyRecord | Built-in mapped types over string or finite literal keys | Identical JavaScript and preserved caller assignability | Locale catalog translations | REC-2442, finite English keys | [Consumer checks](history/2026-12-15-readonly.md) | Per row, effect-record/readonly | Advise where an invariant key could reject an existing caller |
+| ONE-01 | [Construction](construction.tsv) | One property → R.singleton | One data property, known dictionary, sound key type | Same property descriptor and value | Auth schema member | REC-0158 requires two keys | [Proof](history/2026-12-15-construction.md) | Per row, construction | Advise on dictionary intent |
+| ONE-02 | [Construction](construction.tsv) | Single pair → R.singleton | Effect Record, dense pair, compatible key domain | Computed reserved keys survive | REC-1804 | REC-2055 needs a broad key | [Proof](history/2026-12-15-construction.md) | Per row, construction | Check resulting key type first |
+| EMPTY-01 | [Construction](construction.tsv) | Empty dictionary → R.empty | Contextual dictionary type, ordinary prototype | Same allocation point | REC-2395 | REC-0070 is a command specification | [Proof](history/2026-12-15-construction.md) | Per row, construction | Check owner and context |
+| SET-01 | [Construction](construction.tsv) | Spread and override → R.set | Stable reads and plain copy | Same winning value and fresh identity | REC-0692 | REC-0401 mutates a row | [Proof](history/2026-12-15-construction.md) | Per row, construction | Advise on read order |
+| SET-02 | REC-0508, REC-0509 | Optional spread → R.singleton when absent and R.set when present | Absent edit map is empty | Preserve missing-input behavior | Decision property tests | Required prior state | [Proof](history/2026-12-15-construction.md) | Catalog contract, construction | Advise on fallback semantics |
 
 Use the same family ID for repeated operations with the same semantics. Add a
 row per batch so later proofs cannot replace earlier ones. Split patterns when

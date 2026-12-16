@@ -50,7 +50,7 @@ describe("the revisions a confirm's decisions were made on", () => {
     [Arbitrary.schema(Revisions), Arbitrary.schema(NoRowId), Arbitrary.schema(S.Natural)],
     ([madeOn, junk, revision]) => {
       expect(read(madeOn)).toEqual(O.some(madeOn))
-      expect(read({ ...madeOn, [junk]: revision })).toEqual(O.some(madeOn))
+      expect(read(R.set(madeOn, junk, revision))).toEqual(O.some(madeOn))
     },
     runs
   )
@@ -82,7 +82,7 @@ describe("the revisions a confirm's decisions were made on", () => {
     "are revisions, never negative and always whole: anything else is refused",
     [Arbitrary.schema(Revisions), Arbitrary.schema(RowId), Arbitrary.schema(NoRevision)],
     ([madeOn, row, wrong]) => {
-      assertNone(read({ ...madeOn, [row]: wrong }))
+      assertNone(read(R.set(madeOn, row, wrong)))
     },
     runs
   )

@@ -114,7 +114,7 @@ const testPages = () => {
   return { page, settle }
 }
 const fresh = Effect.sync(() => {
-  browser.items = {}
+  browser.items = R.empty<string, string>()
   browser.refuse = false
   browser.calls = 0
 })
@@ -368,7 +368,7 @@ describe("saved progress", () => {
 
 // A request can finish before the transaction commits. Writes become readable only on commit.
 const indexedFiles = (refused: boolean) => {
-  const records: Record<string, unknown> = {}
+  const records: Record<string, unknown> = R.empty<string, unknown>()
   const opening: Array<() => void> = []
   const transactions: Array<{ readonly commit: () => void; readonly abort: () => void; readonly error: () => void }> =
     []

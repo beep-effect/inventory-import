@@ -280,7 +280,7 @@ layer(real)("create-package parity", (it) => {
         // Each named difference is one: it names a file of the one and none of the other.
         expect(
           A.filter(R.keys(each.siblingFiles), (entry) => {
-            const names = listedIn({ [entry]: "" })
+            const names = listedIn(R.singleton(entry, ""))
             return !A.some(siblingFiles, names) || A.some(shellFiles, names)
           })
         ).toStrictEqual([])

@@ -268,7 +268,7 @@ describe("hostile input exits through the typed LockfileParseError, never a defe
           ["__proto__", "^1.0.0"],
           ["constructor", "^2.0.0"]
         ])
-        const hostileMeta = R.fromEntries([["__proto__", { optional: true }]])
+        const hostileMeta = R.singleton("__proto__", { optional: true })
 
         const npmContent = yield* UnknownValue.FromJson.encodeEffect({
           lockfileVersion: 3,

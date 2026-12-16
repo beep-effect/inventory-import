@@ -9,7 +9,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -135,7 +135,7 @@ const recover = Effect.fn("journey.takeBack.recover")(function* (
   const response = yield* step(() =>
     page.request.post(`${address}/take-back`, {
       data: { seen, commandId },
-      headers: { ...headers, origin },
+      headers: R.set(headers, "origin", origin),
       timeout: stepLimit,
       maxRedirects: 0
     })

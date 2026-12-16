@@ -275,7 +275,7 @@ export const applyColumnConfig: {
  * @category getters
  */
 export function getColumnConfigs<TData extends RowData>(columns: readonly ColumnDef<DataTableFeatures, TData>[]) {
-  const configs: DataTableColumnConfigs = {}
+  const configs: DataTableColumnConfigs = R.empty<string, DataTableColumnConfig>()
 
   for (const column of getLeafColumns(columns)) {
     const columnId = getColumnId(column)

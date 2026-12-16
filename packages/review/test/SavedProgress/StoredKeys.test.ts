@@ -144,7 +144,7 @@ const testPages = () => {
   return { page, settle }
 }
 const fresh = Effect.sync(() => {
-  browser.items = {}
+  browser.items = R.empty<string, string>()
 })
 
 const dana: ProgressScope = { organizationId: "org_prairie", memberId: "mem_dana", screen: "import" }
@@ -384,7 +384,7 @@ describe("the stored text of saved progress", () => {
 
 // Records every name the code asks IndexedDB for. A request answers once its transaction commits.
 const namedFiles = () => {
-  const records: Record<string, unknown> = {}
+  const records: Record<string, unknown> = R.empty<string, unknown>()
   const opened: Array<readonly [string, number]> = []
   const created: Array<string> = []
   const used: Array<string> = []

@@ -39,17 +39,19 @@ const webLedger = `${web}/${patternKeysLedger}`
 const kit = "packages/foundation/ui-system/ui"
 
 /** A slice's web package exporting `exports`. */
-const webPackage = (exports: Record<string, unknown>): Tree => ({
-  [webManifest]: manifest({
-    name: "@x/shop-web",
-    beep: { family: "context", context: "shop", layer: "web" },
-    exports: { "./package.json": "./package.json", ...exports }
-  })
-})
+const webPackage = (exports: Record<string, unknown>): Tree =>
+  R.singleton(
+    webManifest,
+    manifest({
+      name: "@x/shop-web",
+      beep: { family: "context", context: "shop", layer: "web" },
+      exports: { "./package.json": "./package.json", ...exports }
+    })
+  )
 
 /** The law, in a repository whose main holds what `inTree` wrote, then `after` on the branch. */
 const inRepository = Effect.fn("inRepository")(function* (
-  after: Tree = {}
+  after: Tree = R.empty<string, string>()
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   yield* onMain()
@@ -308,7 +310,7 @@ describe("laws pattern-keys", () => {
       "package.json": root,
       ...webPackage({ "./UploadMachine": "./src/Upload.state.ts" }),
       [listed]: "export const State = 1\n",
-      [webLedger]: json({ [listed]: 1 })
+      [webLedger]: json(R.singleton(listed, 1))
     }
 
     it.effect(
@@ -412,7 +414,7 @@ describe("laws pattern-keys", () => {
             const repo = yield* Repo
             yield* onMain()
             yield* repo.run("git", ["mv", listed, moved])
-            yield* write({ ...after, [webLedger]: json({ [moved]: 1 }) })
+            yield* write(R.set(after, webLedger, json(R.singleton(moved, 1))))
             return yield* run
           })
         )

@@ -11,7 +11,7 @@
  * @packageDocumentation
  */
 
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -83,9 +83,9 @@ const identity: R.ReadonlyRecord<TableName, ReadonlyArray<string>> = {
  * column for schema parity. Any other D1 column without a PostgreSQL one refuses the copy, so no stored value is
  * dropped without a word.
  */
-const keptInD1: Readonly<Partial<Record<TableName, R.ReadonlyRecord<string, string>>>> = {
-  member: { removedAt: "membership reads stay on D1, the roster's one authority" }
-}
+const keptInD1: Readonly<Partial<Record<TableName, R.ReadonlyRecord<string, string>>>> = R.singleton("member", {
+  removedAt: "membership reads stay on D1, the roster's one authority"
+})
 
 /**
  * Tables whose values change on every request while a stage serves traffic. Their identifiers and counts are compared;

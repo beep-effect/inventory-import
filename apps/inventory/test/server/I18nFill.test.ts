@@ -14,7 +14,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as TestConsole from "effect/testing/TestConsole"
@@ -176,7 +176,7 @@ const en = { Current: "Already current", Stale: "New text", Missing: "Read {$nam
 export const book = { cases: {}, en, es, "es-MX": {} }
 `
 
-const namedBookFixture = { catalog: catalogPath, sources: { [catalogPath]: catalogSource } }
+const namedBookFixture = { catalog: catalogPath, sources: R.singleton(catalogPath, catalogSource) }
 
 const namedCatalog = Effect.fnUntraced(function* (input: {
   readonly catalog: string

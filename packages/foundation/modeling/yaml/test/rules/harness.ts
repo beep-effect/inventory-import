@@ -59,8 +59,8 @@ const configFor: {
   rule.id === "parse-validity"
     ? YamlLintConfig.make({ rules: {} })
     : O.match(O.fromUndefinedOr(fixture.setting), {
-        onNone: () => YamlLintConfig.make({ rules: { [rule.id]: "error" } }),
-        onSome: (setting: YamlLintRuleSetting) => YamlLintConfig.make({ rules: { [rule.id]: setting } })
+        onNone: () => YamlLintConfig.make({ rules: R.singleton(rule.id, "error") }),
+        onSome: (setting: YamlLintRuleSetting) => YamlLintConfig.make({ rules: R.singleton(rule.id, setting) })
       })
 )
 

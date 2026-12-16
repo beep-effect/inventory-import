@@ -333,7 +333,7 @@ const verifyPreviewAuthRefusals = Effect.fn("AuthTrialPasskey.verifyPreviewAuthR
     method: "POST",
     path: "/api/auth/passkey/verify-authentication",
     status: 403,
-    headers: { origin: input.previewOrigin },
+    headers: R.singleton("origin", input.previewOrigin),
     cookies: authenticating,
     body: { response: previewAssertion },
     what: "Cross-origin passkey authentication"
@@ -418,7 +418,7 @@ const verifyPreviewRegistrationRefusals = Effect.fn("AuthTrialPasskey.verifyPrev
       method: "POST",
       path: "/api/auth/passkey/verify-registration",
       status: 403,
-      headers: { origin: input.previewOrigin },
+      headers: R.singleton("origin", input.previewOrigin),
       cookies: registering,
       body: { response: previewCredential, name: "Preview passkey" },
       what: "Cross-origin passkey registration"

@@ -15,7 +15,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -157,7 +157,7 @@ it.effect(
         notHiddenDisplay({ value: ":42", reason: "it is this session's own display (DISPLAY is " + own + ")" })
       )
     }
-    const elsewhere = yield* headed({ hiddenDisplay: ":42", env: { HOME: "/srv/person" } })
+    const elsewhere = yield* headed({ hiddenDisplay: ":42", env: R.singleton("HOME", "/srv/person") })
     expect(elsewhere).toBe("launched on :42")
   })
 )

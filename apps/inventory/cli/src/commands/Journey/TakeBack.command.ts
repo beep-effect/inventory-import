@@ -16,7 +16,7 @@ import * as Formatter from "effect/Formatter"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -120,7 +120,7 @@ const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (i
   return yield* step(() =>
     page.request.post(`${origin}/api/v1/imports/${id}/take-back`, {
       data: { seen: press.seen, commandId },
-      headers: { ...headers, origin },
+      headers: R.set(headers, "origin", origin),
       timeout: limit
     })
   ).pipe(

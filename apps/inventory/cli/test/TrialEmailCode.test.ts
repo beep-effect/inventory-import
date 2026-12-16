@@ -12,7 +12,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
@@ -89,8 +89,8 @@ const createStageTwin = (options?: {
 }) => {
   const knownUsers: Record<string, boolean> = { [baseMailbox]: true, [reviewerEmail]: true }
   const verifiedUsers: Record<string, boolean> = { [baseMailbox]: true, [reviewerEmail]: true }
-  const passwords: Record<string, string> = { [reviewerEmail]: reviewerPassword }
-  const otps: Record<string, { readonly code: string }> = {}
+  const passwords: Record<string, string> = R.singleton(reviewerEmail, reviewerPassword)
+  const otps: Record<string, { readonly code: string }> = R.empty<string, { readonly code: string }>()
   const leakSignIn = options?.sendUnverifiedSignInCode === true
   const mails: Array<MailRecord> = []
   let otpCounter = 100000
@@ -170,7 +170,7 @@ const createStageTwin = (options?: {
     if (email === verifyUserEmail) verifyUserSessionActive = true
     return Response.json(
       { user: { email } },
-      { headers: { "set-cookie": `__Secure-inventory.session_token=${cookieName}; Path=/; HttpOnly; Secure` } }
+      { headers: R.singleton("set-cookie", `__Secure-inventory.session_token=${cookieName}; Path=/; HttpOnly; Secure`) }
     )
   }
 
@@ -266,7 +266,12 @@ const createStageTwin = (options?: {
     }
     return Response.json(
       { user: { email } },
-      { headers: { "set-cookie": `__Secure-inventory.session_token=${email}_session; Path=/; HttpOnly; Secure` } }
+      {
+        headers: R.singleton(
+          "set-cookie",
+          `__Secure-inventory.session_token=${email}_session; Path=/; HttpOnly; Secure`
+        )
+      }
     )
   }
 
@@ -375,7 +380,7 @@ it.effect(
     const ran = yield* ranAgainst({
       command: authTrialEmailCodeCommand,
       words: ["trial-email-code", "--no-expiry"],
-      env: { ...env, AUTH_INTEGRATION_MAILBOX: "dana@example.test" },
+      env: R.set(env, "AUTH_INTEGRATION_MAILBOX", "dana@example.test"),
       fetch: twin.fetch
     })
     assertFailure(

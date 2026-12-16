@@ -21,7 +21,7 @@
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { defect } from "@beep/utils/Defect"
@@ -74,7 +74,7 @@ export type InlineDialectName = MarkdownDialectRaw
 const triggerTable = (
   constructs: ReadonlyArray<InlineConstruct>
 ): R.ReadonlyRecord<string, ReadonlyArray<InlineConstruct>> => {
-  const table: Record<string, ReadonlyArray<InlineConstruct>> = {}
+  const table: Record<string, ReadonlyArray<InlineConstruct>> = R.empty<string, ReadonlyArray<InlineConstruct>>()
   for (const construct of constructs) {
     for (const trigger of construct.triggers) {
       table[trigger] = A.append(table[trigger] ?? [], construct)

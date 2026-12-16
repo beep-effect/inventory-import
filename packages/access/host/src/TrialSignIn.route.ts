@@ -12,6 +12,7 @@ import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -174,7 +175,7 @@ const isDirectoryWrite = (input: { readonly request: Request; readonly response:
   input.response.ok && input.request.method !== "GET" && input.request.method !== "HEAD"
 
 const notServed = () => new Response(null, { status: 404 })
-const retryShortly = () => new Response(null, { status: 503, headers: { "retry-after": "1" } })
+const retryShortly = () => new Response(null, { status: 503, headers: R.singleton("retry-after", "1") })
 
 const trialApiSecret = ({
   keys,

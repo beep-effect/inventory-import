@@ -464,7 +464,7 @@ describe("the check runs the host counts", () => {
       // The push is a live process (this test's parent), as the hook's own bun is for its steps.
       const push = `${process.ppid}-push`
       const { run, others, names, after, root } = yield* joinedWith({
-        tree: { [`.cache/beep/host-runs/${push}`]: "" },
+        tree: R.singleton(`.cache/beep/host-runs/${push}`, ""),
         variables: { BEEP_HOST_RUN: `<root>/.cache/beep/host-runs/${push}` }
       })
       expect(run).toEqual(HostRun.make({ runs: 1, file: O.some(`${root}/.cache/beep/host-runs/${push}`) }))

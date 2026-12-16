@@ -16,6 +16,7 @@ import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
@@ -46,7 +47,7 @@ const registryAnswering = Effect.fn("registryAnswering")(function* (
         const { status, location } = O.getOrElse(A.get(answers, Math.min(n, answers.length - 1)), (): Answered => ({
           status: 500
         }))
-        const headers: Record<string, string> = location === undefined ? {} : { location }
+        const headers: Record<string, string> = location === undefined ? R.empty<string, string>() : { location }
         return HttpClientResponse.fromWeb(request, new Response(status === 302 ? null : "body", { status, headers }))
       })
     )

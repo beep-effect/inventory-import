@@ -661,7 +661,7 @@ const denyKeyOf = (input: {
 
 /** The breaks of the rules read from where a workspace's `internal/` folders are. */
 const folderBreaks = (pkg: PackageRead): ReadonlyArray<Break> => {
-  const exported = O.getOrElse(pkg.exports, (): R.ReadonlyRecord<string, unknown> => ({}))
+  const exported = O.getOrElse(pkg.exports, (): R.ReadonlyRecord<string, unknown> => R.empty())
   return A.flatMap(internalFolders(pkg), (folder) => {
     const needed = A.dedupe(
       A.flatMap(R.toEntries(exported), ([key, value]) =>
@@ -739,10 +739,10 @@ const exactLibrary = (pkg: PackageRead): boolean =>
  * The files that may forward another module whole, with why: the restore rehearsal's source overlay forwards every
  * export of the operator-supplied Worker artifact, whose names it cannot know.
  */
-const barrelExceptions: R.ReadonlyRecord<string, string> = {
-  "apps/model/src/internal/rehearsalSource.ts":
-    "forwards the operator-supplied Worker artifact's exports, which it cannot list"
-}
+const barrelExceptions: R.ReadonlyRecord<string, string> = R.singleton(
+  "apps/model/src/internal/rehearsalSource.ts",
+  "forwards the operator-supplied Worker artifact's exports, which it cannot list"
+)
 
 /** One file as its rules read it: its package, the files beside it, the ways into it, and how a break is placed. */
 interface FileContext {

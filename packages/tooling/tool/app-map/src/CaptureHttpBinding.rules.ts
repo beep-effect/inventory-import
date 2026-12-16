@@ -12,7 +12,6 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as Struct from "effect/Struct"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -54,8 +53,10 @@ const setName: {
   const [key, ...rest] = path
   if (key === undefined) return object
   const child = object[key]
-  if (A.isReadonlyArrayEmpty(rest)) return Struct.assign(object, { [key]: name })
-  return S.is(S.JsonObject)(child) ? Struct.assign(object, { [key]: setName(child, rest, name) }) : object
+  if (A.isReadonlyArrayEmpty(rest)) return R.set<string, S.Json, string, S.Json>(object, key, name)
+  return S.is(S.JsonObject)(child)
+    ? R.set<string, S.Json, string, S.Json>(object, key, setName(child, rest, name))
+    : object
 })
 
 type Match = NonNullable<ReturnType<typeof matchHttpRule>>

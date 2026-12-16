@@ -362,7 +362,7 @@ const inspectDump = (allowsTable: (table: string) => boolean) => {
     rowCount++
     if (bytesOf(withoutIndent) > longestStatement) {
       const count = O.getOrElse(R.get(overLimit, table.value), () => 0)
-      overLimit = { ...overLimit, [table.value]: count + 1 }
+      overLimit = R.set(overLimit, table.value, count + 1)
     }
     return true
   }

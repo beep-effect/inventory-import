@@ -15,7 +15,7 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
@@ -73,7 +73,7 @@ vi.mock("effect/http/FetchHttpClient", () => ({
               Effect.succeed(
                 HttpClientResponse.fromWeb(
                   request,
-                  new Response(body, { status, headers: { "content-type": "application/json" } })
+                  new Response(body, { status, headers: R.singleton("content-type", "application/json") })
                 )
               )
             )

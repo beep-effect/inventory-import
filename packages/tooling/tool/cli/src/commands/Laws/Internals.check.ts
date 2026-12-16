@@ -126,7 +126,7 @@ const readPackage = Effect.fn("Internals.readPackage")(function* (
   )
   const exact = A.flatMap(
     field.exports.pipe(
-      O.getOrElse((): R.ReadonlyRecord<string, unknown> => ({})),
+      O.getOrElse((): R.ReadonlyRecord<string, unknown> => R.empty()),
       R.toEntries
     ),
     ([key, value]) =>

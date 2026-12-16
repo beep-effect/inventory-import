@@ -26,6 +26,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -408,7 +409,7 @@ export const deprecatedApis = Effect.fn("DeprecatedApis.deprecatedApis")(functio
         Effect.die(Unencodable.make({ message: "the request to oxlint for the rules' owners did not encode" }))
       )
     )
-    const answer = yield* repo.run(owners, ["headless"], { stdin: request, env: { OXC_LOG: "debug" } })
+    const answer = yield* repo.run(owners, ["headless"], { stdin: request, env: R.singleton("OXC_LOG", "debug") })
     const summary = yield* readUnmatched(answer.stderr)
     const named = A.map(summary.files, (file) => repo.relative(file, repo.root))
     if (!O.contains(summary.count, A.length(named))) {

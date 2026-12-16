@@ -9,6 +9,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
@@ -28,7 +29,7 @@ const played = (input: { readonly args: ReadonlyArray<string>; readonly chrome: 
     tree: {},
     run: journey(["journey", ...input.args]).pipe(built(Journey.layer)),
     tools: noTools,
-    env: { CHROME_PATH: input.chrome }
+    env: R.singleton("CHROME_PATH", input.chrome)
   })
 
 describe("journey, run through its command line", () => {

@@ -1564,7 +1564,7 @@ export const firstDecisions = (input: {
   readonly mode: RuleFixMode
   readonly itemsOf: ItemsOfRow
 }): SavedDecisions => {
-  if (RuleFixMode.is.Apply(input.mode)) return {}
+  if (RuleFixMode.is.Apply(input.mode)) return R.empty()
   const current = review({
     formatters: englishReviewFormatters,
     ...input,

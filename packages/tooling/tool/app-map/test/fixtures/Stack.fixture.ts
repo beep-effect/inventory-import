@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as R from "effect/Record"
 
 /** The app's own hosts in the fixture. */
 export const ownHosts = ["inventory.example.test", "api.inventory.example.test"] as const
@@ -108,7 +109,7 @@ export const rules: { readonly [path: string]: unknown } = {
     }
   },
   "technologies/f.json": {
-    "Fixture Edge": { cats: [19], headers: { Server: "^fixture-edge$" }, website: "https://example.test" },
+    "Fixture Edge": { cats: [19], headers: R.singleton("Server", "^fixture-edge$"), website: "https://example.test" },
     "Fixture Mail": {
       cats: [75],
       dns: { TXT: ["include:_spf\\.mail\\.example\\.test"] },

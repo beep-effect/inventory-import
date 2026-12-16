@@ -491,7 +491,7 @@ const makeService = Effect.fn("Exiftool.make")(function* (
       )
     )
     const raw = A.match(records, {
-      onEmpty: (): R.ReadonlyRecord<string, unknown> => ({}),
+      onEmpty: (): R.ReadonlyRecord<string, unknown> => R.empty(),
       onNonEmpty: A.headNonEmpty
     })
 

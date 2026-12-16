@@ -384,7 +384,7 @@ describe("Lockfile.parse", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
         const text = yield* UnknownValue.FromJson.encodeEffect({
           lockfileVersion: 3,
-          overrides: { parent: { child: 42 } }
+          overrides: R.singleton("parent", { child: 42 })
         })
         const error = yield* Effect.flip(Lockfile.parse(text, { format: "bun" }))
         assert.isTrue(LockfileParseError.is(error))

@@ -31,7 +31,7 @@ import { inTree, json, onMain, printed } from "./support/tree.ts"
 
 /** The law, in a repository whose main holds what `inTree` wrote, with `after` written on the branch. */
 const inRepository = Effect.fn("inRepository")(function* (
-  after: Tree = {}
+  after: Tree = R.empty<string, string>()
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   yield* onMain()
@@ -46,7 +46,7 @@ const inRepository = Effect.fn("inRepository")(function* (
 const off = `// ${diagnosticDirective} strictEffectProvide:off\nconst a = 1\n// ${diagnosticDirective}-next-line floatingEffect:off\nconst b = 2\nconst said = "${diagnosticDirective} schemaSync:off"\n`
 
 const listed = "packages/x/src/listed.ts"
-const ledger = (entries: R.ReadonlyRecord<string, number>) => ({ [diagnosticsLedger]: json(entries) })
+const ledger = (entries: R.ReadonlyRecord<string, number>) => R.singleton(diagnosticsLedger, json(entries))
 
 describe("laws diagnostics", () => {
   it("finds each directive, in a comment or a string, and not the word alone; two on a line are two", () => {
@@ -74,10 +74,10 @@ describe("laws diagnostics", () => {
   it.effect(
     "holds a listed file at its number of directives, counted by place, not by line",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const held = { ...ledger({ [listed]: 2 }), [listed]: directives(2) }
+      const held = R.set(ledger(R.singleton(listed, 2)), listed, directives(2))
       const kept = yield* inTree(held, inRepository())
       expect(kept).toEqual([expect.stringContaining("out: diagnostics:check OK")])
-      const more = yield* inTree(held, inRepository({ [listed]: directives(3) }))
+      const more = yield* inTree(held, inRepository(R.singleton(listed, directives(3))))
       expect(more).toContain(
         `err: ${listed}  breaks the rule in 3 places, more than the 2 ${diagnosticsLedger} holds it to: a listed file may only lose places. Fix the new ones`
       )
@@ -87,14 +87,14 @@ describe("laws diagnostics", () => {
           expect.stringContaining(`err: diagnostics:check FAIL  an ${diagnosticDirective} directive turns a rule off`)
         )
       )
-      const fewer = yield* inTree(held, inRepository({ [listed]: directives(1) }))
+      const fewer = yield* inTree(held, inRepository(R.singleton(listed, directives(1))))
       expect(A.head(fewer)).toEqual(
         O.some(expect.stringContaining("err: diagnostics:check FAIL  its ledger does not hold"))
       )
       expect(fewer).toContain(
         `err: ${listed}  breaks the rule in 1 places, fewer than the 2 ${diagnosticsLedger} holds it to: lower its number to 1`
       )
-      const none = yield* inTree(held, inRepository({ [listed]: "export const a = 1\n" }))
+      const none = yield* inTree(held, inRepository(R.singleton(listed, "export const a = 1\n")))
       expect(none).toContain(
         `err: ${listed}  is listed in ${diagnosticsLedger} but breaks the rule no more: take its line off`
       )
@@ -104,19 +104,19 @@ describe("laws diagnostics", () => {
   it.effect(
     "refuses a number that rose on main's, a file main does not list, and an entry for a missing file",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const held = { ...ledger({ [listed]: 2 }), [listed]: directives(2) }
+      const held = R.set(ledger(R.singleton(listed, 2)), listed, directives(2))
       // The same commit raises both the file's directives and its number: main still holds it at 2.
-      const raised = yield* inTree(held, inRepository({ ...ledger({ [listed]: 3 }), [listed]: directives(3) }))
+      const raised = yield* inTree(held, inRepository(R.set(ledger(R.singleton(listed, 3)), listed, directives(3))))
       expect(raised).toContain(
         `err: ${listed}  is held at 3 in ${diagnosticsLedger}, above the 2 main holds it to: a number only falls`
       )
       const added = "packages/x/src/added.ts"
-      const grew = yield* inTree(held, inRepository({ ...ledger({ [listed]: 2, [added]: 1 }), [added]: directives(1) }))
+      const grew = yield* inTree(held, inRepository(R.set(ledger({ [listed]: 2, [added]: 1 }), added, directives(1))))
       expect(grew).toContain(
         `err: ${added}  is in ${diagnosticsLedger} but not on main: a ledger only loses files. Fix the file instead, or, if its places came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }`
       )
       const gone = yield* inTree(
-        { ...ledger({ [listed]: 1, "packages/x/src/gone.ts": 1 }), [listed]: directives(1) },
+        R.set(ledger({ [listed]: 1, "packages/x/src/gone.ts": 1 }), listed, directives(1)),
         inRepository()
       )
       expect(gone).toContain(
@@ -155,7 +155,7 @@ describe("laws diagnostics", () => {
         const found = yield* diagnostics()
         return printed(render(DiagnosticsFinding.diagnosticsSentence)(found))
       })
-      const held = { ...ledger({ [listed]: 2 }), [listed]: directives(2) }
+      const held = R.set(ledger(R.singleton(listed, 2)), listed, directives(2))
       // A branch cut before main lowered the number: it still holds the old one, which main held when it left.
       const behind = yield* inTree(
         held,
@@ -163,7 +163,7 @@ describe("laws diagnostics", () => {
           const repo = yield* Repo
           yield* onMain()
           yield* repo.run("git", ["checkout", "-q", "main"])
-          yield* write({ ...ledger({ [listed]: 1 }), [listed]: directives(1) })
+          yield* write(R.set(ledger(R.singleton(listed, 1)), listed, directives(1)))
           yield* commit("main lowers it")
           yield* repo.run("git", ["checkout", "-q", "work"])
           return yield* run
@@ -177,7 +177,7 @@ describe("laws diagnostics", () => {
           const repo = yield* Repo
           yield* onMain()
           yield* repo.run("git", ["checkout", "-q", "main"])
-          yield* write({ ...ledger({ [listed]: 3 }), [listed]: directives(3) })
+          yield* write(R.set(ledger(R.singleton(listed, 3)), listed, directives(3)))
           yield* commit("main raises it")
           return yield* run
         })
@@ -193,7 +193,7 @@ describe("laws diagnostics", () => {
           const repo = yield* Repo
           yield* onMain()
           yield* repo.run("git", ["mv", listed, moved])
-          yield* write(ledger({ [moved]: 2 }))
+          yield* write(ledger(R.singleton(moved, 2)))
           return yield* run
         })
       )
@@ -253,7 +253,7 @@ describe("laws diagnostics", () => {
             const repo = yield* Repo
             yield* onMain()
             yield* repo.run("git", ["mv", listed, moved])
-            yield* write({ ...ledger({ [listed]: 2, [moved]: 2 }), [listed]: directives(2) })
+            yield* write(R.set(ledger({ [listed]: 2, [moved]: 2 }), listed, directives(2)))
             if (committed) yield* commit("moves it, and writes a new file at its name")
             return yield* run
           })
@@ -268,7 +268,7 @@ describe("laws diagnostics", () => {
           const repo = yield* Repo
           yield* onMain()
           yield* repo.run("git", ["mv", listed, moved])
-          yield* write({ ...ledger({ [moved]: 2 }), ".gitignore": `${listed}\n`, [listed]: directives(2) })
+          yield* write({ ...ledger(R.singleton(moved, 2)), ".gitignore": `${listed}\n`, [listed]: directives(2) })
           return yield* run
         })
       )
@@ -291,7 +291,7 @@ describe("laws diagnostics", () => {
           yield* onMain()
           yield* repo.run("git", ["checkout", "-q", "main"])
           const before = Str.trim((yield* repo.run("git", ["rev-parse", "HEAD"])).stdout)
-          yield* write({ ...ledger({ [listed]: 3 }), [listed]: directives(3) })
+          yield* write(R.set(ledger(R.singleton(listed, 3)), listed, directives(3)))
           yield* commit("raises it")
           yield* write({ "README.md": "# only\n" })
           yield* commit("touches the readme")
@@ -362,7 +362,7 @@ describe("laws diagnostics", () => {
       expect(said).toContain(
         `err: ${diagnosticsLedger} could not be compared with main: neither origin/main nor main is here. Fetch it (git fetch origin main), so a number that rose is seen`
       )
-      const broken = yield* inTree({ [diagnosticsLedger]: json({ "a.ts": 0 }) }, inRepository())
+      const broken = yield* inTree(R.singleton(diagnosticsLedger, json({ "a.ts": 0 })), inRepository())
       expect(broken).toContain(
         `err: ${diagnosticsLedger} is not a ledger: an object of files, each with a number of places, one at least, or { "places": n, "from": [the files on main they came from] }`
       )

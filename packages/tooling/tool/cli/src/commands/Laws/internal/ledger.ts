@@ -1186,7 +1186,7 @@ export const writeLedger = Effect.fn("ledger.writeLedger")(function* (at: {
   // A carried line keeps its from while main does not list its file: only its number is the writer's.
   const carried = joinParts({ decode: decodeLines, what: ledgerWhat })({ shard: at.shard, ...found.success }).pipe(
     Result.match({
-      onFailure: (): R.ReadonlyRecord<string, Carried["from"]> => ({}),
+      onFailure: (): R.ReadonlyRecord<string, Carried["from"]> => R.empty(),
       onSuccess: carriedOf
     }),
     R.filter((_, file: string) => !O.exists(onMain, (lines) => R.has(lines, file)))
@@ -1723,7 +1723,10 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
   // The carried lines, by the files the caller holds to the ledger: a part that is not a ledger was said by its reader.
   const carried: R.ReadonlyRecord<string, Carried["from"]> = here.pipe(
     Result.flatMap((parts) => joinParts({ decode: decodeLines, what: ledgerWhat })({ shard: input.path, ...parts })),
-    Result.match({ onFailure: (): R.ReadonlyRecord<string, Carried["from"]> => ({}), onSuccess: carriedOf }),
+    Result.match({
+      onFailure: (): R.ReadonlyRecord<string, Carried["from"]> => R.empty(),
+      onSuccess: carriedOf
+    }),
     R.filter((_, file: string) => R.has(input.now, file))
   )
   const base = yield* atBase(input.path, input.files)
@@ -1762,7 +1765,7 @@ export const ledgerAgainst = Effect.fn("ledger.ledgerAgainst")(function* (input:
   // The rules the ledger rises for, and the places they find in a file now: all that may join it while it rises.
   const { said: readsSaid, rising } = readsParts(reads)
   const placesOf = O.match(O.fromUndefinedOr(input.rules), {
-    onNone: (): R.ReadonlyRecord<string, R.ReadonlyRecord<string, number>> => ({}),
+    onNone: (): R.ReadonlyRecord<string, R.ReadonlyRecord<string, number>> => R.empty(),
     onSome: (rules) => rules.places
   })
   const extraOf = (file: string): number =>

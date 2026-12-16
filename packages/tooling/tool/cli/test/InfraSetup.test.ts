@@ -376,7 +376,7 @@ const profileListReply = ({
   if (Str.startsWith("bunx alchemy profile create ")(asked)) {
     w.current = {
       ...w.current,
-      profiles: { ...w.current.profiles, [`${A.last(args).pipe(O.getOrElse(() => ""))}`]: "" }
+      profiles: R.set(w.current.profiles, `${A.last(args).pipe(O.getOrElse(() => ""))}`, "")
     }
     return answer("", {})
   }
@@ -458,10 +458,7 @@ const applyProfileEdit = ({
     const before = R.get(w.current.profiles, name).pipe(O.getOrElse(() => ""))
     w.current = {
       ...w.current,
-      profiles: {
-        ...w.current.profiles,
-        [name]: A.join([...(Str.isEmpty(before) ? [] : [before]), ...added], ", ")
-      }
+      profiles: R.set(w.current.profiles, name, A.join([...(Str.isEmpty(before) ? [] : [before]), ...added], ", "))
     }
   }
 }
@@ -632,7 +629,7 @@ const run: {
     inTree(
       {
         [opEnvFile]: env,
-        ...O.match(mine, { onNone: () => ({}), onSome: (text) => ({ [localEnvFile]: text }) }),
+        ...O.match(mine, { onNone: () => ({}), onSome: (text) => R.singleton(localEnvFile, text) }),
         ...beside
       },
       Effect.gen(function* () {

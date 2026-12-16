@@ -317,8 +317,8 @@ export const depsLockfile = Effect.fn("DepsLockfile.depsLockfile")(function* ():
     A.flatMap(workspaces, (workspace) => {
       const dir = repo.relative(workspace.dir, repo.root)
       return A.appendAll(
-        fileTargets(workspace.manifest.dependencies ?? {}, dir, repo.join),
-        fileTargets(workspace.manifest.devDependencies ?? {}, dir, repo.join)
+        fileTargets(workspace.manifest.dependencies ?? R.empty<string, string>(), dir, repo.join),
+        fileTargets(workspace.manifest.devDependencies ?? R.empty<string, string>(), dir, repo.join)
       )
     })
   ])

@@ -9,7 +9,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -630,7 +630,7 @@ const pushReview = Effect.fnUntraced(function* ({
     yield* checked({
       command: "git",
       args: ["push", "--set-upstream", "origin", `${commit}:${ref}`],
-      env: { LEFTHOOK: "1" }
+      env: R.singleton("LEFTHOOK", "1")
     })
     return
   }

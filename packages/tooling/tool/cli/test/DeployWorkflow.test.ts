@@ -929,7 +929,7 @@ layer(here)("the deploy workflow's shell guards and plan step, run", (it) => {
       const repo = yield* Repo
       const results = yield* Effect.forEach(
         ["", "false", "TRUE", "true"] as const,
-        (value) => repo.run("bash", ["-e", "-c", guard], { env: { STAGING_DEPLOY_ENABLED: value } }),
+        (value) => repo.run("bash", ["-e", "-c", guard], { env: R.singleton("STAGING_DEPLOY_ENABLED", value) }),
         { concurrency: 1 }
       )
       expect(A.map(results, (result) => result.code)).toEqual([1, 1, 1, 0])
@@ -1000,7 +1000,7 @@ layer(here)("the deploy workflow's shell guards and plan step, run", (it) => {
             ],
             (stage) =>
               Effect.map(
-                repo.run("bash", ["-e", "-c", refusal], { env: { STAGE: stage } }),
+                repo.run("bash", ["-e", "-c", refusal], { env: R.singleton("STAGE", stage) }),
                 (ran) => `${stage}: ${ran.code}`
               ),
             { concurrency: 1 }

@@ -533,7 +533,7 @@ describe("Live oxlint & LSP end-to-end integration", () => {
               stdin: Stream.fromQueue(stdinQueue),
               stdout: "pipe",
               stderr: "pipe",
-              env: { BEEP_OXLINT_TRACE_FILE: traceFile },
+              env: R.singleton("BEEP_OXLINT_TRACE_FILE", traceFile),
               extendEnv: true
             })
           )

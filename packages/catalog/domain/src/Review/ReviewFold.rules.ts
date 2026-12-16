@@ -213,7 +213,7 @@ export const applyPatch: {
           accepted: [...without(d.accepted, column), column]
         })
       ),
-    Edit: ({ column, value }) => RowDecision.fromParts(Struct.assign(d, { edits: { ...d.edits, [column]: value } })),
+    Edit: ({ column, value }) => RowDecision.fromParts(Struct.assign(d, { edits: R.set(d.edits, column, value) })),
     LeaveOut: () =>
       RowDecision.fromParts(Struct.assign(d, { place: RowPlace.cases.LeftOut.make({ wasKept: hasKeep(d) }) })),
     Keep: () => RowDecision.fromParts(Struct.assign(d, { place: RowPlace.cases.Kept.make({}) })),

@@ -25,6 +25,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as References from "effect/References"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -373,9 +374,7 @@ describe("an upload", () => {
         {
           method: "DELETE",
           keepalive: true,
-          headers: {
-            "x-reader-time-zone": browserTimeZone()
-          }
+          headers: R.singleton("x-reader-time-zone", browserTimeZone())
         }
       ])
       t.says(ReadMessage.Crashed({ message: "Enough.", cause: [] }))

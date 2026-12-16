@@ -9,6 +9,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
@@ -85,7 +86,7 @@ it.each([31, 32])("finds and highlights matches across %s columns", (count) => {
   table.goToNextSearchMatch()
   expect(table.getActiveSearchMatch()).toEqual(first)
 
-  table.setColumnVisibility({ [second.columnId]: false })
+  table.setColumnVisibility(R.singleton(second.columnId, false))
   expect(table.getSearchMatches()).toEqual([first, end])
   expect(highlights()).toEqual([
     { id: "0", columns: [first.columnId] },

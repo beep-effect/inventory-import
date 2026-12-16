@@ -5,6 +5,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -121,7 +122,7 @@ describe("YamlDocument", () => {
           "node path must spill to explicit form: our parser accepts an over-long IMPLICIT key (the 1024-char limit is a strict-parser restriction we do not enforce on read), but re-emitting it implicitly would produce output strict parsers reject, so the node path must spill exactly like the value path"
         )
         const again = yield* YamlDocument.parse(text)
-        assert.deepStrictEqual(again.toValue(), { [key]: "value-one" })
+        assert.deepStrictEqual(again.toValue(), R.singleton(key, "value-one"))
       })
     )
 
@@ -137,13 +138,13 @@ describe("YamlDocument", () => {
           "same structural-pad contract as the value path: continuation lines after `: ` align at column 2 regardless of ctx.indent"
         )
         const seqAgain = yield* YamlDocument.parse(seqText)
-        assert.deepStrictEqual(seqAgain.toValue(), { [key]: ["first", "second"] })
+        assert.deepStrictEqual(seqAgain.toValue(), R.singleton(key, ["first", "second"]))
 
         const mapDoc = yield* YamlDocument.parse(`${key}:\n  dep-one: 1.2.3\n  dep-two: 4.5.6\n`)
         const mapText = yield* mapDoc.stringify(YamlStringifyOptions.make({ indent: 4 }))
         assert.include(mapText, ": dep-one: 1.2.3\n  dep-two: 4.5.6")
         const mapAgain = yield* YamlDocument.parse(mapText)
-        assert.deepStrictEqual(mapAgain.toValue(), { [key]: { "dep-one": "1.2.3", "dep-two": "4.5.6" } })
+        assert.deepStrictEqual(mapAgain.toValue(), R.singleton(key, { "dep-one": "1.2.3", "dep-two": "4.5.6" }))
       })
     )
 
@@ -157,7 +158,7 @@ describe("YamlDocument", () => {
         assert.include(text, `? ${key}`, "the explicit form survives re-emission (the key is still >1024)")
         const again = yield* YamlDocument.parse(text)
         assert.deepStrictEqual(again.toValue(), {
-          snapshots: { [key]: { dependencies: { "dep-one": "1.2.3" } } }
+          snapshots: R.singleton(key, { dependencies: { "dep-one": "1.2.3" } })
         })
       })
     )

@@ -586,9 +586,7 @@ const reserved: R.ReadonlyRecord<string, string> = R.filter(alone, (_declarer, e
 )
 
 /** What declares a block that no ending names, as a reader writes it. */
-const unplaced: R.ReadonlyRecord<string, string> = {
-  relation: "Domain.Relation"
-}
+const unplaced: R.ReadonlyRecord<string, string> = R.singleton("relation", "Domain.Relation")
 
 /**
  * The two kinds whose file is read as a namespace named for its stem (decision 2), each with the name its block is
@@ -1596,7 +1594,7 @@ export const placesIn = (findings: ReadonlyArray<BlockFilesFinding>): R.Readonly
   A.reduce(findings, R.empty<string, number>(), (places, finding) =>
     O.match(BlockFilesFinding.counted(finding), {
       onNone: () => places,
-      onSome: (file) => ({ ...places, [file]: O.getOrElse(R.get(places, file), () => 0) + 1 })
+      onSome: (file) => R.set(places, file, O.getOrElse(R.get(places, file), () => 0) + 1)
     })
   )
 

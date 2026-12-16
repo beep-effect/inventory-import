@@ -760,7 +760,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
       const maxSize = column.columnDef.maxSize ?? defaultColumnDef.maxSize ?? Number.POSITIVE_INFINITY
       const lowerBounded = Math.max(column.getSize() + delta, minSize)
       const size = Math.min(lowerBounded, maxSize)
-      currentTable.setColumnSizing((prev) => ({ ...prev, [columnId]: size }))
+      currentTable.setColumnSizing((prev) => R.set(prev, columnId, size))
     }
 
     // Local change: the key is read with `effect/Match` instead of a `switch`. Each key answers what the handler
@@ -1888,7 +1888,7 @@ function useDataGrid<TData extends RowData>({
   // The table is the same object across draws, so its columns and sizing state are what change the sizes.
   const columnSizeVars = grid.keep.sizes([tableColumns, table.state.columnResizing, table.state.columnSizing], () => {
     const headers = table.getFlatHeaders()
-    const colSizes: { [key: string]: number } = {}
+    const colSizes: { [key: string]: number } = R.empty<string, number>()
     for (const header of headers) {
       colSizes[`--header-${header.id}-size`] = header.getSize()
       colSizes[`--col-${header.column.id}-size`] = header.column.getSize()

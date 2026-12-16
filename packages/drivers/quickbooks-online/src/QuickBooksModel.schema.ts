@@ -5,7 +5,7 @@
  */
 
 import * as Effect from "effect/Effect"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
@@ -74,8 +74,8 @@ export class QuickBooksRequestOptions extends S.Opaque<QuickBooksRequestOptions,
     ),
     extraQuery: S.Record(S.String, S.String).pipe(
       S.annotateKey({ description: "Additional query parameters appended to the request URL" }),
-      S.withConstructorDefault(Effect.succeed<R.ReadonlyRecord<string, string>>({})),
-      S.withDecodingDefaultTypeKey(Effect.succeed<R.ReadonlyRecord<string, string>>({}))
+      S.withConstructorDefault(Effect.succeed<R.ReadonlyRecord<string, string>>(R.empty<string, string>())),
+      S.withDecodingDefaultTypeKey(Effect.succeed<R.ReadonlyRecord<string, string>>(R.empty<string, string>()))
     )
   }).pipe(
     $I.annotate("QuickBooksRequestOptions", {
@@ -253,8 +253,8 @@ export class QuickBooksCompanyInfo extends S.Opaque<QuickBooksCompanyInfo, { rea
     ),
     raw: QuickBooksJsonRecord.pipe(
       S.annotateKey({ description: "Complete raw CompanyInfo fields preserved for full updates" }),
-      S.withConstructorDefault(Effect.succeed<QuickBooksJsonRecord>({})),
-      S.withDecodingDefaultTypeKey(Effect.succeed<QuickBooksJsonRecord>({}))
+      S.withConstructorDefault(Effect.succeed<QuickBooksJsonRecord>(R.empty<string, unknown>())),
+      S.withDecodingDefaultTypeKey(Effect.succeed<QuickBooksJsonRecord>(R.empty<string, unknown>()))
     )
   }).pipe(
     $I.annotate("QuickBooksCompanyInfo", {
@@ -363,13 +363,13 @@ export class QuickBooksReportResponse extends S.Opaque<QuickBooksReportResponse,
     header: QuickBooksJsonRecord.pipe(S.annotateKey({ description: "Decoded report Header object" })),
     columns: QuickBooksJsonRecord.pipe(
       S.annotateKey({ description: "Decoded report Columns object" }),
-      S.withConstructorDefault(Effect.succeed<QuickBooksJsonRecord>({})),
-      S.withDecodingDefaultTypeKey(Effect.succeed<QuickBooksJsonRecord>({}))
+      S.withConstructorDefault(Effect.succeed<QuickBooksJsonRecord>(R.empty<string, unknown>())),
+      S.withDecodingDefaultTypeKey(Effect.succeed<QuickBooksJsonRecord>(R.empty<string, unknown>()))
     ),
     rows: QuickBooksJsonRecord.pipe(
       S.annotateKey({ description: "Decoded report Rows hierarchy" }),
-      S.withConstructorDefault(Effect.succeed<QuickBooksJsonRecord>({})),
-      S.withDecodingDefaultTypeKey(Effect.succeed<QuickBooksJsonRecord>({}))
+      S.withConstructorDefault(Effect.succeed<QuickBooksJsonRecord>(R.empty<string, unknown>())),
+      S.withDecodingDefaultTypeKey(Effect.succeed<QuickBooksJsonRecord>(R.empty<string, unknown>()))
     ),
     intuitTid: S.String.pipe(
       S.annotateKey({ description: "Intuit transaction identifier from the intuit_tid response header" }),

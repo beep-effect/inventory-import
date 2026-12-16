@@ -423,7 +423,7 @@ const targetsOf: {
 )
 
 const asMap = (value: unknown): R.ReadonlyRecord<string, ReadonlyArray<string>> =>
-  P.isObject(value) ? R.map(value, leaves) : {}
+  P.isObject(value) ? R.map(value, leaves) : R.empty<string, ReadonlyArray<string>>()
 
 const ManifestTargets = S.Record(S.String, S.Array(S.String))
 const targetMap = (project: (input: unknown) => R.ReadonlyRecord<string, ReadonlyArray<string>>) =>

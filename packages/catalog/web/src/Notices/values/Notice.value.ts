@@ -8,7 +8,7 @@
 
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -52,8 +52,8 @@ export const Notice = S.TaggedUnion({
     beside: S.Record(S.String, RowDecision.pipe(S.OptionFromNullOr, S.Array)),
     // What the server held of each row, beside the person's decisions; none where an older release wrote no record.
     theirs: S.Record(S.String, S.OptionFromNullOr(RowDecision)).pipe(
-      S.withDecodingDefaultKey(Effect.succeed({})),
-      S.withConstructorDefault(Effect.succeed({}))
+      S.withDecodingDefaultKey(Effect.succeed(R.empty())),
+      S.withConstructorDefault(Effect.succeed(R.empty()))
     ),
     at: noticeTime
   }

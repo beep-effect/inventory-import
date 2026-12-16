@@ -99,7 +99,7 @@ const withUnsetMembers = (value: unknown): unknown => {
   }
   if (P.isObject(value)) {
     const mapped = R.map(value, (item) => withUnsetMembers(item))
-    return R.has(mapped, UNSET_KEY) ? mapped : { ...mapped, [UNSET_KEY]: undefined }
+    return R.has(mapped, UNSET_KEY) ? mapped : R.set(mapped, UNSET_KEY, undefined)
   }
   return value
 }
@@ -514,7 +514,7 @@ describe("jsonc property floor (effected-port goal 11.4, D10), not repeating the
           [edit.offset, edit.length]
         )
         const parsedJson15 = yield* parseJson(JsoncEdit.applyAll(text, edits))
-        assertTrue(jsonEquivalent(parsedJson15, { ...document, [key]: next }))
+        assertTrue(jsonEquivalent(parsedJson15, R.set(document, key, next)))
       }),
       runs
     )

@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -576,10 +577,10 @@ const run: {
 
   const parseObject = (): Record<string, unknown> =>
     guardDepth(
-      () => ({}),
+      () => R.empty<string, unknown>(),
       () => {
         scanNext()
-        const obj: Record<string, unknown> = {}
+        const obj: Record<string, unknown> = R.empty<string, unknown>()
         parseMembers(() => parseMember(obj))
         closeContainer("CloseBrace", "CloseBraceExpected")
         return obj

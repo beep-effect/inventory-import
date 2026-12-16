@@ -498,7 +498,7 @@ describe("the Items GET query", () => {
         ["sort", "[", ["sort"]],
         ["filters", '[{"id":"unknown","value":"steel","variant":"text","operator":"iLike"}]', ["filters", 0, "id"]]
       ] as const) {
-        const issue = yield* Effect.flip(decoding.decodeUnknownEffect({ ...input, [field]: invalid }))
+        const issue = yield* Effect.flip(decoding.decodeUnknownEffect(R.set(input, field, invalid)))
         expect(A.map(formatIssue(issue).issues, (entry) => entry.path)).toEqual([path])
       }
     })

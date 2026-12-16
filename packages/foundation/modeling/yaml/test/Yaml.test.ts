@@ -529,7 +529,7 @@ describe("Yaml", () => {
     it.effect(
       "fails on circular references with structured diagnostics, never a reason string",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
-        const value: Record<string, unknown> = {}
+        const value: Record<string, unknown> = R.empty<string, unknown>()
         value.self = value
         const error = yield* Effect.flip(Yaml.stringify(value))
         assert.instanceOf(error, YamlStringifyError)
@@ -565,11 +565,11 @@ describe("Yaml", () => {
       const fixture = (name: string): string => fixtureText(`explicit-key/${name}.yaml`)
 
       const cases: ReadonlyArray<[name: string, value: unknown]> = [
-        ["scalar-value", { [k1]: "value-one" }],
-        ["null-value", { [k1]: null }],
-        ["seq-value", { [k1]: ["first", "second"] }],
-        ["map-value", { [k1]: { dependencies: { "dep-one": "1.2.3", "dep-two": "4.5.6" } } }],
-        ["single-pair-map-value", { [k1]: { x: 1 } }],
+        ["scalar-value", R.singleton(k1, "value-one")],
+        ["null-value", R.singleton(k1, null)],
+        ["seq-value", R.singleton(k1, ["first", "second"])],
+        ["map-value", R.singleton(k1, { dependencies: { "dep-one": "1.2.3", "dep-two": "4.5.6" } })],
+        ["single-pair-map-value", R.singleton(k1, { x: 1 })],
         ["two-entries", { [k1]: { x: 1 }, [k2]: { y: 2 } }],
         [
           "pnpm-snapshots",
@@ -580,8 +580,8 @@ describe("Yaml", () => {
             }
           }
         ],
-        ["boundary-1024-implicit", { [Str.repeat(1024)("k")]: 1 }],
-        ["boundary-1025-explicit", { [Str.repeat(1025)("k")]: 1 }]
+        ["boundary-1024-implicit", R.singleton(Str.repeat(1024)("k"), 1)],
+        ["boundary-1025-explicit", R.singleton(Str.repeat(1025)("k"), 1)]
       ]
 
       for (const [name, value] of cases) {
@@ -608,21 +608,21 @@ describe("Yaml", () => {
         "the threshold applies to the RENDERED key, not the source scalar",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const quoted1025 = ` ${Str.repeat(1022)("a")}`
-          const spilled = yield* Yaml.stringify({ [quoted1025]: 1 })
+          const spilled = yield* Yaml.stringify(R.singleton(quoted1025, 1))
           assert.isTrue(
             Str.startsWith("? '")(spilled),
             "a leading space forces single-quoting under the default quoteStyle, so a 1023-char source key renders as 1025 chars (`'` + 1023 + `'`) and must spill"
           )
           const parsed17 = yield* Yaml.parse(spilled)
-          assert.deepStrictEqual(parsed17, { [quoted1025]: 1 })
+          assert.deepStrictEqual(parsed17, R.singleton(quoted1025, 1))
           const quoted1024 = ` ${Str.repeat(1021)("a")}`
-          const implicit = yield* Yaml.stringify({ [quoted1024]: 1 })
+          const implicit = yield* Yaml.stringify(R.singleton(quoted1024, 1))
           assert.isFalse(
             Str.startsWith("? ")(implicit),
             "a 1022-char source key renders as exactly 1024 chars and stays implicit"
           )
           const parsed18 = yield* Yaml.parse(implicit)
-          assert.deepStrictEqual(parsed18, { [quoted1024]: 1 })
+          assert.deepStrictEqual(parsed18, R.singleton(quoted1024, 1))
         })
       )
 
@@ -631,20 +631,20 @@ describe("Yaml", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
           const long = Str.repeat(1100)("f")
           const text = yield* Yaml.stringifyWith(
-            { [long]: 1 },
+            R.singleton(long, 1),
             YamlStringifyOptions.make({ defaultCollectionStyle: "flow" })
           )
           assert.notInclude(text, "? ")
           assert.isTrue(Str.startsWith("{")(text))
           const parsed19 = yield* Yaml.parse(text)
-          assert.deepStrictEqual(parsed19, { [long]: 1 })
+          assert.deepStrictEqual(parsed19, R.singleton(long, 1))
         })
       )
 
       it.effect(
         "compact continuation alignment is structural — indent: 4 must still roundtrip",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
-          const seqVal = { [k1]: ["first", "second"] }
+          const seqVal = R.singleton(k1, ["first", "second"])
           const seqText = yield* Yaml.stringifyWith(seqVal, YamlStringifyOptions.make({ indent: 4 }))
           assert.include(
             seqText,
@@ -654,7 +654,7 @@ describe("Yaml", () => {
           const parsed20 = yield* Yaml.parse(seqText)
           assert.deepStrictEqual(parsed20, seqVal)
 
-          const mapVal = { [k1]: { "dep-one": "1.2.3", "dep-two": "4.5.6" } }
+          const mapVal = R.singleton(k1, { "dep-one": "1.2.3", "dep-two": "4.5.6" })
           const mapText = yield* Yaml.stringifyWith(mapVal, YamlStringifyOptions.make({ indent: 4 }))
           assert.include(
             mapText,
@@ -664,7 +664,7 @@ describe("Yaml", () => {
           const parsed21 = yield* Yaml.parse(mapText)
           assert.deepStrictEqual(parsed21, mapVal)
 
-          const nestedVal = { [k1]: { dependencies: { x: 1 } } }
+          const nestedVal = R.singleton(k1, { dependencies: { x: 1 } })
           const nestedText = yield* Yaml.stringifyWith(nestedVal, YamlStringifyOptions.make({ indent: 4 }))
           assert.include(
             nestedText,
@@ -679,7 +679,7 @@ describe("Yaml", () => {
       it.effect(
         "a long-key entry with a compact sequence value still roundtrips (#322 twin)",
         Effect.fnUntraced(function* (): Effect.fn.Return<void, YamlParseError | YamlStringifyError> {
-          const value = { [k1]: ["a", "b"] }
+          const value = R.singleton(k1, ["a", "b"])
           const spilledDefault = yield* Yaml.stringify(value)
           const spilledIndented = yield* Yaml.stringifyWith(value, YamlStringifyOptions.make({ indentSequences: true }))
           assert.strictEqual(
@@ -1402,7 +1402,7 @@ describe("Yaml", () => {
     )
 
     it("stringifyResult returns a Failure with CircularReference on a cycle, never a throw", () => {
-      const value: Record<string, unknown> = {}
+      const value: Record<string, unknown> = R.empty<string, unknown>()
       value.self = value
       let result: Result.Result<string, YamlStringifyError> = Result.succeed("")
       assert.doesNotThrow(() => {

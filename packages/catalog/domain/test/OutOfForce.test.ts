@@ -922,9 +922,9 @@ describe("what a match took back, read from the columns at each matching", () =>
         ): Effect.fn.Return<boolean, StorageUnavailable> {
           const startChoices: ReadonlyArray<MappingChoice> = []
           const startMoves: ReadonlyArray<ColumnMove> = []
-          const startDecisions: SavedDecisions = {}
+          const startDecisions: SavedDecisions = R.empty()
           const startTaken: ReadonlyArray<Taken> = []
-          const startOwn: R.ReadonlyRecord<string, OwnMade> = {}
+          const startOwn: R.ReadonlyRecord<string, OwnMade> = R.empty<string, OwnMade>()
           const initial = {
             today: {
               choices: startChoices,
@@ -995,9 +995,9 @@ describe("what a match took back, read from the columns at each matching", () =>
                 model: {
                   ...model,
                   change,
-                  own: { ...model.own, [rowId]: { change, madeOn: model.matching, decision } }
+                  own: R.set(model.own, rowId, { change, madeOn: model.matching, decision })
                 },
-                today: { ...today, decisions: { ...today.decisions, [rowId]: decision }, revision: today.revision + 1 }
+                today: { ...today, decisions: R.set(today.decisions, rowId, decision), revision: today.revision + 1 }
               }
             })
           )

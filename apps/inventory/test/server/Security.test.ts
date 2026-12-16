@@ -83,7 +83,7 @@ layer(App)("the API over HTTP", (it) => {
           body: O.none(),
           actingAs: O.none(),
           path: "/api/v1/system/status",
-          headers: { origin }
+          headers: R.singleton("origin", origin)
         })
         expect(read.status).toBe(200)
         expect(read.headers.get("access-control-allow-origin")).toBeNull()
@@ -150,7 +150,7 @@ layer(App)("the API over HTTP", (it) => {
         body: O.none(),
         actingAs: O.none(),
         path: "/api/v1/activity",
-        headers: { "sec-fetch-site": "cross-site" }
+        headers: R.singleton("sec-fetch-site", "cross-site")
       })
       expect(read.status).toBe(200)
     })

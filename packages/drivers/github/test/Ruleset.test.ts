@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -31,9 +32,8 @@ const rulesetCase = <E>(test: RulesetFixtureCase<E>): void =>
 /** The fields a listed ruleset of a fixture sets. */
 type ListedRuleset = Partial<Rest.Item<typeof LIST_ROUTE>>
 
-const listing = (rulesets: ReadonlyArray<ListedRuleset>): NonNullable<GitHubFixtures.Encoded["paginate"]> => ({
-  [LIST_ROUTE]: Result.succeed(A.map(rulesets, listedRulesetFixture))
-})
+const listing = (rulesets: ReadonlyArray<ListedRuleset>): NonNullable<GitHubFixtures.Encoded["paginate"]> =>
+  R.singleton(LIST_ROUTE, Result.succeed(A.map(rulesets, listedRulesetFixture)))
 
 const routesOf = (requested: ReadonlyArray<RecordedCall>): ReadonlyArray<string> =>
   A.map(requested, (call) => call.route)
@@ -248,7 +248,7 @@ describe("RulesetPayload open boundary", () => {
     rulesetCase({
       name: `passes future vocabulary, partial rules and non-ref-name conditions through ${write.label}`,
       fixtures: {
-        requestDecoded: { [write.route]: { response: "discarded" } },
+        requestDecoded: R.singleton(write.route, { response: "discarded" }),
         paginate: listing(write.existing)
       },
       use: Effect.fnUntraced(function* (

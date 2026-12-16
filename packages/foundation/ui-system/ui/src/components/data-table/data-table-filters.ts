@@ -522,7 +522,7 @@ const setFilterResults: {
   2,
   <TFeatures extends TableFeatures, TData extends RowData>(
     row: Row<TFeatures, TData>,
-    { results = {} }: SetFilterResultsOptions
+    { results = R.empty<string, boolean>() }: SetFilterResultsOptions
   ): void => {
     filterResultsByRow.set(row, results)
     Object.assign(row, {
@@ -643,7 +643,7 @@ const getRowPasses: {
     joinOperator: JoinOperator,
     { excludedColumnId }: RowPassesOptions
   ): boolean => {
-    const results = filterResultsByRow.get(row) ?? {}
+    const results = filterResultsByRow.get(row) ?? R.empty<string, boolean>()
 
     if (excludedColumnId !== GLOBAL_FILTER_ID && results[GLOBAL_FILTER_ID] === false) {
       return false

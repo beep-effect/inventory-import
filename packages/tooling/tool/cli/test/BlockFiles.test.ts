@@ -356,9 +356,12 @@ describe("laws block-files", () => {
       const policy: {
         (callee: string): (stem: string) => R.ReadonlyRecord<string, string>
         (stem: string, callee: string): R.ReadonlyRecord<string, string>
-      } = dual(2, (stem: string, callee: string) => ({
-        [`packages/shop/domain/src/${stem}.rules.ts`]: `${domain}export class ${stem} extends ${callee}("${stem}", {}) {}\n`
-      }))
+      } = dual(2, (stem: string, callee: string) =>
+        R.singleton(
+          `packages/shop/domain/src/${stem}.rules.ts`,
+          `${domain}export class ${stem} extends ${callee}("${stem}", {}) {}\n`
+        )
+      )
       const report = yield* inTree(
         {
           ...placed,
@@ -1118,7 +1121,7 @@ describe("laws block-files: internal/ in a UI package", () => {
 
   const listed = "packages/review/src/internal/parts.tsx"
   const reviewLedger = `packages/review/${blockFilesLedger}`
-  const held = { ...ui, [listed]: "export const Part = () => null\n", [reviewLedger]: json({ [listed]: 1 }) }
+  const held = { ...ui, [listed]: "export const Part = () => null\n", [reviewLedger]: json(R.singleton(listed, 1)) }
 
   it.effect(
     "holds a listed file at its number and refuses an unlisted one",
@@ -1167,10 +1170,12 @@ describe("laws block-files: internal/ in a UI package", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const file = "packages/shop/web/src/internal/draft.ts"
       const webLedger = `packages/shop/web/${blockFilesLedger}`
-      const one = { ...ui, [file]: "export const draft = 1\n", [webLedger]: json({ [file]: 1 }) }
+      const one = { ...ui, [file]: "export const draft = 1\n", [webLedger]: json(R.singleton(file, 1)) }
       const grew = yield* inTree(
         one,
-        onBranch({ after: { [file]: 'import { Event } from "./Opened.event.ts"\nexport const draft = Event\n' } })
+        onBranch({
+          after: R.singleton(file, 'import { Event } from "./Opened.event.ts"\nexport const draft = Event\n')
+        })
       )
       expect(A.drop(printed(grew), 1)).toEqual([
         refusal(file, "draft", "ts", "a web"),
@@ -1183,14 +1188,14 @@ describe("laws block-files: internal/ in a UI package", () => {
   it("says a listed file that breaks the law no more is to come off, and one that lost a line is to be lowered", () => {
     const file = "packages/review/src/internal/parts.tsx"
     const line = BlockFilesFinding.cases.Unkind.make({ file, says: "sits in an internal/ folder", write: "move it" })
-    expect(heldToLedger([], { ledger: { [file]: 1 }, read: [file] })).toEqual([
+    expect(heldToLedger([], { ledger: R.singleton(file, 1), read: [file] })).toEqual([
       BlockFilesFinding.cases.Standing.make({
         file,
         standing: Standing.cases.Clean.make({}),
         words: `is listed in ${blockFilesLedger} but breaks the rule no more: take its line off`
       })
     ])
-    expect(heldToLedger([line], { ledger: { [file]: 2 }, read: [file] })).toEqual([
+    expect(heldToLedger([line], { ledger: R.singleton(file, 2), read: [file] })).toEqual([
       BlockFilesFinding.cases.Standing.make({
         file,
         standing: Standing.cases.Fell.make({ now: 1, held: 2 }),
@@ -1204,7 +1209,7 @@ describe("laws block-files: internal/ in a UI package", () => {
   it.effect(
     "refuses a ledger that rose above main's, or lists a file main does not",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const raised = yield* inTree(held, onBranch({ after: { [reviewLedger]: json({ [listed]: 2 }) } }))
+      const raised = yield* inTree(held, onBranch({ after: R.singleton(reviewLedger, json(R.singleton(listed, 2))) }))
       expect(A.drop(printed(raised), 1)).toEqual([
         `err:   ${listed}  breaks the rule in 1 places, fewer than the 2 ${blockFilesLedger} holds it to: lower its number to 1`,
         `err:   ${listed}  is held at 2 in ${reviewLedger}, above the 1 main holds it to: a number only falls`
@@ -1354,7 +1359,7 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
       ])
       const grew = yield* inTree(
         listed,
-        onBranch({ [bagAtoms]: `${'import { initial as again } from "./Bag.state.ts"\n'}${listed[bagAtoms]}` })
+        onBranch(R.singleton(bagAtoms, `${'import { initial as again } from "./Bag.state.ts"\n'}${listed[bagAtoms]}`))
       )
       expect(A.drop(printed(grew), 1)).toContainEqual(
         `err:   ${bagAtoms}  breaks the rule in 6 places, more than the 5 ${blockFilesLedger} holds it to: a listed file may only lose places. Fix the new ones`
@@ -1365,7 +1370,7 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
         {
           ...listed,
           [draft]: 'import { initial } from "../Cart.state.ts"\nexport const draft = initial\n',
-          [webLedger]: json({ ...lines, [draft]: 2 })
+          [webLedger]: json(R.set(lines, draft, 2))
         },
         onBranch({})
       )
@@ -1382,10 +1387,10 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
         ...whole,
         [marker]: "",
         [draft]: 'import { initial } from "../Cart.state.ts"\nexport const draft = initial\n',
-        [webLedger]: json({ [draft]: 1 })
+        [webLedger]: json(R.singleton(draft, 1))
       }
       const onMainOnly = R.filter(before, Str.isNonEmpty)
-      const risen = { [marker]: json({ reads: blockFilesRules }), [webLedger]: json({ [draft]: 2 }) }
+      const risen = { [marker]: json({ reads: blockFilesRules }), [webLedger]: json(R.singleton(draft, 2)) }
       const rose = yield* inTree(onMainOnly, onBranch(risen))
       expect(printed(rose)).toEqual([expect.stringContaining("block-files:check OK")])
       // While it rises, only rule state's places join: a new internal/ file, rule internal's alone, is refused.
@@ -1402,7 +1407,7 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
         `err:   ${other}  is in ${webLedger} but not on main, at 1, and the rule state and holds of block-files, which its ledger rises once for, finds 0 of those places: only that rule's places join the ledger. Fix the file's other places instead, or, if they came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }`
       ])
       // The same ledger against a main that has the marker already: the rise is refused.
-      const again = yield* inTree({ ...onMainOnly, [marker]: json({ reads: blockFilesRules }) }, onBranch(risen))
+      const again = yield* inTree(R.set(onMainOnly, marker, json({ reads: blockFilesRules })), onBranch(risen))
       expect(A.drop(printed(again), 1)).toEqual([
         `err:   ${draft}  is held at 2 in ${webLedger}, above the 1 main holds it to: a number only falls`
       ])
@@ -1416,7 +1421,7 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
       const onMainOnly = {
         ...R.filter(whole, (_, file) => file !== marker),
         [draft]: 'import { initial } from "../Cart.state.ts"\nexport const draft = initial\n',
-        [webLedger]: json({ [draft]: 1 })
+        [webLedger]: json(R.singleton(draft, 1))
       }
       const webTest = "packages/shop/web/test/Till.test.ts"
       const besideTest = "packages/shop/web/src/Till.test.ts"
@@ -1430,7 +1435,7 @@ describe("laws block-files: a web state file is one machine, read whole", () => 
           [besideTest]: 'import { update } from "./Cart.state.ts"\nexport const t = update\n',
           [modelTest]: 'import { evolve } from "../src/Basket/events/Opened.event.ts"\nexport const t = evolve\n',
           [webLedger]: json({ [draft]: 2, [webTest]: 1, [besideTest]: 1 }),
-          [modelLedger]: json({ [modelTest]: 1 })
+          [modelLedger]: json(R.singleton(modelTest, 1))
         })
       )
       // The two web tests' picks are rule state's and come in; the model test's pick is rule internal's and may not.
@@ -1883,13 +1888,13 @@ describe("laws block-files: a UI file exports what its kind holds", () => {
         ...web,
         [draft]: "export const draft = 1\n",
         [marker]: json({ reads: ["internal", "state"] }),
-        [webLedger]: json({ [draft]: 1 })
+        [webLedger]: json(R.singleton(draft, 1))
       }
       const risen = { [marker]: json({ reads: blockFilesRules }), [webLedger]: json({ [draft]: 1, [atoms]: 2 }) }
       const rose = yield* inTree(before, onBranch(risen))
       expect(printed(rose)).toEqual([expect.stringContaining("block-files:check OK")])
       // Without the rise, the two places are refused.
-      const unlisted = yield* inTree(before, onBranch({ [marker]: json({ reads: blockFilesRules }) }))
+      const unlisted = yield* inTree(before, onBranch(R.singleton(marker, json({ reads: blockFilesRules }))))
       expect(unlisted.failed).toBe(true)
       // A new place of rule internal in the same change: refused.
       const other = "packages/shop/web/src/internal/other.ts"

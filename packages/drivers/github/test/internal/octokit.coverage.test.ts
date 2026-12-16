@@ -4,6 +4,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 
 import type { GitHubError } from "@beep/github/GitHubError"
 import { GitHubGraphQlError } from "@beep/github/GraphQL"
@@ -20,7 +21,7 @@ for (const field of ["x-ratelimit-remaining", "x-ratelimit-limit", "x-ratelimit-
         Effect.fnUntraced(function* (): Effect.fn.Return<void, GitHubError | void> {
           const prior = RateLimitSnapshot.make({ remaining: 12, limit: 5000, resetEpochSeconds: 1_700_000_000 })
           const refreshed = RateLimitSnapshot.make({ remaining: 8, limit: 5000, resetEpochSeconds: 1_700_000_090 })
-          const headers = { ...rateLimitHeaders({ remaining: 0 }), [field]: value }
+          const headers = R.set(rateLimitHeaders({ remaining: 0 }), field, value)
           const script = scriptedFetch([
             ...(retained ? [{ status: 200, body: {}, headers: rateLimitHeaders(prior) }] : []),
             { status: 200, body: { answer: 42 }, headers },

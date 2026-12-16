@@ -19,6 +19,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Types from "effect/Types"
 import * as Headers from "effect/http/Headers"
@@ -138,7 +139,7 @@ export const counted = (request: { readonly method: string; readonly path: strin
 /** The 429 the limit answers with, encoded by the error's own schema as the app's other refusals are. */
 const refused = HttpServerResponse.schemaJson(TooManyRequests)(TooManyRequests.make({}), {
   status: 429,
-  headers: { "retry-after": `${Duration.toSeconds(addressWindow)}` }
+  headers: R.singleton("retry-after", `${Duration.toSeconds(addressWindow)}`)
 }).pipe(
   Effect.catchTag("HttpBodyError", () =>
     Effect.die(Invariant.make({ message: "The 429 for too many attempts from an address did not encode" }))

@@ -271,7 +271,12 @@ const makeView = (data: {
  *
  * @category constructors
  */
-export const fromVocab = (vocab: VocabShape): RegistryView => makeView({ vocab, bindings: {}, deprecations: {} })
+export const fromVocab = (vocab: VocabShape): RegistryView =>
+  makeView({
+    vocab,
+    bindings: R.empty<string, { readonly iri: string }>(),
+    deprecations: R.empty<string, { readonly replacement?: string | undefined }>()
+  })
 
 const generated: RegistryView = /*#__PURE__*/ makeView({
   vocab: RegistryVocab,

@@ -39,7 +39,7 @@ const wordAt = (input: {
   const word = value[key]
   if (typeof word !== "string") return value
   const next = R.get(words, word)
-  return O.match(next, { onNone: () => value, onSome: (word) => ({ ...value, [key]: word }) })
+  return O.match(next, { onNone: () => value, onSome: (word) => R.set(value, key, word) })
 }
 
 const changeText =

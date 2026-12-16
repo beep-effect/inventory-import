@@ -427,7 +427,8 @@ const field: {
   (key: string): (value: unknown) => unknown
   (value: unknown, key: string): unknown
 } = dual(2, (value: unknown, key: string): unknown => (P.hasProperty(value, key) ? value[key] : undefined))
-const record = (value: unknown): Record<string, unknown> => (P.isObject(value) ? { ...value } : {})
+const record = (value: unknown): Record<string, unknown> =>
+  P.isObject(value) ? { ...value } : R.empty<string, unknown>()
 const list = (value: unknown): ReadonlyArray<unknown> => (A.isArray(value) ? value : [])
 
 class StrictProject extends S.Opaque<StrictProject, { readonly brand: unique symbol }>()(

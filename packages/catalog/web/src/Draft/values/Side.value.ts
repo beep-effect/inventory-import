@@ -6,7 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -28,7 +28,7 @@ export class Side extends S.Opaque<Side, { readonly brand: unique symbol }>()(
     madeOn: S.Int.annotateKey({ description: "The draft revision this decision was made on" }),
     dates: S.Record(S.String, S.Int).pipe(
       S.annotateKey({ description: "Parts made on other revisions" }),
-      S.withConstructorDefault(Effect.succeed({}))
+      S.withConstructorDefault(Effect.succeed(R.empty<string, number>()))
     ),
     seen: DecisionValue.pipe(
       S.Option,

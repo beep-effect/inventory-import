@@ -67,11 +67,13 @@ layer(signInApp({ ...signInStart, docs: true }), { timeout: "60 seconds" })("a d
       const document = answer.json
       expect(document).toMatchObject({
         servers: [{ url: `${testOrigin}/api/auth` }],
-        security: [{ [sessionCookieScheme]: [] }, {}],
+        security: [R.singleton(sessionCookieScheme, []), {}],
         components: {
-          securitySchemes: {
-            [sessionCookieScheme]: { type: "apiKey", in: "cookie", name: "inventory.session_token" }
-          }
+          securitySchemes: R.singleton(sessionCookieScheme, {
+            type: "apiKey",
+            in: "cookie",
+            name: "inventory.session_token"
+          })
         }
       })
       assertTrue(P.isObject(document), "expected the document to be an object")

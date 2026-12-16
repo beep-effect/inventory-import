@@ -77,7 +77,7 @@ const toHashMap = SchemaTransformation.transform({
  * @category models
  */
 export const DependencyMapField = S.Record(S.String, S.String).pipe(
-  S.withDecodingDefaultKey(Effect.succeed<{ readonly [x: string]: string }>({})),
+  S.withDecodingDefaultKey(Effect.succeed<{ readonly [x: string]: string }>(R.empty<string, string>())),
   S.decodeTo(S.HashMap(S.String, S.String), toHashMap),
   $I.annotate("DependencyMapField", {
     description: "A string-to-string map decoded to a HashMap, defaulting to an empty map when absent."

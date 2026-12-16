@@ -162,7 +162,7 @@ const pickHeaders = ({
   readonly anyName: boolean
   // The headers, or the name of the first one refused: a name is never a secret, and it says what to list.
 }): Result.Result<Record<string, string>, string> => {
-  const headers: Record<string, string> = {}
+  const headers: Record<string, string> = R.empty<string, string>()
   for (const { name, value } of pairs) {
     const key = Str.toLowerCase(name)
     if (!(anyName || allowedHeader({ target, key })) || R.has(headers, key) || unframedValue({ key, value, url }))
@@ -461,7 +461,7 @@ const crossOrigin = (request: HeldRequest): Record<string, string> => {
   )
   const own = URL.parse(request.url)?.origin
   return O.isNone(origin) || origin.value === own || origin.value === "null"
-    ? {}
+    ? R.empty<string, string>()
     : {
         "access-control-allow-origin": origin.value,
         "access-control-allow-credentials": "true",

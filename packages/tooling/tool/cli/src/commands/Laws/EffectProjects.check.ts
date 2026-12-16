@@ -256,7 +256,7 @@ const checkProject = Effect.fn("EffectProjects.project")(function* (
   const answer = yield* repo.run(
     repo.join(repo.root, "node_modules", ".bin", "effect-tsgo"),
     ["diagnostics", "--project", file, "--format", "json", "--list-files"],
-    { env: { GOMAXPROCS: "2" } }
+    { env: R.singleton("GOMAXPROCS", "2") }
   )
   const report = yield* EffectDiagnosticReport.FromJson.decodeEffect(answer.stdout).pipe(
     Effect.mapError((error) =>
@@ -322,7 +322,7 @@ const typeCheck = Effect.fn("EffectProjects.typeCheck")(function* (
   const answer = yield* repo.run(
     repo.join(repo.root, "node_modules", ".bin", "tsrs"),
     ["-p", file, "--noEmit", "--pretty", "false"],
-    { env: { GOMAXPROCS: "2" } }
+    { env: R.singleton("GOMAXPROCS", "2") }
   )
   if (answer.code !== 0) {
     return yield* RepoError.make({

@@ -716,7 +716,7 @@ const claimedProtocolVersion = (message: JsonRpcMessage): O.Option<string> =>
 
 const headerEntry = (header: { readonly name: string; readonly value: O.Option<string> }): Record<string, string> =>
   O.match(header.value, {
-    onNone: (): Record<string, string> => ({}),
+    onNone: (): Record<string, string> => R.empty(),
     onSome: (value) => R.singleton(header.name, value)
   })
 

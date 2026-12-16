@@ -1407,7 +1407,7 @@ const mapToValue: {
   (walk: ValueWalk): (node: YamlMap) => Result.Result<Record<string, unknown>, AliasExpansionBudgetExceeded>
 } = dual(2, (node: YamlMap, walk: ValueWalk): Result.Result<Record<string, unknown>, AliasExpansionBudgetExceeded> =>
   Result.gen(function* () {
-    const result: Record<string, unknown> = {}
+    const result: Record<string, unknown> = R.empty<string, unknown>()
     for (const pair of node.items) {
       const key = yield* pairKeyRegisteringAnchor(pair.key, walk)
       setOwnProperty(result, key, yield* nodeToValue(pair.value, walk))

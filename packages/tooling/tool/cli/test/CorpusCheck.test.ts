@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import type { PlatformError } from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -111,7 +112,7 @@ describe("docs check, the corpus", () => {
     "refuses a block that is one value, a list or empty, each at the line its value is on",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | PlatformError> {
       const one = ({ file, text }: { readonly file: string; readonly text: string }) =>
-        checked({ tree: { ...whole, [file]: text }, then: Effect.void })
+        checked({ tree: R.set(whole, file, text), then: Effect.void })
       const scalar = yield* one({ file: "docs/scalar.md", text: "---\njust words\n---\n" })
       const list = yield* one({ file: "goals/g/list.md", text: "---\n\n- a\n- b\n---\n" })
       const empty = yield* one({ file: "decisions/2026-12-03-empty.md", text: "---\n---\n\nText.\n" })

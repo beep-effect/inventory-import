@@ -44,7 +44,7 @@ const readBody = ({ type, body }: { readonly type: string; readonly body: string
 }
 
 const envelopeFromUrl = (url: URL): unknown => {
-  const args: Record<string, unknown> = {}
+  const args: Record<string, unknown> = R.empty<string, unknown>()
   for (const [key, value] of url.searchParams) {
     if (!A.contains(["query", "variables", "operationName", "extensions"], key) || R.has(args, key)) return undefined
     args[key] = key === "variables" || key === "extensions" ? readJson(value) : value
@@ -85,7 +85,7 @@ const bindings = ({ template, path }: { readonly template: string; readonly path
   const segments = Str.split(template, "/")
   const values = Str.split(path, "/")
   if (segments.length !== values.length) return undefined
-  const params: Record<string, string> = {}
+  const params: Record<string, string> = R.empty<string, string>()
   for (const [i, segment] of segments.entries()) {
     const value = values[i]
     if (value === undefined || !bindSegment({ params, segment, value })) return undefined

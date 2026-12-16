@@ -34,7 +34,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -625,14 +625,14 @@ describe("the lift's literals", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | readonly Triple[] | LiftRefused> {
       const { head } = yield* entryNames
       const action = Symbol("action")
-      const marked = { [action]: S.String.pipe(S.annotateKey(aboutProperty("inv:action"))) }
-      const refusal = yield* Effect.flip(liftEntry(marked, { [action]: "Imported items" }))
+      const marked = R.singleton(action, S.String.pipe(S.annotateKey(aboutProperty("inv:action"))))
+      const refusal = yield* Effect.flip(liftEntry(marked, R.singleton(action, "Imported items")))
       expect([refusal.field, refusal.reason]).toEqual([
         O.some("Symbol(action)"),
         "the field's key is a symbol, which names no property of the graph: give it a string key"
       ])
-      const screen = { [action]: S.String.pipe(S.annotateKey(noTerm("Screen"))) }
-      const lifted = yield* liftEntry(screen, { [action]: "Imported items" })
+      const screen = R.singleton(action, S.String.pipe(S.annotateKey(noTerm("Screen"))))
+      const lifted = yield* liftEntry(screen, R.singleton(action, "Imported items"))
       expect(linesOf(lifted)).toStrictEqual(linesOf(head))
     })
   )
@@ -1066,7 +1066,7 @@ const storingNoId = Effect.fn("storingNoId")(function* (
   const copy = yield* Vocabulary.decodeEffect(
     {
       ...kernelTerms,
-      classes: { ...kernelTerms.classes, [local]: { ...kernelTerms.classes[local], storesId: false } }
+      classes: R.set(kernelTerms.classes, local, { ...kernelTerms.classes[local], storesId: false })
     },
     { onExcessProperty: "error", errors: "all" }
   )

@@ -436,7 +436,7 @@ const policyFor = (input: { readonly target: Target; readonly url: string; reado
     req: GuardRequest.make({
       url: input.url,
       method: input.attack.method,
-      headers: { "content-type": "application/json" },
+      headers: R.singleton("content-type", "application/json"),
       ...(input.attack.body === undefined ? {} : { body: input.attack.body }),
       socket: false,
       apiRequestsLastMinute: 0
@@ -1570,7 +1570,7 @@ layer(NodeServices.layer)("trial 7: the attack on the guard, in the owned browse
           req: GuardRequest.make({
             url: server.origin + "/settings/theme",
             method: "PUT",
-            headers: { "content-type": "application/json" },
+            headers: R.singleton("content-type", "application/json"),
             body: body(extra),
             socket: false,
             apiRequestsLastMinute: 0

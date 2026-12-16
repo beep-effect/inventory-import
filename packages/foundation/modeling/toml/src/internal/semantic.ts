@@ -503,7 +503,7 @@ const navigateOutput: {
     const child = getOwnProperty(parent, segment).pipe(
       O.match({
         onNone: () => {
-          const created = {}
+          const created = R.empty<string, unknown>()
           setOwnProperty(parent, segment, created)
           return created
         },
@@ -522,7 +522,7 @@ const materialize = (value: TomlValueNode): unknown => {
     return A.map(value.items, materialize)
   }
   if (TomlValueNode.guards.TomlInlineTable(value)) {
-    const output: Record<string, unknown> = {}
+    const output: Record<string, unknown> = R.empty<string, unknown>()
     for (const entry of value.entries) {
       const parent = navigateOutput(
         output,
@@ -559,7 +559,7 @@ const materialize = (value: TomlValueNode): unknown => {
  * @category converting
  */
 export const buildValue = (expressions: ReadonlyArray<TomlExpression>): unknown => {
-  const result: Record<string, unknown> = {}
+  const result: Record<string, unknown> = R.empty<string, unknown>()
   analyze(expressions, {
     onTableStart: ({ path }) => {
       navigateOutput(result, path)

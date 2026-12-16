@@ -615,8 +615,8 @@ export const modelSide = (input: {
   let groups: ReadonlyArray<KnownGroup> = []
   let touchedRows: ReadonlyArray<string> = []
   let touchedGroups: ReadonlyArray<string> = []
-  let readRows: R.ReadonlyRecord<string, RowState.State> = {}
-  let readGroups: R.ReadonlyRecord<string, GroupState.State> = {}
+  let readRows: R.ReadonlyRecord<string, RowState.State> = R.empty<string, RowState.State>()
+  let readGroups: R.ReadonlyRecord<string, GroupState.State> = R.empty<string, GroupState.State>()
   // Group undos taken while a row the group names holds a row act made after the group (N1), and row undos taken on a
   // row three or more decisions deep, which bring a sealed level back.
   let behindRowActs = 0
@@ -792,7 +792,7 @@ export const modelSide = (input: {
       { actor, step, decision, screen }: RowActOptions
     ): Effect.fn.Return<Extract<Sent, { readonly _tag: "Nothing" | "RowAct" }>, never> {
       as(actor)
-      const texts = yield* regionTexts({ [row]: decision })
+      const texts = yield* regionTexts(R.singleton(row, decision))
       const flags = texts[row]
       assertDefined(flags)
       const stack = stackOf(row)
@@ -1290,7 +1290,7 @@ export const decoded = Effect.fnUntraced(function* (reading: Reading): Effect.fn
       if (!RowState.guards.Decided(state)) return O.none<readonly [string, Own]>()
       const decision = yield* Effect.orDie(Flags.decodeEffect(state.flags))
       return O.map(
-        R.get(toRegionDecisions({ [row]: decision }), row),
+        R.get(toRegionDecisions(R.singleton(row, decision)), row),
         (region) => [row, { change: state.change, decision: region }] as const
       )
     }),

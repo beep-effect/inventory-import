@@ -18,6 +18,7 @@ import * as Exit from "effect/Exit"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as McpSchema from "effect/ai/McpSchema"
@@ -277,7 +278,7 @@ const withSessionHeader = (sessionId: string) =>
   Effect.provideService(
     HttpServerRequest.HttpServerRequest,
     HttpServerRequest.fromWeb(
-      new Request("http://localhost/mcp", { headers: { "mcp-session-id": sessionId }, method: "POST" })
+      new Request("http://localhost/mcp", { headers: R.singleton("mcp-session-id", sessionId), method: "POST" })
     )
   )
 

@@ -387,7 +387,7 @@ const editWrite = (input: {
   return {
     row: rowId,
     decision: O.match(deciding.decisionOf(rowId), {
-      onNone: () => ReviewDecision.make({ edits: { [column]: value } }),
+      onNone: () => ReviewDecision.make({ edits: R.singleton(column, value) }),
       onSome: (decision) =>
         ReviewDecision.make(Struct.assign(decision, { edits: R.set(decision.edits, column, value) }))
     }),

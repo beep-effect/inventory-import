@@ -16,7 +16,7 @@ import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -400,7 +400,7 @@ layer(TestConsole.layer)("ci shared-cache and ci robot-pin", (it) => {
           ended: "ok"
         })
         for (const missing of ["API", "TEAM", "TOKEN"]) {
-          const local = yield* step({ args: ["shared-cache"], vars: { ...all, [missing]: "" } })
+          const local = yield* step({ args: ["shared-cache"], vars: R.set(all, missing, "") })
           expect(local, missing).toMatchObject({
             out: ["No shared cache for this run: turbo keeps its local cache"],
             env: "",
@@ -963,7 +963,7 @@ layer(TestConsole.layer)("ci mask-deploy-emails", (it) => {
           SIGN_UP: "two@example.test, three@example.test"
         }
         const args = ["mask-deploy-emails"]
-        const runner = yield* step({ args, vars: { ...vars, GITHUB_ACTIONS: "true" } })
+        const runner = yield* step({ args, vars: R.set(vars, "GITHUB_ACTIONS", "true") })
         const workstation = yield* step({ args, vars })
         expect(runner).toMatchObject({
           out: ["::add-mask::one@example.test", "::add-mask::two@example.test", "::add-mask::three@example.test"],

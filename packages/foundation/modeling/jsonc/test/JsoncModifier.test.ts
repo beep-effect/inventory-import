@@ -3,6 +3,7 @@ import { assertDefined, assertFailure, assertInstanceOf, assertSuccess } from "@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -341,9 +342,7 @@ describe("JsoncModifier", () => {
         const key = 'he"y\\there'
         const modify54 = yield* JsoncModifier.modify("{}", [key], 1)
         const parsed31 = yield* Jsonc.parse(apply("{}", modify54))
-        assert.deepStrictEqual(parsed31, {
-          [key]: 1
-        })
+        assert.deepStrictEqual(parsed31, R.singleton(key, 1))
       })
     )
 
@@ -404,7 +403,7 @@ describe("JsoncModifier", () => {
     it.effect(
       "reports serialization failures when replacing or inserting values",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, readonly JsoncEdit[]> {
-        const circular: Record<string, unknown> = {}
+        const circular: Record<string, unknown> = R.empty<string, unknown>()
         circular.self = circular
         const throwing = {
           toJSON: (): never => throwInTest(new RangeError("toJSON refused"))

@@ -139,13 +139,13 @@ describe("the document's components", () => {
   ])("publishes %s under %s", (key, plain) => {
     const schema = { type: "string" }
     const spec = describeDocument({
-      components: { schemas: { [key]: schema } },
+      components: { schemas: R.singleton(key, schema) },
       paths: {},
       $ref: `#/components/schemas/${key}`
     })
     expect(spec).toEqual({
       paths: {},
-      components: { schemas: { [plain]: schema }, securitySchemes: expect.anything() },
+      components: { schemas: R.singleton(plain, schema), securitySchemes: expect.anything() },
       $ref: `#/components/schemas/${plain}`
     })
   })

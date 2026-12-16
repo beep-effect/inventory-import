@@ -14,6 +14,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -51,7 +52,7 @@ const itemsPage = Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArray
         joinOperator: "and",
         search: ""
       }),
-      { headers: { [actingAsHeader]: "mem_marcus" }, atLeast: [] }
+      { headers: R.singleton(actingAsHeader, "mem_marcus"), atLeast: [] }
     )
     .pipe(Effect.orDie)
   return A.sort(

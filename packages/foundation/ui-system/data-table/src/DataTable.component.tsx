@@ -21,6 +21,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 
 import { cn } from "cn"
 import { ChevronRight } from "lucide-react"
@@ -546,7 +547,7 @@ export const DataTableHead = (props: DataTableHeadProps) => {
       style={place}
       {...pinMark(props.column)}
       tabIndex={-1}
-      {...{ [gridMarks.column]: props.column.id }}
+      {...R.singleton(gridMarks.column, props.column.id)}
       {...(props.resize === undefined
         ? {}
         : {
@@ -627,7 +628,7 @@ export const DataTableCell = (props: DataTableCellProps) => {
       style={place}
       {...pinMark(props.column)}
       tabIndex={-1}
-      {...{ [gridMarks.column]: props.column.id }}
+      {...R.singleton(gridMarks.column, props.column.id)}
     >
       {props.children}
     </TableCell>
@@ -722,7 +723,7 @@ export const DataTableFootCell = (props: DataTableFootCellProps) => {
       style={place}
       {...pinMark(props.column)}
       tabIndex={-1}
-      {...{ [gridMarks.column]: props.column.id }}
+      {...R.singleton(gridMarks.column, props.column.id)}
     >
       {props.children}
     </TableCell>
@@ -814,7 +815,7 @@ export const DataTableGroupRow = (props: DataTableGroupRowProps) => (
         <TableCell
           key={column.id}
           tabIndex={-1}
-          {...{ [gridMarks.column]: column.id }}
+          {...R.singleton(gridMarks.column, column.id)}
           place={placeOf(column)}
           focus="grid"
           tone="group"

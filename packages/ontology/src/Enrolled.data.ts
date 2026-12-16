@@ -11,7 +11,7 @@
  * @packageDocumentation
  */
 
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import type * as S from "effect/Schema"
 
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
@@ -67,13 +67,11 @@ export const enrolled: R.ReadonlyRecord<string, S.Top> = {
  *
  * @category constants
  */
-export const variants: R.ReadonlyRecord<string, R.ReadonlyRecord<string, S.Top>> = {
-  [activity]: {
-    select: Activity.select,
-    insert: Activity.insert,
-    update: Activity.update,
-    json: Activity.json,
-    jsonCreate: Activity.jsonCreate,
-    jsonUpdate: Activity.jsonUpdate
-  }
-}
+export const variants: R.ReadonlyRecord<string, R.ReadonlyRecord<string, S.Top>> = R.singleton(activity, {
+  select: Activity.select,
+  insert: Activity.insert,
+  update: Activity.update,
+  json: Activity.json,
+  jsonCreate: Activity.jsonCreate,
+  jsonUpdate: Activity.jsonUpdate
+})

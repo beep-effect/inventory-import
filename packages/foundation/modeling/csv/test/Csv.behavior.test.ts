@@ -554,7 +554,7 @@ describe("header view", () => {
     "reads only a row's own properties, so a heading named like an inherited one is an empty cell where it is missing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       // On main each of these died: the second row's inherited `__proto__` or `constructor` was taken as its cell.
-      const proto = yield* S.encodeEffect(codec)([{ ["__proto__"]: "value" }, {}])
+      const proto = yield* S.encodeEffect(codec)([R.singleton("__proto__", "value"), {}])
       expect(proto).toBe('__proto__\r\nvalue\r\n""\r\n')
       const named = yield* S.encodeEffect(codec)([{ constructor: "x", toString: "y" }, {}])
       expect(named).toBe("constructor,toString\r\nx,y\r\n,\r\n")

@@ -10,6 +10,7 @@
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
@@ -99,7 +100,7 @@ const readItems = (input: {
     method: "GET",
     path: apiKeyItemsPathOf(input.organizationId),
     status: 200,
-    headers: { [apiKeyHeader]: input.key },
+    headers: R.singleton(apiKeyHeader, input.key),
     what: input.what
   }).pipe(Effect.flatMap((response) => decoded({ response, schema: ItemsAnswer, what: input.what })))
 
@@ -117,7 +118,7 @@ const refusedItems = Effect.fn("TrialKeys.refusedItems")(function* (input: {
     method: "GET",
     path: apiKeyItemsPathOf(input.organizationId),
     status: input.status,
-    headers: { [apiKeyHeader]: input.key },
+    headers: R.singleton(apiKeyHeader, input.key),
     what: input.what
   })
   const refused = yield* decoded({ response, schema: ApiKeyRefused, what: input.what })

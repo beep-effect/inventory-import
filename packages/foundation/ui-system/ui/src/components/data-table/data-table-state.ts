@@ -271,7 +271,7 @@ export const createLoader: {
  */
 export type TableStateRecord = R.ReadonlyRecord<string, unknown>
 
-const nothingSet: TableStateRecord = {}
+const nothingSet: TableStateRecord = R.empty<string, unknown>()
 
 /**
  * The registry the table's atoms live in, read as an atom: a handler reads what is there now through it, where a draw
@@ -476,7 +476,7 @@ export const tableStateFromAddress: {
 
     const keyOf = MutableHashMap.empty<string, string>()
     for (const key of R.keys(parsers)) MutableHashMap.set(keyOf, urlKeys[key] ?? key, key)
-    const next: Record<string, unknown> = {}
+    const next: Record<string, unknown> = R.empty<string, unknown>()
     for (const name of params.keys()) {
       const key = keyOf.pipe(MutableHashMap.get(name), O.getOrUndefined)
       if (key === undefined || R.has(next, key)) continue

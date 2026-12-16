@@ -14,7 +14,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -453,7 +453,7 @@ const verifyBrowserHandoff = Effect.fn("TrialAccounts.verifyBrowserHandoff")(fun
     method: "POST",
     path: "/api/auth/browser-handoff/redeem",
     status: 403,
-    headers: { origin: "https://evil.example.test" },
+    headers: R.singleton("origin", "https://evil.example.test"),
     body: { token: Redacted.value(token) },
     what: "Cross-origin browser handoff redemption"
   })

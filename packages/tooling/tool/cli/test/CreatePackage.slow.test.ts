@@ -286,7 +286,9 @@ const madeAndChecked = Effect.fnUntraced(function* (): Effect.fn.Return<Readonly
   const bun: {
     (cwd: string): (args: ReadonlyArray<string>) => Effect.Effect<ToolAnswer, RepoError>
     (args: ReadonlyArray<string>, cwd: string): Effect.Effect<ToolAnswer, RepoError>
-  } = dual(2, (args: ReadonlyArray<string>, cwd: string) => repo.run("bun", args, { cwd, env: { LEDGER_BASE: "" } }))
+  } = dual(2, (args: ReadonlyArray<string>, cwd: string) =>
+    repo.run("bun", args, { cwd, env: R.singleton("LEDGER_BASE", "") })
+  )
   const lawFailures = yield* Effect.forEach(
     laws,
     (law) =>

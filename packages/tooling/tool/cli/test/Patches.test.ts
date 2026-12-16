@@ -83,7 +83,7 @@ const otherDiff: {
 )
 
 /** `left@1.0.0` from a registry, patched to say b, installed patched. */
-const registry = (files: Tree = {}): Tree => ({
+const registry = (files: Tree = R.empty<string, string>()): Tree => ({
   "package.json": json({
     name: "root",
     workspaces: ["packages/*"],
@@ -104,11 +104,11 @@ type KeptOptions = { readonly files?: Tree }
 const kept: {
   (options: KeptOptions): (commits: R.ReadonlyRecord<string, string>) => Tree
   (commits: R.ReadonlyRecord<string, string>, options: KeptOptions): Tree
-} = dual(2, (commits: R.ReadonlyRecord<string, string>, { files = {} }: KeptOptions): Tree => ({
+} = dual(2, (commits: R.ReadonlyRecord<string, string>, { files = R.empty<string, string>() }: KeptOptions): Tree => ({
   "package.json": json({
     name: "root",
     workspaces: ["packages/*"],
-    overrides: { left: "file:vendor/left-aaa.tgz" },
+    overrides: R.singleton("left", "file:vendor/left-aaa.tgz"),
     patchedDependencies: { "left@vendor/left-aaa.tgz": "packages/patches/left.patch" }
   }),
   "bun.lock": '{ "packages": { "left": ["left@vendor/left-aaa.tgz", {}, "sha512-x"] } }\n',
@@ -422,11 +422,11 @@ describe("patches build", () => {
 })
 
 describe("patches carry", () => {
-  const moved = (files: Tree = {}) => ({
+  const moved = (files: Tree = R.empty<string, string>()) => ({
     "package.json": json({
       name: "root",
       workspaces: ["packages/*"],
-      overrides: { left: "file:vendor/left-bbb.tgz" },
+      overrides: R.singleton("left", "file:vendor/left-bbb.tgz"),
       patchedDependencies: { "left@vendor/left-aaa.tgz": "packages/patches/left.patch" }
     }),
     ...files

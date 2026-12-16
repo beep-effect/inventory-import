@@ -242,7 +242,7 @@ const rejected = (status: 401 | 403): McpBearerVerdict =>
   McpBearerVerdict.Rejected({
     response: Response.json(
       { error: status === 401 ? "invalid_token" : "insufficient_scope" },
-      { status, headers: { "www-authenticate": "Bearer" } }
+      { status, headers: R.singleton("www-authenticate", "Bearer") }
     )
   })
 

@@ -11,6 +11,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
@@ -122,17 +123,17 @@ describe("the assistant's conversation as this browser keeps it", () => {
   })
 
   it("reads the earlier vocabulary and writes the current one", () => {
-    const kept: Record<string, string> = { [key]: oldConversationText }
+    const kept: Record<string, string> = R.singleton(key, oldConversationText)
     keptIn(kept)
     writeConversation(key, readConversation(key))
-    expect(kept).toEqual({ [key]: conversationText })
+    expect(kept).toEqual(R.singleton(key, conversationText))
   })
 
   it("is written as version 2 in this text, and read back to the same conversation", () => {
-    const kept: Record<string, string> = {}
+    const kept: Record<string, string> = R.empty<string, string>()
     keptIn(kept)
     writeConversation(key, conversation())
-    expect(kept).toEqual({ [key]: conversationText })
+    expect(kept).toEqual(R.singleton(key, conversationText))
     expect(readConversation(key)).toEqual(conversation())
   })
 
@@ -144,19 +145,21 @@ describe("the assistant's conversation as this browser keeps it", () => {
     })
     expect(NewEntry.decodeUnknownOption({ ...failure, reason: null })).toEqual(O.none())
     expect(NewEntry.decodeOption({ ...failure, reason: "" })).toEqual(O.none())
-    const kept: Record<string, string> = {}
+    const kept: Record<string, string> = R.empty<string, string>()
     keptIn(kept)
     writeConversation(key, Conversation.make({ entries: [savedEntry(failure)] }))
     expect(A.map(readConversation(key).entries, (entry) => entry.reason)).toEqual([O.some("The request timed out.")])
   })
 
   it.each([1, 2])("preserves the display fields of older refused and failed entries in version %i", (version) => {
-    keptIn({
-      [key]:
+    keptIn(
+      R.singleton(
+        key,
         `{"version":${version},"visibility":{},"entries":[` +
-        '{"id":"1","prompt":"x","outcome":"refused","answeredBy":null,"note":null,"reason":"Unavailable","applied":[],"undone":true},' +
-        '{"id":"2","prompt":"y","outcome":"failed","answeredBy":null,"note":null,"reason":null,"applied":[],"undone":false}]}'
-    })
+          '{"id":"1","prompt":"x","outcome":"refused","answeredBy":null,"note":null,"reason":"Unavailable","applied":[],"undone":true},' +
+          '{"id":"2","prompt":"y","outcome":"failed","answeredBy":null,"note":null,"reason":null,"applied":[],"undone":false}]}'
+      )
+    )
     expect(A.map(readConversation(key).entries, (entry) => [entry.outcome, entry.applied, entry.reason])).toEqual([
       ["Refused", [], O.some("Unavailable")],
       ["Failed", [], O.none()]
@@ -164,15 +167,15 @@ describe("the assistant's conversation as this browser keeps it", () => {
   })
 
   it("before anything is asked, is this text", () => {
-    const kept: Record<string, string> = {}
+    const kept: Record<string, string> = R.empty<string, string>()
     keptIn(kept)
     writeConversation(key, Conversation.empty)
-    expect(kept).toEqual({ [key]: `{"version":2,"entries":[],"visibility":{}}` })
+    expect(kept).toEqual(R.singleton(key, `{"version":2,"entries":[],"visibility":{}}`))
   })
 
   it("of a version it does not know, or not a conversation, starts empty and is erased", () => {
     for (const text of [`{"version":3,"entries":[],"visibility":{}}`, `{"entries":[]}`, "{"]) {
-      const kept: Record<string, string> = { [key]: text }
+      const kept: Record<string, string> = R.singleton(key, text)
       keptIn(kept)
       expect(readConversation(key)).toEqual(Conversation.empty)
       expect(kept).toEqual({})

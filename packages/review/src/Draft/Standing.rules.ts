@@ -360,10 +360,11 @@ const build: {
     const proposal = O.flatMap(problem, Problem.fixOf)
     const marks =
       O.isSome(proposal) && !leftOutRow(decision)
-        ? {
-            ...changes.marks,
-            [proposal.value.column]: proposalMark(proposal.value, originText(cells, proposal.value.column))
-          }
+        ? R.set(
+            changes.marks,
+            proposal.value.column,
+            proposalMark(proposal.value, originText(cells, proposal.value.column))
+          )
         : changes.marks
     const common = { row, cells, original, written: changes.written, marks }
     const { out, reason, keptBy } = exclusion({ ...context, keeper: remaining.keeper })

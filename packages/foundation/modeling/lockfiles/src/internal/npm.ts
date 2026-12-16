@@ -140,7 +140,7 @@ const resolveNpmEdges = (input: {
   readonly instanceIds: MutableHashSet.MutableHashSet<string>
 }): Record<string, string> => {
   const names = sectionNames(input.sections)
-  if (MutableHashSet.size(names) === 0) return {}
+  if (MutableHashSet.size(names) === 0) return R.empty<string, string>()
   const prefixes = A.append(A.prepend(A.reverse(slashPrefixes(input.start)), input.start), "")
   return resolveByCandidates(
     names,

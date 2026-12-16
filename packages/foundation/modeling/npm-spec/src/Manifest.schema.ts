@@ -399,7 +399,7 @@ export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol 
    * @category converting
    */
   toRecord(): Record<string, unknown> {
-    const out: Record<string, unknown> = P.isUndefined(this.rest) ? {} : { ...this.rest }
+    const out: Record<string, unknown> = P.isUndefined(this.rest) ? R.empty<string, unknown>() : { ...this.rest }
     for (const field of DependencyField.literals) {
       const section = this[field]
       if (!P.isUndefined(section)) out[field] = section

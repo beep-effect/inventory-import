@@ -19,7 +19,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -525,7 +525,7 @@ describe("what a run's cache plan reads from the host", () => {
   )
 
   it.effect("reads nothing more on CI", () =>
-    readHere({ env: { CI: "true" } }).pipe(
+    readHere({ env: R.singleton("CI", "true") }).pipe(
       Effect.map(({ inputs, plan }) => {
         assertTrue(CachePlan.guards.Workflow(plan))
         expect(inputs.pins).toEqual([])
@@ -619,7 +619,7 @@ describe("words beside a token never repeat it", () => {
 describe("cache enroll on the real host", () => {
   it.effect("enrolls under CI=true as anywhere, reading the token once, at the place the environment names", () =>
     onLiveHost({
-      env: { CI: "true" },
+      env: R.singleton("CI", "true"),
       use: Effect.fnUntraced(function* ({
         service,
         root
@@ -649,7 +649,7 @@ describe("cache enroll on the real host", () => {
   it.effect("reads no machine's file on CI, even when one is there", () =>
     readHere({
       machineFile: json({ api, team: "inventory", principal: "tbk-worker", reference }),
-      env: { CI: "true" }
+      env: R.singleton("CI", "true")
     }).pipe(
       Effect.map(({ inputs, plan }) => {
         assertTrue(CachePlan.guards.Workflow(plan))
@@ -662,7 +662,7 @@ describe("cache enroll on the real host", () => {
   it.effect("asks 1Password nothing for a run whose caller's mode is local", () =>
     onLiveHost({
       machineFile: json({ api, team: "inventory", principal: "tbk-worker", reference }),
-      env: { TURBO_CACHE: "local:r" },
+      env: R.singleton("TURBO_CACHE", "local:r"),
       use: Effect.fnUntraced(function* ({
         service,
         root
@@ -681,7 +681,7 @@ describe("cache enroll on the real host", () => {
   it.effect("status says the reference was not read for such a run, never that the token is a value", () =>
     readHere({
       machineFile: json({ api, team: "inventory", principal: "tbk-worker", reference }),
-      env: { TURBO_CACHE: "local:r" }
+      env: R.singleton("TURBO_CACHE", "local:r")
     }).pipe(
       Effect.flatMap(({ inputs }) => statusOf(inputs)),
       Effect.map((run) => {

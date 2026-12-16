@@ -14,7 +14,7 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
@@ -47,7 +47,9 @@ const challengeOptions = ChallengeResponse.pipe(
   Effect.map(
     O.match({
       onNone: (): WithChallenge => ({}),
-      onSome: (token): WithChallenge => ({ fetchOptions: { headers: { "x-captcha-response": Redacted.value(token) } } })
+      onSome: (token): WithChallenge => ({
+        fetchOptions: { headers: R.singleton("x-captcha-response", Redacted.value(token)) }
+      })
     })
   )
 )

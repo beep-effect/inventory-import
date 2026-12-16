@@ -567,7 +567,7 @@ export const peerDeclarations: {
     P.isUndefined(peers) && P.isUndefined(meta) && P.isUndefined(optionalPeers)
       ? EMPTY_PEERS
       : {
-          peerDependencies: P.isUndefined(peers) ? {} : R.fromEntries(R.toEntries(peers)),
+          peerDependencies: P.isUndefined(peers) ? R.empty<string, string>() : R.fromEntries(R.toEntries(peers)),
           peerDependenciesMeta: optionalFlags({ meta, optionalPeers })
         }
 )

@@ -115,7 +115,7 @@ describe("Yarn parser property floor", () => {
       const locator = `${value.name}@npm:1.0.0`
       const content = yield* Yaml.stringify({
         __metadata: { version: value.metadata },
-        "consumer@npm:1": { version: "1", dependencies: R.fromEntries([[value.name, "npm:1.0.0"]]) },
+        "consumer@npm:1": { version: "1", dependencies: R.singleton<string, string>(value.name, "npm:1.0.0") },
         [locator]: {
           version: value.version,
           resolution: locator,
@@ -136,7 +136,7 @@ describe("Yarn parser property floor", () => {
       assert.strictEqual(rerendered, text)
       assert.deepStrictEqual(
         A.map(parsed.packages, (pkg) => pkg.resolved),
-        [R.fromEntries([[value.name, locator]]), {}]
+        [R.singleton<string, typeof locator>(value.name, locator), {}]
       )
       assert.deepStrictEqual(
         A.map(

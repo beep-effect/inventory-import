@@ -289,7 +289,7 @@ describe("the screen and the server apply decisions the same way", () => {
               O.flatMap(A.head),
               O.map((rival) => {
                 // The rival holds no decision, so the screen offers it no keep: the second keep is another person's.
-                const both = { ...s.decisions, [rival]: RowDecision.fromFlags({ kept: true }) }
+                const both = R.set(s.decisions, rival, RowDecision.fromFlags({ kept: true }))
                 const clash = review({
                   formatters: englishReviewFormatters,
                   ...noHistory,

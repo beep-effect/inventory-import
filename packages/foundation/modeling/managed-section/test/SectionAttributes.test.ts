@@ -162,7 +162,7 @@ describe("marker attributes: BEGIN-marker metadata counted in equality (real dri
   describe("refusals", () => {
     it("refuses an attribute name outside the grammar, naming it", () => {
       for (const name of ["1bad", "bad name", "-x", "_x", ""]) {
-        const error = expectRenderFailure(SectionDialect.default.render(id("k").section("x", { [name]: "v" })))
+        const error = expectRenderFailure(SectionDialect.default.render(id("k").section("x", R.singleton(name, "v"))))
         assertTrue(SectionRenderError.is(error))
         assert.strictEqual(error.reason, "InvalidAttribute")
         assert.strictEqual(error.key, "k")

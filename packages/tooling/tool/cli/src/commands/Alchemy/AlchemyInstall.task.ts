@@ -24,7 +24,7 @@ import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -53,7 +53,7 @@ export const inTerminal = Effect.fn("AlchemyInstall.inTerminal")(function* ({
   command,
   args,
   cwd,
-  env = {}
+  env = R.empty<string, string>()
 }: {
   readonly command: string
   readonly args: ReadonlyArray<string>

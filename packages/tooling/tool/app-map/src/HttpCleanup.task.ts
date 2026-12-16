@@ -86,7 +86,7 @@ const prepareHttp: {
   const { records, url, method, body } = request
   const payload: { readonly headers: Record<string, string>; readonly body?: string } =
     body === undefined
-      ? { headers: {} }
+      ? { headers: R.empty<string, string>() }
       : { headers: { "content-type": "application/json", origin: new URL(url).origin }, body }
   const decide = (count: number) =>
     guard({
@@ -290,7 +290,7 @@ const clean: {
     const url = adapter.origin + Str.replace(adapter.route, /:id$/, receipt.id)
     const encoded = yield* JsonValue.FromJson.encodeEffect({
       [adapter.versionKey]: expected,
-      ...(adapter.commandKey === undefined ? {} : { [adapter.commandKey]: requestId })
+      ...(adapter.commandKey === undefined ? {} : R.singleton(adapter.commandKey, requestId))
     }).pipe(Effect.mapError(() => "Invalid conditional delete body"))
     return yield* cleanupRecord({
       target,

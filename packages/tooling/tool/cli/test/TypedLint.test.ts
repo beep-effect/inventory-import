@@ -9,7 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -178,12 +178,12 @@ export const maybe = ({ name = "x" }: { readonly name?: string }) => name
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const answers = yield* Effect.forEach(
         [
-          loosened({}, { rules: { ...rules, [rule]: "off" } }),
-          loosened({}, { rules: { ...rules, [impliedEval]: "warn" } }),
+          loosened({}, { rules: R.set(rules, rule, "off") }),
+          loosened({}, { rules: R.set(rules, impliedEval, "warn") }),
           loosened({}, { rules: { [rule]: "error", [impliedEval]: "error" } }),
           loosened({}, { rules: { ...rules, "typescript/no-misused-spread": "error" } }),
           loosened({ ignorePatterns: ["packages/use/**"] }, {}),
-          loosened({ overrides: [{ files: ["packages/use/**"], rules: { [rule]: "off" } }] }, {}),
+          loosened({ overrides: [{ files: ["packages/use/**"], rules: R.singleton(rule, "off") }] }, {}),
           loosened({ extends: ["./other.json"] }, {})
         ],
         (answer) => answer,

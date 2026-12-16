@@ -245,13 +245,10 @@ const dropImpossibleResponses = (spec: Json): void => {
  */
 const declareSessionCookie = (spec: Json): void => {
   const components = objectAt(spec, "components")
-  components["securitySchemes"] = {
-    ...objectAt(components, "securitySchemes"),
-    [sessionCookieScheme]: sessionCookie
-  }
+  components["securitySchemes"] = R.set(objectAt(components, "securitySchemes"), sessionCookieScheme, sessionCookie)
   for (const { operation, read } of operationsOf(spec)) {
     if (O.exists(read.responses, (responses) => R.has(responses, "401")))
-      operation["security"] = [{ [sessionCookieScheme]: [] }]
+      operation["security"] = [R.singleton(sessionCookieScheme, [])]
   }
 }
 

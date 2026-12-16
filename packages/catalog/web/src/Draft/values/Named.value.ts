@@ -6,7 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import type * as O from "effect/Option"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -30,11 +30,11 @@ export class Named extends S.Opaque<Named, { readonly brand: unique symbol }>()(
     }),
     beside: S.Record(S.String, DecisionValue.pipe(S.Option, S.Array)).pipe(
       S.annotateKey({ description: "Other decisions of the same rows; none before other sides were kept" }),
-      S.withConstructorDefault(Effect.succeed({}))
+      S.withConstructorDefault(Effect.succeed(R.empty()))
     ),
     theirs: S.Record(S.String, DecisionValue.pipe(S.Option)).pipe(
       S.annotateKey({ description: "Decisions held by the import; none before that comparison was kept" }),
-      S.withConstructorDefault(Effect.succeed({}))
+      S.withConstructorDefault(Effect.succeed(R.empty()))
     )
   }).pipe(
     $I.annotate("Named", {

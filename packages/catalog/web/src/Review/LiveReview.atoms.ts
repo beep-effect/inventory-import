@@ -168,7 +168,7 @@ const shownWith = ({ read, queue }: { readonly read: ReviewRead; readonly queue:
         DecideRow: ({ row, flags }) =>
           O.match(FlagsText.decodeOption(flags), {
             onNone: () => decisions,
-            onSome: (decision) => ({ ...decisions, [row]: decision })
+            onSome: (decision) => R.set(decisions, row, decision)
           }),
         DecideGroup: ({ patch, rows }) =>
           O.match(
@@ -183,7 +183,7 @@ const shownWith = ({ read, queue }: { readonly read: ReviewRead; readonly queue:
                   A.get(rows, index).pipe(
                     O.toArray,
                     A.flatten,
-                    A.reduce(next, (all, row) => ({ ...all, [row]: Fold.applyPatch(R.get(all, row), patch) }))
+                    A.reduce(next, (all, row) => R.set(all, row, Fold.applyPatch(R.get(all, row), patch)))
                   )
                 )
             }
@@ -228,7 +228,7 @@ const settlingIds = (queue: Queue) =>
 export const liveReviewLinesOf = perKey((id: ImportId) =>
   Atom.readable((get): R.ReadonlyRecord<string, LineShown> => {
     const read = AsyncResult.value(get(importReviewOf(id)))
-    if (O.isNone(read)) return {}
+    if (O.isNone(read)) return R.empty<string, LineShown>()
     const queue = get(keptQueue(id))
     const settling = settlingIds(queue)
     const tab = get(thisTab)
@@ -650,7 +650,7 @@ const runQueue = apiRuntime.fn<Input>()(
             if (O.isNone(ours) || !isRow(ours.value.act.command) || O.isNone(chosen)) return
             const command = ours.value.act.command
             const commandId = RequestId.make(SecureRandom.uuidV4Unsafe())
-            const shown = R.get(toRegionDecisions({ [command.row]: chosen.value }), command.row)
+            const shown = R.get(toRegionDecisions(R.singleton(command.row, chosen.value)), command.row)
             if (O.isNone(shown)) return
             const resent = yield* queuePressOnReview({
               importId: id,

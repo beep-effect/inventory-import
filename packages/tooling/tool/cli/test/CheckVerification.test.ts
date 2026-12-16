@@ -7,6 +7,7 @@
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 
 import { Repo } from "../src/Repo.service.ts"
 import { inGitTree, inTree, json } from "./support/tree.ts"
@@ -91,7 +92,7 @@ it.effect("CI skips unrelated work and selects a transitive input, a test and th
 
 it.effect("a pull request cannot hide a domain by removing its enrollment", () =>
   inGitTree(
-    { ...tree, [registry]: json([pricing, "packages/older/domain"]) },
+    R.set(tree, registry, json([pricing, "packages/older/domain"])),
     Effect.gen(function* () {
       const repo = yield* Repo
       yield* repo.write(repo.join(repo.root, registry), json([pricing]))

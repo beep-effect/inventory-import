@@ -243,7 +243,7 @@ const ledgerPart = "packages/catalog/web/ledgers/module-folders.json"
 // git answers "every file git would commit", and the ledger is compared with main: main holds what `inTree` wrote,
 // and `after` is the branch's change.
 const inRepository = Effect.fn("inRepository")(function* (
-  after: Tree = {}
+  after: Tree = R.empty<string, string>()
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   const here = (path: string) => repo.join(repo.root, path)
@@ -328,14 +328,14 @@ describe("laws module-folders, over a repository", () => {
   it.effect(
     "holds a listed file, refuses an unlisted one, and lets the ledger only shrink",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const held = { ...workspaces, [ledgerPart]: json({ [file]: 1 }), [file]: "export {}\n" }
+      const held = { ...workspaces, [ledgerPart]: json(R.singleton(file, 1)), [file]: "export {}\n" }
       const kept = yield* inTree(held, inRepository())
       expect(kept).toEqual([
         `out: module-folders:check OK  no new file out of its module: ${moduleFoldersLedger} still lists 1 file out of place (${notRead})`
       ])
       // A second file out of place is refused though the first is listed.
       const other = "packages/catalog/web/src/Imports.atoms.ts"
-      const unlisted = yield* inTree(held, inRepository({ [other]: "export {}\n" }))
+      const unlisted = yield* inTree(held, inRepository(R.singleton(other, "export {}\n")))
       expect(unlisted).toEqual([refused, rootWords(other)])
       // A file the ledger at main does not list cannot be added to it.
       const added = yield* inTree(
@@ -345,7 +345,7 @@ describe("laws module-folders, over a repository", () => {
       expect(added).toContain(
         `err: ${other}  is in ${ledgerPart} but not on main: a ledger only loses files. Fix the file instead, or, if its places came from files main lists (a split, or a move git does not see), write its line as { "places": 1, "from": [those files] }`
       )
-      const raised = yield* inTree(held, inRepository({ [ledgerPart]: json({ [file]: 2 }) }))
+      const raised = yield* inTree(held, inRepository(R.singleton(ledgerPart, json(R.singleton(file, 2)))))
       expect(raised).toContain(
         `err: ${file}  is held at 2 in ${ledgerPart}, above the 1 main holds it to: a number only falls`
       )
@@ -369,7 +369,7 @@ describe("laws module-folders, over a repository", () => {
   it.effect(
     "takes a line off when its file moves into its module, and lets it follow a move to another wrong place",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const held = { ...workspaces, [ledgerPart]: json({ [file]: 1 }), [file]: "export {}\n" }
+      const held = { ...workspaces, [ledgerPart]: json(R.singleton(file, 1)), [file]: "export {}\n" }
       const moveTo: {
         (ledger: R.ReadonlyRecord<string, number>): (to: string) => TreeResult<ReadonlyArray<string>, RepoError, Repo>
         (to: string, ledger: R.ReadonlyRecord<string, number>): TreeResult<ReadonlyArray<string>, RepoError, Repo>
@@ -388,14 +388,14 @@ describe("laws module-folders, over a repository", () => {
         )
       )
       const home = "packages/catalog/web/src/Notices/Upload.atoms.ts"
-      const intoModule = yield* moveTo(home, { [home]: 1 })
+      const intoModule = yield* moveTo(home, R.singleton(home, 1))
       expect(intoModule).toContain(
         `err: ${home}  is listed in ${moduleFoldersLedger} but breaks the rule no more: take its line off`
       )
       const cleaned = yield* moveTo(home, {})
       expect(cleaned).toEqual([clean])
       const astray = "packages/catalog/web/src/lib/Upload.atoms.ts"
-      const followed = yield* moveTo(astray, { [astray]: 1 })
+      const followed = yield* moveTo(astray, R.singleton(astray, 1))
       expect(followed).toEqual([expect.stringContaining("out: module-folders:check OK  no new file out of its module")])
     })
   )

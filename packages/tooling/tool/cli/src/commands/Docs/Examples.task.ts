@@ -251,7 +251,7 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
         return [...all.refused, ExamplesFinding.cases.Untested.make({ folder, why: lacking.value })]
       const files: R.ReadonlyRecord<string, string> = R.isEmptyRecord(all.files)
         ? A.contains(configured, folder)
-          ? { [repo.join(repo.root, folder, emptyExamplesFile)]: "No doc examples to generate.\n" }
+          ? R.singleton(repo.join(repo.root, folder, emptyExamplesFile), "No doc examples to generate.\n")
           : all.files
         : R.set(all.files, helper, assertionModule)
       const there = yield* repo.files(target)

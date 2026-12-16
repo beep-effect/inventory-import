@@ -32,7 +32,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Queue from "effect/Queue"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Sink from "effect/Sink"
@@ -769,7 +769,7 @@ export const conformance2026 = <E>(host: ConformanceHost<E>): void => {
           const missingVersion = JsonRpcMessage.make({
             id: 5,
             method: "tools/list",
-            params: { _meta: { [CLIENT_CAPABILITIES_META_KEY]: {} } }
+            params: { _meta: R.singleton(CLIENT_CAPABILITIES_META_KEY, {}) }
           })
           yield* Effect.forEach(
             [withoutMeta, missingCapabilities, missingVersion],
@@ -797,12 +797,12 @@ export const conformance2026 = <E>(host: ConformanceHost<E>): void => {
           const message = JsonRpcMessage.make({
             id: 6,
             method: "tools/list",
-            params: withRequestMetadata({}, { ...metadata, [PROTOCOL_VERSION_META_KEY]: "2025-11-25" })
+            params: withRequestMetadata({}, R.set(metadata, PROTOCOL_VERSION_META_KEY, "2025-11-25"))
           })
-          const exchange = yield* http.post(message, {
-            ...routingHeaders(message),
-            [MCP_PROTOCOL_VERSION_HEADER]: "2025-11-25"
-          })
+          const exchange = yield* http.post(
+            message,
+            R.set(routingHeaders(message), MCP_PROTOCOL_VERSION_HEADER, "2025-11-25")
+          )
           assert.strictEqual(exchange.status, 400)
           const error = errorOf(exchange)
           assert.deepStrictEqual(

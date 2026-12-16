@@ -16,6 +16,7 @@ import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -381,7 +382,7 @@ const checkSignIn = Effect.fn("TrialSso.checkSignIn")(function* (
     method: "GET",
     path: `/api/auth/sso/saml2/sp/metadata?providerId=${entraProviders.saml}`,
     status: 200,
-    headers: { accept: "application/xml" },
+    headers: R.singleton("accept", "application/xml"),
     what
   }).pipe(Effect.flatMap((response) => response.text.pipe(Effect.mapError(() => failed(`${what} failed.`)))))
   yield* holds({

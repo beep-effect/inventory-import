@@ -1047,7 +1047,7 @@ const atMatch = (
             : []
         )
   const changed: R.ReadonlyRecord<string, Field> = A.isReadonlyArrayEmpty(questions)
-    ? {}
+    ? R.empty<string, Field>()
     : R.fromEntries(
         A.map(
           changedComparisons({

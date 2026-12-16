@@ -12,6 +12,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -267,7 +268,7 @@ export const compareByFile = Effect.fn("LawsByFile.compareByFile")(function* (in
         "--verdicts-to",
         verdictsFile
       ],
-      { cwd: tree, env: { LEDGER_BASE: point.main } }
+      { cwd: tree, env: R.singleton("LEDGER_BASE", point.main) }
     )
     const text = yield* repo.text(verdictsFile)
     const verdicts = yield* LawVerdict.Collection.FromJson.decodeEffect(text).pipe(

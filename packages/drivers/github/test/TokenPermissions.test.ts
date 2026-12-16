@@ -60,7 +60,7 @@ describe("TokenPermissions", () => {
 
   it("reports extra prototype-name permissions instead of inherited requirements", () => {
     for (const name of prototypeNames) {
-      const result = TokenPermissions.fromGitHub(R.fromEntries([[name, "read"]])).compare({})
+      const result = TokenPermissions.fromGitHub(R.singleton<string, "read">(name, "read")).compare({})
       assert.deepStrictEqual(
         A.map(result.extra, (extra) => [extra.permission, extra.granted, extra.required]),
         [[name, "read", undefined]]
@@ -73,7 +73,7 @@ describe("TokenPermissions", () => {
 
   it("preserves ranks for prototype-name permissions", () => {
     for (const name of prototypeNames) {
-      const token = TokenPermissions.fromGitHub(R.fromEntries([[name, "write"]]))
+      const token = TokenPermissions.fromGitHub(R.singleton<string, "write">(name, "write"))
       const short = token.compare(R.fromEntries([[name, "admin"]] as const))
       const broad = token.compare(R.fromEntries([[name, "read"]] as const))
       assert.deepStrictEqual(

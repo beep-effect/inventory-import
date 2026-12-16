@@ -228,7 +228,7 @@ const walkAttributeRun = (run: string): Record<string, string> | undefined => {
   if (Str.isEmpty(run)) {
     return undefined
   }
-  const attributes: Record<string, string> = {}
+  const attributes: Record<string, string> = R.empty<string, string>()
   let index = readPair({ run, index: 0, attributes })
   while (index !== REFUSED_INDEX && index < run.length) {
     index = readNextPair({ run, index, attributes })

@@ -192,7 +192,7 @@ const resolveBunEdges = (input: {
   readonly instanceIds: MutableHashSet.MutableHashSet<string>
 }): Record<string, string> => {
   const names = sectionNames(input.sections)
-  if (MutableHashSet.size(names) === 0) return {}
+  if (MutableHashSet.size(names) === 0) return R.empty<string, string>()
   const ancestors = A.filter(slashPrefixes(input.key), (prefix) => MutableHashSet.has(input.positionKeys, prefix))
   const prefixes = A.append(A.sort(A.prepend(ancestors, input.key), LONGEST_FIRST), "")
   return resolveByCandidates(

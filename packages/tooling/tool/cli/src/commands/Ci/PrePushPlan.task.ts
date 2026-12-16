@@ -13,7 +13,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -192,7 +192,7 @@ export const prepareStepCache = Effect.fn("PrePush.prepareStepCache")(function* 
 > {
   const cache = yield* prePushCache()
   if (PushCache.guards.Own(cache)) {
-    const own: R.ReadonlyRecord<string, string> = { TURBO_CACHE: "local:rw" }
+    const own: R.ReadonlyRecord<string, string> = R.singleton("TURBO_CACHE", "local:rw")
     return own
   }
   const fs = yield* FileSystem.FileSystem
@@ -461,13 +461,13 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
         {
           name: `CI slow tests (${firstHalf})`,
           args: checked(["test:slow", ...firstHalfFilters, ...slowOptions]),
-          env: { SLOW_SHARD: firstHalf },
+          env: R.singleton("SLOW_SHARD", firstHalf),
           ceilings: twoWorkers
         },
         {
           name: `CI slow tests (${secondHalf})`,
           args: checked(["test:slow", ...secondHalfFilters, ...slowOptions]),
-          env: { SLOW_SHARD: secondHalf },
+          env: R.singleton("SLOW_SHARD", secondHalf),
           ceilings: twoWorkers
         },
         {
@@ -537,7 +537,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
           name: "Preview Wrangler bundle dry run",
           args: ["x", "--no-install", "wrangler", "deploy", "--dry-run", "--outdir", ".scratch/wrangler-preflight"],
           directory: "apps/inventory",
-          env: { WRANGLER_SEND_METRICS: "false" }
+          env: R.singleton("WRANGLER_SEND_METRICS", "false")
         }
       ]
     ],
@@ -609,8 +609,8 @@ export const runPrePushStep = Effect.fn("PrePush.step")(function* ({
   // written), that recording is off; the child's stripped environment carries neither on its own.
   const recording = yield* CurrentRecording
   const recordedBy = O.match(recording, {
-    onNone: () => ({ [recordVariable]: "0" }),
-    onSome: ({ id }) => ({ [recordedByVariable]: id })
+    onNone: () => R.singleton(recordVariable, "0"),
+    onSome: ({ id }) => R.singleton(recordedByVariable, id)
   })
   const home = `${cwd}/.scratch/preflight-home`
   yield* fs.makeDirectory(home, { recursive: true })

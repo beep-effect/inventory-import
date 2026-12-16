@@ -230,7 +230,7 @@ const confirmedThroughModel = Effect.fn("test.confirmedThroughModel")(function* 
   yield* itemsWritten({ importId: uploaded.id, memberId })
   const models = yield* Models
   const member = yield* models.catalogMember
-  const headers = { [actingAsHeader]: memberId }
+  const headers = R.singleton(actingAsHeader, memberId)
   const history = yield* member.ImportStatus.list(uploaded.id, { headers }).pipe(Effect.orDie)
   const written = A.findLast(history.entries, ({ event }) => ItemsWritten.Event.is(event))
   assertTrue(O.isSome(written), "expected the model to record ItemsWritten")

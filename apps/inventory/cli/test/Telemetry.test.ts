@@ -258,7 +258,7 @@ printf '%s\\n' 127.0.0.1:40002
           const env = { PATH: app.dir + ":/usr/bin:/bin", INVENTORY_MANAGED_OTLP_PORT: "40002" }
           const unavailable = yield* app.capture({ ...command, env })
           expect(unavailable.stdout).toBe("0")
-          const available = yield* app.capture({ ...command, env: { ...env, VALID_COLLECTOR: "1" } })
+          const available = yield* app.capture({ ...command, env: R.set(env, "VALID_COLLECTOR", "1") })
           expect(available.stdout).toBe("40002")
           const hold = binding.withLease({
             port: 40002,
@@ -268,7 +268,7 @@ printf '%s\\n' 127.0.0.1:40002
           })
           yield* Effect.scoped(
             Effect.gen(function* () {
-              const process = yield* app.running({ ...hold, env: { ...env, VALID_COLLECTOR: "1" } })
+              const process = yield* app.running({ ...hold, env: R.set(env, "VALID_COLLECTOR", "1") })
               const ready = yield* Stream.runHead(process.said)
               expect(ready).toEqual(O.some("ready"))
               const competing = yield* app.capture({

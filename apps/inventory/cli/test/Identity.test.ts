@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
 import { testUtilsMarker } from "../../src/build/ProductionIdentity.rules.ts"
@@ -60,10 +61,13 @@ describe("build identity", () => {
   )
 
   it.effect("fails on Better Auth's Test Utils plugin in a chunk, as it fails on the header identity", () =>
-    identity({
-      ...worker,
-      [`${workersFolder}/default/bundle/assets/auth.js`]: `const t=(e={})=>({id:"test-utils",init(n){const s=["sign-in-otp-","${testUtilsMarker}"]}})`
-    }).pipe(
+    identity(
+      R.set(
+        worker,
+        `${workersFolder}/default/bundle/assets/auth.js`,
+        `const t=(e={})=>({id:"test-utils",init(n){const s=["sign-in-otp-","${testUtilsMarker}"]}})`
+      )
+    ).pipe(
       Effect.map((ran) => {
         expect(ran.out).toEqual([])
         expect(ran.result).toEqual(failedWith(foundSentence([{ file: "assets/auth.js", marker: testUtilsMarker }])))
@@ -74,8 +78,8 @@ describe("build identity", () => {
   it.effect("fails when the build output holds two Worker builds, or none, or is not there", () =>
     Effect.all(
       [
-        identity({ ...worker, [`${workersFolder}/other/worker.config.json`]: "{}" }),
-        identity({ [`${workersFolder}/default/assets/index.html`]: "" }),
+        identity(R.set(worker, `${workersFolder}/other/worker.config.json`, "{}")),
+        identity(R.singleton(`${workersFolder}/default/assets/index.html`, "")),
         identity({ "package.json": "{}" })
       ],
       { concurrency: 1 }

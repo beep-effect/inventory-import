@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as R from "effect/Record"
 
 import { Yaml } from "@beep/yaml/Yaml"
 import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
@@ -22,13 +23,13 @@ const checkBypassingConfigValidation: {
         check: dual(2, (ctx: LintContext, _options: unknown): Iterable<YamlLintDiagnostic> => rule.check(ctx, options))
       })
     ],
-    YamlLintConfig.make({ rules: { [rule.id]: "error" } })
+    YamlLintConfig.make({ rules: R.singleton(rule.id, "error") })
   )
 )
 
 describe("comment spacing at a leading BOM", () => {
   const rule = builtin("comments-spacing")
-  const config = YamlLintConfig.make({ rules: { [rule.id]: "error" } })
+  const config = YamlLintConfig.make({ rules: R.singleton(rule.id, "error") })
 
   for (const input of ["\uFEFF# header\na: 1\n", "\uFEFF  # header\na: 1\n"]) {
     it(`treats the BOM-prefixed header as an own-line comment: ${input}`, () => {
@@ -119,7 +120,7 @@ describe("independent direct-call rule options", () => {
 
 describe("hyphen spacing preserves collection values", () => {
   const rule = builtin("hyphen-spacing")
-  const config = YamlLintConfig.make({ rules: { [rule.id]: "error" } })
+  const config = YamlLintConfig.make({ rules: R.singleton(rule.id, "error") })
 
   for (const [name, input, expected] of [
     ["sequence continuation", "-   - one\n    - two\n", [["one", "two"]]],

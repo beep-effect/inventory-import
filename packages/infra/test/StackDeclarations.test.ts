@@ -522,19 +522,19 @@ for (const { name, env, defect } of [
 for (const { name, env, message } of [
   {
     name: "a blank staging token",
-    env: { STAGING_CLOUDFLARE_API_TOKEN: " \t " },
+    env: R.singleton("STAGING_CLOUDFLARE_API_TOKEN", " \t "),
     message:
       "Set STAGING_CLOUDFLARE_API_TOKEN to an account-owned token for the isolated staging account. On a workstation, add its 1Password reference to packages/infra/env/op.env.local."
   },
   {
     name: "the preview token reused for staging",
-    env: { STAGING_CLOUDFLARE_API_TOKEN: repoSettings.PREVIEW_CLOUDFLARE_API_TOKEN },
+    env: R.singleton("STAGING_CLOUDFLARE_API_TOKEN", repoSettings.PREVIEW_CLOUDFLARE_API_TOKEN),
     message:
       "Set STAGING_CLOUDFLARE_API_TOKEN to the isolated account's token and PREVIEW_CLOUDFLARE_API_TOKEN to the preview account's token."
   },
   {
     name: "the preview password reused for staging",
-    env: { STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.PREVIEW_TEST_ACCOUNT_PASSWORD },
+    env: R.singleton("STAGING_TEST_ACCOUNT_PASSWORD", repoSettings.PREVIEW_TEST_ACCOUNT_PASSWORD),
     message: "Set STAGING_TEST_ACCOUNT_PASSWORD and PREVIEW_TEST_ACCOUNT_PASSWORD to different passwords."
   }
 ]) {
@@ -853,7 +853,7 @@ layer(
       const stack = yield* Alchemy.Stack
       const site = resourceProps(stack, "Website")
       expect(site).toHaveProperty("vite.mode", "qa-preview")
-      expect(site).toMatchObject({ workersDev: true, env: { AUTH_EMAIL_FROM: "sender@example.test" } })
+      expect(site).toMatchObject({ workersDev: true, env: R.singleton("AUTH_EMAIL_FROM", "sender@example.test") })
       expect(site).not.toHaveProperty("domain")
       expect(stack.resources).not.toHaveProperty("AuthTurnstile")
       const bindings = websiteEnv(stack)
@@ -926,7 +926,7 @@ layer(
   )
 })
 
-layer(declarationLayer({ stage: "prod", env: { DEPLOY_WITHOUT_MODEL_KEY: "true" } }))(
+layer(declarationLayer({ stage: "prod", env: R.singleton("DEPLOY_WITHOUT_MODEL_KEY", "true") }))(
   "production without the integration switches",
   (it) => {
     it.effect(
@@ -948,7 +948,7 @@ layer(declarationLayer({ stage: "prod", env: { DEPLOY_WITHOUT_MODEL_KEY: "true" 
 layer(
   declarationLayer({
     stage: "staging",
-    env: { STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.STAGING_TEST_ACCOUNT_PASSWORD }
+    env: R.singleton("STAGING_TEST_ACCOUNT_PASSWORD", repoSettings.STAGING_TEST_ACCOUNT_PASSWORD)
   })
 )("staging without the integration switches", (it) => {
   it.effect(
@@ -1043,7 +1043,7 @@ layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: modelKeyValue
   }
 )
 
-layer(declarationLayer({ stage: "prod", env: { DEPLOY_WITHOUT_MODEL_KEY: "true" } }))(
+layer(declarationLayer({ stage: "prod", env: R.singleton("DEPLOY_WITHOUT_MODEL_KEY", "true") }))(
   "production inventory without a model key, on purpose",
   (it) => {
     it.effect(
@@ -1104,7 +1104,7 @@ layer(
       expect(websiteEnv(stack)).toHaveProperty("APP_LOADER")
       expect(resourceProps(stack, "AppLoader")).toMatchObject({
         workersDev: false,
-        env: { APP_HISTORY: { namespace: "inventory-history-pr-42" } }
+        env: R.singleton("APP_HISTORY", { namespace: "inventory-history-pr-42" })
       })
       expect(resourceProps(stack, "AppLoader")).toHaveProperty("env.LOADER")
       expect(resourceProps(stack, "AppLoader")).toHaveProperty("env.CATALOGUE")
@@ -1274,7 +1274,7 @@ layer(
 layer(
   declarationLayer({
     stage: "staging",
-    env: { STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.STAGING_TEST_ACCOUNT_PASSWORD }
+    env: R.singleton("STAGING_TEST_ACCOUNT_PASSWORD", repoSettings.STAGING_TEST_ACCOUNT_PASSWORD)
   })
 )("staging inventory without a collector", (it) => {
   it.effect(
@@ -1290,7 +1290,7 @@ layer(
       expect(docs).toMatchObject({
         name: "inventory-docs-staging",
         workersDev: true,
-        env: { DOCS_WORKERS_DEV_HOSTNAME: "inventory-docs-staging.inventory-import-staging.workers.dev" }
+        env: R.singleton("DOCS_WORKERS_DEV_HOSTNAME", "inventory-docs-staging.inventory-import-staging.workers.dev")
       })
       expect(docs).not.toHaveProperty("domain")
       expect(result).toHaveProperty("docs")
@@ -1372,12 +1372,12 @@ layer(
 for (const { stage, env, defect } of [
   {
     stage: "pr-42",
-    env: { PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword },
+    env: R.singleton("PREVIEW_TEST_ACCOUNT_PASSWORD", sharedPassword),
     defect: MissingPreviewAccess.make({ stage: "pr-42", variable: "PREVIEW_ACCESS", reason: "Unset" })
   },
   {
     stage: "staging",
-    env: { PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword },
+    env: R.singleton("PREVIEW_TEST_ACCOUNT_PASSWORD", sharedPassword),
     defect: MissingPreviewPassword.make({ stage: "staging", variable: "STAGING_TEST_ACCOUNT_PASSWORD" })
   },
   { stage: "prod", env: {}, defect: MissingModelKey.make({ stage: "prod", variable: "OPENROUTER_API_KEY" }) }
@@ -1417,9 +1417,13 @@ const expectWebsitePassword = (expected: string) =>
 
 for (const { env, name, displayed } of [
   { env: {}, name: "workstation", displayed: mintedPassword },
-  { env: { CI: "true" }, name: "workflow", displayed: "minted for this stage; not shown in a workflow's log" },
   {
-    env: { HIDE_TEST_ACCOUNT_PASSWORD: "true" },
+    env: R.singleton("CI", "true"),
+    name: "workflow",
+    displayed: "minted for this stage; not shown in a workflow's log"
+  },
+  {
+    env: R.singleton("HIDE_TEST_ACCOUNT_PASSWORD", "true"),
     name: "explicit hide flag",
     displayed: "minted for this stage; not shown in this run. Deploy the stage again yourself to read it"
   }

@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as R from "effect/Record"
 
 import { YamlLint, YamlLintConfig } from "@beep/yaml/YamlLint"
 import type { LintContext, YamlLintDiagnostic } from "@beep/yaml/YamlLintRule"
@@ -24,7 +25,7 @@ const checkWithUndecodedOptions: {
           )
         })
       ],
-      YamlLintConfig.make({ rules: { [id]: "error" } })
+      YamlLintConfig.make({ rules: R.singleton(id, "error") })
     ),
     (d) => d.rule === id
   )

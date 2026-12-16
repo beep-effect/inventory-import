@@ -13,6 +13,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as MutableRef from "effect/MutableRef"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Command from "effect/cli/Command"
@@ -62,7 +63,13 @@ export const recordFlow = Effect.fn("Map.recordFlow")(function* (input: {
   const start = guard({
     target,
     records: RecordList.make({ target: target.id, entries: [] }),
-    req: GuardRequest.make({ url: input.url, method: "GET", headers: {}, socket: false, apiRequestsLastMinute: 0 })
+    req: GuardRequest.make({
+      url: input.url,
+      method: "GET",
+      headers: R.empty<string, string>(),
+      socket: false,
+      apiRequestsLastMinute: 0
+    })
   })
   if (!Decision.guards.Pass(start)) return yield* Effect.fail("The start address is outside the target's policy.")
   // The inspector is a second browser started from this process's environment: it opens where that names, so the

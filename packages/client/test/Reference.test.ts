@@ -11,7 +11,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as O from "effect/Option"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
@@ -76,7 +76,7 @@ beforeEach(() => {
 
 describe("the reference of a failure on our side", () => {
   it("is the trace id a 5xx answer carries, on a line of its own, and the same however often it is said", () => {
-    const failed = answered({ status: 500, headers: { [referenceHeader]: served } })
+    const failed = answered({ status: 500, headers: R.singleton(referenceHeader, served) })
     const said = sayError(failed, { fields: {} })
     expect(said.title).toBe("Something went wrong on our side")
     expect(said.reference).toEqual(O.some(served))
@@ -87,7 +87,7 @@ describe("the reference of a failure on our side", () => {
   })
 
   it("reads a wrapped HTTP reference and leaves an absent wrapper cause without one", () => {
-    const failed = answered({ status: 502, headers: { [referenceHeader]: served } })
+    const failed = answered({ status: 502, headers: R.singleton(referenceHeader, served) })
     const wrapped = RpcClientError.RpcClientError.make({
       reason: HttpClientError.HttpClientErrorSchema.fromHttpClientError(failed)
     })
@@ -107,7 +107,7 @@ describe("the reference of a failure on our side", () => {
   it("is none for a 5xx answer without the header, or with a value that is no trace id", () => {
     expect(sayError(answered({ status: 502, headers: {} }), { fields: {} }).reference).toEqual(O.none())
     expect(
-      sayError(answered({ status: 500, headers: { [referenceHeader]: "<script>" } }), { fields: {} }).reference
+      sayError(answered({ status: 500, headers: R.singleton(referenceHeader, "<script>") }), { fields: {} }).reference
     ).toEqual(O.none())
   })
 
@@ -120,7 +120,7 @@ describe("the reference of a failure on our side", () => {
     expect(said.reference).toEqual(O.none())
     expect(referenceLine(said)).toEqual(O.none())
     expect(
-      sayError(answered({ status: 429, headers: { [referenceHeader]: served } }), { fields: {} }).reference
+      sayError(answered({ status: 429, headers: R.singleton(referenceHeader, served) }), { fields: {} }).reference
     ).toEqual(O.none())
     expect(handed).toEqual(["Failure", "Failure"])
   })
@@ -166,7 +166,7 @@ describe("the reference of a failure on our side", () => {
   })
 
   it("is shown in a toast under the sentence, on its own line", () => {
-    toastError(answered({ status: 500, headers: { [referenceHeader]: served } }), { lead: O.none() })
+    toastError(answered({ status: 500, headers: R.singleton(referenceHeader, served) }), { lead: O.none() })
     toastError(
       Forbidden.make({
         detail: AccessReason.cases.MemberRole.make({

@@ -167,7 +167,7 @@ export const launchDisplay = Effect.fn("Map.launchDisplay")(function* (input: {
   const display = O.flatMap(input.hiddenDisplay, decodeDisplay)
   if (O.isNone(display)) return yield* Effect.fail(noHiddenDisplay)
   yield* proveHidden({ display: display.value, env: input.env })
-  return { env: { ...env, DISPLAY: display.value.name }, args: ["--ozone-platform=x11"] }
+  return { env: R.set(env, "DISPLAY", display.value.name), args: ["--ozone-platform=x11"] }
 })
 
 /**

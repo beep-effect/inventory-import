@@ -18,7 +18,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Queue from "effect/Queue"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -259,7 +259,7 @@ const fetchSpMetadata = Effect.fn("AuthTrialSso.fetchSpMetadata")(function* (inp
     method: "GET",
     path: `/api/auth/sso/saml2/sp/metadata?providerId=${input.providerId}`,
     status: 200,
-    headers: { accept: "application/xml" },
+    headers: R.singleton("accept", "application/xml"),
     what: `Reading SAML SP metadata for ${input.providerId}`
   })
   return yield* response.text.pipe(

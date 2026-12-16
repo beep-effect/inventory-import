@@ -6,7 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import type * as R from "effect/Record"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -84,10 +84,10 @@ export class State extends S.Opaque<State, { readonly brand: unique symbol }>()(
     /** The id of the last save or confirm sent: never used twice in a page, whatever ended or was let go since. */
     lastId: S.Int.pipe(S.withConstructorDefault(Effect.succeed(0))),
     /** The saves sent and no longer waited for (the import was closed, or the draft let go): what each carried, by id. */
-    strays: S.Record(S.String, Stray).pipe(S.withConstructorDefault(Effect.succeed({}))),
-    unsent: S.Record(S.String, Side).pipe(S.withConstructorDefault(Effect.succeed({}))),
+    strays: S.Record(S.String, Stray).pipe(S.withConstructorDefault(Effect.succeed(R.empty<string, Stray>()))),
+    unsent: S.Record(S.String, Side).pipe(S.withConstructorDefault(Effect.succeed(R.empty<string, Side>()))),
     /** The lines above the review: a row is never in `unsent` while its line has a decision that can be sent. */
-    lines: S.Record(S.String, Line).pipe(S.withConstructorDefault(Effect.succeed({}))),
+    lines: S.Record(S.String, Line).pipe(S.withConstructorDefault(Effect.succeed(R.empty<string, Line>()))),
     /** The revisions at which the pictures seen say a column was matched. */
     matches: S.Array(S.Int).pipe(S.withConstructorDefault(Effect.succeed([]))),
     /** What each match took back, as the last picture says it: the revision it wrote, and the rows it names. */
@@ -137,7 +137,7 @@ export class State extends S.Opaque<State, { readonly brand: unique symbol }>()(
      * What the screen showed when the person pressed the confirm: a held-back confirm counts the rows decided otherwise
      * since against it, not picture by picture (a row changed and changed back is not decided otherwise).
      */
-    pressedOn: SavedDecisions.pipe(S.withConstructorDefault(Effect.succeed({}))),
+    pressedOn: SavedDecisions.pipe(S.withConstructorDefault(Effect.succeed(R.empty()))),
     /**
      * The revision a held-back confirm's newer picture must reach: once the screen holds it, the line says it was read
      * and the button is free. The server's own word sets it (the revision it moved to, or the one the confirm named).
@@ -158,7 +158,7 @@ export class State extends S.Opaque<State, { readonly brand: unique symbol }>()(
      * The decisions of the picture the draft ended on: rows taken up later from a tab that is gone are named as left
      * over unless that picture already holds them.
      */
-    endedOn: SavedDecisions.pipe(S.withConstructorDefault(Effect.succeed({}))),
+    endedOn: SavedDecisions.pipe(S.withConstructorDefault(Effect.succeed(R.empty()))),
     /**
      * The person's decisions alive when the draft ended that the picture it ended on already said, so none was named. If
      * the import is opened again and says otherwise of one, it is named then (`arriving`), as it would have been had that
@@ -171,7 +171,7 @@ export class State extends S.Opaque<State, { readonly brand: unique symbol }>()(
      * what the server holds of them is never said as somebody else's.
      */
     sentBefore: S.Record(S.String, DecisionValue.pipe(S.Option, S.Array)).pipe(
-      S.withConstructorDefault(Effect.succeed({}))
+      S.withConstructorDefault(Effect.succeed(R.empty()))
     )
   }).pipe($I.annotate("State", { description: "The catalog review draft on one screen" }))
 ) {}
