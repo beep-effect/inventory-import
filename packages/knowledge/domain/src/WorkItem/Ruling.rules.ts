@@ -4,7 +4,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -136,11 +135,12 @@ export const review = Effect.fn("WorkItem.review")(function* ({
 > {
   const keyId = yield* authorize({ state, cmd, commandId })
   if (wasRuled({ ruled: state.ruled, id: cmd.proposalId })) return yield* Refusal.NotPending.make({})
-  const proposal = yield* O.match(pendingProposal({ pending: state.pending, id: cmd.proposalId }), {
-    onNone: () => Effect.fail(Refusal.ProposalNotFound.make({})),
-    onSome: (found) => Effect.succeed(found)
-  })
-  const digest = proposalField({ proposal, key: "digest" })
+  const found = O.map(pendingProposal({ pending: state.pending, id: cmd.proposalId }), (proposal) => ({
+    proposal,
+    digest: proposalField({ proposal, key: "digest" })
+  }))
+  if (O.isNone(found)) return yield* Refusal.ProposalNotFound.make({})
+  const { proposal, digest } = found.value
   if (digest !== cmd.digest) return yield* Refusal.DigestChanged.make({})
   if (state.head !== cmd.head) return yield* Refusal.HeadMoved.make({})
   return { keyId, proposal }

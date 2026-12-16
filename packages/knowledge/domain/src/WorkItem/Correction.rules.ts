@@ -12,10 +12,10 @@ import * as Order from "effect/Order"
 
 import { BlockerState } from "@inventory/knowledge-contract/values/BlockerState.value"
 import { Correction } from "@inventory/knowledge-contract/values/Correction.value"
-import type { ProbeResult } from "@inventory/knowledge-contract/values/ProbeResult.value"
 
 import { matchesDependency } from "./Dependency.rules.ts"
 import type { Published } from "./WorkItem.state.ts"
+import type { Proposal } from "./values/Proposal.value.ts"
 
 type Recorded = Published["versions"][number]
 
@@ -60,7 +60,7 @@ export const targetsBlocker = ({
   probes
 }: {
   readonly current: O.Option<Recorded>
-  readonly probes: ReadonlyArray<ProbeResult>
+  readonly probes: Proposal["probes"]
 }): boolean =>
   O.isNone(current)
   || current.value.state !== BlockerState.Enum.Blocked
@@ -71,14 +71,14 @@ export const targetsBlocker = ({
  *
  * @category predicates
  */
-export const hasProbes = (probes: ReadonlyArray<ProbeResult>): boolean => A.isReadonlyArrayNonEmpty(probes)
+export const hasProbes = (probes: Proposal["probes"]): boolean => A.isReadonlyArrayNonEmpty(probes)
 
 /**
  * A failed or unchecked probe prevents submission even when another holds.
  *
  * @category predicates
  */
-export const allHold = (probes: ReadonlyArray<ProbeResult>): boolean => A.every(probes, (p) => p.answer === "Holds")
+export const allHold = (probes: Proposal["probes"]): boolean => A.every(probes, (p) => p.answer === "Holds")
 
 /**
  * A change must start after the current claim.
