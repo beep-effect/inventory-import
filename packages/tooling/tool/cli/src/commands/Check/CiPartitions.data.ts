@@ -303,6 +303,7 @@ export const partitions: ReadonlyArray<Partition> = [
     required: "Check",
     work: namedRootLaws([
       law("configs"),
+      law("record-counts"),
       law("schema-operations"),
       law("logging-privacy"),
       law("fn-return"),

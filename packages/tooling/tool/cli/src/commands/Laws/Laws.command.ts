@@ -1387,6 +1387,25 @@ export const runsCommand = Command.make("runs", { files }, (flags) =>
 )
 
 /**
+ * Checks counts that allocate a dictionary's keys only to read their length.
+ *
+ * @category programs
+ */
+export const recordCountsCommand = Command.make("record-counts", { files }, (flags) =>
+  Effect.flatMap(
+    Effect.promise(() => import("./RecordCounts.check.ts")),
+    ({ recordCounts }) =>
+      Effect.flatMap(
+        recordCounts(flags.files),
+        emit((line: Line) => line)
+      )
+  )
+).pipe(
+  Command.withDescription("Count dictionary keys with effect/Record.size"),
+  example({ does: "Checks dictionary key counts against the imported Effect operations" })
+)
+
+/**
  * `laws schema-types`: every exported schema exports its types under its own name (R4, R5).
  *
  * @category programs
@@ -1989,6 +2008,7 @@ export const lawsCommand = Command.make("laws").pipe(
     propsTypesCommand.pipe(withReach("own")),
     provenanceCommand.pipe(withReach("offered to beep-effect")),
     readonlyCommand.pipe(withReach("offered to beep-effect")),
+    recordCountsCommand.pipe(withReach("offered to beep-effect")),
     refCallbacksCommand.pipe(withReach("own")),
     registryOrderCommand.pipe(withReach("own")),
     reportingCommand.pipe(withReach("offered to beep-effect")),

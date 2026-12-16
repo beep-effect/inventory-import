@@ -89,12 +89,20 @@ controls for fixture selection.
 | PROJECT-02 | [Traversal](traversals.tsv) | Classify or compact → R.partition, filterMap or keyed extraction | Unique keys and homogeneous Option or Result payloads | Keep failure evidence and tag orientation | REC-3453, REC-3689, REC-4238 | Later None hides earlier Some on a repeated key | [Proof](history/2026-12-15-traversals.md) | Per row, traversals | Advise on uniqueness and information loss |
 | MERGE-01 | [Traversal](traversals.tsv) | Combine dictionaries → R.union, intersection or makeReducerUnion | Plain inputs and explicit overlap function | Preserve collision policy and string key order | REC-1479, REC-3564, REC-3552 | REC-1686 can trigger a setter | [Proof](history/2026-12-15-traversals.md) | Per row, traversals | Advise on overlap and ownership |
 | EQUAL-01 | [Traversal](traversals.tsv) | Keyed comparison → R.makeEquivalence or isSubrecord family | Same comparator and ownership, unique keys | Preserve equality direction and depth | REC-1631, REC-3719 | REC-3473 retains shared graph state | [Proof](history/2026-12-15-traversals.md) | Per row, traversals | Advise on equality semantics |
+| TYPE-01 | [Rescan](rescan.tsv) | Dictionary types → R.ReadonlyRecord | Concrete key domains | Existing callers compile | Git command masks | Catalog TextBook.en accepts broader inputs | [Checks](history/2026-12-15-rescan.md) | Per row, rescan | Advise on invariance |
+| ONE-01 | [Rescan](rescan.tsv) | Computed fixture → R.singleton | Known environment or header key | Same own value | ImportLists.slow.test.ts | A key union can overstate presence | [Checks](history/2026-12-15-rescan.md) | Per row, rescan | Advise on inferred keys |
+| EMPTY-01 | [Rescan](rescan.tsv) | Empty relationships → R.empty | Ordinary fresh dictionary | Readonly return remains | DocText.service.test.ts | Null-prototype map | [Checks](history/2026-12-15-rescan.md) | Per row, rescan | Advise on prototype |
+| SET-01 | [Rescan](rescan.tsv) | Copy with fixed override → R.set | Stable value | Prior map retained | Git.test.ts | REC-3014 reads getters | [Checks](history/2026-12-15-rescan.md) | Per row, rescan | Advise on evaluation order |
+| BUILD-01 | [Rescan](rescan.tsv) | Indexed projection → R.fromIterableWith | Dense local array entries | Preserve ordinal | attributes.property.test.ts | Sparse input | [Checks](history/2026-12-15-rescan.md) | Per row, rescan | Advise on iterators |
 
 Use the same family ID for repeated operations with the same semantics. Add a
 row per batch so later proofs cannot replace earlier ones. Split patterns when
 the same surface syntax has different preconditions. Link fixtures to executable
 tests. Record existing diagnostic, new typed law or advisory guidance with the
 reason. Preserve the actual merged revision when it becomes available.
+
+The [enforcement proof](history/2026-12-15-enforcement.md) records the
+typed law for COUNT-01 and why the other families remain advisory.
 
 ## Inventory checks
 

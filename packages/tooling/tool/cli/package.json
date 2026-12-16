@@ -91,6 +91,7 @@
     "props-types:check": "bun src/bin.main.ts laws props-types",
     "provenance:check": "bun src/bin.main.ts laws provenance",
     "readonly:check": "bun src/bin.main.ts laws readonly",
+    "record-counts:check": "bun src/bin.main.ts laws record-counts",
     "refs:check": "bun src/bin.main.ts laws ref-callbacks",
     "registry-order:check": "bun src/bin.main.ts laws registry-order",
     "reporting:check": "bun src/bin.main.ts laws reporting",

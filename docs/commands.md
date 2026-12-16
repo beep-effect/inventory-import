@@ -142,6 +142,7 @@ ledger rises once for a new rule").
 | `props-types:check` | Every exported component takes its props as <Component>Props, a type declared in its own file (`docs/standards/building-screens.md`) |
 | `provenance:check` | No comment carries where its rule came from (a date, a person's name, a goal's path or name, a plan step, a pull request number), but in the files its ledger lists (`docs/laws.md`) |
 | `readonly:check` | Every property of an object type or an interface is readonly, but in the files listed |
+| `record-counts:check` | Count dictionary keys with effect/Record.size |
 | `refs:check` | Every ref is a DOM ref or a callback that stays the same across draws |
 | `registry-order:check` | The scripts and turbo.json tasks of the root and of the tooling package are each in name order |
 | `reporting:check` | Every error class with a 4xx httpApiStatus declares [ErrorReporter.severity]: Warn for 409 and 429, Info else |
@@ -497,6 +498,7 @@ The repository's rules over its own source
 | `bun run beep laws props-types` | Every exported component takes its props as <Component>Props, a type declared in its own file (`docs/standards/building-screens.md`) |
 | `bun run beep laws provenance` | No comment carries where its rule came from (a date, a person's name, a goal's path or name, a plan step, a pull request number), but in the files its ledger lists (`docs/laws.md`) |
 | `bun run beep laws readonly` | Every property of an object type or an interface is readonly, but in the files listed |
+| `bun run beep laws record-counts` | Count dictionary keys with effect/Record.size |
 | `bun run beep laws ref-callbacks` | Every ref is a DOM ref or a callback that stays the same across draws |
 | `bun run beep laws registry-order` | The scripts and turbo.json tasks of the root and of the tooling package are each in name order |
 | `bun run beep laws reporting` | Every error class with a 4xx httpApiStatus declares [ErrorReporter.severity]: Warn for 409 and 429, Info else |

@@ -77,6 +77,7 @@ import { filterIdiomHints } from "./FilterIdioms.rules.ts"
 import { codeFile, posixCksum, schemaFile, typeScriptFile } from "./Hook.rules.ts"
 import type { EditHook, LawHook } from "./Hook.schema.ts"
 import { hereRepo, refuse, within } from "./Hook.task.ts"
+import { recordIdiomHints } from "./RecordIdioms.rules.ts"
 import { temporalIdiomHints } from "./TemporalIdioms.rules.ts"
 
 /** What a hook needs of the platform: files, paths, processes and a digest. */
@@ -307,7 +308,10 @@ export const idiomHints = Effect.fn("EditHook.idiomHints")(function* (
     ? ownership
     : ownership.pipe(within(Repo.layer({ cwd: edited.root })))
   const ownershipHints = yield* inCheckout.pipe(Effect.catchCause(() => Effect.succeed(A.empty<string>())))
-  return A.join(A.appendAll(A.appendAll(syntaxHints, temporalIdiomHints({ file, source })), ownershipHints), "\n")
+  return A.join(
+    A.flatten([syntaxHints, temporalIdiomHints({ file, source }), recordIdiomHints({ file, source }), ownershipHints]),
+    "\n"
+  )
 })
 
 /**
