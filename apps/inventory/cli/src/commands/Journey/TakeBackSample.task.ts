@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { Page } from "playwright-core"
@@ -27,6 +28,37 @@ import type { StepThrew } from "./Journey.errors.ts"
 import { JourneyFailed } from "./Journey.errors.ts"
 import { step, stepLimit, writeSample } from "./Sample.task.ts"
 import { safeToRecover } from "./TakeBack.rules.ts"
+
+/**
+ * Hold the evidence root through recovery, confirmation and receipt cleanup. Only the winner of the
+ * exclusive create registers a release. A hard stop leaves a marker for inspection, never a timed takeover.
+ *
+ * @category programs
+ */
+export const ownRecovery = Effect.fn("journey.takeBack.ownRecovery")(function* (
+  root: string
+): Effect.fn.Return<void, JourneyFailed, FileSystem.FileSystem | Scope.Scope> {
+  const fs = yield* FileSystem.FileSystem
+  const marker = `${root}/take-back.lock`
+  yield* Effect.acquireRelease(
+    fs
+      .writeFileString(marker, "Take-back in progress. Keep pending-take-back.json for recovery.\n", { flag: "wx" })
+      .pipe(
+        Effect.mapError((error) =>
+          JourneyFailed.make({
+            message:
+              error.reason._tag === "AlreadyExists"
+                ? `Take-back is locked at ${marker}. Wait for the owner. After a hard stop, verify it has exited before removing only the lock.`
+                : `Could not lock ${marker}. Check the evidence folder permissions.`
+          })
+        )
+      ),
+    () =>
+      fs
+        .remove(marker)
+        .pipe(Effect.catch(() => Console.warn(`Could not release ${marker}. Check the lock before retrying.`)))
+  )
+})
 
 class PendingTakeBack extends S.Opaque<PendingTakeBack, { readonly brand: unique symbol }>()(
   S.Struct({
