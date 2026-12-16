@@ -272,15 +272,16 @@ describe("ActionEnvironment", () => {
       "reports debug from RUNNER_DEBUG",
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const isDebug = Effect.flatMap(ActionEnvironment, (env) => env.isDebug)
-        const base = yield* isDebug.pipe(
-          Effect.provide(ActionEnvironment.layerFrom(BASE)),
-          Effect.provide(MemoryFileSystem.layerWith({}))
-        )
+        const debugUnder = (variables: Readonly<Record<string, string>>): Effect.Effect<boolean> =>
+          Effect.gen(function* () {
+            const services = yield* Layer.build(
+              ActionEnvironment.layerFrom(variables).pipe(Layer.provide(MemoryFileSystem.layerWith({})))
+            )
+            return yield* isDebug.pipe(Effect.provideContext(services))
+          }).pipe(Effect.scoped)
+        const base = yield* debugUnder(BASE)
         assert.isFalse(base)
-        const runner = yield* isDebug.pipe(
-          Effect.provide(ActionEnvironment.layerFrom({ ...BASE, RUNNER_DEBUG: "1" })),
-          Effect.provide(MemoryFileSystem.layerWith({}))
-        )
+        const runner = yield* debugUnder({ ...BASE, RUNNER_DEBUG: "1" })
         assert.isTrue(runner)
       })
     )

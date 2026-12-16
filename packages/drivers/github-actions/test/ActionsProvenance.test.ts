@@ -129,7 +129,7 @@ describe("ActionsProvenance", () => {
 
   it.effect(
     "an issuer failure passes through untouched — the error policy stays the consumer's",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const failure = OidcTokenError.make({ reason: "Unavailable", detail: "ACTIONS_ID_TOKEN_REQUEST_URL" })
       const error = yield* provided({
         program: Effect.flip(ActionsProvenance.capture("sigstore")),

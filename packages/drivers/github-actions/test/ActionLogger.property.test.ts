@@ -57,7 +57,8 @@ it.layer(
         })
       )
       assert.strictEqual(flip4, value)
-      assert.deepStrictEqual(A.drop(yield* TestConsole.logLines, before.length), [
+      const after = yield* TestConsole.logLines
+      assert.deepStrictEqual(A.drop(after, before.length), [
         '--- Buffered output for "failure" ---',
         String(value),
         '--- End buffered output for "failure" ---'

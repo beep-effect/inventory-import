@@ -102,10 +102,14 @@ export abstract class Secret {
   ): Effect.fn.Return<Record<string, string>, never, ActionOutputs> {
     const outputs = yield* ActionOutputs
     // In order, each value masked before its pair joins the result.
-    const declassified = yield* Effect.forEach(R.toEntries(entries), ([name, secret]) => {
-      const plaintext = Redacted.value(secret)
-      return Effect.as(outputs.setSecret(plaintext), Tuple.make(name, plaintext))
-    })
+    const declassified = yield* Effect.forEach(
+      R.toEntries(entries),
+      ([name, secret]) => {
+        const plaintext = Redacted.value(secret)
+        return Effect.as(outputs.setSecret(plaintext), Tuple.make(name, plaintext))
+      },
+      { concurrency: 1 }
+    )
     return R.fromEntries(declassified)
   })
 

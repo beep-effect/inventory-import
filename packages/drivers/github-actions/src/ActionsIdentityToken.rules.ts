@@ -66,12 +66,12 @@ export class ActionsIdentityToken {
    *
    * @category layers
    */
-  static readonly layer: Layer.Layer<IdentityToken, never, OidcTokenIssuer> = Layer.effect(
-    IdentityToken,
-    Effect.map(OidcTokenIssuer, (issuer) => {
+  static readonly layer: Layer.Layer<IdentityToken, never, OidcTokenIssuer> = OidcTokenIssuer.pipe(
+    Effect.map((issuer) => {
       const token: IdentityTokenShape["token"] = (audience) =>
         issuer.token(audience).pipe(Effect.mapError((cause) => IdentityTokenError.make({ audience, cause })))
       return IdentityToken.of({ token })
-    })
+    }),
+    Layer.effect(IdentityToken)
   )
 }

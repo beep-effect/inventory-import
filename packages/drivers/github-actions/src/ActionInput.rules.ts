@@ -133,11 +133,12 @@ export declare namespace PairsOptions {
 
 // A line with its `#` comment cut off and its edges stripped.
 const stripComment = (line: string): string =>
-  stripSpaces(
-    O.match(Str.indexOf("#")(line), {
+  Str.indexOf("#")(line).pipe(
+    O.match({
       onNone: () => line,
       onSome: (hash) => Str.slice(0, hash)(line)
-    })
+    }),
+    stripSpaces
   )
 
 /** What one `key=value` line is read against: the input's name, whether a value is required, and the raw input. */
@@ -186,7 +187,7 @@ const literals: {
    * import { ActionInput } from "@beep/github-actions/ActionInput"
    *
    * const mode = pipe("mode", ActionInput.literals(["commit", "pr"]), Config.withDefault("commit"))
-   * Effect.runSync(Effect.provide(mode, ActionInput.layer({ mode: "pr" }))) // => "pr"
+   * Effect.runSync(mode.pipe(Effect.provide(ActionInput.layer({ mode: "pr" })))) // => "pr"
    * ```
    */
   <const L extends readonly [string, ...Array<string>]>(allowed: L): (name: string) => Config.Config<L[number]>
@@ -202,7 +203,7 @@ const literals: {
    * import { ActionInput } from "@beep/github-actions/ActionInput"
    *
    * const mode = ActionInput.literals("mode", ["commit", "pr"]).pipe(Config.withDefault("commit"))
-   * Effect.runSync(Effect.provide(mode, ActionInput.layer({}))) // => "commit"
+   * Effect.runSync(mode.pipe(Effect.provide(ActionInput.layer({})))) // => "commit"
    * ```
    */
   <const L extends readonly [string, ...Array<string>]>(name: string, allowed: L): Config.Config<L[number]>
@@ -232,7 +233,7 @@ const pairs: {
    * import { ActionInput } from "@beep/github-actions/ActionInput"
    *
    * const settings = pipe("settings", ActionInput.pairs({ requireValue: true }))
-   * Effect.runSync(Effect.provide(settings, ActionInput.layer({ settings: "url=a" }))) // => { url: "a" }
+   * Effect.runSync(settings.pipe(Effect.provide(ActionInput.layer({ settings: "url=a" })))) // => { url: "a" }
    * ```
    */
   (options: PairsOptions.Encoded): (name: string) => Config.Config<Record<string, string>>
@@ -247,7 +248,7 @@ const pairs: {
    * import { ActionInput } from "@beep/github-actions/ActionInput"
    *
    * const settings = ActionInput.pairs("settings", {})
-   * Effect.runSync(Effect.provide(settings, ActionInput.layer({ settings: "url=a=b # comment" })))
+   * Effect.runSync(settings.pipe(Effect.provide(ActionInput.layer({ settings: "url=a=b # comment" }))))
    * // => { url: "a=b" }
    * ```
    */
@@ -278,8 +279,8 @@ const schema: {
    *
    * import { ActionInput } from "@beep/github-actions/ActionInput"
    *
-   * const retries = pipe("retries", ActionInput.schema(S.Number))
-   * Effect.runSync(Effect.provide(retries, ActionInput.layer({ retries: "3" }))) // => 3
+   * const retries = pipe("retries", ActionInput.schema(S.Finite))
+   * Effect.runSync(retries.pipe(Effect.provide(ActionInput.layer({ retries: "3" })))) // => 3
    * ```
    */
   <A, I>(schema: S.Codec<A, I>): (name: string) => Config.Config<A>
@@ -294,8 +295,8 @@ const schema: {
    *
    * import { ActionInput } from "@beep/github-actions/ActionInput"
    *
-   * const settings = ActionInput.schema("settings", S.Struct({ retries: S.Number }))
-   * Effect.runSync(Effect.provide(settings, ActionInput.layer({ settings: '{"retries":3}' })))
+   * const settings = ActionInput.schema("settings", S.Struct({ retries: S.Finite }))
+   * Effect.runSync(settings.pipe(Effect.provide(ActionInput.layer({ settings: '{"retries":3}' }))))
    * // => { retries: 3 }
    * ```
    */
@@ -419,7 +420,7 @@ export class ActionInput {
    * import { ActionInput } from "@beep/github-actions/ActionInput"
    *
    * const prefix = Config.option(ActionInput.string("release-prefix"))
-   * O.isNone(Effect.runSync(Effect.provide(prefix, ActionInput.layer({ "release-prefix": "" })))) // => true
+   * Effect.runSync(prefix.pipe(Effect.map(O.isNone), Effect.provide(ActionInput.layer({ "release-prefix": "" })))) // => true
    * ```
    *
    * @category constructors
@@ -443,7 +444,7 @@ export class ActionInput {
    * import { ActionInput } from "@beep/github-actions/ActionInput"
    *
    * const dryRun = ActionInput.boolean("dry-run")
-   * Effect.runSync(Effect.provide(dryRun, ActionInput.layer({ "dry-run": "TRUE" }))) // => true
+   * Effect.runSync(dryRun.pipe(Effect.provide(ActionInput.layer({ "dry-run": "TRUE" })))) // => true
    * ```
    *
    * @category constructors
@@ -502,7 +503,7 @@ export class ActionInput {
    * import { ActionInput } from "@beep/github-actions/ActionInput"
    *
    * const retries = ActionInput.integer("retries")
-   * Effect.runSync(Effect.provide(retries, ActionInput.layer({ retries: "3" }))) // => 3
+   * Effect.runSync(retries.pipe(Effect.provide(ActionInput.layer({ retries: "3" })))) // => 3
    * ```
    *
    * @category constructors
@@ -526,7 +527,7 @@ export class ActionInput {
    * import { ActionInput } from "@beep/github-actions/ActionInput"
    *
    * const token = ActionInput.redacted("token")
-   * Redacted.isRedacted(Effect.runSync(Effect.provide(token, ActionInput.layer({ token: "example" }))))
+   * Effect.runSync(token.pipe(Effect.map(Redacted.isRedacted), Effect.provide(ActionInput.layer({ token: "example" }))))
    * // => true
    * ```
    *
@@ -554,7 +555,7 @@ export class ActionInput {
    * import { ActionInput } from "@beep/github-actions/ActionInput"
    *
    * const paths = ActionInput.lines("paths")
-   * Effect.runSync(Effect.provide(paths, ActionInput.layer({ paths: "  src  \n\n test " })))
+   * Effect.runSync(paths.pipe(Effect.provide(ActionInput.layer({ paths: "  src  \n\n test " }))))
    * // => ["src", "test"]
    * ```
    *
@@ -602,7 +603,7 @@ export class ActionInput {
    * import { ActionInput } from "@beep/github-actions/ActionInput"
    *
    * const paths = ActionInput.list("paths")
-   * Effect.runSync(Effect.provide(paths, ActionInput.layer({ paths: "# ignored\n- #tag\n* src" })))
+   * Effect.runSync(paths.pipe(Effect.provide(ActionInput.layer({ paths: "# ignored\n- #tag\n* src" }))))
    * // => ["#tag", "src"]
    * ```
    *
@@ -748,8 +749,9 @@ export class ActionInput {
         O.flatMap((name) => lookup(inputVariable(name))),
         O.orElse(() => lookup(joined))
       )
-      return Effect.succeed(
-        O.match(value, { onNone: () => undefined, onSome: (found) => ConfigProvider.makeValue(found) })
+      return value.pipe(
+        O.match({ onNone: () => undefined, onSome: (found) => ConfigProvider.makeValue(found) }),
+        Effect.succeed
       )
     })
   }
@@ -772,7 +774,7 @@ export class ActionInput {
    * import { ActionInput } from "@beep/github-actions/ActionInput"
    *
    * const branch = ActionInput.string("branch")
-   * Effect.runSync(Effect.provide(branch, ActionInput.layer({ branch: "trunk" }))) // => "trunk"
+   * Effect.runSync(branch.pipe(Effect.provide(ActionInput.layer({ branch: "trunk" })))) // => "trunk"
    * ```
    *
    * @category layers
@@ -837,7 +839,7 @@ export class ActionInput {
         // The attempt resolves through `ambient` rather than reading an environment of its own, so there is exactly one
         // source of values and exactly one spelling of the derivation (`inputVariable`).
         O.match(flatName(path), {
-          onNone: () => Effect.succeed(undefined),
+          onNone: () => Effect.undefined,
           onSome: (name) => ambient.load([inputVariable(name)])
         })
       ),
@@ -872,25 +874,26 @@ export class ActionInput {
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    *
    * import { ActionInput } from "@beep/github-actions/ActionInput"
    *
-   * const program = ActionInput.string("branch").pipe(Effect.provide(ActionInput.layerDefault))
+   * const program = Effect.gen(function* () {
+   *   const services = yield* Layer.build(ActionInput.layerDefault)
+   *   return yield* ActionInput.string("branch").pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
    * Effect.isEffect(program) // => true
    * ```
    *
    * @category layers
    */
   static readonly layerDefault: Layer.Layer<never> = ConfigProvider.layer(
-    Effect.map(Effect.context<never>(), (context) =>
-      O.match(
-        O.fromUndefinedOr(
-          Context.getOrUndefinedUnsafe<ConfigProvider.ConfigProvider>(context, ConfigProvider.ConfigProvider.key)
-        ),
-        {
+    Effect.context<never>().pipe(
+      Effect.map((context) =>
+        O.match(O.fromUndefinedOr(Context.getOrUndefined(context, ConfigProvider.ConfigProvider)), {
           onNone: () => ActionInput.providerOver(ConfigProvider.fromEnv()),
           onSome: (installed) => ActionInput.providerOver(installed)
-        }
+        })
       )
     )
   )

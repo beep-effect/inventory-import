@@ -476,13 +476,16 @@ const make = Effect.gen(function* () {
         state.entries.push(formatMessage(entry.message))
       })
       return yield* Effect.scopedWith((scope) =>
-        Effect.flatMap(Layer.buildWithScope(Logger.layer([buffering, Logger.tracerLogger]), scope), (context) =>
-          effect.pipe(
-            Effect.provideService(References.MinimumLogLevel, "All"),
-            Effect.provideContext(context),
-            Effect.provideService(ActiveBuffer, O.some(state)),
-            Effect.onExit((exit) =>
-              Exit.isSuccess(exit) && discardsOnSuccess(options) ? discard(state) : flush(state)
+        Logger.layer([buffering, Logger.tracerLogger]).pipe(
+          Layer.buildWithScope(scope),
+          Effect.flatMap((context) =>
+            effect.pipe(
+              Effect.provideService(References.MinimumLogLevel, "All"),
+              Effect.provideContext(context),
+              Effect.provideService(ActiveBuffer, O.some(state)),
+              Effect.onExit((exit) =>
+                Exit.isSuccess(exit) && discardsOnSuccess(options) ? discard(state) : flush(state)
+              )
             )
           )
         )
@@ -618,12 +621,15 @@ export class ActionLogger extends Context.Service<ActionLogger, ActionLoggerShap
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    *
    * import { ActionLogger } from "@beep/github-actions/ActionLogger"
    *
-   * const program = Effect.flatMap(ActionLogger, (logger) => logger.notice("Published")).pipe(
-   *   Effect.provide(ActionLogger.layer)
-   * )
+   * const notice = Effect.flatMap(ActionLogger, (logger) => logger.notice("Published"))
+   * const program = Effect.gen(function* () {
+   *   const services = yield* Layer.build(ActionLogger.layer)
+   *   return yield* notice.pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
    * Effect.isEffect(program) // => true
    * ```
    *
@@ -667,10 +673,14 @@ export class ActionLogger extends Context.Service<ActionLogger, ActionLoggerShap
    *
    * ```ts
    * import * as Effect from "effect/Effect"
+   * import * as Layer from "effect/Layer"
    *
    * import { ActionLogger } from "@beep/github-actions/ActionLogger"
    *
-   * const program = Effect.logWarning("Check the release").pipe(Effect.provide(ActionLogger.layerLogger))
+   * const program = Effect.gen(function* () {
+   *   const services = yield* Layer.build(ActionLogger.layerLogger)
+   *   return yield* Effect.logWarning("Check the release").pipe(Effect.provideContext(services))
+   * }).pipe(Effect.scoped)
    * Effect.isEffect(program) // => true
    * ```
    *
@@ -719,10 +729,8 @@ export class ActionLogger extends Context.Service<ActionLogger, ActionLoggerShap
    *
    * import { ActionLogger } from "@beep/github-actions/ActionLogger"
    *
-   * const program = Effect.flatMap(ActionLogger, (logger) => logger.withStep("test", Effect.succeed(42))).pipe(
-   *   Effect.provide(ActionLogger.layerTest())
-   * )
-   * Effect.runSync(program) // => 42
+   * const program = Effect.flatMap(ActionLogger, (logger) => logger.withStep("test", Effect.succeed(42)))
+   * Effect.runSync(program.pipe(Effect.provide(ActionLogger.layerTest()))) // => 42
    * ```
    *
    * @category layers
@@ -756,10 +764,9 @@ export class ActionLogger extends Context.Service<ActionLogger, ActionLoggerShap
    *
    * const program = Effect.flatMap(ActionLogger, (logger) => logger.notice("Hidden notice")).pipe(
    *   Effect.andThen(Effect.logInfo("Hidden log")),
-   *   Effect.as(42),
-   *   Effect.provide(ActionLogger.layerSilent)
+   *   Effect.as(42)
    * )
-   * Effect.runSync(program) // => 42
+   * Effect.runSync(program.pipe(Effect.provide(ActionLogger.layerSilent))) // => 42
    * ```
    *
    * @category layers

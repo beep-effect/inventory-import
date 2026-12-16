@@ -17,11 +17,12 @@ import { sourceModules, sourceOf } from "./support/sourceGraph.ts"
 
 const configFrom = (values: Record<string, string>): ConfigProvider.ConfigProvider =>
   ConfigProvider.make((path) =>
-    Effect.succeed(
-      O.match(R.get(values, A.join(A.map(path, String), "_")), {
+    R.get(values, A.join(A.map(path, String), "_")).pipe(
+      O.match({
         onNone: () => undefined,
         onSome: (value) => ConfigProvider.makeValue(value)
-      })
+      }),
+      Effect.succeed
     )
   )
 
@@ -225,7 +226,9 @@ describe("Secret", () => {
       pipe(source, Str.replace(/(^|\n)\s*\/\/.*/g, "$1"), Str.replace(/\/\*[\s\S]*?\*\//g, ""))
 
     const unwrappingModules = (): ReadonlyArray<string> =>
-      A.filter(sourceModules, (module) => Str.includes("Redacted.value")(stripComments(sourceOf(module))))
+      A.filter(sourceModules, (module) =>
+        sourceOf(module).pipe(O.map(stripComments), O.exists(Str.includes("Redacted.value")))
+      )
 
     it("only Secret.rules.ts unwraps a Redacted", () => {
       assert.deepStrictEqual(

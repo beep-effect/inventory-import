@@ -147,14 +147,15 @@ export class DryRun extends Context.Service<DryRun, DryRunShape>()($I.id("DryRun
    * @category layers
    */
   static readonly layerFromInput = (name: string): Layer.Layer<DryRun, Config.ConfigError> =>
-    Layer.effect(
-      DryRun,
-      Effect.map(ActionInput.boolean(name).pipe(Config.withDefault(false)), (enabled) => {
+    ActionInput.boolean(name).pipe(
+      Config.withDefault(false),
+      Effect.map((enabled) => {
         const shape = make(enabled)
         const guard: DryRunShape["guard"] = shape.guard
         const isDryRun: DryRunShape["isDryRun"] = shape.isDryRun
         return DryRun.of({ guard, isDryRun })
-      })
+      }),
+      Layer.effect(DryRun)
     )
 
   /**

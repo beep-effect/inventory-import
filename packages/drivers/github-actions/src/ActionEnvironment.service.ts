@@ -148,7 +148,7 @@ export declare namespace ActionEnvironmentError {
  * import { ActionEnvironment } from "@beep/github-actions/ActionEnvironment"
  *
  * const program = Effect.flatMap(ActionEnvironment, (env) => env.github)
- * Effect.runSync(Effect.provide(program, ActionEnvironment.layerTest())).repository // => "acme/example"
+ * Effect.runSync(program.pipe(Effect.provide(ActionEnvironment.layerTest()))).repository // => "acme/example"
  * ```
  *
  * @see {@link GitHubContext.Encoded} for the encoded shape a caller supplies.
@@ -210,7 +210,7 @@ export class GitHubContext extends S.Class<GitHubContext, { readonly brand: uniq
    *
    * const program = Effect.flatMap(ActionEnvironment, (env) => env.github)
    * const testLayer = ActionEnvironment.layerTest({ GITHUB_HEAD_REF: "feature", GITHUB_REF_NAME: "123/merge" })
-   * Effect.runSync(Effect.provide(program, testLayer)).branch // => "feature"
+   * Effect.runSync(program.pipe(Effect.provide(testLayer))).branch // => "feature"
    * ```
    *
    * @category getters
@@ -532,7 +532,7 @@ export interface TestPayload {
  * const program = Effect.flatMap(ActionEnvironment, (env) => env.github).pipe(
  *   Effect.map(({ repository, runId }) => `${repository}#${runId}`)
  * )
- * Effect.runSync(Effect.provide(program, ActionEnvironment.layerTest())) // => "acme/example#1"
+ * Effect.runSync(program.pipe(Effect.provide(ActionEnvironment.layerTest()))) // => "acme/example#1"
  * ```
  *
  * @category services
@@ -555,13 +555,9 @@ export class ActionEnvironment extends Context.Service<ActionEnvironment, Action
    *
    * @category layers
    */
-  static readonly layer: Layer.Layer<ActionEnvironment, never, FileSystem.FileSystem> = Layer.effect(
-    this,
-    Effect.flatMap(
-      Effect.sync(() => ({ ...process.env })),
-      make
-    )
-  )
+  static readonly layer: Layer.Layer<ActionEnvironment, never, FileSystem.FileSystem> = Effect.sync(() => ({
+    ...process.env
+  })).pipe(Effect.flatMap(make), Layer.effect(this))
 
   /**
    * Seeded from an explicit record.
@@ -618,7 +614,7 @@ export class ActionEnvironment extends Context.Service<ActionEnvironment, Action
    *   ActionEnvironment.makeTest({ GITHUB_EVENT_PATH: "/event.json" })
    * ).pipe(Layer.provide(MemoryFileSystem.layerWith({ "/event.json": "{\"action\":\"opened\"}" })))
    * const program = Effect.flatMap(ActionEnvironment, (env) => env.payload)
-   * Effect.runSync(Effect.provide(program, environmentLayer)) // => { action: "opened" }
+   * Effect.runSync(program.pipe(Effect.provide(environmentLayer))) // => { action: "opened" }
    * ```
    *
    * @category constructors
@@ -647,7 +643,7 @@ export class ActionEnvironment extends Context.Service<ActionEnvironment, Action
    *   ActionEnvironment.makeTestWithPayload({ env: {}, payload: { number: 42 } }),
    *   (env) => env.payload
    * )
-   * Effect.runSync(Effect.provide(program, FileSystem.layerNoop({}))) // => { number: 42 }
+   * Effect.runSync(program.pipe(Effect.provide(FileSystem.layerNoop({})))) // => { number: 42 }
    * ```
    *
    * @category constructors
@@ -680,7 +676,7 @@ export class ActionEnvironment extends Context.Service<ActionEnvironment, Action
    *
    * const testLayer = ActionEnvironment.layerTest({ GITHUB_EVENT_NAME: "pull_request" })
    * const program = Effect.flatMap(ActionEnvironment, (env) => env.get("GITHUB_EVENT_NAME"))
-   * Effect.runSync(Effect.provide(program, testLayer)) // => "pull_request"
+   * Effect.runSync(program.pipe(Effect.provide(testLayer))) // => "pull_request"
    * ```
    *
    * @category layers
@@ -703,7 +699,7 @@ export class ActionEnvironment extends Context.Service<ActionEnvironment, Action
    *   payload: { pull_request: { number: 42 } }
    * })
    * const program = Effect.flatMap(ActionEnvironment, (env) => env.payload)
-   * Effect.runSync(Effect.provide(program, testLayer)) // => { pull_request: { number: 42 } }
+   * Effect.runSync(program.pipe(Effect.provide(testLayer))) // => { pull_request: { number: 42 } }
    * ```
    *
    * @category layers

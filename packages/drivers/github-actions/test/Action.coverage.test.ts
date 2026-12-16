@@ -13,7 +13,7 @@ import { exitCodeOf } from "./support/teardown.ts"
 class Missing extends S.Opaque<Missing, { readonly brand: unique symbol }>()(S.TaggedStruct("Missing", {})) {}
 
 class Numeric extends S.Opaque<Numeric, { readonly brand: unique symbol }>()(
-  S.TaggedStruct("Numeric", { message: S.Number })
+  S.TaggedStruct("Numeric", { message: S.Finite })
 ) {}
 
 class Empty extends S.Opaque<Empty, { readonly brand: unique symbol }>()(

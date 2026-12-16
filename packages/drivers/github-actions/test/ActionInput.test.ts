@@ -24,7 +24,10 @@ const read: {
 } = dual(
   2,
   <A>(config: Config.Config<A>, env: Record<string, string>): Effect.Effect<A, Config.ConfigError, Scope.Scope> =>
-    Effect.flatMap(Layer.build(ActionInput.layer(env)), (context) => Effect.provideContext(config, context))
+    ActionInput.layer(env).pipe(
+      Layer.build,
+      Effect.flatMap((context) => Effect.provideContext(config, context))
+    )
 )
 
 // A read the test expects to succeed.
@@ -34,16 +37,22 @@ const readFails: {
   (env: Record<string, string>): <A>(config: Config.Config<A>) => Effect.Effect<void, never, Scope.Scope>
   <A>(config: Config.Config<A>, env: Record<string, string>): Effect.Effect<void, never, Scope.Scope>
 } = dual(2, <A>(config: Config.Config<A>, env: Record<string, string>): Effect.Effect<void, never, Scope.Scope> =>
-  Effect.map(Effect.exit(read(config, env)), (exit) => {
-    assert.isTrue(Exit.isFailure(exit), "expected the config read to fail")
-  })
+  read(config, env).pipe(
+    Effect.exit,
+    Effect.map((exit) => {
+      assert.isTrue(Exit.isFailure(exit), "expected the config read to fail")
+    })
+  )
 )
 
 const readErrorText: {
   (env: Record<string, string>): <A>(config: Config.Config<A>) => Effect.Effect<string, A, Scope.Scope>
   <A>(config: Config.Config<A>, env: Record<string, string>): Effect.Effect<string, A, Scope.Scope>
 } = dual(2, <A>(config: Config.Config<A>, env: Record<string, string>): Effect.Effect<string, A, Scope.Scope> =>
-  Effect.map(Effect.flip(read(config, env)), (error) => String(error))
+  read(config, env).pipe(
+    Effect.flip,
+    Effect.map((error) => String(error))
+  )
 )
 
 describe("ActionInput", () => {
@@ -509,10 +518,9 @@ describe("ActionInput", () => {
     it.effect(
       "joins a nested config path with underscores",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-        const nested = yield* Effect.provideService(
-          Effect.map(ActionInput.string("a"), (value) => value),
-          ConfigProvider.ConfigProvider,
-          ActionInput.provider({ INPUT_A: "v" })
+        const nested = yield* ActionInput.string("a").pipe(
+          Effect.map((value) => value),
+          Effect.provideService(ConfigProvider.ConfigProvider, ActionInput.provider({ INPUT_A: "v" }))
         )
         assert.strictEqual(
           nested,
@@ -560,9 +568,12 @@ describe("ActionInput", () => {
       (env: Record<string, string>): <A>(config: Config.Config<A>) => Effect.Effect<void>
       <A>(config: Config.Config<A>, env: Record<string, string>): Effect.Effect<void>
     } = dual(2, <A>(config: Config.Config<A>, env: Record<string, string>): Effect.Effect<void> =>
-      Effect.map(Effect.exit(readBare(config, env)), (exit) => {
-        assert.isTrue(Exit.isFailure(exit), "expected the config read to fail")
-      })
+      readBare(config, env).pipe(
+        Effect.exit,
+        Effect.map((exit) => {
+          assert.isTrue(Exit.isFailure(exit), "expected the config read to fail")
+        })
+      )
     )
 
     it.effect(

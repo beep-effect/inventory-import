@@ -39,13 +39,16 @@ it.layer(
       const env = yield* ActionEnvironment
       const encoded = yield* UnknownValue.FromJson.encodeEffect(value)
       yield* fs.writeFileString("/event.json", encoded)
-      const parsed = yield* decodeJson(yield* env.payload)
+      const payload = yield* env.payload
+      const parsed = yield* decodeJson(payload)
       assert.isTrue(sameJson(parsed, value))
       const formatted = yield* UnknownValue.FromJson.encodeEffect(parsed)
       yield* fs.writeFileString("/event.json", formatted)
-      const reparsed = yield* decodeJson(yield* env.payload)
+      const repayload = yield* env.payload
+      const reparsed = yield* decodeJson(repayload)
       assert.isTrue(sameJson(reparsed, parsed))
-      assert.strictEqual(yield* UnknownValue.FromJson.encodeEffect(reparsed), formatted)
+      const reformatted = yield* UnknownValue.FromJson.encodeEffect(reparsed)
+      assert.strictEqual(reformatted, formatted)
     }),
     runs
   )

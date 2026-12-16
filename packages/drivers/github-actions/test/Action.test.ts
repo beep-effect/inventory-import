@@ -71,33 +71,30 @@ const putVariable = (entry: readonly [string, string | undefined]): void => {
 
 // Spies on the real console and sets the runner variables for one layer's life, restoring both after.
 const captureLayer = (env: Readonly<Record<string, string | undefined>>) =>
-  Layer.effect(
-    Captured,
-    Effect.map(
-      Effect.acquireRelease(
-        Effect.sync(() => {
-          const lines: Array<string> = []
-          const spy = vi.spyOn(console, "log").mockImplementation((...parts: ReadonlyArray<unknown>) => {
-            lines.push(pipe(parts, A.map(String), A.join(" ")))
-          })
-          const variables = { ...RUNNER_ENV, ...env }
-          const previousEnv = MutableHashMap.fromIterable(
-            A.map(R.keys(variables), (name) => [name, runnerEnvironment[name]] as const)
-          )
-          A.forEach(R.toEntries(variables), putVariable)
-          return { lines, spy, previousEnv }
-        }),
-        ({ spy, previousEnv }) =>
-          Effect.sync(() => {
-            spy.mockRestore()
-            A.forEach(A.fromIterable(previousEnv), putVariable)
-          })
-      ),
-      (held) => {
-        const lines: CapturedShape["lines"] = held.lines
-        return Captured.of({ lines })
-      }
-    )
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const lines: Array<string> = []
+      const spy = vi.spyOn(console, "log").mockImplementation((...parts: ReadonlyArray<unknown>) => {
+        lines.push(pipe(parts, A.map(String), A.join(" ")))
+      })
+      const variables = { ...RUNNER_ENV, ...env }
+      const previousEnv = MutableHashMap.fromIterable(
+        A.map(R.keys(variables), (name) => [name, runnerEnvironment[name]] as const)
+      )
+      A.forEach(R.toEntries(variables), putVariable)
+      return { lines, spy, previousEnv }
+    }),
+    ({ spy, previousEnv }) =>
+      Effect.sync(() => {
+        spy.mockRestore()
+        pipe(previousEnv, A.fromIterable, A.forEach(putVariable))
+      })
+  ).pipe(
+    Effect.map((held) => {
+      const lines: CapturedShape["lines"] = held.lines
+      return Captured.of({ lines })
+    }),
+    Layer.effect(Captured)
   )
 
 const mainExit: {
@@ -130,7 +127,7 @@ const verdict: {
   <E, R = never>(
     program: Effect.Effect<void, E, ActionServices | R>,
     options: ActionRunOptions<R>
-  ): Effect.Effect<number> => Effect.map(mainExit(program, options), exitCodeOf)
+  ): Effect.Effect<number> => mainExit(program, options).pipe(Effect.map(exitCodeOf))
 )
 
 const runVerdict = (launch: (teardown: Runtime.Teardown) => void): Effect.Effect<number> =>
@@ -382,12 +379,12 @@ describe("Action.main", () => {
       "wires an extra layer against the runtime's own services",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Captured> {
         const { lines } = yield* Captured
-        const extra = Layer.effect(
-          Extra,
-          Effect.map(ActionEnvironment, (env) => {
+        const extra = ActionEnvironment.pipe(
+          Effect.map((env) => {
             const describe: ExtraShape["describe"] = env.get("GITHUB_JOB")
             return Extra.of({ describe })
-          })
+          }),
+          Layer.effect(Extra)
         )
         const code = yield* verdict(
           Effect.gen(function* () {
@@ -439,7 +436,7 @@ describe("Action.main", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Captured> {
         const { lines } = yield* Captured
         const code = yield* verdict(
-          Effect.flatMap(Effect.log("halfway through"), () => Effect.fail(Boom.make({ detail: "later" }))),
+          Effect.log("halfway through").pipe(Effect.flatMap(() => Effect.fail(Boom.make({ detail: "later" })))),
           {}
         )
         assert.isTrue(A.some(lines, (line) => Str.includes("halfway through")(line)))

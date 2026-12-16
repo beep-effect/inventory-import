@@ -205,7 +205,8 @@ const withStepDebugLogLevel = Effect.fn("Action.withStepDebugLogLevel")(function
  *
  * import { ActionFailedError, describeCause } from "@beep/github-actions/Action"
  *
- * describeCause(Cause.fail(ActionFailedError.make({ summary: "build failed" })))
+ * const cause = Cause.fail(ActionFailedError.make({ summary: "build failed" }))
+ * describeCause(cause)
  * // => "[ActionFailedError]: Action failed: build failed"
  * ```
  *
@@ -502,7 +503,9 @@ export class Action {
       program: Effect.Effect<void, E, ActionServices | R>,
       options: ActionRunOptions<R>
     ): Effect.Effect<void, ActionFailedError> => {
-      const composed: Layer.Layer<ActionServices | R> = O.match(O.fromUndefinedOr(options.layer), {
+      // A layer's output is contravariant, so the runtime alone and the runtime with the extra layer both read as a
+      // layer of the action services; the context it builds holds the extra services too.
+      const composed: Layer.Layer<ActionServices> = O.match(O.fromUndefinedOr(options.layer), {
         onNone: () => ActionRuntime.layer,
         onSome: (extra) => Layer.mergeAll(ActionRuntime.layer, Layer.provide(extra, ActionRuntime.layer))
       })
@@ -510,8 +513,11 @@ export class Action {
       const leveled = options.stepDebugLogLevel === false ? program : withStepDebugLogLevel(program)
 
       return Effect.scopedWith((scope) =>
-        Effect.flatMap(Layer.buildWithScope(composed, scope), (context) =>
-          Effect.provideContext(leveled, Context.makeUnsafe<ActionServices | R>(context.mapUnsafe))
+        composed.pipe(
+          Layer.buildWithScope(scope),
+          Effect.flatMap((context) =>
+            Effect.provideContext(leveled, Context.makeUnsafe<ActionServices | R>(context.mapUnsafe))
+          )
         )
       ).pipe(
         Effect.catchCause((cause) =>

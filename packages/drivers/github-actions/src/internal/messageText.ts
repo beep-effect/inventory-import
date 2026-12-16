@@ -58,8 +58,8 @@ export declare namespace Frame {
  * import { framed } from "./messageText.ts"
  *
  * const status = framed({ prefix: " with status " })
- * `refused${status(403)}` // => "refused with status 403"
- * `refused${status(undefined)}` // => "refused"
+ * status(403) // => " with status 403"
+ * status(undefined) // => ""
  * ```
  *
  * @category formatting
@@ -77,7 +77,7 @@ export const framed = (frame: Frame.Encoded): ((value: string | number | undefin
  * ```ts
  * import { detailText } from "./messageText.ts"
  *
- * `failed${detailText("disk full")}` // => "failed: disk full"
+ * detailText("disk full") // => ": disk full"
  * ```
  *
  * @category formatting
@@ -92,7 +92,7 @@ export const detailText = framed({ prefix: ": " })
  * ```ts
  * import { statusText } from "./messageText.ts"
  *
- * `refused${statusText(403)}` // => "refused with status 403"
+ * statusText(403) // => " with status 403"
  * ```
  *
  * @category formatting

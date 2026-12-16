@@ -80,7 +80,7 @@ describe("ActionLogger", () => {
         const omitted: WithStepOptions.Encoded = {}
         const value4 = yield* S.decodeEffect(WithStepOptions)(omitted)
         assert.deepStrictEqual(value4, WithStepOptions.make({}))
-        const value5 = yield* S.encodeEffect(WithStepOptions)(WithStepOptions.make(omitted))
+        const value5 = yield* S.encodeEffect(WithStepOptions)(WithStepOptions.make({}))
         assert.deepStrictEqual(value5, {})
         for (const summary of ["", "Published"]) {
           const options: WithStepOptions.Encoded = { summary }
@@ -284,7 +284,7 @@ describe("ActionLogger", () => {
             const logger = yield* ActionLogger
             const value = yield* logger.withBuffer(
               "install",
-              Effect.as(Effect.andThen(Effect.logInfo("resolving"), Effect.logInfo("done")), 7),
+              Effect.logInfo("resolving").pipe(Effect.andThen(Effect.logInfo("done")), Effect.as(7)),
               { onSuccess: "Discard" }
             )
             assert.strictEqual(value, 7)
@@ -474,7 +474,7 @@ describe("ActionLogger", () => {
           const logger = yield* ActionLogger
           const value = yield* logger.withStep(
             "install",
-            Effect.as(Effect.andThen(Effect.logInfo("resolving"), Effect.logInfo("done")), 7)
+            Effect.logInfo("resolving").pipe(Effect.andThen(Effect.logInfo("done")), Effect.as(7))
           )
           assert.strictEqual(value, 7)
           const lines12 = yield* lines
