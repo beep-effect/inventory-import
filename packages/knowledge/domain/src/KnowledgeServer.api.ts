@@ -16,6 +16,12 @@ import { $I } from "./internal/identity.ts"
  */
 export class KnowledgeServer extends Domain.Api(
   "KnowledgeServer",
-  { model: Knowledge, commands: [], streams: [], views: [], queries: [] },
+  {
+    model: Knowledge,
+    commands: ["SubmitProposal", "AcceptProposal", "RejectProposal", "WithdrawPublication"],
+    streams: [],
+    views: [],
+    queries: []
+  },
   $I.named("KnowledgeServer", { description: "Commands the server sends after checking the request." })
 ) {}

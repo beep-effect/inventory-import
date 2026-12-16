@@ -16,6 +16,20 @@ import { $I } from "./internal/identity.ts"
  */
 export class KnowledgeMember extends Domain.Api(
   "KnowledgeMember",
-  { model: Knowledge, commands: [], streams: [], views: [], queries: [] },
+  {
+    model: Knowledge,
+    commands: [],
+    streams: [],
+    views: ["GetWorkItemVersions"],
+    queries: [
+      "GetWorkItem",
+      "ListMyProposals",
+      "ListReviewQueue",
+      "OpenEvidence",
+      "ListOpenBlockers",
+      "GetPulse",
+      "GetReviewMeasures"
+    ]
+  },
   $I.named("KnowledgeMember", { description: "Reads available to members through the session boundary." })
 ) {}
