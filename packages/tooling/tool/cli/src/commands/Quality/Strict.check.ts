@@ -48,7 +48,7 @@ import { Seconds, stopwatch } from "../../internal/time.ts"
  *
  * **Details**
  *
- * One finding of the type-checker's Effect diagnostics.
+ * The file path is absolute, and the line and column count from 1. `Finding.equivalence` compares two findings field by field.
  *
  * @category models
  */
@@ -470,7 +470,7 @@ const withoutLedger: {
 } = dual(2, (plugin: Record<string, unknown>, rules: ReadonlyArray<string>): PluginWithoutLedger => {
   const ledgered = (override: unknown): boolean => {
     const severity = record(field(field(override, "options"), "diagnosticSeverity"))
-    return R.keys(severity).length === rules.length && A.every(rules, (rule) => severity[rule] === "off")
+    return R.size(severity) === rules.length && A.every(rules, (rule) => severity[rule] === "off")
   }
   return { ...plugin, overrides: A.filter(list(plugin["overrides"]), (override) => !ledgered(override)) }
 })

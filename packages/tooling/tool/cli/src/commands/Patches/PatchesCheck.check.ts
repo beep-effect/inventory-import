@@ -643,7 +643,7 @@ export declare namespace PatchesCheckFinding {
  * each of its tasks' hashes, and so into every task that waits for it, and the tooling package's changes with every
  * law.
  *
- * @category models
+ * @category constants
  */
 export const installedTask = "@inventory/patches#patches:installed"
 

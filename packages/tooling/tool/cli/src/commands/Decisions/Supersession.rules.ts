@@ -501,6 +501,6 @@ export const markedText = (input: {
 /**
  * The decision a path or an identifier names, as a file from the root: `.md` added when it has none.
  *
- * @category getters
+ * @category converting
  */
 export const decisionFileOf = (named: string): string => (Str.endsWith(".md")(named) ? named : `${named}.md`)

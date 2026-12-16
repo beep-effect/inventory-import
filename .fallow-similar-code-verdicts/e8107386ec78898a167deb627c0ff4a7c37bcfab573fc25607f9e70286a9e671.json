@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e8107386ec78898a167deb627c0ff4a7c37bcfab573fc25607f9e70286a9e671",
+  "review_key": "similar-code:review:v1:0938a255724b58d58fb42c1998dca5c46dd1b09d0f5b564a4f5dd067de5cac6f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "optionalFieldTexts lists the optional fields in write order as their git text; renderEntryLines writes the header, path and url lines and then the present optional fields from that list."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ec632f90d598fa7807bfe11744358baaada6cb93661d5aeaf9565ef7a2671654",
+  "review_key": "similar-code:review:v1:09a5c4f3679255c8d1764d0dc0d86980a2c4ca708f414f729445472ed2779978",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "diffListFlags renders --no-renames and --diff-filter for name-only listings; diffPatchTarget renders --cached, the range and the pathspec of a patch diff."
+}

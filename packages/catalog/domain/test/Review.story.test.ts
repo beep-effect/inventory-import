@@ -7,6 +7,7 @@
 
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -100,7 +101,13 @@ import { AgentRun } from "@inventory/kernel/AgentRun"
 import { ImportOutcomes } from "../src/Draft/ImportOutcomes.query.ts"
 import { ImportResultCounts } from "../src/Draft/ImportResultCounts.query.ts"
 import { ImportChanges } from "../src/Import/ImportChanges.query.ts"
-import { ConfirmPressed, ImportHistory } from "../src/Import/ImportHistory.stream.ts"
+import {
+  ConfirmPressed,
+  Confirmed,
+  ImportHistory,
+  TakeBackPressed,
+  TakenBack
+} from "../src/Import/ImportHistory.stream.ts"
 import { PastImports } from "../src/Import/PastImports.query.ts"
 import { TakeBackPreview } from "../src/Import/TakeBackPreview.query.ts"
 import { columnsByHand, columnsByHeading, skuInA, skuInB, tagsNone, unitCostListPrice, uomUnit } from "./columnTexts.ts"
@@ -850,6 +857,124 @@ it.effect("a plan built before the last act may not be confirmed after it", () =
     Story.streamed(ImportHistory, life, anaPressed)
   )
 )
+// Ana of Example Works, as every line of the import's history she pressed names her.
+const anaInPrairie = { organizationId: "org_prairie", by: "ana", byName: "Member ana" }
+// What the second round of a reopened import confirms: ten more created over the first round's 155.
+const second = { created: 10, updated: 0, already: 155, notImported: 35 }
+// Ana confirms that second round, at change 3, and what it records.
+const confirmSecond = ConfirmImport.Command.make({
+  importId: id,
+  seen: 2,
+  planAt: 2,
+  planId: "confirm-3",
+  shown: "10",
+  plan: "10",
+  ...second
+})
+const confirmedSecond = ImportConfirmed.Event.make({ change: 3, plan: "confirm-3", ...second, by: "ana" })
+// The story's clock starts here and moves only when a story moves it.
+const storyStart = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z")
+// A minute after the story's start, when the story below has moved its clock once.
+const minuteIn = DateTime.makeUnsafe("2026-01-01T00:01:00.000Z")
+// A line is dated by its press, not by the write or walk it waits for: the clock moves a minute between the confirm
+// and its write, so the confirm's line reads the start and the take-back's, pressed after, the minute.
+it.effect("a confirm and its take-back are two lines of the import's history, in order, each with who pressed it", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, ana),
+    Story.when(confirm({ seen: 0, planAt: 0 })),
+    Story.then(life, confirmed(1)),
+    Story.streamed(
+      ImportHistory,
+      life,
+      ConfirmPressed.make({
+        organizationId: "org_prairie",
+        by: "ana",
+        byName: "Member ana",
+        plan: "confirm-1",
+        ...counts
+      })
+    ),
+    // The confirm's line is written once its items are, a minute later, with what the write stored.
+    Story.advance("1 minute"),
+    Story.when(markWritten({ change: 1, created: 155, updated: 0 })),
+    Story.then(life, written({ change: 1, created: 155, updated: 0 })),
+    Story.streamed(
+      ImportHistory,
+      life,
+      Confirmed.make({
+        organizationId: "org_prairie",
+        by: "ana",
+        byName: "Member ana",
+        plan: "confirm-1",
+        at: storyStart,
+        created: 155,
+        updated: 0,
+        already: 0,
+        notImported: 45
+      })
+    ),
+    // Dana takes it back: her press, then her line once the walk is done, under her name, not Ana's. The story's walk
+    // finds no item to take out, so the line carries what that walk did, as every take-back line does.
+    Story.provide(CurrentActor, dana),
+    Story.when(TakeBackImport.Command.make({ importId: id, seen: 1, kept: 0, keptReplaced: 0 })),
+    Story.then(
+      life,
+      ImportTakenBack.Event.make({ change: 2, removed: 155, kept: 0, restored: 0, keptReplaced: 0, by: "dana" }),
+      ItemsTakenBack.Event.make({ ...walk({ takeBack: 2, removed: 0 }), by: "dana" })
+    ),
+    Story.streamed(
+      ImportHistory,
+      life,
+      TakeBackPressed.make({ organizationId: "org_prairie", by: "dana", byName: "Member dana", change: 2 }),
+      TakenBack.make({
+        organizationId: "org_prairie",
+        by: "dana",
+        byName: "Member dana",
+        change: 2,
+        at: minuteIn,
+        removed: 0,
+        restored: 0,
+        kept: 0
+      })
+    ),
+    Story.streamed(ImportHistory, life)
+  )
+)
+// A take-back of two confirms in force is one line, after a line for each confirm.
+it.effect("a take-back of two confirms is one line of the import's history, after the two confirms' lines", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, ana),
+    Story.when(confirm({ seen: 0, planAt: 0 })),
+    Story.then(life, confirmed(1)),
+    Story.when(markWritten({ change: 1, created: 155, updated: 0 })),
+    Story.then(life, written({ change: 1, created: 155, updated: 0 })),
+    Story.when(ReopenImport.Command.make({ importId: id, seen: 1 })),
+    Story.then(life, ImportReopened.Event.make({ change: 2, by: "ana" })),
+    Story.when(confirmSecond),
+    Story.then(life, confirmedSecond),
+    Story.when(markWritten({ change: 3, created: 10, updated: 0 })),
+    Story.then(life, written({ change: 3, created: 10, updated: 0 })),
+    Story.when(TakeBackImport.Command.make({ importId: id, seen: 3, kept: 0, keptReplaced: 0 })),
+    Story.then(
+      life,
+      ImportTakenBack.Event.make({ change: 4, removed: 165, kept: 0, restored: 0, keptReplaced: 0, by: "ana" }),
+      walkedNothing(4)
+    ),
+    Story.streamed(
+      ImportHistory,
+      life,
+      ConfirmPressed.make({ ...anaInPrairie, plan: "confirm-1", ...counts }),
+      Confirmed.make({ ...anaInPrairie, plan: "confirm-1", at: storyStart, ...counts }),
+      ConfirmPressed.make({ ...anaInPrairie, plan: "confirm-3", ...second }),
+      Confirmed.make({ ...anaInPrairie, plan: "confirm-3", at: storyStart, ...second }),
+      TakeBackPressed.make({ ...anaInPrairie, change: 4 }),
+      TakenBack.make({ ...anaInPrairie, change: 4, at: storyStart, removed: 0, restored: 0, kept: 0 })
+    ),
+    Story.streamed(ImportHistory, life)
+  )
+)
 it.effect("a plan that would do something else than the button said is refused: the stored items changed", () =>
   story(
     Story.given(life, staged),
@@ -1023,32 +1148,8 @@ it.effect("a take-back takes back everything in force: the second round's items 
   story(
     Story.given(life, staged, confirmed(1), ImportReopened.Event.make({ change: 2, by: "ana" })),
     Story.provide(CurrentActor, ana),
-    Story.when(
-      ConfirmImport.Command.make({
-        importId: id,
-        seen: 2,
-        planAt: 2,
-        planId: "confirm-3",
-        shown: "10",
-        plan: "10",
-        created: 10,
-        updated: 0,
-        already: 155,
-        notImported: 35
-      })
-    ),
-    Story.then(
-      life,
-      ImportConfirmed.Event.make({
-        change: 3,
-        plan: "confirm-3",
-        created: 10,
-        updated: 0,
-        already: 155,
-        notImported: 35,
-        by: "ana"
-      })
-    ),
+    Story.when(confirmSecond),
+    Story.then(life, confirmedSecond),
     Story.when(TakeBackImport.Command.make({ importId: id, seen: 3, kept: 0, keptReplaced: 0 })),
     Story.rejected(ItemsStillBeingWritten.make({})),
     Story.when(markWritten({ change: 3, created: 10, updated: 0 })),

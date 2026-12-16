@@ -1487,7 +1487,7 @@ const drizzleInApp = (path: string): boolean =>
  *
  * decision: drizzle-is-allowed-in-the-apps-server-tests-and-the-model-worker
  *
- * @category getters
+ * @category constants
  */
 export const drizzleAppPlaces: ReadonlyArray<string> = ["apps/inventory/test/server/", "apps/model/src/"]
 
@@ -1499,7 +1499,7 @@ export const drizzleAppPlaces: ReadonlyArray<string> = ["apps/inventory/test/ser
  *
  * decision: the-app-imports-a-host-only-on-its-server-side
  *
- * @category getters
+ * @category constants
  */
 export const hostAppPlaces: ReadonlyArray<string> = ["apps/inventory/test/server/", "apps/model/"]
 
@@ -1655,7 +1655,7 @@ class RootDeclared extends S.Opaque<RootDeclared, { readonly brand: unique symbo
 ) {}
 
 /**
- * Checks every workspace under `apps` and `packages`.
+ * Checks every workspace, and the repository root's own code files and package.json, returning the findings led by a refusal, or a single finding that the boundaries held.
  *
  * @category programs
  */

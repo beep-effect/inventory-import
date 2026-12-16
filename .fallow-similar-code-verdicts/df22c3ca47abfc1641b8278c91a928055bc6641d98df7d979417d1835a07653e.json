@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:df22c3ca47abfc1641b8278c91a928055bc6641d98df7d979417d1835a07653e",
+  "review_key": "similar-code:review:v1:38d1be2b255a37d83cf3d50436271cbde4c84a0174a98dccd3c1b5997d4518fb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readIdentityFile reports R1 findings for a package composer, including the source location and suggested declaration. fixIdentity edits imports and annotations in package source and returns rewrite counts and refusals. Its composer repair relies on the reader to validate the resulting source."
+}

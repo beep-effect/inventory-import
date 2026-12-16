@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e4283005d1d163b4b61468103a677134a28f6401adc860b07522e189d1fab7dd",
+  "review_key": "similar-code:review:v1:92b53d8ba709a30a9d0b3ff7658ccd860c8e41074b38e761e0e60812037bd4c8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "A no-op row decision preserves the open import’s change count. Recording a suggestion on an open import must move passAt from zero to a nonzero value."
+}

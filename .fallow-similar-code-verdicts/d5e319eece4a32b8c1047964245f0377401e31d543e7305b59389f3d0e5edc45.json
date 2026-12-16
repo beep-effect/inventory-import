@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d5e319eece4a32b8c1047964245f0377401e31d543e7305b59389f3d0e5edc45",
+  "review_key": "similar-code:review:v1:8b2417d1ee6cbb3deacdd2fd4115fe0fee0988b15db9243ae30c6b7d5963e295",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sessionOf builds a story's session of a member sending as themselves with the role given; operatorAs builds an admin's session with an operator at the keyboard, impersonating or named. They are different sessions the stories refuse or accept differently."
+}

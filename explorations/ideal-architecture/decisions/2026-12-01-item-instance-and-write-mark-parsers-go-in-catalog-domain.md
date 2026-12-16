@@ -3,6 +3,8 @@ type: Decision
 title: "The item instance and write mark parsers go in catalog-domain, with order 5"
 date: 2026-12-01
 state: answered
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-16-the-projections-shared-code-splits-by-the-kernel-test#WritePlace in catalog-domain beside WriteMark: WritePlace moves to the kernel, WriteMark stays in catalog-domain"
 ---
 
 Schema-and-unions step 5, order 4, named `RowId`, `ItemInstanceId` and `WriteMark` as `S.TemplateLiteralParser` in

@@ -22,6 +22,7 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
+import * as Utf8 from "@beep/text/Utf8"
 
 import { TarMember } from "./Alchemy.schema.ts"
 
@@ -275,10 +276,10 @@ const overflows = ({ value, digits }: { readonly value: number; readonly digits:
 
 /** A record of a pax header, `"<length> <keyword>=<value>\n"`, its length counted as `tarfile` counts it. */
 const paxRecord = ([keyword, value]: readonly [string, string]): Uint8Array => {
-  const body = encoder.encode(`${keyword}=${value}\n`)
-  const own = body.length + 1
+  const body = `${keyword}=${value}\n`
+  const own = Utf8.byteLength(body) + 1
   const length = A.reduce(A.range(1, 8), 0, (p) => own + `${p}`.length)
-  return encoder.encode(`${length} ${keyword}=${value}\n`)
+  return encoder.encode(`${length} ${body}`)
 }
 
 /**

@@ -732,7 +732,7 @@ layer(here)("on this repository", (it) => {
     "the workflow plans once, allocates each job from the plan, and each job derives the plan again before its work",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
-      const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
+      const text = yield* repo.text(repo.join(repo.root, ".github/workflows/fleet-ci.yml"))
       expect(Str.includes("run: bun run beep ci plan --github")(text)).toBe(true)
       for (const job of MatrixJob.literals) {
         expect(Str.includes(`contains(fromJSON(needs.plan.outputs.jobs), '${job}')`)(text), job).toBe(true)
@@ -750,7 +750,7 @@ layer(here)("on this repository", (it) => {
     "the preview and the two fallow jobs start from the plan's `started` list, derive it again, and ask no profile of their own",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
-      const ci = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
+      const ci = yield* repo.text(repo.join(repo.root, ".github/workflows/fleet-ci.yml"))
       expect(Str.includes("started: ${{ steps.plan.outputs.started }}")(ci)).toBe(true)
       for (const [job, partition] of [
         ["preview", "preview"],
@@ -773,7 +773,7 @@ layer(here)("on this repository", (it) => {
         true
       )
       expect(Str.includes("  PUSH_BASE: ${{ github.event_name == 'push' && github.event.before")(ci)).toBe(true)
-      for (const file of ["deploy.yml", "fallow.yml"]) {
+      for (const file of ["deploy.yml", "fleet-deploy.yml", "fallow.yml", "fleet-fallow.yml"]) {
         const text = yield* repo.text(repo.join(repo.root, `.github/workflows/${file}`))
         expect(Str.includes("beep check profile")(text), file).toBe(false)
         expect(Str.includes("pull_request:\n    types: [opened")(text), file).toBe(false)
@@ -785,7 +785,7 @@ layer(here)("on this repository", (it) => {
     "the workflow runs every partition of the table, in the job the plan allocates it to, and names no other",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
-      const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
+      const text = yield* repo.text(repo.join(repo.root, ".github/workflows/fleet-ci.yml"))
       // Each job's lines, from its key to the next job's; a step runs a partition when the runner holds it.
       const sections = Str.split(/^ {2}(?=[a-z-]+:$)/m)(text)
       const named = (job: MatrixJob): ReadonlyArray<string> =>
@@ -812,7 +812,7 @@ layer(here)("on this repository", (it) => {
     "a workflow skips work only on an answer that says so: no step runs on `== 'true'` of `run`",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
-      const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
+      const text = yield* repo.text(repo.join(repo.root, ".github/workflows/fleet-ci.yml"))
       expect(Str.includes("steps.profile.outputs.run == 'true'")(text)).toBe(false)
       expect(Str.includes("steps.profile.outputs.documents != 'false'")(text)).toBe(false)
     })
@@ -862,6 +862,9 @@ const fakePlan = (documents: boolean) =>
     : planLine({
         allocated: [
           "rest-longest",
+          "rest-drivers",
+          "rest-modeling-heavy",
+          "rest-modeling",
           "rest-others",
           "rest-docs",
           "rest-app",

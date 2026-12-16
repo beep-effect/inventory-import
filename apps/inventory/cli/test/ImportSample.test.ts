@@ -14,13 +14,16 @@ import * as Result from "effect/Result"
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
+import { isPreviewOrigin } from "../src/commands/Journey/ImportSample.command.ts"
 import type { Seen } from "../src/commands/Journey/ImportSample.rules.ts"
 import {
   countOf,
   countsOf,
   differences,
   firstNumber,
-  nothingToImport
+  readyForSample,
+  reviewRefusal,
+  seenLines
 } from "../src/commands/Journey/ImportSample.rules.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
 import { Journey } from "../src/commands/Journey/Journey.service.ts"
@@ -47,6 +50,35 @@ describe("what import-sample reads", () => {
   })
 })
 
+describe("repeatable sample uploads", () => {
+  const inventory = { fileName: "import-sample-run.csv", baseline: 27, expected: 155, after: "182 items" }
+
+  it("rejects an overlap before confirming", () => {
+    expect(reviewRefusal({ review: seen.review, expected: 155 })).toEqual(O.none())
+    expect(reviewRefusal({ review: countsOf(["Ready 154"]), expected: 155 })).toEqual(
+      O.some("Expected 155 ready rows with fresh SKUs. No items were confirmed. Retry with another sample.")
+    )
+    expect(readyForSample({ review: countsOf(["Ready 154", "Already there 1"]), expected: 155 })).toBe(false)
+    expect(readyForSample({ review: countsOf(["Ready 155", "Already there 1"]), expected: 155 })).toBe(false)
+  })
+
+  it("checks each run against its own starting count and records the file", () => {
+    expect(differences({ ...seen, inventory })).toEqual([])
+    expect(seenLines({ ...seen, inventory })).toContain("File: import-sample-run.csv")
+    expect(differences({ ...seen, inventory: { ...inventory, baseline: 182, after: "337 items" } })).toEqual([])
+  })
+
+  it("fails when a successful Result leaves the stored count short or replaces an item", () => {
+    expect(differences({ ...seen, inventory: { ...inventory, after: "181 items" } })).toEqual([
+      'Items: expected 182 after importing import-sample-run.csv, read "181 items"'
+    ])
+    const result = countsOf(["Imported 154", "Updated 1", "Not imported 45", "All 200"])
+    expect(differences({ ...seen, result, inventory })).toEqual([
+      "Result: expected 155 new items from import-sample-run.csv"
+    ])
+  })
+})
+
 describe("how import-sample judges the import", () => {
   it("finds nothing wrong when the Result step agrees with the confirm and adds up to the rows read", () => {
     expect(differences(seen)).toEqual([])
@@ -69,35 +101,82 @@ describe("how import-sample judges the import", () => {
   })
 
   it("says to launch a fresh Dev stack when the Review counts nothing Ready", () => {
-    expect(nothingToImport(countsOf(["Already there 155", "Cannot import 21", "All 200"]))).toEqual(
+    expect(
+      reviewRefusal({ review: countsOf(["Already there 155", "Cannot import 21", "All 200"]), expected: undefined })
+    ).toEqual(
       O.some(
         "the Review counts no row Ready (Already there 155): this app has imported items_messy.csv before. Launch a fresh Dev stack and run the journey again"
       )
     )
-    expect(nothingToImport(seen.review)).toEqual(O.none())
+    expect(reviewRefusal({ review: seen.review, expected: undefined })).toEqual(O.none())
   })
 })
 
 const journey = cliOf(journeyCommand)
 
+describe("preview credentials", () => {
+  const host = "inventory-website-pr-1761-4inr4qpljfrwifio.elpresidank.workers.dev"
+  it("accepts the deployed website origin only", () => {
+    expect(isPreviewOrigin(new URL(`https://${host}`))).toBe(true)
+    for (const url of [
+      `http://${host}`,
+      `https://${host}:8443`,
+      `https://${host}.example.org`,
+      `https://user@${host}`,
+      `https://${host}@example.org`,
+      `https://sub.${host}`,
+      "https://inventory-website-pr-1.elpresidank.workers.dev",
+      "https://inventory-website-staging.elpresidank.workers.dev",
+      "https://inventory-website-pr-1761-4inr4qpljfrwifio.example.workers.dev"
+    ])
+      expect(isPreviewOrigin(new URL(url))).toBe(false)
+  })
+
+  it.effect(
+    "refuses other sites before requesting credentials or a browser",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      for (const name of ["import-sample", "take-back"]) {
+        const ran = yield* ranIn({
+          tree: {},
+          run: journey(["journey", name, "--origin", "https://example.org", "--preview"]).pipe(built(Journey.layer)),
+          tools: noTools,
+          env: {}
+        })
+        expect(ran.result).toEqual(
+          Result.fail(
+            CommandFailed.make({
+              message:
+                "--preview requires the HTTPS origin of an inventory pull request preview on elpresidank.workers.dev"
+            })
+          )
+        )
+      }
+    })
+  )
+})
+
 describe("import-sample, run through its command line", () => {
   it.effect(
     "with CHROME_PATH naming no file says where it looked and that nothing was run",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const ran = yield* ranIn({
-        tree: {},
-        run: journey(["journey", "import-sample", "--origin", "http://localhost:1337"]).pipe(built(Journey.layer)),
-        tools: noTools,
-        env: { CHROME_PATH: "/nope" }
-      })
-      expect(ran.result).toEqual(
-        Result.fail(
-          CommandFailed.make({
-            message: `import-sample FAIL  no browser at ${diagnosticPath({ text: "/nope", file: "/nope" })}: set CHROME_PATH. Nothing was run.`
-          })
+      for (const flags of [[], ["--repeatable"]]) {
+        const ran = yield* ranIn({
+          tree: {},
+          run: journey(["journey", "import-sample", "--origin", "http://localhost:1337", ...flags]).pipe(
+            built(Journey.layer)
+          ),
+          tools: noTools,
+          env: { CHROME_PATH: "/nope" }
+        })
+        expect(ran.result).toEqual(
+          Result.fail(
+            CommandFailed.make({
+              message: `import-sample FAIL  no browser at ${diagnosticPath({ text: "/nope", file: "/nope" })}: set CHROME_PATH. Nothing was run.`
+            })
+          )
         )
-      )
-      expect([ran.out, ran.err]).toEqual([[], []])
+        expect([ran.out, ran.err]).toEqual([[], []])
+      }
     })
   )
 })

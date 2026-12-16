@@ -22,6 +22,7 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { alignedRows, groupedCount } from "../../internal/reportFormatting.ts"
+import { bareJobName } from "../Check/CiPartition.schema.ts"
 import type { RunRead, SpanListing, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
 import {
   AnswerTally,
@@ -236,7 +237,7 @@ const answerTally = (input: {
 }): AnswerTally => {
   const times = A.getSomes(
     A.map(input.reads, (read) =>
-      A.findFirst(read.jobs, (job) => job.name === input.name).pipe(
+      A.findFirst(read.jobs, (job) => bareJobName(job.name) === input.name).pipe(
         O.filter((job) => endedAs({ conclusion: job.conclusion, as: ["success", "failure"] })),
         O.flatMap((job) => job.completed_at),
         O.map((completed) => DateTime.distance(read.run.created_at, completed))
@@ -265,7 +266,7 @@ const jobTallies = (input: {
       R.toEntries(
         A.groupBy(
           A.flatMap(input.reads, (read) => read.jobs),
-          (job) => job.name
+          (job) => bareJobName(job.name)
         )
       ),
       byName

@@ -1,21 +1,27 @@
 /**
- * Exercises journey command refusals before launching a browser. Both journeys report a missing Chrome executable
+ * Exercises journey command refusals before launching a browser. The journeys report a missing Chrome executable
  * and the reviewer journey rejects an unknown expectation. Hosted browser jobs cover grid input and concurrent
  * reviewers on the running app.
  *
  * @packageDocumentation
  */
 
+import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import type * as PlatformError from "effect/PlatformError"
 import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
+import { runEvidence } from "../src/commands/Journey/ImportSample.command.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
+import type { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
 import { Journey } from "../src/commands/Journey/Journey.service.ts"
 import { differences } from "../src/commands/Journey/TwoReviewers.rules.ts"
 import { built, cliOf, noTools, ranIn } from "./support/folder.ts"
@@ -30,6 +36,34 @@ const played = (input: { readonly args: ReadonlyArray<string>; readonly chrome: 
     tools: noTools,
     env: { CHROME_PATH: input.chrome }
   })
+
+it.effect(
+  "keeps a partial take-back run separate from a previous successful record",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    PlatformError.PlatformError | JourneyFailed,
+    FileSystem.FileSystem | Scope.Scope
+  > {
+    const fs = yield* FileSystem.FileSystem
+    const root = yield* fs.makeTempDirectoryScoped()
+    const directory = `${root}/take-back-kept`
+    const first = yield* runEvidence(directory)
+    yield* fs.writeFileString(`${first}/record.txt`, "passed")
+    yield* fs.writeFileString(`${first}/05-keep-confirm.png`, "first")
+    const retry = yield* runEvidence(directory)
+    yield* fs.writeFileString(`${retry}/05-keep-confirm.png`, "retry")
+    const files = yield* fs.readDirectory(retry)
+    expect(files).toEqual(["05-keep-confirm.png"])
+    const original = yield* fs.readFileString(`${first}/05-keep-confirm.png`)
+    expect(original).toBe("first")
+    const record = yield* fs.readFileString(`${first}/record.txt`)
+    expect(record).toBe("passed")
+    const last = yield* runEvidence(directory)
+    yield* fs.writeFileString(`${last}/record.txt`, "new result")
+    const partial = yield* fs.readDirectory(retry)
+    expect(partial).toEqual(["05-keep-confirm.png"])
+  }, built(NodeServices.layer))
+)
 
 describe("journey, run through its command line", () => {
   it.effect(
@@ -47,20 +81,22 @@ describe("journey, run through its command line", () => {
     })
   )
 
-  it.effect(
-    "two-reviewers with CHROME_PATH naming no file says where it looked and that nothing was run",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const ran = yield* played({ args: ["two-reviewers"], chrome: "/nope" })
-      expect(ran.result).toEqual(
-        Result.fail(
-          CommandFailed.make({
-            message: `two-reviewers FAIL  no browser at ${diagnosticPath({ text: "/nope", file: "/nope" })}: set CHROME_PATH. Nothing was run.`
-          })
+  for (const name of ["two-reviewers", "take-back-kept"]) {
+    it.effect(
+      `${name} refuses a missing browser before starting a stack`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        const ran = yield* played({ args: [name], chrome: "/nope" })
+        expect(ran.result).toEqual(
+          Result.fail(
+            CommandFailed.make({
+              message: `${name} FAIL  no browser at ${diagnosticPath({ text: "/nope", file: "/nope" })}: set CHROME_PATH. Nothing was run.`
+            })
+          )
         )
-      )
-      expect([ran.out, ran.err]).toEqual([[], []])
-    })
-  )
+        expect([ran.out, ran.err]).toEqual([[], []])
+      })
+    )
+  }
 
   it.effect(
     "two-reviewers --expect bogus names the flag, the value and the two it takes, and runs nothing",

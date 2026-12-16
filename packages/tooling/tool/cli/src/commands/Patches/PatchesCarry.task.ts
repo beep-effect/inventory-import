@@ -43,7 +43,7 @@ const to = S.String.pipe(S.annotateKey({ description: "The kept file the package
  *
  * **Details**
  *
- * What `patches carry` did with each package's patches: carried them, stopped on one, or had nothing to do.
+ * What `patches carry` did with each package's patches: carried them, stopped on one, could not read them as one package's, or had nothing to do.
  *
  * @category models
  */

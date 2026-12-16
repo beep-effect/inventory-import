@@ -1031,14 +1031,14 @@ layer(here)("CI's check", (it) => {
     "names both widths in every step the check's runner starts, so the host's never replace them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const repo = yield* Repo
-      const source = yield* repo.text(repo.join(repo.root, workflowsFolder, "ci.yml"))
+      const source = yield* repo.text(repo.join(repo.root, workflowsFolder, "fleet-ci.yml"))
       const { jobs } = yield* S.decodeUnknownEffect(Workflow)(parse(source))
       const runs = A.filter(
         A.flatMap(R.values(jobs), (job) => job.steps ?? []),
         (step) => O.exists(O.fromUndefinedOr(step.run), (run) => /beep check (packages|laws)\b/.test(run))
       )
-      // The four parts of the package checks, the two of the laws matrix, and the two first-stage laws in `plan`.
-      expect(runs.length).toBe(8)
+      // The seven parts of the package checks, the two of the laws matrix, and the two first-stage laws in `plan`.
+      expect(runs.length).toBe(11)
       // A host whose every source says something else: CI's own words and variables still win.
       const host = HostReadings.make({
         turboVariable: O.some("9"),

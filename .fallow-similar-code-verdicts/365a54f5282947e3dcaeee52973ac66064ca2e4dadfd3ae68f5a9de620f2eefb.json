@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:365a54f5282947e3dcaeee52973ac66064ca2e4dadfd3ae68f5a9de620f2eefb",
+  "review_key": "similar-code:review:v1:2b1fe62bc0e99f5ebe32f0bbcb0ec6f3b03288e5c8d1dd7329fa880f2d33ed7e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "handleOf builds a git test process from chosen exit code, streams and kill effect; fakeSpawner (mcp-kit) builds a spawner whose process pipes stdin and stdout through a stdio host. Test doubles of two packages with different wiring."
+}

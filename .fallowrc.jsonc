@@ -134,16 +134,24 @@
       "packages/client/tsconfig.test.json",
       "packages/drivers/agent-record-ingest/tsconfig.json",
       "packages/drivers/agent-record-ingest/tsconfig.test.json",
+      "packages/drivers/anthropic/tsconfig.json",
+      "packages/drivers/anthropic/tsconfig.test.json",
       "packages/drivers/better-auth/tsconfig.json",
       "packages/drivers/better-auth/tsconfig.test.json",
       "packages/drivers/commands/tsconfig.json",
       "packages/drivers/commands/tsconfig.test.json",
       "packages/drivers/d1/tsconfig.json",
       "packages/drivers/d1/tsconfig.test.json",
+      "packages/drivers/doc-text/tsconfig.json",
+      "packages/drivers/doc-text/tsconfig.test.json",
       "packages/drivers/duckdb/tsconfig.json",
       "packages/drivers/duckdb/tsconfig.test.json",
       "packages/drivers/exiftool/tsconfig.json",
       "packages/drivers/exiftool/tsconfig.test.json",
+      "packages/drivers/firecrawl/tsconfig.json",
+      "packages/drivers/firecrawl/tsconfig.test.json",
+      "packages/drivers/git/tsconfig.json",
+      "packages/drivers/git/tsconfig.test.json",
       "packages/drivers/github/tsconfig.json",
       "packages/drivers/github/tsconfig.test.json",
       "packages/drivers/google-workspace/tsconfig.json",
@@ -154,10 +162,20 @@
       "packages/drivers/n3/tsconfig.test.json",
       "packages/drivers/nlp-mcp/tsconfig.json",
       "packages/drivers/nlp-mcp/tsconfig.test.json",
+      "packages/drivers/openai/tsconfig.json",
+      "packages/drivers/openai/tsconfig.test.json",
       "packages/drivers/openrouter/tsconfig.json",
       "packages/drivers/openrouter/tsconfig.test.json",
+      "packages/drivers/oxigraph/tsconfig.json",
+      "packages/drivers/oxigraph/tsconfig.test.json",
       "packages/drivers/quickbooks-online/tsconfig.json",
       "packages/drivers/quickbooks-online/tsconfig.test.json",
+      "packages/drivers/rdf-canonize/tsconfig.json",
+      "packages/drivers/rdf-canonize/tsconfig.test.json",
+      "packages/drivers/shacl/tsconfig.json",
+      "packages/drivers/shacl/tsconfig.test.json",
+      "packages/drivers/tika/tsconfig.json",
+      "packages/drivers/tika/tsconfig.test.json",
       "packages/drivers/wink/tsconfig.json",
       "packages/drivers/wink/tsconfig.test.json",
       "packages/foundation/browser/browser/tsconfig.json",
@@ -277,6 +295,10 @@
       "packages/infra/tsconfig.test.json",
       "packages/kernel/tsconfig.json",
       "packages/kernel/tsconfig.test.json",
+      "packages/knowledge/contract/tsconfig.json",
+      "packages/knowledge/contract/tsconfig.test.json",
+      "packages/knowledge/domain/tsconfig.json",
+      "packages/knowledge/domain/tsconfig.test.json",
       "packages/ontology/tsconfig.json",
       "packages/ontology/tsconfig.test.json",
       "packages/patches/tsconfig.test.json",
@@ -404,6 +426,11 @@
       // swaps two of them (catalog-domain test/instrumentedImports.ts). `laws service-shape` requires every layer to
       // give each member as a shorthand const, never a spread of another store, so each whole layer lists all 29.
       "dup:c2f7957a:2",
+      // Git's members, named one by one in the real service (makeShape) and in its test double (Git.makeTest,
+      // packages/drivers/git/src/Git.service.ts). `laws service-shape` requires every builder of GitShape to give each
+      // member as a shorthand, so both list all of them (Benjamin, 2026-12-15:
+      // explorations/ideal-architecture/decisions/2026-12-15-git-test-double-member-list-is-an-ignored-clone.md).
+      "dup:109f2428:2",
       // The data table's search box (data-table DataTableSearch) and the kit's TableSearch, which Items still draws.
       // The decision "the new table's search box has its own narrow contract" keeps them apart: the new box takes only
       // the search's text and its change, the kit's takes a TanStack table, and TableSearch is left as it is until
@@ -424,7 +451,26 @@
       "dup:90f29855:2", // the shortcut key read in any case, after main reworded TableSearch's description of it
       // Order.rules.ts: shownOrder and groupOrder, two exported duals of one shape. The documentation law asks each
       // calling form of each export for its own block and example, so each declares its overloads in full.
-      "dup:e72aa51d:2"
+      "dup:e72aa51d:2",
+      // The acting member of the access and the usage model (access-domain and usage-domain Actor.context.ts): the
+      // same two kernel ids and role, each in its model's own request context. Each model declares its context in
+      // its own package so the prover reads it through a relative import, as usage's Actor.context.ts says, and
+      // neither domain package depends on the other.
+      "dup:1c18c579:2",
+      // evolveBy in access-domain and catalog-domain internal/evolveBy.ts: the dual every event's `evolve` is built
+      // with. The prover reads each `evolve` through it by a relative import, and each model's prove task lists the
+      // file among its inputs (turbo.json); neither domain package depends on the other, and the kernel holds no
+      // helper of a model's blocks.
+      "dup:772dafed:2",
+      // JoinCounted and RoleChangeCounted (access-domain Organization/events): each event's own `evolve` over the
+      // organization's count of admins, alike but for the event read. The prover reads an `evolve` as it is written
+      // in its own file, so the count is written out in each and not through a shared helper.
+      "dup:2236fad3:2",
+      // RoleChangeCounted (access-domain Organization/events) and the RoleChanged case of MemberRowWrite
+      // (People/values): the event a decision records and the write MemberRows makes of it carry the same four
+      // fields. The event is one of the model's blocks and the write a value of the store's port; an exported set of
+      // fields shared by both is a schema with no name of its own, which the identity law refuses.
+      "dup:e98a2b28:2"
     ]
   },
   "health": {

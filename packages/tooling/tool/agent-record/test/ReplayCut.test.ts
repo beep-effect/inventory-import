@@ -227,6 +227,8 @@ layer(services)("the replay cut", (it) => {
         readonly lines: ReadonlyArray<number>
       }) =>
         UnknownValue.FromJson.encodeUnknownEffect({
+          repository,
+          through: commit("f"),
           merge: input.merge,
           mark: input.mark,
           rewrites: A.map(input.lines, (lines) => ({
@@ -298,7 +300,7 @@ layer(services)("the replay cut", (it) => {
         summary.written,
         summary.alreadyStored,
         summary.uncut.length
-      ]).toEqual([7, 4, 3, 2, 2, 0, 0])
+      ]).toEqual([7, 3, 4, 2, 2, 0, 0])
 
       const store = yield* CandidateStore
       const keys = yield* store.keys(RepositoryName.make(repository))
@@ -324,7 +326,7 @@ layer(services)("the replay cut", (it) => {
       yield* Deferred.await(started)
       yield* TestClock.adjust("30 seconds")
       const timed = yield* Fiber.join(bounded)
-      expect(timed).toMatchObject({ mergesJudged: 3, mergesUnjudged: 4, failed: 1, alreadyStored: 1 })
+      expect(timed).toMatchObject({ mergesJudged: 2, mergesUnjudged: 5, failed: 1, alreadyStored: 1 })
 
       const expired = effectfulSpawner((command) => {
         expect(command.args).not.toContain("rework")

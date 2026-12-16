@@ -44,6 +44,7 @@ export declare namespace PeopleAction {
  *
  * The action and detail displayed for a People audit line.
  *
+ * @see {@link Said.Encoded} for the fields stored for a People audit entry
  * @category models
  */
 export class Said extends S.Opaque<Said, { readonly brand: unique symbol }>()(
@@ -56,6 +57,7 @@ export declare namespace Said {
   /**
    * The action and detail text shown for a People audit entry.
    *
+   * @see {@link Said} for the schema that checks the action and detail
    * @category models
    */
   export interface Encoded {

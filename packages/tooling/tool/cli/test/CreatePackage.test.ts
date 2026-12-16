@@ -15,6 +15,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
@@ -47,6 +48,7 @@ import { requestOf, requests } from "./support/createPackage.ts"
 import { lines } from "./support/sync.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json, printed } from "./support/tree.ts"
+import { evidence, pricing, registry, scenario, verify } from "./support/verification.ts"
 
 // What a request derives: the package's name and folder.
 const filesOf = (target: PackageTarget) => packageFiles({ target, description: "Read clipboard text." })
@@ -991,3 +993,26 @@ for (const request of requests) {
     )
   )
 }
+
+it.effect("enrolls a generated domain only after its counterexample is detected", () =>
+  inTree(
+    { ...root, [registry]: json(["packages/existing/domain"]) },
+    Effect.gen(function* () {
+      yield* made({ name: "pricing", family: "context", layer: "domain" })
+      const repo = yield* Repo
+      const readme = yield* repo.text(repo.join(repo.root, pricing, "README.md"))
+      expect(readme).toContain("#verifying-a-domain")
+      expect(readme).toContain(pricing)
+      for (const [path, text] of R.toEntries(evidence)) yield* repo.write(repo.join(repo.root, path), text)
+      const file = repo.join(repo.root, registry)
+      const enroll = O.some(pricing)
+      const missed = yield* Effect.flip(verify({ ...scenario, enroll, detects: false }))
+      expect(missed.message).toContain("mutant drop-price")
+      const before = yield* repo.text(file)
+      expect(before).toBe(json(["packages/existing/domain"]))
+      yield* verify({ ...scenario, enroll })
+      const after = yield* repo.text(file)
+      expect(after).toContain(pricing)
+    })
+  )
+)

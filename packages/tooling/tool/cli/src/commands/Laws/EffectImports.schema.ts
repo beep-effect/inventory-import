@@ -56,7 +56,8 @@ const write = S.String.pipe(S.annotateKey({ description: "The import line to wri
  *
  * **Details**
  *
- * One way an import is wrong.
+ * The cases cover unknown paths, barrel imports, aliases, named imports, re-exports, dynamic imports, and test-relative, own-name, React and app-path specifiers.
+ * Most carry the line or specifier to write instead.
  *
  * @category models
  */

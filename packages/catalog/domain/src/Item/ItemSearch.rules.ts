@@ -8,9 +8,12 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import * as Utf8 from "@beep/text/Utf8"
 
 import {
   closeFrom,
@@ -71,9 +74,6 @@ export const wordsLeftOut = (text: string): number => Math.max(0, everyWord(text
  * @category getters
  */
 export const characters = (word: string): number => A.fromIterable(word).length
-
-/** A LIKE pattern's length as the database counts it against `likeBytes`: bytes of UTF-8. */
-const bytes = (pattern: string): number => new TextEncoder().encode(pattern).byteLength
 
 /**
  * A word as one FTS5 string: in double quotes, a double quote inside doubled. Whatever the word holds (`*`, `^`,
@@ -276,7 +276,7 @@ export const plan = (input: {
     if (n < indexedFrom) return Contains.make({ word, patterns: [contains(word)] })
     if (n < closeFrom || A.contains(input.found, word)) return Indexed.make({ word, phrase: phrase(word) })
     const patterns = closeMatches(word)
-    return A.every(patterns, (pattern) => bytes(pattern) <= likeBytes)
+    return A.every(patterns, (pattern) => ByteSize.isLessThanOrEqualTo(Utf8.size(pattern), likeBytes))
       ? Close.make({ word, patterns })
       : Indexed.make({ word, phrase: phrase(word) })
   })

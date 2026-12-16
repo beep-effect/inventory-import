@@ -103,7 +103,7 @@ const HookToolName = LiteralKit(["Edit", "Write"])
  *
  * **Details**
  *
- * The PostToolUse payloads the hook accepts; a `MultiEdit` or any other tool does not decode.
+ * Nothing else is accepted: a `MultiEdit` or any other tool does not decode.
  *
  * @category models
  */
@@ -134,7 +134,8 @@ export declare namespace IdiomHookInput {
  *
  * **Details**
  *
- * The advisory context sent to Claude Code.
+ * `hookSpecificOutput` wraps the message and fixes `hookEventName` to `PostToolUse`; `FromJson` reads and writes the
+ * output as JSON text.
  *
  * @category models
  */
@@ -217,7 +218,7 @@ export declare namespace IdiomScanSource {
  *
  * **Details**
  *
- * The `(session, file, ...key parts)` array a shown hint is remembered by, before it is digested. Its JSON text is
+ * Its JSON text is
  * what the digest is taken of, so its encoding is the state's compatibility.
  *
  * @category models

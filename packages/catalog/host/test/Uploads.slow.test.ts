@@ -25,10 +25,11 @@ import { MemberId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { utf8Bytes, valueBytes } from "../src/internal/pieces.ts"
 import { editor, stores } from "./support/database.ts"
 import { head } from "./support/imports.ts"
 
+const valueBytes = 2_000_000
+const encoder = new TextEncoder()
 const longText = Str.repeat(32_000)("a")
 const longColumns = A.makeBy(46, (index) => StagedColumn.make({ index, letter: "A", label: longText }))
 const longCells = A.makeBy(46, () => StagedCell.make({ text: longText, shown: O.none() }))
@@ -215,13 +216,13 @@ layer(stores)("D1 staged uploads", (it) => {
       const id = yield* Effect.fromResult(begun)
       const upload = yield* store.findUpload(id, editor).pipe(Effect.flatMap(Effect.fromOption))
       const empty = yield* encodeRows(euroRows(""))
-      const exact = euroRows(euroFiller(utf8Bytes(empty)))
+      const exact = euroRows(euroFiller(encoder.encode(empty).byteLength))
       const encoded = yield* encodeRows(exact)
-      expect(utf8Bytes(encoded)).toBe(valueBytes)
+      expect(encoder.encode(encoded).byteLength).toBe(valueBytes)
       expect(encoded.length).toBeLessThan(maxChunkChars)
       const accepted = yield* store.putChunk(upload, editor, 0, exact)
       assertSuccess(accepted, undefined)
-      const over = euroRows(`${euroFiller(utf8Bytes(empty))}a`)
+      const over = euroRows(`${euroFiller(encoder.encode(empty).byteLength)}a`)
       expect((yield* encodeRows(over)).length).toBeLessThan(maxChunkChars)
       const refused = yield* store.putChunk(upload, editor, 1, over)
       assertFailure(refused, fileProblem.tooLong({ fileName: head.fileName, part: "Cells" }))
@@ -241,16 +242,16 @@ layer(stores)("D1 staged uploads", (it) => {
       const store = yield* ImportStore
       const sql = yield* SqlClient.SqlClient
       const empty = yield* StagedHeadJson.encodeEffect(euroHead(""))
-      const exact = euroHead(euroFiller(utf8Bytes(empty)))
+      const exact = euroHead(euroFiller(encoder.encode(empty).byteLength))
       const encoded = yield* StagedHeadJson.encodeEffect(exact)
-      expect(utf8Bytes(encoded)).toBe(valueBytes)
+      expect(encoder.encode(encoded).byteLength).toBe(valueBytes)
       expect(encoded.length).toBeLessThan(maxChunkChars)
       const accepted = yield* store.beginUpload(exact, editor, UploadKey.make("10000000-0000-4000-8000-000000000012"), {
         rowCount: 1,
         chunkCount: 1
       })
       const acceptedId = yield* Effect.fromResult(accepted)
-      const over = euroHead(`${euroFiller(utf8Bytes(empty))}a`)
+      const over = euroHead(`${euroFiller(encoder.encode(empty).byteLength)}a`)
       const refused = yield* store.beginUpload(over, editor, UploadKey.make("10000000-0000-4000-8000-000000000013"), {
         rowCount: 1,
         chunkCount: 1

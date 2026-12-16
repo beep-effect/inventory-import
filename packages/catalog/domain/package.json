@@ -46,16 +46,17 @@
     "verify": "vitest run --project verify"
   },
   "dependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.88-f01970b",
+    "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
     "@beep/csv": "workspace:*",
     "@beep/identity": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@beep/text": "workspace:*",
     "@beep/xlsx": "workspace:*",
     "@inventory/catalog-contract": "workspace:*",
     "@inventory/kernel": "workspace:*",
-    "alchemy": "2.0.0-beta.88-f01970b",
+    "alchemy": "2.0.0-beta.88-6f7c0aa",
     "effect": "catalog:",
     "jsonc-parser": "catalog:"
   },

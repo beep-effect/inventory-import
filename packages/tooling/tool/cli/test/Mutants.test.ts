@@ -1046,6 +1046,21 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
     })
   )
 
+  it.effect("keeps a four-deep workflow copy and a deeper copy level with their shared Vitest imports", () =>
+    inTree(
+      tree,
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        for (const folder of ["packages/foundation/modeling/workflow", "packages/foundation/modeling/more/workflow"]) {
+          const home = yield* copiesFolder(repo.join(repo.root, folder))
+          const copy = repo.join(home, "baseline")
+          const parents = A.map(Str.split("/")(folder), () => "..")
+          expect(repo.join(copy, ...parents, "vitest.shared.ts")).toBe(repo.join(repo.root, "vitest.shared.ts"))
+        }
+      })
+    )
+  )
+
   it.effect(
     "makes a two-deep package's copies in .scratch itself, and refuses one less than two folders below the root, since its copies are made as deep",
     () =>

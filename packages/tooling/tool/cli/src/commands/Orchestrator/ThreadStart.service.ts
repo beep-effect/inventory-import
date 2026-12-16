@@ -60,7 +60,7 @@ const startedId = Effect.fn("ThreadStart.startedId")(function* (
 /**
  * The exact CLI arguments for an already selected route. The message travels on standard input.
  *
- * @category formatting
+ * @category converting
  */
 export const startArguments = (opening: ThreadOpening): ReadonlyArray<string> => [
   "thread",

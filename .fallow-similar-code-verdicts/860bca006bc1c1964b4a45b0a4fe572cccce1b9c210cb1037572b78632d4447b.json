@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:860bca006bc1c1964b4a45b0a4fe572cccce1b9c210cb1037572b78632d4447b",
+  "review_key": "similar-code:review:v1:e3b666f6933c3bb5420e4b8bddae9d3e13570ca0fcb60f1752433f36a04f98f4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "mergeRow reads a dirty worktree or a merge conflict on either stream; differsRow reads a silent exit 1 as data and an unresolved revision as an unknown ref. Different modes and messages."
+}

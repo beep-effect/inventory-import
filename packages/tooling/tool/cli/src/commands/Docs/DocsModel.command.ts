@@ -19,7 +19,7 @@ import { DocExtractorLive } from "./DocExtract.service.ts"
 import { ModelFinding, docsModel } from "./DocModel.task.ts"
 
 /**
- * `docs model [--package <folder or name>] [--force]`: the documentation model of every package, or of one, read from
+ * `docs model [--package <folder or name>] [--inputs-only] [--workspace-inputs-only] [--use-prepared-inputs] [--force]`: the documentation model of every package, or of one, read from
  * the sources' syntax trees and written to `.data/docs/`. It fails only when a package cannot be read; each link that
  * resolves to no record is listed, not refused.
  *

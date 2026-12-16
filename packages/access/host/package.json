@@ -22,6 +22,7 @@
     "./PeopleStoreD1": "./src/PeopleStore.adapter.ts",
     "./GroupStoreD1": "./src/GroupStore.adapter.ts",
     "./AuditTrailStoreD1": "./src/AuditTrailStore.adapter.ts",
+    "./MemberRowStoreD1": "./src/MemberRowStore.adapter.ts",
     "./AccessTest": "./src/AccessTest.test-layer.ts",
     "./AuthDatabase": "./src/AuthDatabase.config.ts",
     "./AuthOptions": "./src/AuthOptions.config.ts",
@@ -42,6 +43,7 @@
     "./AuthReference": "./src/AuthReference.config.ts",
     "./TestAccounts": "./src/TestAccounts.config.ts",
     "./Account.table": "./src/Account.table.ts",
+    "./AccessProjectionMarker.table": "./src/AccessProjectionMarker.table.ts",
     "./Activity.table": "./src/Activity.table.ts",
     "./Apikey.table": "./src/Apikey.table.ts",
     "./DeviceCode.table": "./src/DeviceCode.table.ts",
@@ -94,7 +96,7 @@
     "test:slow": "vitest run --project slow"
   },
   "dependencies": {
-    "@alchemy.run/better-auth": "2.0.0-beta.88-f01970b",
+    "@alchemy.run/better-auth": "2.0.0-beta.88-6f7c0aa",
     "@beep/better-auth": "workspace:*",
     "@beep/d1": "workspace:*",
     "@beep/identity": "workspace:*",

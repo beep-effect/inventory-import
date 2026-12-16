@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:77c658dd4571110a5b307e0bac770fa13a3d39f6cbbf6dfd478d6e7ffb0392f3",
+  "review_key": "similar-code:review:v1:31fc02358f624ced4ee24817c966fcb345dcc868f78ac15285a767c8355e8cf6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "operatorAs (access-domain test/people.ts) builds the access model's Actor for an admin with an operator at the keyboard; actorOf (catalog-web test/support/modelWorld.ts) builds the catalog model's Actor for a member with their name. Two models' own actor schemas in two packages' test support."
+}

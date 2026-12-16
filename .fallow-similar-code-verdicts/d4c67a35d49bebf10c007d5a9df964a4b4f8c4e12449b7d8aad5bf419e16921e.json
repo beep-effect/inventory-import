@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d4c67a35d49bebf10c007d5a9df964a4b4f8c4e12449b7d8aad5bf419e16921e",
+  "review_key": "similar-code:review:v1:28b76a3e9cfd6cf03af8d414b3022ffeaf8e451c219ae9b4426dbf798fb792a5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fromOxigraphTerm reads any binding, literals and the default graph included; fromOxigraphPredicate reads only a named node and refuses a variable as a predicate."
+}

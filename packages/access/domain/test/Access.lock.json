@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "rules": {
+    "Access": {
+      "Organization.AnOrganizationKeepsAnAdmin": {
+        "kind": "invariant",
+        "source": "(s: State): boolean => State.guards.Unfounded(s) || s.admins >= 1"
+      },
+      "Organization.AFoundedOrganizationStaysFounded": {
+        "kind": "transition",
+        "source": "({ before, after }) =>\n  OrganizationState.guards.Unfounded(before) || OrganizationState.guards.Founded(after)"
+      },
+      "Member.AMemberKeepsItsOrganizationAndAccount": {
+        "kind": "transition",
+        "source": "({ before, after }) =>\n  MemberState.guards.Absent(before)\n  || (!MemberState.guards.Absent(after)\n    && after.organizationId === before.organizationId\n    && after.memberId === before.memberId\n    && after.userId === before.userId)"
+      },
+      "MemberAccount.AClaimChangesHolderOnlyThroughFree": {
+        "kind": "transition",
+        "source": "({ before, after }) =>\n  !MemberAccountState.guards.Held(before)\n  || !MemberAccountState.guards.Held(after)\n  || after.memberId === before.memberId"
+      },
+      "FoundOrganization.TheFounderIsNotTheOperator": {
+        "kind": "transition",
+        "source": "Effect.fn(\"Founding.TheFounderIsNotTheOperator\")(function* ({\n  command\n}: Transition): Effect.fn.Return<boolean, never, CurrentOperator> {\n  const operator = yield* CurrentOperator\n  return operator.userId !== command.userId\n})"
+      },
+      "FoundOrganization.AnOrganizationIsFoundedOnce": {
+        "kind": "transition",
+        "source": "({ before }) => OrganizationState.guards.Unfounded(before.organization)"
+      },
+      "FoundOrganization.TheFounderIsTheOneAdmin": {
+        "kind": "transition",
+        "source": "({ after }) =>\n  OrganizationState.guards.Founded(after.organization)\n  && after.organization.admins === 1\n  && MemberState.isAdminIn(after.founder)"
+      },
+      "FoundOrganization.TheFounderIsTheAccountNamed": {
+        "kind": "transition",
+        "source": "({ after, command }) =>\n  MemberState.guards.In(after.founder)\n  && after.founder.organizationId === command.organizationId\n  && after.founder.memberId === command.memberId\n  && after.founder.userId === command.userId"
+      },
+      "FoundOrganization.TheFounderHoldsTheirAccountsClaim": {
+        "kind": "transition",
+        "source": "({ after, command }) =>\n  MemberAccountState.guards.Held(after.claim) && after.claim.memberId === command.memberId"
+      },
+      "FoundOrganization.TheFoundingNamesItsFounder": {
+        "kind": "transition",
+        "source": "({ command, events }) =>\n  A.every(\n    events,\n    (e) =>\n      !OrganizationEvent.guards.OrganizationFounded(e)\n      || (e.founder === command.memberId && e.account === command.userId)\n  )"
+      },
+      "AddMember.NoOperatorAddsAMember": {
+        "kind": "transition",
+        "source": "noOperatorActs(\"AddingMember.NoOperatorAddsAMember\")"
+      },
+      "AddMember.NoAgentAddsAMember": {
+        "kind": "transition",
+        "source": "noAgentActs(\"AddingMember.NoAgentAddsAMember\")"
+      },
+      "AddMember.OnlyAnAdminInTheRecordAddsAMember": {
+        "kind": "transition",
+        "source": "onlyAnAdminInTheRecord(\n  \"AddingMember.OnlyAnAdminInTheRecordAddsAMember\"\n)"
+      },
+      "AddMember.OnlyAFoundedOrganizationIsAddedTo": {
+        "kind": "transition",
+        "source": "({ before }) =>\n  OrganizationState.guards.Founded(before.organization)"
+      },
+      "AddMember.OnlyAMemberWhoNeverJoinedJoins": {
+        "kind": "transition",
+        "source": "({ before, events }) =>\n  A.isReadonlyArrayEmpty(events) || MemberState.guards.Absent(before.member)"
+      },
+      "AddMember.AnAccountJoinsAnOrganizationOnce": {
+        "kind": "transition",
+        "source": "({ before, events }) =>\n  A.isReadonlyArrayEmpty(events) || MemberAccountState.guards.Free(before.claim)"
+      },
+      "AddMember.TheMemberIsInAsTheAccountAndRoleAsked": {
+        "kind": "transition",
+        "source": "({ after, command }) =>\n  MemberState.guards.In(after.member) && after.member.userId === command.userId && after.member.role === command.role"
+      },
+      "AddMember.AJoinedMemberIsInTheOrganizationAndIdAsked": {
+        "kind": "transition",
+        "source": "({ after, command, events }) =>\n  A.isReadonlyArrayEmpty(events)\n  || (MemberState.guards.In(after.member)\n    && after.member.organizationId === command.organizationId\n    && after.member.memberId === command.memberId)"
+      },
+      "AddMember.AJoinedMemberHoldsTheAccountsClaim": {
+        "kind": "transition",
+        "source": "({ after, command, events }) =>\n  A.isReadonlyArrayEmpty(events)\n  || (MemberAccountState.guards.Held(after.claim) && after.claim.memberId === command.memberId)"
+      },
+      "AddMember.TheAdminCountMovesOnlyWithTheMembersRole": {
+        "kind": "transition",
+        "source": "theAdminCountFollowsTheMember"
+      },
+      "AddMember.TheCountedJoinNamesTheAccountClaimed": {
+        "kind": "transition",
+        "source": "({ command, events }) =>\n  A.every(events, (e) => !OrganizationEvent.guards.JoinCounted(e) || e.userId === command.userId)"
+      },
+      "ChangeRole.NoOperatorChangesAMember": {
+        "kind": "transition",
+        "source": "noOperatorActs(\"ChangingRole.NoOperatorChangesAMember\")"
+      },
+      "ChangeRole.NoAgentChangesAMember": {
+        "kind": "transition",
+        "source": "noAgentActs(\"ChangingRole.NoAgentChangesAMember\")"
+      },
+      "ChangeRole.OnlyAnAdminInTheRecordChangesAMember": {
+        "kind": "transition",
+        "source": "onlyAnAdminInTheRecord(\n  \"ChangingRole.OnlyAnAdminInTheRecordChangesAMember\"\n)"
+      },
+      "ChangeRole.OnlyAMemberWhoIsInIsChanged": {
+        "kind": "transition",
+        "source": "wasInAFoundedOrganization"
+      },
+      "ChangeRole.TheAdminCountMovesOnlyWithTheMembersRole": {
+        "kind": "transition",
+        "source": "theAdminCountFollowsTheMember"
+      },
+      "ChangeRole.TheMemberHoldsTheRoleAsked": {
+        "kind": "transition",
+        "source": "({ after, command }) =>\n  MemberState.guards.In(after.member) && after.member.role === command.role"
+      },
+      "RemoveMember.NoOperatorChangesAMember": {
+        "kind": "transition",
+        "source": "noOperatorActs(\"RemovingMember.NoOperatorChangesAMember\")"
+      },
+      "RemoveMember.NoAgentChangesAMember": {
+        "kind": "transition",
+        "source": "noAgentActs(\"RemovingMember.NoAgentChangesAMember\")"
+      },
+      "RemoveMember.OnlyAnAdminInTheRecordChangesAMember": {
+        "kind": "transition",
+        "source": "onlyAnAdminInTheRecord(\n  \"RemovingMember.OnlyAnAdminInTheRecordChangesAMember\"\n)"
+      },
+      "RemoveMember.OnlyAMemberWhoIsInIsChanged": {
+        "kind": "transition",
+        "source": "wasInAFoundedOrganization"
+      },
+      "RemoveMember.TheAdminCountMovesOnlyWithTheMembersRole": {
+        "kind": "transition",
+        "source": "theAdminCountFollowsTheMember"
+      },
+      "RemoveMember.ARemovedMemberIsRemoved": {
+        "kind": "transition",
+        "source": "({ after }) => MemberState.guards.Removed(after.member)"
+      },
+      "RemoveMember.TheAccountNamedIsTheMembers": {
+        "kind": "transition",
+        "source": "({ before, command }) =>\n  MemberState.guards.In(before.member) && before.member.userId === command.userId"
+      },
+      "RemoveMember.TheRemovedMembersAccountIsFree": {
+        "kind": "transition",
+        "source": "({ after, command }) =>\n  !MemberAccountState.guards.Held(after.claim) || after.claim.memberId !== command.memberId"
+      },
+      "RemoveMember.AClaimOfAnotherMemberStaysHeld": {
+        "kind": "transition",
+        "source": "({ before, after, command }) =>\n  !MemberAccountState.guards.Held(before.claim)\n  || before.claim.memberId === command.memberId\n  || (MemberAccountState.guards.Held(after.claim) && after.claim.memberId === before.claim.memberId)"
+      },
+      "Access.TheCountsAreTheMembers": {
+        "kind": "model invariant",
+        "source": "(all) =>\n  A.every(\n    all.Organization,\n    (organization) =>\n      !OrganizationState.guards.Founded(organization.state)\n      || organization.state.admins\n        === A.length(\n          A.filter(\n            all.Member,\n            (member) =>\n              MemberState.guards.In(member.state)\n              && member.state.organizationId === organization.id\n              && member.state.role === \"admin\"\n          )\n        )\n  )"
+      },
+      "Access.TheClaimsAreTheMembers": {
+        "kind": "model invariant",
+        "source": "(all) =>\n  A.every(all.Member, (member) => {\n    const state = member.state\n    return (\n      !MemberState.guards.In(state)\n      || A.some(\n        all.MemberAccount,\n        (claim) =>\n          claim.id === `${state.organizationId}/${state.userId}`\n          && MemberAccountState.guards.Held(claim.state)\n          && claim.state.memberId === state.memberId\n      )\n    )\n  })\n  && A.every(all.MemberAccount, (claim) => {\n    const held = claim.state\n    return (\n      !MemberAccountState.guards.Held(held)\n      || A.some(\n        all.Member,\n        (member) =>\n          MemberState.guards.In(member.state)\n          && member.state.memberId === held.memberId\n          && `${member.state.organizationId}/${member.state.userId}` === claim.id\n      )\n    )\n  })"
+      },
+      "Access.AnOrganizationCanBeFounded": {
+        "kind": "sometimes",
+        "source": "(all) =>\n  A.some(all.Organization, (one) => A.some(one.events, OrganizationEvent.guards.OrganizationFounded))"
+      },
+      "Access.APersonCanBeAdded": {
+        "kind": "sometimes",
+        "source": "(all) =>\n  A.some(all.Organization, (one) => A.some(one.events, OrganizationEvent.guards.JoinCounted))"
+      },
+      "Access.ARoleCanBeChanged": {
+        "kind": "sometimes",
+        "source": "(all) =>\n  A.some(all.Member, (one) => A.some(one.events, MemberEvent.guards.RoleChanged))"
+      },
+      "Access.AMemberCanBeRemoved": {
+        "kind": "sometimes",
+        "source": "(all) =>\n  A.some(all.Member, (one) => A.some(one.events, MemberEvent.guards.MemberRemoved))"
+      },
+      "Access.AMemberWhoIsInIsCounted": {
+        "kind": "relation",
+        "source": "({ organization, member }) =>\n  !MemberState.guards.In(member.state)\n  || member.state.organizationId !== organization.id\n  || (OrganizationState.guards.Founded(organization.state)\n    && (member.state.role !== \"admin\" || organization.state.admins >= 1))"
+      }
+    }
+  }
+}

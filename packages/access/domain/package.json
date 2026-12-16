@@ -21,7 +21,10 @@
     "./*.event": "./src/*.event.ts",
     "./*.command": "./src/*.command.ts",
     "./*.aggregate": "./src/*.aggregate.ts",
-    "./*.rejection": "./src/*.rejection.ts"
+    "./*.rejection": "./src/*.rejection.ts",
+    "./*.context": "./src/*.context.ts",
+    "./*.middleware": "./src/*.middleware.ts",
+    "./*.state": "./src/*.state.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -33,18 +36,22 @@
     "lint": "oxlint --quiet src test",
     "mutants": "beep-cli mutants . --all",
     "mutants:sample": "beep-cli mutants . --sample",
-    "test": "vitest run"
+    "prove": "vitest run --project prove",
+    "test": "vitest run --project fast",
+    "verify": "vitest run --project verify"
   },
   "dependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.88-f01970b",
+    "@alchemy.run/domain": "2.0.0-beta.88-6f7c0aa",
     "@beep/identity": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@beep/text": "workspace:*",
     "@inventory/access-contract": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "vitest": "catalog:"

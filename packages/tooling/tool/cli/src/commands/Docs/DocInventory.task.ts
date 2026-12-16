@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -103,11 +104,23 @@ const forwarded = (checker: ts.TypeChecker) => (root: string) => (source: ts.Sou
   })
 }
 
+const moduleReferences = (source: ts.SourceFile) => {
+  const references = MutableHashMap.empty<number, ts.Expression>()
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      if (node.moduleSpecifier !== undefined) MutableHashMap.set(references, node.pos, node.moduleSpecifier)
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+      MutableHashMap.set(references, node.pos, node.argument.literal)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return references.pipe(MutableHashMap.values, A.fromIterable)
+}
+
 const dependencies = (checker: ts.TypeChecker) => (source: ts.SourceFile) =>
-  A.flatMap(source.statements, (node) => {
-    if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) return []
-    if (node.moduleSpecifier === undefined) return []
-    const symbol = checker.getSymbolAtLocation(node.moduleSpecifier)
+  A.flatMap(moduleReferences(source), (specifier) => {
+    const symbol = checker.getSymbolAtLocation(specifier)
     return A.map(symbol?.declarations ?? [], (declaration) => ({
       target: declaration.getSourceFile().fileName,
       reader: source.fileName
@@ -143,7 +156,13 @@ interface Reading extends Pick<ReturnType<typeof readSource>, "apis" | "module">
 }
 
 interface Batch extends ReturnType<typeof companionInventory> {
-  readonly files: ReadonlyArray<Omit<Reading, "sourceFile"> & { readonly owner: string; readonly affected: boolean }>
+  readonly files: ReadonlyArray<
+    Omit<Reading, "sourceFile"> & {
+      readonly owner: string
+      readonly affected: boolean
+      readonly imports: ReadonlyArray<string>
+    }
+  >
 }
 
 const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Effect.fn.Return<Batch, RepoError, Repo> {
@@ -192,6 +211,9 @@ const readGroup = Effect.fn("Docs.inventoryGroup")(function* (group: Group): Eff
     diagnostics: A.map(companions.diagnostics, (item) => ({ ...item, file: repo.relative(item.file, repo.root) })),
     files: A.map(read, ({ sourceFile, ...entry }) => ({
       ...entry,
+      imports: group.review
+        ? A.map(dependencies(checker)(sourceFile), ({ target }) => repo.relative(target, repo.root))
+        : [],
       owner: group.dir,
       affected: HashSet.has(affected, sourceFile.fileName)
     }))
@@ -364,14 +386,19 @@ export const companionBatches = (changed: O.Option<ReadonlyArray<string>>) =>
   Effect.map(population({ asked: O.none(), changed, review: false }), (data) => data.batches)
 
 /**
- * Inventory every owned module or one requested package. Missing links remain review data.
+ * Reconcile the complete Git partition before either a review or a report can use it.
  *
  * @category programs
  */
-export const linkInventory = Effect.fn("Docs.linkInventory")(function* (
-  asked: O.Option<string>
-): Effect.fn.Return<string, RepoError, Repo | DocExtractor> {
-  const repo = yield* Repo
+export const reviewInventory = Effect.fn("Docs.reviewInventory")(function* (asked: O.Option<string>): Effect.fn.Return<
+  {
+    readonly report: ReturnType<typeof reportOf> & Pick<Population, "excluded">
+    readonly selected: Population["selected"]
+    readonly imports: Readonly<Record<string, ReadonlyArray<string>>>
+  },
+  RepoError,
+  Repo | DocExtractor
+> {
   const { batches, files, excluded, model, selected } = yield* population({ asked, changed: O.none(), review: true })
   const report = reportOf(batches)
   const problems = [
@@ -382,11 +409,27 @@ export const linkInventory = Effect.fn("Docs.linkInventory")(function* (
     })
   ]
   if (A.isReadonlyArrayNonEmpty(problems)) return yield* refuse("link-inventory")(A.join(problems, "\n"))
+  const imports = R.fromEntries(
+    A.flatMap(batches, (batch) => A.map(batch.files, (entry) => [entry.file, entry.imports] as const))
+  )
+  return { report: { ...report, excluded }, selected, imports }
+})
+
+/**
+ * Inventory every owned module or one requested package. Missing links remain review data.
+ *
+ * @category programs
+ */
+export const linkInventory = Effect.fn("Docs.linkInventory")(function* (
+  asked: O.Option<string>
+): Effect.fn.Return<string, RepoError, Repo | DocExtractor> {
+  const repo = yield* Repo
+  const { selected, report } = yield* reviewInventory(asked)
   const output = O.match(selected, {
     onNone: () => ".data/docs/link-inventory.json",
     onSome: (pkg) => `.data/docs/link-inventory/${pkg.dir}.json`
   })
-  const json = yield* encode({ version: 1, ...report, excluded }).pipe(Effect.mapError(RepoError.fromPathError(output)))
+  const json = yield* encode({ version: 1, ...report }).pipe(Effect.mapError(RepoError.fromPathError(output)))
   yield* repo.write(repo.join(repo.root, output), `${json}\n`)
-  return `${output}  ${A.length(report.files)} modules, ${A.length(excluded)} exclusions, ${A.length(report.diagnostics)} diagnostics`
+  return `${output}  ${A.length(report.files)} modules, ${A.length(report.excluded)} exclusions, ${A.length(report.diagnostics)} diagnostics`
 })

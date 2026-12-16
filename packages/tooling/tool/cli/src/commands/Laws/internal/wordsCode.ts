@@ -331,7 +331,7 @@ export const wordsOf = (input: {
 /**
  * Every place in `source` that breaks the words rule, or where and why it was not read.
  *
- * **Example** (Every place in source that breaks the words rule, or where and why it was not read)
+ * **Example** (Finding a words function in a rules file)
  *
  * ```ts
  * import { LawRead } from "./budget.ts"
@@ -342,7 +342,7 @@ export const wordsOf = (input: {
  * findings // => [{ line: 1, name: "aWords", kind: "FunctionWords" }]
  * ```
  *
- * @category converting
+ * @category getters
  */
 export const readWords = (input: { readonly file: string; readonly source: string }): WordsRead =>
   lawReadOf({

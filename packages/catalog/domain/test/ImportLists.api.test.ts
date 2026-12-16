@@ -3,14 +3,16 @@
  * the `Session` middleware on a memory host. Their store is the twin over today's tables in memory, which the import's
  * endpoints write as the screens do today: Marcus stages and confirms a file of five rows (three items created). Then:
  * each query answers him what `ImportStore`'s own `listPast` and `changes` read for his organization, the import is
- * listed with its three items and none after its take-back, a member of the second organization is answered an empty
- * list by both, and a caller with no session is refused `NotSignedIn` by both. Said plainly: tests of who is answered
+ * listed with its three items and none after its take-back, with one confirmed import more than the list shows
+ * `PastImports` answers the newest and counts the one left out as older, a member of the second organization is
+ * answered an empty list by both, and a caller with no session is refused `NotSignedIn` by both. Said plainly: tests of who is answered
  * what, not a proof: a query has no rule the prover reads.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -172,6 +174,19 @@ describe("PastImports and ImportChanges on the catalog's model, served by Catalo
       const held = yield* stored(host)
       expect(after).toEqual(held)
       expect(after.past).toMatchObject({ imports: [{ id, items: 0 }], older: 0 })
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "with one confirmed import more than the list shows, the newest are answered and the one left out is counted older",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const host = yield* hosted()
+      yield* Effect.forEach(A.range(1, pastImportsShown + 1), () => confirmed(host), { concurrency: 1, discard: true })
+      const asMarcus = yield* host.clientAs(sessionAs(actorOf(marcus)))
+      const asElena = yield* host.clientAs(sessionAs(actorOf(elena)))
+      const marcuss = yield* asMarcus.PastImports({}).pipe(Effect.orDie)
+      expect([marcuss.imports.length, marcuss.older]).toEqual([pastImportsShown, 1])
+      expect((yield* answersOf(asElena)).past).toEqual({ imports: [], older: 0 })
     }, Effect.scoped)
   )
 

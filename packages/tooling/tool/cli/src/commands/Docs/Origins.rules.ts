@@ -24,7 +24,7 @@ export const sweepHistory = "goals/documents-graph/history/2026-12-03-step-6-ori
 /**
  * The only frozen file whose origin migration was ruled.
  *
- * @category getters
+ * @category constants
  */
 export const verdictsOrigin = {
   path: "goals/defaults-at-boundaries/VERDICTS.md",
@@ -32,7 +32,7 @@ export const verdictsOrigin = {
   after: "9f7686b16a8a0ead754a93a34f2730bd1b328b38d0d20ba341cdf64d9387c567"
 } as const
 
-const carriedGoals: Readonly<Record<string, string>> = {
+const carriedGoals: R.ReadonlyRecord<string, string> = {
   "goals/alchemy-off-the-pin/SPEC.md": "goals/reference-grade",
   "goals/ci-cache/SPEC.md": "goals/ci-speed",
   "goals/package-quality-loop/SPEC.md": "goals/quality",
@@ -47,7 +47,7 @@ const carriedGoals: Readonly<Record<string, string>> = {
 export const carriedExploration = "explorations/ideal-architecture"
 
 /** What becomes of the old origin of each type that is not a goal: its subject, or dropped. */
-const oldOrigins: Readonly<Record<string, "drop" | "about">> = {
+const oldOrigins: R.ReadonlyRecord<string, "drop" | "about"> = {
   Reference: "about",
   Note: "about",
   History: "drop",

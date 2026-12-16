@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f1158457eed474384368df6aaa9cad992b4032f9a9490d0c0c0127c2e88eeebe",
+  "review_key": "similar-code:review:v1:f493758d16582171c050e6f57c827171a2e9639838fe2d1b138ba6b4559f7c79",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The import rule checks a zero or one increment based on the command. The review rule requires an unchanged counter only when a row decision has no effect and the import stays open."
+}

@@ -36,11 +36,11 @@ import { deriveArtifactId } from "@beep/file-processing/Artifact/ArtifactConstru
 import { ArchiveExportResult } from "@beep/file-processing/Extraction/Extraction"
 import { FileProcessingOperationError } from "@beep/file-processing/Operation/Operation"
 import type { ExportArchiveOperation } from "@beep/file-processing/Operation/OperationSchema"
-import { PosInt } from "@beep/file-processing/PosInt/PosInt"
 import type { FileProcessingEngineShape } from "@beep/file-processing/Service/FileProcessingService"
 import { FileProcessingEngineDescriptor } from "@beep/file-processing/Strategy/Strategy"
 import { FileType } from "@beep/schema/FileType"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { PosInt } from "@beep/schema/PosInt"
 import { PosixPath } from "@beep/schema/PosixPath"
 
 import type { LibpffError, LibpffErrorReason, LibpffProcessClassification } from "./Libpff.errors.ts"

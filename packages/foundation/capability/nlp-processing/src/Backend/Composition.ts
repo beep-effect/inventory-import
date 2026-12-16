@@ -23,7 +23,8 @@ import { dual, flow } from "effect/Function"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { PosInt } from "../PosInt.schema.ts"
+import { PosInt } from "@beep/schema/PosInt"
+
 import { $I } from "../internal/identity.ts"
 import * as Obs from "../internal/observability.ts"
 import type { BackendCapability, NLPBackendShape } from "./NLPBackend.ts"

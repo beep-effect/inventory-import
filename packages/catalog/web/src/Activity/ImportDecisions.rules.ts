@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import { identity } from "effect/Function"
 import * as O from "effect/Option"
 
 import { Change, changeConfidence, changeSource } from "@inventory/catalog-contract/Import/values/Change.value"
@@ -29,7 +30,7 @@ export const proposedBy = (record: ChangeRecord): string => importDecisionSource
 export const decidedBy = (record: ChangeRecord): string =>
   Change.guards.AppliedByRule(record.change)
     ? "Rule"
-    : O.match(record.decidedByName, { onNone: () => importWords.notRecorded, onSome: (name) => name })
+    : O.match(record.decidedByName, { onNone: () => importWords.notRecorded, onSome: identity })
 
 /**
  * How sure the proposal's source was, when the value came from a proposal.
