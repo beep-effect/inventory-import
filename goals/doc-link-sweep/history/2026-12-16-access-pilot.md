@@ -109,3 +109,10 @@ The people query links to the returned `Person` record. Keep `ConsistencyTimeout
 format here. The port imports it from the model library. The similarly named
 [client schema](../../../packages/client/src/ConsistencyTimeout.schema.ts) recognizes the
 error across package boundaries and is a separate declaration.
+
+## Interrupted verification on the merged source
+
+On `cbb0253b49`, the full-inventory command started at 17:07:54 UTC and stopped after
+3 minutes 7 seconds. The workstation's memory manager ended the process at 12,276 MiB
+resident memory. The command exited with status 137, saved no new readings and left a
+pending report. The last saved response for `AccessAdmin.api.ts` still needs a second reader.
