@@ -233,10 +233,10 @@ describe("Access through the site's model gateway", () => {
         const refused = yield* people.People({}, { headers }).pipe(Effect.flip, Effect.orDie)
         expect(NotSignedIn.is(refused)).toBe(true)
       }
-      const misrouted = yield* privateOnMember.OrganizationRecord.get(ana.organizationId, {
+      // The member route serves no server command: the call fails, and a success here would fail the test.
+      yield* privateOnMember.OrganizationRecord.get(ana.organizationId, {
         headers: accessHeaders
-      }).pipe(Effect.exit)
-      expect(Exit.isFailure(misrouted)).toBe(true)
+      }).pipe(Effect.flip, Effect.orDie)
 
       const privatePath = yield* site.handle(
         new Request(`${accessRoute}/server`, {

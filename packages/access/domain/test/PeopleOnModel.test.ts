@@ -225,10 +225,10 @@ describe("people on the access model", () => {
         expect(answer.reason).toBe("Sam Okafor was added. The list will show the change in a moment.")
         expect(answer.reason).toBe(addedBeforeTheList(sam))
         expect(answer.person.userId).toEqual(O.some(command.userId))
-        const wire = yield* S.encodeEffect(ListBehind)(answer)
+        const wire = yield* ListBehind.encodeEffect(answer)
         expect(wire.person.userId).toBe(command.userId)
         const legacyWire = Struct.assign(wire, { person: Struct.omit(wire.person, ["userId"]) })
-        const legacy = yield* S.decodeEffect(ListBehind)(legacyWire)
+        const legacy = yield* ListBehind.decodeEffect(legacyWire)
         expect(legacy.person.userId).toEqual(O.none())
         expect([answer.person.memberId, answer.person.name, answer.person.role]).toEqual([
           command.memberId,
