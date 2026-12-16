@@ -75,12 +75,11 @@ export const AuditTrailStoreOverMemberRows: Layer.Layer<AuditTrailStore, never, 
       const { organization, words } = typeof query === "string" ? { organization: query, words: English.words } : query
       const lines = yield* linesOf(organization)
       // Newest first by the line's own time; a tie puts the later-written line first, as the people twin does.
-      return A.take(
-        A.sort(
-          A.map(A.reverse(lines), (line) => activityOf(words, line)),
-          newestFirst
-        ),
-        500
+      return lines.pipe(
+        A.reverse,
+        A.map((line) => activityOf(words, line)),
+        A.sort(newestFirst),
+        A.take(500)
       )
     })
     const count: AuditTrailStoreShape["count"] = Effect.fn("AuditTrail.count")(function* (
