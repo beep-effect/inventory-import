@@ -611,7 +611,7 @@ export const recordedWhenGiven: {
  * // => undefined
  * ```
  *
- * @category combinators
+ * @category programs
  */
 export const coverRecording = (changed: ReadonlyArray<string>): Effect.Effect<void> =>
   CurrentRecording.pipe(

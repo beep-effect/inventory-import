@@ -758,7 +758,7 @@ export const splitByExceptions: {
  * each comment blanked and each trailing comma dropped (`Sync.rules.ts`), then parsed and decoded through the
  * schema. Plain JSON is JSON with comments, so encoding writes JSON.
  *
- * @category converting
+ * @category combinators
  */
 export const jsoncOf = <Sch extends S.Constraint>(schema: Sch) =>
   S.String.pipe(
@@ -774,7 +774,7 @@ export const jsoncOf = <Sch extends S.Constraint>(schema: Sch) =>
  *
  * **Details**
  *
- * JSON with comments and trailing commas, read as JSON (`jsoncOf` of any value).
+ * `decodeOption` gives the value the text holds, or none when the text cannot be read.
  *
  * @category models
  */

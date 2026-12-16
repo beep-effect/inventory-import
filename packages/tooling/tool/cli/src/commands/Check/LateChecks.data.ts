@@ -73,6 +73,7 @@ export const lateCheckNames = [
   "Switch and sign out two accounts on one browser",
   "Change a sign-in username and verify both sign-in methods",
   "Redeem a browser handoff and refuse its reuse",
+  "Repeat sample imports and take back the final upload",
   "Check, test and build of the CLI and the catalog's domain",
   "The CLI's tests, the second set",
   "Check, test and build (drivers)",

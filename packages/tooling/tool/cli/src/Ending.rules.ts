@@ -80,7 +80,7 @@ export const endingText = (cause: Cause.Cause<unknown>): O.Option<string> => {
  * At the Bun entry point, attach `Effect.tapCause(sayEnding)` and disable the runtime’s default error reporting
  * so the final message appears once.
  *
- * @category formatting
+ * @category programs
  */
 export const sayEnding = (cause: Cause.Cause<unknown>): Effect.Effect<void> =>
   cause.pipe(endingText, O.match({ onNone: () => Effect.void, onSome: (text) => Console.error(text) }))

@@ -1736,11 +1736,11 @@ const sentenceHead = (started: CheckRecordLine.Started): string =>
  * A run that passed reads, for instance, "Recorded mi4x-1a2b: 5m 21s, 1,840 s of CPU, the most memory at one of 160
  * samples 9.4 GiB private (14.1 GiB resident) in 63 processes; the host had 61.2 GiB available at least. bun run beep
  * check history lists it." The memory is the most seen at a sample, so a peak between two samples is missed: it is
- * at least what the tree held at its worst, never more. A run that ended before a sample fell while it ran (its first
+ * at most what the tree held at its worst, never more. A run that ended before a sample fell while it ran (its first
  * and last samples fall before its children start and after they end) says its memory was seen only at its start
  * and end.
  *
- * @category getters
+ * @category formatting
  */
 export const runSentence = (run: {
   readonly started: CheckRecordLine.Started

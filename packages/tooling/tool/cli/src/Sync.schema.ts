@@ -55,7 +55,7 @@ export declare namespace Mode {
 /**
  * The mode two flags ask for: `--dry-run` wins over `--write`, and with neither the command only checks.
  *
- * @category getters
+ * @category converting
  */
 export const modeOf = (flags: { readonly write: boolean; readonly dryRun: boolean }): Mode =>
   flags.dryRun ? "DryRun" : flags.write ? "Write" : "Check"

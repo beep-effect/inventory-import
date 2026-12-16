@@ -14,6 +14,8 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -210,24 +212,59 @@ export const sessionEnvironment = Config.all({
 )
 
 /**
- * Require first-party authentication and the installed controls before preparing any private input.
- * The bare CLI exposes one active subscription. T3 sessions cannot provide these isolation guarantees.
+ * The subscription used by a tool-free documentation reader
  *
- * @category combinators
+ * **Details**
+ *
+ * Active uses the signed-in CLI. Each named plan selects a local subscription wrapper.
+ *
+ * @see {@link SubscriptionPlan.Encoded} for the accepted configuration values
+ * @category models
  */
-export const subscriptionSession = (input: {
+export const SubscriptionPlan = LiteralKit(["Active", "Gmail", "Pm", "Oip", "Krieg"]).pipe(
+  $I.annotate("SubscriptionPlan", { description: "The subscription used by a tool-free documentation reader" })
+)
+export type SubscriptionPlan = typeof SubscriptionPlan.Type
+export declare namespace SubscriptionPlan {
+  /**
+   * The plan name supplied by the operator.
+   *
+   * @see {@link SubscriptionPlan} for how the reader selects a subscription
+   * @category models
+   */
+  export type Encoded = SubscriptionPlan
+}
+
+interface LaunchInput {
   readonly auth: string
   readonly help: string
   readonly files: boolean
-}) => {
-  const status = SubscriptionStatus.decode(input.auth)
-  if (
-    !O.exists(
-      status,
-      (value) => value.loggedIn && value.authMethod === "claude.ai" && value.apiProvider === "firstParty"
+  readonly plan?: SubscriptionPlan
+}
+
+const isOptionalPlan = S.is(S.UndefinedOr(SubscriptionPlan))
+
+const authenticated = (input: LaunchInput) => {
+  const named = SubscriptionPlan.is(input.plan) && input.plan !== "Active"
+  const method = named ? "oauth_token" : "claude.ai"
+  return (
+    !(named && input.files) &&
+    O.exists(
+      SubscriptionStatus.decode(input.auth),
+      (value) => value.loggedIn && value.authMethod === method && value.apiProvider === "firstParty"
     )
   )
-    return Result.fail("A Claude Code subscription sign-in is required.")
+}
+
+/**
+ * Require first-party authentication and the installed controls before preparing any private input.
+ * Only named {@link SubscriptionPlan} wrappers may use OAuth tokens for tool-free reviews.
+ *
+ * @category combinators
+ */
+export const subscriptionSession = (input: LaunchInput) => {
+  if (!isOptionalPlan(input.plan)) return Result.fail("Unknown subscription plan.")
+  if (!authenticated(input)) return Result.fail("A Claude Code subscription sign-in is required.")
   const controls = [
     "--restricted",
     "--safe-mode",

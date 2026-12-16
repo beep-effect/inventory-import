@@ -12,6 +12,7 @@ import { browserAccountsCommand } from "./BrowserAccounts.command.ts"
 import { browserHandoffCommand } from "./BrowserHandoff.command.ts"
 import { gridKeysCommand } from "./GridKeys.command.ts"
 import { importSampleCommand } from "./ImportSample.command.ts"
+import { importSeriesCommand } from "./ImportSeries.command.ts"
 import { itemEditorCommand } from "./ItemEditor.command.ts"
 import { takeBackCommand } from "./TakeBack.command.ts"
 import { takeBackKeptCommand } from "./TakeBackKept.command.ts"
@@ -35,6 +36,7 @@ export const journeyCommand = Command.make("journey").pipe(
     itemEditorCommand,
     usernameCommand,
     importSampleCommand,
+    importSeriesCommand,
     takeBackCommand,
     takeBackKeptCommand
   ])

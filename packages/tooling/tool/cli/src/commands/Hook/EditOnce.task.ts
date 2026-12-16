@@ -2,8 +2,8 @@
  * `hook edit`, the one hook after an edit: it reads the edited file once, applies the safe fixes and the imports law's
  * repairs to a code file, formats the text with its checkout's oxfmt on standard input, writes it once, and then runs
  * the laws of `hook defaults`, `hook shapes` and `hook idioms` on the file as written, saying what those three say, in
- * that order. When the write held more than formatting, it tells the agent the file on disk differs. Every call
- * appends one line of counts to the record in the git common dir. The one thing not to break: it never refuses on its
+ * that order. When the write held more than formatting, it tells the agent the file on disk differs. The caller
+ * appends one line of counts per file to the record in the git common dir. The one thing not to break: it never refuses on its
  * own account and never fails, so it ends with exit 0 or the laws' exit 2, and it writes the file only while the file
  * still holds, byte for byte, the text it read.
  *
@@ -38,12 +38,14 @@ import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import type * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Stdio from "effect/Stdio"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -55,6 +57,7 @@ import { procMemoryOf } from "../Check/ProcessTable.schema.ts"
 import type { FixOutcome, ImportRepair } from "../Fix/Fix.schema.ts"
 import { FixEnd } from "../Fix/Fix.schema.ts"
 import { ImportRepairs } from "../Fix/ImportRepairs.service.ts"
+import { safeFixSpecs } from "../Fix/SafeFixes.data.ts"
 import { SafeFixes } from "../Fix/SafeFixes.service.ts"
 import { formatHook, formatted } from "../Laws/FormatHook.task.ts"
 import { readProgram } from "../Laws/internal/tryCode.ts"
@@ -66,14 +69,25 @@ import {
   fromHere,
   idiomHints,
   lawHooksAnswerOn,
+  relayHarness,
   sayAnswer,
   sayOnStandardOutput
 } from "./EditHook.task.ts"
-import type { EditOutcome, FixStageEnd } from "./EditOnce.schema.ts"
-import { EditDone, EditEnding, EditRecord, EditTimes, LawFixed, editNotice, lawCountsOf } from "./EditOnce.schema.ts"
+import type { FixStageEnd } from "./EditOnce.schema.ts"
+import {
+  EditDone,
+  EditEnding,
+  EditOutcome,
+  EditRecord,
+  EditTimes,
+  LawFixed,
+  editNotice,
+  lawCountsOf
+} from "./EditOnce.schema.ts"
 import { cursorDeliveryOf, payloadsOf } from "./EditPayload.schema.ts"
 import type { EditRecordsShape } from "./EditRecords.service.ts"
 import { EditRecords } from "./EditRecords.service.ts"
+import { editStageLaws } from "./EditStage.data.ts"
 import { codeFile } from "./Hook.rules.ts"
 import { EditWrite } from "./Hook.schema.ts"
 import { within } from "./Hook.task.ts"
@@ -346,6 +360,24 @@ const askedAnswer = Effect.fn("EditOnce.askedAnswer")(function* (input: {
   return O.some({ refusal: O.none(), hint, refused: [] })
 })
 
+// Only names known to this checkout can enter its record. An older or unreadable reply still
+// carries its refusal on standard error, with delivery classified as unknown.
+const knownLaws: ReadonlyArray<string> = [...editStageLaws, ...A.map(safeFixSpecs, (spec) => lawName(spec.check))]
+const knownLaw = (name: string) => A.contains(knownLaws, name)
+const relayPrefix = `${relayHarness} `
+
+const childRecord = (asked: ToolAnswer): O.Option<EditRecord> =>
+  pipe(
+    Str.split("\n")(asked.stdout),
+    A.filter(Str.startsWith(relayPrefix)),
+    O.liftPredicate((lines) => lines.length === 1),
+    O.flatMap(A.head),
+    O.flatMap((line) => EditRecord.FromJson.decodeOption(Str.slice(relayPrefix.length)(line))),
+    O.filter((entry) => EditOutcome.is.Refused(entry.outcome) === (asked.code === 2)),
+    O.filter((entry) => A.every(entry.failed, knownLaw) && A.every(entry.laws, ({ law }) => knownLaw(law))),
+    O.filter((entry) => !O.exists(entry.diagnostic, (value) => O.exists(value.first, (law) => !knownLaw(law))))
+  )
+
 /**
  * `hook edit` for a file in another checkout: that checkout's own `hook edit`, when its `Hook.command.ts` makes one
  * and it answers with exit 0 or 2; else what the four hooks before the fold did there, its oxfmt on the file and then
@@ -356,12 +388,16 @@ const elsewhere = Effect.fn("EditOnce.elsewhere")(function* (input: {
   readonly edited: Edited
   readonly payload: string
   readonly here: string
-}): Effect.fn.Return<O.Option<LawHookAnswer>, RepoError, Repo | Platform> {
+}): Effect.fn.Return<Pick<EditCall, "answer" | "child">, RepoError, Repo | Platform> {
   const asked = yield* askItsCheckout({ hook: "edit", root: input.edited.root, payload: input.payload })
   const settled = O.filter(asked, answered)
-  if (O.isSome(settled)) return yield* withinDeadline(askedAnswer({ edited: input.edited, asked: settled.value }))
+  if (O.isSome(settled)) {
+    const answer = yield* withinDeadline(askedAnswer({ edited: input.edited, asked: settled.value }))
+    return { answer, child: childRecord(settled.value) }
+  }
   yield* formatHook(input.payload)
-  return yield* withinDeadline(lawHooksAnswerOn(input))
+  const answer = yield* withinDeadline(lawHooksAnswerOn(input))
+  return { answer, child: O.none() }
 })
 
 /**
@@ -391,6 +427,7 @@ const withNotice = (at: {
 
 /** One call of the hook: what it says, what it did to the file, the file's ending, and how it ended. */
 interface EditCall {
+  readonly child: O.Option<EditRecord>
   readonly answer: O.Option<LawHookAnswer>
   readonly done: O.Option<EditDone>
   readonly ending: O.Option<EditEnding>
@@ -398,7 +435,7 @@ interface EditCall {
 }
 
 /** A call that judged nothing and did nothing to a file. */
-const skipped: EditCall = { answer: O.none(), done: O.none(), ending: O.none(), outcome: "Skipped" }
+const skipped: EditCall = { child: O.none(), answer: O.none(), done: O.none(), ending: O.none(), outcome: "Skipped" }
 
 /** The ending of a file, when it is one the record names. */
 const endingOf = (file: string): O.Option<EditEnding> =>
@@ -429,8 +466,8 @@ const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (input: {
   const ending = endingOf(edited.value.file)
   const judged = { edited: edited.value, payload: input.payload, here: input.here }
   if (edited.value.root !== input.here) {
-    const answer = yield* elsewhere(judged)
-    return { answer, done: O.none(), ending, outcome: judgedAs(answer) }
+    const { answer, child } = yield* elsewhere(judged)
+    return { child, answer, done: O.none(), ending, outcome: judgedAs(answer) }
   }
   const done = yield* writtenOnce({ edited: edited.value, fixes: input.fixes })
   if (EditWrite.is.ChangedUnder(done.written)) return { ...skipped, done: O.some(done), ending }
@@ -438,21 +475,27 @@ const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (input: {
   const said = yield* lawHooksAnswerOn(judged).pipe(Effect.timeoutOption(left))
   const answer = withNotice({ answer: O.flatten(said), done })
   const outcome = O.isNone(said) ? "Skipped" : judgedAs(answer)
-  return { answer, done: O.some(done), ending, outcome }
+  return { child: O.none(), answer, done: O.some(done), ending, outcome }
 })
 
 /**
  * The harness this call runs in: `BEEP_EDIT_HARNESS` when it names one of the five, none when it is set and does not,
  * and Claude Code when it is unset. A failure of the read is Claude Code, so the record never fails the hook.
  */
-const harnessOf = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<PressureHarness>> {
+interface Recipient {
+  readonly harness: O.Option<PressureHarness>
+  readonly relay: boolean
+}
+
+const recipientOf = Effect.fnUntraced(function* (): Effect.fn.Return<Recipient> {
   const raw = yield* Config.option(Config.String("BEEP_EDIT_HARNESS"))
     .parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true }))
     .pipe(Effect.orElseSucceed(() => O.none<string>()))
-  return O.match(raw, {
+  const harness: O.Option<PressureHarness> = O.match(raw, {
     onNone: () => O.some(PressureHarness.Enum["claude-code"]),
     onSome: (word) => (PressureHarness.is(word) ? O.some(word) : O.none())
   })
+  return { harness, relay: O.contains(raw, relayHarness) }
 })
 
 /** The call's peak resident memory from `/proc/self/status`, none where that file is missing or the size is 0. */
@@ -465,7 +508,7 @@ const peakOf = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<PeakByt
 })
 
 /** The record line of one call: its counts, its ending, its times, its harness and its peak, and no path, name or code. */
-const recordOf = (at: {
+interface Measurement {
   readonly written: DateTime.Utc
   readonly delivered: O.Option<DateTime.Utc>
   readonly began: DateTime.Utc
@@ -473,7 +516,31 @@ const recordOf = (at: {
   readonly total: number
   readonly harness: O.Option<PressureHarness>
   readonly peak: O.Option<PeakBytes>
-}): EditRecord => {
+}
+
+const higherPeak = Order.max(O.makeOrder(ByteSize.Order))
+
+// The child timed its reply to the pipe. Only the caller knows if and when the whole reply
+// fit in the harness's output. Keep the larger process peak, never add two independent peaks.
+const relayedRecord =
+  (at: Measurement) =>
+  (child: EditRecord): EditRecord =>
+    EditRecord.make(
+      Struct.assign(child, {
+        at: at.began,
+        harness: at.harness,
+        peak: higherPeak(child.peak, at.peak),
+        ms: EditTimes.make({ fix: child.ms.fix, total: at.total }),
+        diagnostic: O.zipWith(child.diagnostic, at.delivered, ({ first }, delivered) => ({
+          written: at.written,
+          delivered,
+          first
+        }))
+      })
+    )
+
+const recordOf = (at: Measurement): EditRecord => {
+  if (O.isSome(at.call.child)) return relayedRecord(at)(at.call.child.value)
   const fixEnd = O.match(at.call.done, { onNone: (): FixStageEnd => "NotRun", onSome: (done) => done.fixEnd })
   const refused = O.match(at.call.answer, { onNone: A.empty, onSome: (answer) => answer.refused })
   const fixed = O.match(at.call.done, { onNone: A.empty, onSome: (done) => done.fixed })
@@ -524,11 +591,12 @@ const recordsHere: Effect.Effect<EditRecordsShape, never, Repo | FileSystem.File
 
 interface TimedCall {
   readonly answer: O.Option<LawHookAnswer>
-  readonly record: (delivered: O.Option<DateTime.Utc>) => Effect.Effect<void>
+  readonly record: (delivered: O.Option<DateTime.Utc>) => Effect.Effect<void, never, Stdio.Stdio>
 }
 
 /** Time one file separately, then record delivery only once the whole reply has been emitted. */
 const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
+  readonly recipient: Recipient
   readonly written: DateTime.Utc
   readonly payload: string
   readonly here: string
@@ -544,15 +612,20 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
     )
   )
   const total = yield* msSince(started)
-  const records = yield* recordsHere
-  const harness = yield* harnessOf()
+  const { harness, relay } = input.recipient
+  const records = yield* relay ? Effect.succeedNone : Effect.asSome(recordsHere)
   const peak = yield* peakOf()
-  const record = Effect.fnUntraced(function* (delivered: O.Option<DateTime.Utc>): Effect.fn.Return<void> {
+  const record = Effect.fnUntraced(function* (
+    delivered: O.Option<DateTime.Utc>
+  ): Effect.fn.Return<void, never, Stdio.Stdio> {
     const line = yield* Effect.try({
       try: () => recordOf({ began, call, total, harness, peak, written: input.written, delivered }),
       catch: () => Unencodable.make({ message: "The edit hook's record line" })
     }).pipe(Effect.option)
-    yield* O.match(line, { onNone: () => Effect.void, onSome: records.append })
+    if (O.isNone(line)) return
+    if (O.isSome(records)) return yield* records.value.append(line.value)
+    const encoded = yield* EditRecord.FromJson.encodeEffect(line.value).pipe(Effect.option)
+    yield* sayOnStandardOutput({ line: O.map(encoded, (value) => relayPrefix + value), what: "The edit record" })
   })
   return O.some({ answer: call.answer, record })
 })
@@ -575,11 +648,12 @@ const replyToCursor = Effect.fn("EditOnce.replyToCursor")(function* (
   return { refused: false, complete: sent ? complete : 0 }
 })
 
-const deliver = Effect.fn("EditOnce.deliver")(function* (
-  answers: ReadonlyArray<O.Option<LawHookAnswer>>
-): Effect.fn.Return<Delivery, never, Stdio.Stdio> {
-  const harness = yield* harnessOf()
-  if (O.contains(harness, PressureHarness.Enum.cursor)) return yield* replyToCursor(answers)
+const deliver = Effect.fn("EditOnce.deliver")(function* (input: {
+  readonly answers: ReadonlyArray<O.Option<LawHookAnswer>>
+  readonly recipient: Recipient
+}): Effect.fn.Return<Delivery, never, Stdio.Stdio> {
+  const { answers, recipient } = input
+  if (O.contains(recipient.harness, PressureHarness.Enum.cursor)) return yield* replyToCursor(answers)
   const refused = yield* Effect.forEach(
     answers,
     (answer) =>
@@ -604,14 +678,15 @@ export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (
   payload: string
 ): Effect.fn.Return<void, HookRefused, Platform | Stdio.Stdio> {
   const written = yield* DateTime.now
+  const recipient = yield* recipientOf()
   const measured = yield* Effect.forEach(
     payloadsOf(payload),
-    (one) => fromHere((here) => recordedCall({ payload: one, here, fixes: hereFixes, written })),
+    (one) => fromHere((here) => recordedCall({ payload: one, here, fixes: hereFixes, written, recipient })),
     { concurrency: 1 }
   )
   const calls = A.getSomes(measured)
   const answers = A.map(calls, (call) => call.answer)
-  const { refused, complete } = yield* deliver(answers)
+  const { refused, complete } = yield* deliver({ answers, recipient })
   const delivered = yield* DateTime.now
   yield* Effect.forEach(calls, (call, index) => call.record(index < complete ? O.some(delivered) : O.none()), {
     concurrency: 1,

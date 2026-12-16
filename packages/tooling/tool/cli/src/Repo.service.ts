@@ -89,7 +89,7 @@ export const toolAnswer = (input: (typeof ToolAnswer)["~type.make.in"]) => ToolA
 /**
  * Projects both tool streams, in display order, with the original exit status.
  *
- * @category formatting
+ * @category converting
  */
 export const toolDisplay = ToolAnswer.display
 

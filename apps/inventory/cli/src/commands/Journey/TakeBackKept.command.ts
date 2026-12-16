@@ -108,13 +108,13 @@ const run = Effect.gen(function* () {
   const origin = yield* journey.servedCatalog
   const app = yield* App
   const root = app.file("..", "..", ".scratch/shots/verify-import/take-back-kept")
-  const { page, pages, problems, fs, folder } = yield* opened({
+  const { page, pages, problems, fs, folder, mark } = yield* opened({
     name: "take-back-kept",
     origin,
     folder: root,
     gate: O.none()
   })
-  const imported = yield* play({ page, folder, origin, problems })
+  const imported = yield* play({ page, folder, origin, problems, mark })
   const wrong = differences(imported)
   if (A.isReadonlyArrayNonEmpty(wrong)) return yield* JourneyFailed.make({ message: A.join(wrong, ", ") })
   const other = yield* openItemsTab({ pages, problems, origin })
@@ -123,7 +123,9 @@ const run = Effect.gen(function* () {
     return yield* JourneyFailed.make({ message: `Expected 155 items, saw ${before}` })
   const id = yield* changeCost({ page: other, origin })
   yield* step(() => page.bringToFront())
+  yield* mark("Edited item saved")
   yield* confirm({ page, folder })
+  yield* mark("Take-back result")
   yield* step(() => other.bringToFront())
   const row = yield* checkStored({ page: other, origin, folder, id })
   const errors = MutableRef.get(problems)
@@ -133,6 +135,9 @@ const run = Effect.gen(function* () {
     "\n"
   )
   yield* fs.writeFileString(`${folder}/record.txt`, `${record}\n`).pipe(JourneyFailed.mapError())
+  yield* fs
+    .writeFileString(`${folder}/record.json`, Formatter.formatJson({ verdict: "PASS", activity: row, sku, editedCost }))
+    .pipe(JourneyFailed.mapError())
   yield* Console.log(record)
   yield* Console.log(`take-back-kept PASS  removed 154 items and kept ${sku} at ${editedCost}`)
 })
@@ -148,7 +153,7 @@ export const takeBackKeptCommand = Command.make("take-back-kept", {}, () =>
   Effect.scoped(run).pipe(
     Effect.catchTags({
       BrowserMissing: (error) => failed(noBrowser(error.places)),
-      StepThrew: (error) => failed(Formatter.format(error.thrown)),
+      StepThrew: () => failed("A browser step failed. Check the run evidence."),
       JourneyFailed: (error) => failed(error.message),
       ServerStopped: (error) => error.pipe(stoppedWords, failed),
       ServerLate: (error) => error.pipe(lateWords, failed)

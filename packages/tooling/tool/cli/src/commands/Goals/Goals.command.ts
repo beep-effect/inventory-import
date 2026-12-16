@@ -35,7 +35,7 @@ const evidence = Command.make("evidence", { goal }, (args) =>
 )
 
 /**
- * `goals done`.
+ * Reports whether one goal is complete on origin/main, printing each thing left before the verdict and exiting 1 when it is not complete.
  *
  * @category programs
  */
@@ -55,7 +55,7 @@ export const goalsDoneCommand = Command.make("done", { goal }, (args) =>
 )
 
 /**
- * The `goals` group.
+ * Groups the commands that read goals as main holds them: the completion check and the acceptance evidence commands.
  *
  * @category programs
  */

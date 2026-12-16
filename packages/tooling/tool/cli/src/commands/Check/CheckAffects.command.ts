@@ -15,7 +15,7 @@ import { AffectsInput, AffectsVerdict, affectsVerdict } from "./CheckAffects.sch
 import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 
 /**
- * Reads the files changed since the merge base of `base` and HEAD, the working tree's and untracked ones included.
+ * Prints whether the files changed since the merge base of `base` and HEAD reach `subjects`, the working tree's and untracked ones included, then a `run=` line; fails when HEAD has no merge base with `base`.
  *
  * @category programs
  */

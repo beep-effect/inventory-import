@@ -418,7 +418,7 @@ export interface ManifestEdit {
  * change.rewritten // => 0
  * ```
  *
- * @category combinators
+ * @category constructors
  */
 export const manifestEdit = ({
   name,

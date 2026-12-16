@@ -33,6 +33,34 @@ package is ever published. The "(v0.6.1)" in `README.md` names the version that 
 highest release there is, and adds its own. A patch made on an older line after that highest release was cut is in
 the older line's file only: `release/0.9`'s file has no entry for a `v0.7.1` made after `v0.8.0`.
 
+## Preparing a minor release on GitHub Actions
+
+For a minor release, review a short summary on `main` in `releases/v<major>.<minor>.0.txt`. Write one change
+per line in commit subject form. Use `feat: ` for a feature, `fix: ` for a fix and `chore: ` for an upgrade step.
+The release command reads the file from the checked commit. It uses those lines for both the changelog entry
+and the annotated tag. An empty summary stops the cut. The older changelog entries stay in place.
+
+Run [Prepare a minor release](../.github/workflows/prepare-release.yml) on `main`. Supply its full commit hash
+and the expected tag. The job runs the release command below on a GitHub runner. It has read access to the
+repository, receives no deployment secrets and can neither publish the branch and tag nor deploy the app.
+It checks the commit's parent, files, branch and annotated tag, then uploads a Git bundle for seven days.
+The bundle needs the checked main commit. Its two refs and SHA-256 appear in the job log.
+
+The release owner downloads `release.bundle` from that run and compares its SHA-256 with the log. In a clean
+checkout with the approved commit, use the matching branch and tag. For v0.8.0 the commands are
+
+```bash
+git fetch origin main --tags
+git bundle verify /path/to/release.bundle
+git bundle list-heads /path/to/release.bundle
+git fetch --no-tags /path/to/release.bundle refs/heads/release/0.8:refs/heads/release/0.8 refs/tags/v0.8.0:refs/tags/v0.8.0
+git show --stat v0.8.0
+```
+
+Confirm the approved parent and release notes before using the protected atomic push below. If the source,
+refs or digest differ, discard the bundle. Release-branch CI, the deploy guard and the production review
+still run after the push.
+
 ## Cutting a release
 
 From `main`, clean and exactly where the remote's `main` is:
@@ -50,8 +78,9 @@ bun run beep release cut minor
 4. takes the next version after the highest anywhere (every `v*` tag and the app's own version);
 5. runs `bun run check:full` on that commit, writing to the terminal as it runs, and makes nothing if it fails;
 6. makes `release/<major>.<minor>` from `main` (or takes up one a stopped run left, if it is still where `main` is);
-7. writes the version (the app's file and `bun.lock`'s copy), and the release notes at the top of `CHANGELOG.md`:
-   the subjects of the commits the highest release does not carry, grouped as Added (`feat`), Fixed (`fix`), and so
+7. writes the version (the app's file and `bun.lock`'s copy) and the release notes at the top of `CHANGELOG.md`.
+   A major or minor release uses its reviewed summary when present. Otherwise it groups the subjects of
+   commits the highest release does not carry as Added (`feat`), Fixed (`fix`), and so
    on. Commits are compared by their change, so a fix that release already carries as it landed is not listed
    again. Two kinds of fix are listed again: one a patch carried with changes, and one an older line released
    after the highest release was cut;

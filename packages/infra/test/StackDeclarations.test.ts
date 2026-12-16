@@ -961,6 +961,9 @@ layer(
     > {
       yield* inventoryForStage
       const stack = yield* Alchemy.Stack
+      expect(A.flatten(R.values(stack.bindings))).not.toContainEqual(
+        expect.objectContaining({ sid: "purchasing-production" })
+      )
       expect(resourceProps(stack, "Website")).not.toHaveProperty("vite.mode", "qa-preview")
       for (const name of switchNames) expect(websiteEnv(stack)).not.toHaveProperty(name)
     })
@@ -1097,7 +1100,7 @@ layer(declarationLayer({ stage: "prod", env: R.singleton("DEPLOY_WITHOUT_MODEL_K
   "production inventory without a model key, on purpose",
   (it) => {
     it.effect(
-      "hands the Worker no key and says the rules answer",
+      "keeps the import rules local while the Website binds the private production exercise",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         RenderError,
@@ -1106,6 +1109,12 @@ layer(declarationLayer({ stage: "prod", env: R.singleton("DEPLOY_WITHOUT_MODEL_K
         const result = yield* inventoryForStage
         const stack = yield* Alchemy.Stack
         expect(websiteEnv(stack)).not.toHaveProperty("OPENROUTER_API_KEY")
+        const bindings = A.flatten(R.values(stack.bindings))
+        expect(bindings).toContainEqual({
+          sid: "purchasing-production",
+          data: { bindings: [{ type: "service", name: "PURCHASING", service: "inventory-purchasing-production" }] }
+        })
+        expect(bindings).not.toContainEqual(expect.objectContaining({ sid: "purchasing-preview" }))
         expect(result).toMatchObject({ model: "the rules answer" })
       })
     )
@@ -1135,6 +1144,9 @@ layer(
         sid: "purchasing-preview",
         data: { bindings: [{ type: "service", name: "PURCHASING", service: "inventory-purchasing-preview" }] }
       })
+      expect(A.flatten(R.values(stack.bindings))).not.toContainEqual(
+        expect.objectContaining({ sid: "purchasing-production" })
+      )
       expect(websiteEnv(stack)).not.toHaveProperty("OPENROUTER_API_KEY")
       expect(resourceProps(stack, "Website")).toMatchObject({
         assets: { runWorkerFirst: expect.arrayContaining(["/purchasing", "/purchasing/*"]) }
@@ -1184,6 +1196,9 @@ layer(
       expect(websiteEnv(stack)).toMatchObject({ APP_HISTORY: { namespace: "inventory-history-pr-42" } })
       expect(A.flatten(R.values(stack.bindings))).not.toContainEqual(
         expect.objectContaining({ sid: "purchasing-preview" })
+      )
+      expect(A.flatten(R.values(stack.bindings))).not.toContainEqual(
+        expect.objectContaining({ sid: "purchasing-production" })
       )
       expect(websiteEnv(stack)).toHaveProperty("APP_LOADER")
       expect(resourceProps(stack, "AppLoader")).toMatchObject({
