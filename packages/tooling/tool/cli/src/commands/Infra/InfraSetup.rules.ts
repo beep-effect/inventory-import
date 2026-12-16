@@ -51,6 +51,13 @@ export const localEnvFile = "packages/infra/env/op.env.local"
 export const previewTokenName = "PREVIEW_CLOUDFLARE_API_TOKEN"
 
 /**
+ * The local reference to the expiring user-owned token for production deployments.
+ *
+ * @category constants
+ */
+export const productionTokenName = "PRODUCTION_CLOUDFLARE_API_TOKEN"
+
+/**
  * The variable, in `op.env.local`, of the previews' account id.
  *
  * @category constants
@@ -146,7 +153,9 @@ export const outranking = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<strin
   "CLOUDFLARE_API_KEY",
   "CLOUDFLARE_EMAIL",
   "CLOUDFLARE_ACCOUNT_EMAIL",
-  ...(A.contains(sizes, "staging") ? [stagingTokenName, stagingAccountIdName, stagingPasswordName] : []),
+  ...(A.contains(sizes, "staging")
+    ? [productionTokenName, stagingTokenName, stagingAccountIdName, stagingPasswordName]
+    : []),
   ...(A.contains(sizes, "staging") || A.contains(sizes, "production")
     ? [
         modelKeyName,

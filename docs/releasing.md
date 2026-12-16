@@ -209,19 +209,23 @@ A patch never goes the other way: nothing lands on a release branch first.
   that names the environment is refused by GitHub before the approval is asked.
 - **CI runs on `release/**` too**, and its passing there is what starts the release.
 
-**Not verified on GitHub.** This flow has run nowhere but in tests on this machine. Three things rest on GitHub's
-documented behaviour and have not been tried there: that a workflow started by CI's end (`workflow_run`) runs
-`main`'s copy of the file with `main` as its ref; that the `production` environment's `main`-only rule then lets
-that run through and refuses others; and that the job's groups keep a waiting release from being cancelled. The
-first real release is where they are verified: after the push, the Actions run named "Deploy" should show "Check
-the release" printing the tag, then `production` waiting for approval. If it does not start, nothing was deployed
-and nothing needs undoing.
+The [v0.8.0 deployment](https://github.com/beep-effect/inventory-import/actions/runs/49863945500)
+ran the guard on `main`, checked the release commit and waited for approval. The first attempt stopped when
+Cloudflare refused the account-owned token for the HTTPS Page Rule. The second attempt deployed the same commit
+after the production credential changed and the reviewer approved it again.
 
-What GitHub has shown so far (read with `gh` on 2026-11-22, nothing changed there): after CI passed on the pushes
-of `main` at 3bc2522, 0c4c5e5 and c1322d6, a "Deploy" run started each time with the event `workflow_run`. In each,
-"Preview", "Remove the preview", "Check the release" and "Production" were skipped, and "Staging" ran: its step
-"Deploy only the commit main is at" (the guard's name until 2026-12-03) passed, and "Deploy staging" failed with `MissingPreviewPassword` under the old configuration. Those runs verified the trigger and staging's condition for `main`. Nothing has run
-for a release branch: no release has been cut.
+## Production deploy credential
+
+Use a dedicated, expiring **user-owned** Cloudflare token scoped to the production account and the
+`beep-effect.com` zone. Store its 1Password reference under `PRODUCTION_CLOUDFLARE_API_TOKEN` in the ignored
+`packages/infra/env/op.env.local`. The repository stack writes the value to `CLOUDFLARE_API_TOKEN` in GitHub's
+protected `production` environment. It refuses a missing or blank value and reuse of either non-production
+deployment token before it declares any resources.
+
+The stack cannot attest to the owner, expiry or scope from the value. Check them at issuance and
+[when rotating the token](operations.md#rotating-the-production-deploy-token). A repository stack apply changes
+protected settings and is separate from a release. Review the plan before approving any change. If it proposes
+removing the old `ProductionDeployToken` resource, stop and review that retirement separately.
 
 ## Staging
 

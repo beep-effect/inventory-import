@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:abde93f66a3015fc0814140d5d8ea9a2ec28d4510ec836583b7a4fec2be5a4d5",
+  "review_key": "similar-code:review:v1:dfe9878588dfffaecb0a17a20524d33f2482aba3098ae21e33b5cdeb957f72ec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "stepsFor creates ordered actions and shares profile and state setup across flags. sizesSaid prints a separate scope description for each flag regardless of which steps are shared."
+}

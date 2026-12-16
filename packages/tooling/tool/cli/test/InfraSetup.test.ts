@@ -571,6 +571,7 @@ const workstationTests = layer(
 
 // The references of the two lists of emails, the previews' gate and production's sign-up list: made up too.
 const listLines = ['PREVIEW_ACCESS="op://Vault/Preview Access/emails"', 'SIGN_UP="op://Vault/Sign Up/emails"']
+const productionLine = 'PRODUCTION_CLOUDFLARE_API_TOKEN="op://Vault/Production/UserToken"'
 const stagingLines = [
   'STAGING_CLOUDFLARE_API_TOKEN="op://Vault/Staging/ACCOUNT_API_TOKEN"',
   'STAGING_CLOUDFLARE_ACCOUNT_ID="op://Vault/Staging/ACCOUNT_ID"',
@@ -586,6 +587,7 @@ const own = O.some(
     [
       'PREVIEW_CLOUDFLARE_API_TOKEN="op://Vault/Second Account/ACCOUNT_API_TOKEN"',
       'PREVIEW_CLOUDFLARE_ACCOUNT_ID="op://Vault/Second Account/ACCOUNT_ID"',
+      productionLine,
       ...stagingLines,
       ...listLines,
       ""
@@ -1525,9 +1527,12 @@ workstationTests("infra setup: what is set outside it", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
       // The usual name of a personal key, exported for other tools.
       vi.stubEnv("OPENROUTER_API_KEY", secret)
+      vi.stubEnv("PRODUCTION_CLOUDFLARE_API_TOKEN", secret)
       const stack = world({ accounts: productionOnly, profiles: connected })
       const first = yield* run(stack, options({ sizes: ["staging", "production"] }), {})
       expect(O.getOrElse(first.stopped, () => "")).toContain("OPENROUTER_API_KEY (your shell)")
+      expect(O.getOrElse(first.stopped, () => "")).toContain("PRODUCTION_CLOUDFLARE_API_TOKEN (your shell)")
+      expect(A.some(stack.current.log, Str.includes(secret))).toBe(false)
       expect(tools(stack)).toEqual([])
       // A test stage reads no model key, so nothing it is told differs from what it deploys.
       const stage = world()
@@ -1535,6 +1540,7 @@ workstationTests("infra setup: what is set outside it", (it) => {
       expect(second.stopped).toEqual(O.none())
       expect(A.some(stage.current.log, Str.includes(secret))).toBe(false)
       vi.stubEnv("OPENROUTER_API_KEY", undefined)
+      vi.stubEnv("PRODUCTION_CLOUDFLARE_API_TOKEN", undefined)
       A.forEach(
         ["PREVIEW_TEST_ACCOUNT_PASSWORD", "PREVIEW_CLOUDFLARE_API_TOKEN", "PREVIEW_CLOUDFLARE_ACCOUNT_ID"],
         (name) => expect(outranking(["staging"])).toContain(name)
@@ -2465,7 +2471,22 @@ workstationTests("infra setup: the dry run says what a run would", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
       const mine = O.getOrElse(own, () => "")
       const tokenLine = 'PREVIEW_CLOUDFLARE_API_TOKEN="op://Vault/Second Account/ACCOUNT_API_TOKEN"\n'
+      const withoutProduction = O.some(Str.replace(mine, productionLine, ""))
       const cases: ReadonlyArray<readonly [string, SetupOptions, string, O.Option<string>, string]> = [
+        [
+          "no production deploy token",
+          options({ sizes: ["staging"] }),
+          untouched,
+          withoutProduction,
+          'PRODUCTION_CLOUDFLARE_API_TOKEN="op://<vault>/<item>/<field>"'
+        ],
+        [
+          "production deploy token reference in the committed file",
+          options({ sizes: ["staging"] }),
+          untouched + productionLine + "\n",
+          withoutProduction,
+          "names PRODUCTION_CLOUDFLARE_API_TOKEN, and"
+        ],
         ["a stray line", options(), `${untouched}export FOO=hunter2\n`, own, "is neither"],
         ["one of the two", options(), untouched, O.some(tokenLine), "must name both"],
         [
@@ -2523,6 +2544,7 @@ workstationTests("infra setup: the dry run says what a run would", (it) => {
           committed: untouched,
           token: referenceGiven({ ...given, name: "PREVIEW_CLOUDFLARE_API_TOKEN" }),
           accountId: referenceGiven({ ...given, name: "PREVIEW_CLOUDFLARE_ACCOUNT_ID" }),
+          productionToken: referenceGiven({ ...given, name: "PRODUCTION_CLOUDFLARE_API_TOKEN" }),
           stagingToken: referenceGiven({ ...given, name: "STAGING_CLOUDFLARE_API_TOKEN" }),
           stagingAccountId: referenceGiven({ ...given, name: "STAGING_CLOUDFLARE_ACCOUNT_ID" }),
           stagingPassword: referenceGiven({ ...given, name: "STAGING_TEST_ACCOUNT_PASSWORD" }),

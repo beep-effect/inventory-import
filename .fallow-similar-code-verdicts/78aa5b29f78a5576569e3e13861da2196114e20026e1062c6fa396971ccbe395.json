@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:78aa5b29f78a5576569e3e13861da2196114e20026e1062c6fa396971ccbe395",
+  "review_key": "similar-code:review:v1:572d4ff3be9c5f1b2d16c1edbcc969704337689df5f8564766a99dcd386476ad",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "setupRoles selects both account roles for a staging run. sizesSaid prints one explanation for each requested flag, so staging alone produces one line."
+}

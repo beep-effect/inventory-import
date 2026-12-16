@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0de40328e220becb232e4092164c57d09f1525ef31f877e4bbea8b6998fda530",
+  "review_key": "similar-code:review:v1:ef2eda0f1f5128c782474e20ea9b90145ccde8676bfc1bc990d1943dbcd43337",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "filesStop calls missingListsStop after checking file contents and credentials. Only missingListsStop decides which signup and preview email lists each run needs and explains how to supply them."
+}

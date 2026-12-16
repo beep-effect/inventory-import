@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:14851161fbc5f31f9a7fffb6492bab0ffdda378e67188cad53c70b21968c00dd",
+  "review_key": "similar-code:review:v1:a1391efa17a2c47fb20a56f13de4c17279a2eb136a72b0cd700030f30c9a4948",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "setupRoles chooses which Cloudflare accounts need a profile and state store. outranking detects ambient configuration that can override the run. Staging and production together use both roles but must check many individual variable names, including the dedicated repository token."
+}
