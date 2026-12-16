@@ -15,9 +15,15 @@ import { $I } from "../internal/identity.ts"
 /**
  * Open numbered steps in the organization's current plans.
  *
+ * @category models
+ */
+export interface PlanStepsShape {
+  readonly list: (organizationId: OrganizationId) => Effect.Effect<ReadonlyArray<WorkItemRef>>
+}
+
+/**
+ * Open numbered steps in the organization's current plans.
+ *
  * @category services
  */
-export class PlanSteps extends Context.Service<
-  PlanSteps,
-  { readonly list: (organizationId: OrganizationId) => Effect.Effect<ReadonlyArray<WorkItemRef>> }
->()($I.id("PlanSteps")) {}
+export class PlanSteps extends Context.Service<PlanSteps, PlanStepsShape>()($I.id("PlanSteps")) {}

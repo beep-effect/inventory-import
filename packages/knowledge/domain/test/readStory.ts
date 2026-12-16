@@ -71,10 +71,8 @@ const key = `${organizationId}/${item}`
 const story = Effect.gen(function* () {
   const { model, send, drain, receipts } = yield* openHost
   const client = Effect.fnUntraced(function* (actor: Actor): Effect.fn.Return<Client, never, Scope.Scope> {
-    const session = Layer.succeed(Session, (effect) => Effect.provideService(effect, CurrentActor, actor))
-    const context = yield* Layer.build(
-      Reads.layerClientInProcess.pipe(Layer.provide(Layer.merge(session, Layer.succeedContext(model))))
-    )
+    const session = Context.add(model, Session, (effect) => Effect.provideService(effect, CurrentActor, actor))
+    const context = yield* Layer.build(Reads.layerClientInProcess.pipe(Layer.provide(Layer.succeedContext(session))))
     return Context.get(context, Reads.Client)
   })
   const admin = yield* client(identity("Benjamin"))

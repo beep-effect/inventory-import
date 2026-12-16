@@ -16,7 +16,7 @@ import type { ReturnReason } from "@inventory/knowledge-contract/values/ReturnRe
 import type { Revision } from "@inventory/knowledge-contract/values/Revision.value"
 
 import { $I } from "../internal/identity.ts"
-import type { RowStore } from "../internal/rowStore.ts"
+import type { RowStore } from "./RowStore.port.ts"
 import type { Proposal } from "./values/Proposal.value.ts"
 
 /**
@@ -46,6 +46,13 @@ export interface ReviewStream {
 /**
  * Proposals and their review outcomes by work item.
  *
+ * @category models
+ */
+export interface ProposalRowsShape extends RowStore<ReviewStream> {}
+
+/**
+ * Proposals and their review outcomes by work item.
+ *
  * @category services
  */
-export class ProposalRows extends Context.Service<ProposalRows, RowStore<ReviewStream>>()($I.id("ProposalRows")) {}
+export class ProposalRows extends Context.Service<ProposalRows, ProposalRowsShape>()($I.id("ProposalRows")) {}

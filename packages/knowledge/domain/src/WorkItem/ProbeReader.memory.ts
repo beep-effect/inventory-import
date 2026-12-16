@@ -11,6 +11,7 @@ import * as Layer from "effect/Layer"
 
 import type { ProbeResult } from "@inventory/knowledge-contract/values/ProbeResult.value"
 
+import type { ProbeReaderShape } from "./ProbeReader.port.ts"
 import { ProbeReader } from "./ProbeReader.port.ts"
 
 /**
@@ -19,11 +20,9 @@ import { ProbeReader } from "./ProbeReader.port.ts"
  * @category layers
  */
 export const ProbeReaderMemory = (fixtures: ReadonlyArray<ProbeResult>) =>
-  Layer.succeed(
-    ProbeReader,
-    ProbeReader.of({
-      observe: Effect.fn("ProbeReader.observe")((probe) =>
-        Effect.succeed(A.findFirst(fixtures, (x) => Eq.equals(x.probe, probe)))
-      )
-    })
-  )
+  Layer.sync(ProbeReader, () => {
+    const observe: ProbeReaderShape["observe"] = Effect.fn("ProbeReader.observe")((probe) =>
+      Effect.succeed(A.findFirst(fixtures, (x) => Eq.equals(x.probe, probe)))
+    )
+    return ProbeReader.of({ observe })
+  })

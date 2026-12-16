@@ -16,9 +16,15 @@ import { $I } from "../internal/identity.ts"
 /**
  * Fresh observations for a requested probe.
  *
+ * @category models
+ */
+export interface ProbeReaderShape {
+  readonly observe: (probe: Probe) => Effect.Effect<O.Option<ProbeResult>>
+}
+
+/**
+ * Fresh observations for a requested probe.
+ *
  * @category services
  */
-export class ProbeReader extends Context.Service<
-  ProbeReader,
-  { readonly observe: (probe: Probe) => Effect.Effect<O.Option<ProbeResult>> }
->()($I.id("ProbeReader")) {}
+export class ProbeReader extends Context.Service<ProbeReader, ProbeReaderShape>()($I.id("ProbeReader")) {}

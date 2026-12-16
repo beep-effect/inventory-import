@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import * as InMemory from "@alchemy.run/domain/InMemory"
 
@@ -356,7 +357,7 @@ export const openHost = Effect.gen(function* () {
           HashMap.get(receipt.stream),
           O.exists((seen) => seen >= receipt.version)
         )
-          ? A.map(receipt.events, (event) => event._tag)
+          ? A.map(receipt.events, Struct.get("_tag"))
           : A.empty<string>()
         if (A.isArrayNonEmpty(events)) {
           versions = HashMap.set(versions, receipt.stream, receipt.version)

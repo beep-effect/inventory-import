@@ -17,7 +17,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { $I } from "../internal/identity.ts"
 import { writeBatch } from "../internal/rowStore.ts"
-import type { ReviewStream, ReviewRow } from "./ProposalRows.port.ts"
+import type { ReviewRow, ReviewStream } from "./ProposalRows.port.ts"
 import { ProposalRows } from "./ProposalRows.port.ts"
 import { WorkItem } from "./WorkItem.aggregate.ts"
 import * as ProposalAccepted from "./events/ProposalAccepted.event.ts"

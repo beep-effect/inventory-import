@@ -16,8 +16,8 @@ import { ListMyProposals, ListMyProposalsLive } from "./WorkItem/ListMyProposals
 import { ListOpenBlockers, ListOpenBlockersLive } from "./WorkItem/ListOpenBlockers.query.ts"
 import { ListReviewQueue, ListReviewQueueLive } from "./WorkItem/ListReviewQueue.query.ts"
 import { OpenEvidence, OpenEvidenceLive } from "./WorkItem/OpenEvidence.query.ts"
-import { ProposalRowsProjection, ProposalRowsLive } from "./WorkItem/ProposalRows.projection.ts"
-import { VersionRowsProjection, VersionRowsLive } from "./WorkItem/VersionRows.projection.ts"
+import { ProposalRowsLive, ProposalRowsProjection } from "./WorkItem/ProposalRows.projection.ts"
+import { VersionRowsLive, VersionRowsProjection } from "./WorkItem/VersionRows.projection.ts"
 import { WorkItem } from "./WorkItem/WorkItem.aggregate.ts"
 import { $I } from "./internal/identity.ts"
 

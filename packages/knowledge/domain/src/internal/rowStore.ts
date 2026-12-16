@@ -10,19 +10,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 
-/**
- * A stream update with the event's position and its change to the stored rows.
- *
- * @category models
- */
-export interface RowStore<T> {
-  readonly write: (change: {
-    readonly stream: string
-    readonly seq: number
-    readonly update: (previous: O.Option<T>) => T
-  }) => Effect.Effect<void>
-  readonly rows: Effect.Effect<ReadonlyArray<T>>
-}
+import type { RowStore } from "../WorkItem/RowStore.port.ts"
 
 /**
  * Allocate a separate atomic store for each in-memory projection.

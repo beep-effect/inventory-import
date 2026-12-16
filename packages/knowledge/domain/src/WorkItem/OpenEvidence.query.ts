@@ -21,7 +21,7 @@ import { EvidenceReader } from "./EvidenceReader.port.ts"
 import { ProposalRows } from "./ProposalRows.port.ts"
 import { ProposalRowsProjection } from "./ProposalRows.projection.ts"
 import { proposalsOf, reviewer } from "./Reading.rules.ts"
-import { NotPermitted, EvidenceNotFound } from "./WorkItem.rejection.ts"
+import { EvidenceNotFound, NotPermitted } from "./WorkItem.rejection.ts"
 import { Proposal } from "./values/Proposal.value.ts"
 
 /**

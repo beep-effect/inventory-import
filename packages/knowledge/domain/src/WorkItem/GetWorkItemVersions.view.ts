@@ -29,22 +29,6 @@ import * as PublicationWithdrawn from "./events/PublicationWithdrawn.event.ts"
 import { Version } from "./values/Version.value.ts"
 import { Withdrawal } from "./values/Withdrawal.value.ts"
 
-const entry = S.Struct({
-  version: Version.annotateKey({ description: "Publication and both dates." }),
-  refuted: S.String.annotateKey({ description: "Revision that refuted the claim." }),
-  correction: S.String.annotateKey({ description: "Correction wording." }),
-  acceptance: S.String.annotateKey({ description: "Self-acceptance mark." })
-})
-const history = S.Struct({
-  organizationId: OrganizationId.annotateKey({ description: "Owner of the publication." }).pipe(
-    S.OptionFromOptionalKey
-  ),
-  versions: S.Array(entry.annotateKey({ description: "One annotated publication." })).annotateKey({
-    description: "Publications in revision order."
-  }),
-  withdrawal: Withdrawal.annotateKey({ description: "Final ruling." }).pipe(S.OptionFromOptionalKey)
-})
-
 /**
  * Reviewed versions and withdrawal of one step.
  *
@@ -57,7 +41,22 @@ export class GetWorkItemVersions extends Domain.View(
     key: WorkItem,
     middleware: [Session],
     rejects: [NotPermitted],
-    state: history,
+    state: S.Struct({
+      organizationId: OrganizationId.annotateKey({ description: "Owner of the publication." }).pipe(
+        S.OptionFromOptionalKey
+      ),
+      versions: S.Array(
+        S.Struct({
+          version: Version.annotateKey({ description: "Publication and both dates." }),
+          refuted: S.String.annotateKey({ description: "Revision that refuted the claim." }),
+          correction: S.String.annotateKey({ description: "Correction wording." }),
+          acceptance: S.String.annotateKey({ description: "Self-acceptance mark." })
+        }).annotateKey({ description: "One annotated publication." })
+      ).annotateKey({
+        description: "Publications in revision order."
+      }),
+      withdrawal: Withdrawal.annotateKey({ description: "Final ruling." }).pipe(S.OptionFromOptionalKey)
+    }),
     initial: { organizationId: O.none(), versions: [], withdrawal: O.none() },
     events: [PublicationVersionPublished.Event, PublicationWithdrawn.Event],
     evolve: {
@@ -75,7 +74,11 @@ export class GetWorkItemVersions extends Domain.View(
         )
         const correction = O.match(version.correction, {
           onNone: () => "Initial publication",
-          onSome: (c) => englishCorrection(c._tag)
+          onSome: (c) =>
+            Correction.match(c, {
+              Changed: () => englishCorrection("Changed"),
+              Refuted: () => englishCorrection("Refuted")
+            })
         })
         return {
           ...state,

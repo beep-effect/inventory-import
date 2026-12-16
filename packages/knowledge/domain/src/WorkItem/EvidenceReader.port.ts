@@ -28,14 +28,18 @@ export interface Excerpt {
 /**
  * Readable excerpts and current content digests for cited pointers.
  *
+ * @category models
+ */
+export interface EvidenceReaderShape {
+  readonly open: (request: {
+    readonly organizationId: OrganizationId
+    readonly pointer: Pointer
+  }) => Effect.Effect<O.Option<Excerpt>>
+}
+
+/**
+ * Readable excerpts and current content digests for cited pointers.
+ *
  * @category services
  */
-export class EvidenceReader extends Context.Service<
-  EvidenceReader,
-  {
-    readonly open: (request: {
-      readonly organizationId: OrganizationId
-      readonly pointer: Pointer
-    }) => Effect.Effect<O.Option<Excerpt>>
-  }
->()($I.id("EvidenceReader")) {}
+export class EvidenceReader extends Context.Service<EvidenceReader, EvidenceReaderShape>()($I.id("EvidenceReader")) {}
