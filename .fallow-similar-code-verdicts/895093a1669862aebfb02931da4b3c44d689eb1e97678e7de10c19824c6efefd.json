@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:895093a1669862aebfb02931da4b3c44d689eb1e97678e7de10c19824c6efefd",
+  "review_key": "similar-code:review:v1:1729413ffa7694a5bd0f5616894be140fcf76f0d3d1ec29d431cc6732d820ec0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The catalog's Region supplies the saved import's atoms, stock totals and commit callback to ReviewRegion. RegionBody renders the shared table in either embedded or standalone mode and uses the row counts to decide when the primary button must open a dialog. Combining them would make the shared review surface depend on catalog persistence."
+}
