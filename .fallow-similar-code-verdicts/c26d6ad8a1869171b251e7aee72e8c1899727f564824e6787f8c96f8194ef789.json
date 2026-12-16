@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c26d6ad8a1869171b251e7aee72e8c1899727f564824e6787f8c96f8194ef789",
+  "review_key": "similar-code:review:v1:3777e211bbc8d99164a7df3447a32631db4531c045af703b07141635bb56badb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "post and get are the seed test's two expected-call builders: post takes any path, an optional signed-in actor and a payload; get is always the people list read by a signed-in actor with no body. Two shapes of one record, kept apart so each scenario line reads as the call it expects."
+}
