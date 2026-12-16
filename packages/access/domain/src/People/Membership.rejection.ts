@@ -1,7 +1,7 @@
 /**
  * The rejections the member commands return (`AddMember`, `ChangeRole`, `RemoveMember`), and how their decide opens
- * (`openAdding`, `openMembership`). The one thing not to break: every refusal is asked before anything is recorded, in
- * one order, so a member's record is never told to someone who may not change it.
+ * ({@link openAdding}, {@link openMembership}). The one thing not to break: every refusal is asked before anything
+ * is recorded, in one order, so a member's record is never told to someone who may not change it.
  *
  * @packageDocumentation
  */
@@ -34,6 +34,7 @@ import { $I } from "../internal/identity.ts"
  * session is not an admin's, carries an agent or names another member as the sender, and the record's (`none` when the
  * record holds them as no member) when the record no longer holds the sender as an admin, so the words can say which.
  *
+ * @see {@link MemberState.HeldRole} for the role recorded for the requesting member
  * @category errors
  */
 export class NotPermitted extends Domain.Rejection(
@@ -105,6 +106,7 @@ export class PersonNotFound extends Domain.Rejection(
  *
  * The only admin is neither demoted nor removed, by another member or by themselves.
  *
+ * @see {@link OrganizationState.AnOrganizationKeepsAnAdmin} for the invariant a change must preserve
  * @category errors
  */
 export class LastAdmin extends Domain.Rejection(
@@ -120,8 +122,9 @@ export class LastAdmin extends Domain.Rejection(
 }
 
 /**
- * What `openMembership` and `openAdding` refuse.
+ * What {@link openMembership} and {@link openAdding} refuse.
  *
+ * @see {@link openMembership} for the order in which membership checks can fail
  * @category errors
  */
 export type MembershipRefusal = NotPermitted | OperatorNotPermitted | PersonNotFound
@@ -142,6 +145,7 @@ export type MemberReads = {
  * What the decision of an add or a removal reads: a member command's reads, and the claim of the member's account in
  * the organization, keyed `<organizationId>/<userId>`.
  *
+ * @see {@link MemberReads} for the reads shared with changes to existing members
  * @category models
  */
 export type ClaimReads = MemberReads & { readonly claim: Domain.Decision.Read<typeof MemberAccount> }
@@ -205,13 +209,14 @@ const openRecords = Effect.fn("Membership.openRecords")(function* ({
  *
  * **Details**
  *
- * It refuses, in this order: an operator of either kind (`OperatorNotPermitted`); a session that is not an admin's or
- * carries an agent (`NotPermitted`, holding the session's role); a sender that is not the person acting
- * (`NotPermitted`); another organization or one not founded (`PersonNotFound`); a sender the record does not hold as
- * an admin who is in (`NotPermitted`, holding the record's role); and a member who is not in (`PersonNotFound`). The
- * session is asked first, then the record, and the sender before the member, so two admins demoting each other at
- * once refuse the second as no longer an admin.
+ * It refuses, in this order: an operator of either kind ({@link OperatorNotPermitted}); a session that is not an
+ * admin's or carries an agent ({@link NotPermitted}, holding the session's role); a sender that is not the person
+ * acting ({@link NotPermitted}); another organization or one not founded ({@link PersonNotFound}); a sender the
+ * record does not hold as an admin who is in ({@link NotPermitted}, holding the record's role); and a member who is
+ * not in ({@link PersonNotFound}). The session is asked first, then the record, and the sender before the member,
+ * so two admins demoting each other at once refuse the second as no longer an admin.
  *
+ * @see {@link NotPermitted} for the authorization failure that precedes a target lookup
  * @category programs
  */
 export const openMembership = Effect.fn("Membership.openMembership")(function* ({
@@ -227,12 +232,14 @@ export const openMembership = Effect.fn("Membership.openMembership")(function* (
  *
  * **Details**
  *
- * It refuses as `openMembership` does, in the same order, up to the member: an operator of either kind
- * (`OperatorNotPermitted`); a session that is not an admin's or carries an agent (`NotPermitted`, holding the
- * session's role); a sender that is not the person acting (`NotPermitted`); another organization or one not founded
- * (`PersonNotFound`); and a sender the record does not hold as an admin who is in (`NotPermitted`, holding the
- * record's role). The member added is not asked here: who they are is the add's own decision.
+ * It refuses as {@link openMembership} does, in the same order, up to the member: an operator of either kind
+ * ({@link OperatorNotPermitted}); a session that is not an admin's or carries an agent ({@link NotPermitted},
+ * holding the session's role); a sender that is not the person acting ({@link NotPermitted}); another organization
+ * or one not founded ({@link PersonNotFound}); and a sender the record does not hold as an admin who is in
+ * ({@link NotPermitted}, holding the record's role). The member added is not asked here: who they are is the add's
+ * own decision.
  *
+ * @see {@link openMembership} for the corresponding checks on an existing membership
  * @category programs
  */
 export const openAdding = Effect.fn("Membership.openAdding")(function* ({

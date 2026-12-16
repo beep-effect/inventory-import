@@ -1,6 +1,6 @@
 /**
- * One page of Activity from the trail's own lines and the lines the catalog's model keeps: each confirm and take-back
- * said once, the newest 500 of both, newest first.
+ * {@link newestTrail} combines the trail's own lines and the lines the catalog's model keeps: each confirm and
+ * take-back said once, the newest 500 of both, newest first.
  *
  * @packageDocumentation
  */

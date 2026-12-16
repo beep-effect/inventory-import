@@ -30,7 +30,7 @@ import { lawPackageDir, lawsOf } from "../src/Turbo.schema.ts"
 import { TurboFile } from "../src/commands/ConfigSync/ConfigSync.task.ts"
 import { filesOf, manifestOf } from "../src/commands/CreatePackage/CreatePackage.data.ts"
 import { targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
-import { PackageJson, PackageRequest } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
+import { PackageJson, PackageRequest, PackageTarget } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
 import type { FixtureRequest } from "./support/createPackage.ts"
 
 const here = new URL("../../../../../", import.meta.url).pathname
@@ -160,6 +160,8 @@ const cases: ReadonlyArray<Case> = [
     siblingFiles: {
       ".oxlintrc.json": "the CLI's own lint settings",
       "by-file-comparisons.json": "the both-ways comparisons the laws run by file are held to",
+      "systemd/inventory-import-edit-hook.service": "refreshes the repository CLI's shared edit hook checkout",
+      "systemd/inventory-import-edit-hook.timer": "schedules the repository CLI's edit hook refresh",
       "turbo.json": "the files across the repository the CLI's own tests read, and the laws' tasks, named as inputs",
       "vitest.slow.config.ts": "comes with the first slow test"
     },
@@ -297,6 +299,11 @@ layer(real)("create-package parity", (it) => {
         const sibling = yield* repo.json(Manifest)(repo.join(repo.root, each.sibling, "package.json"))
         const shell = yield* PackageJson.encodeEffect(manifestOf({ target, description: "Read clipboard text." }))
         expect(shell.dependencies["@beep/identity"]).toBe("workspace:*")
+        expect(shell.repository).toEqual({
+          type: "git",
+          url: "https://github.com/beep-effect/inventory-import.git",
+          directory: PackageTarget.folderOf(target)
+        })
         // A law's script line is the repository CLI's alone: each law its turbo.json declares,
         // named by that rule and not one by one.
         const laws = each.sibling === lawPackageDir ? yield* lawsHere() : A.empty<string>()

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0403a37b7147cdca2be29e608c99149ea88b5318a345c18a328dc6507ee92f0c",
+  "review_key": "similar-code:review:v1:982fe4c32698c38bdea924565631dcdc30f607b9279a1dfdcdffc6a996dc2911",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The application check uses the importing file to protect server entries and Drizzle tables. The context check uses the web and host layers to limit driver entries and cross-host imports. An app has no context layer."
+}

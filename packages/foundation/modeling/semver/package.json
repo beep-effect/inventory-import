@@ -4,6 +4,11 @@
   "private": true,
   "description": "Strict SemVer 2.0.0 versions, ranges and comparators as Effect schemas",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/semver"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

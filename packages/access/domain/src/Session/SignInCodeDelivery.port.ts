@@ -1,5 +1,5 @@
 /**
- * Delivery of an existing account's sign-in code. The message keeps the address and code redacted until delivery.
+ * {@link SignInCodeDelivery} accepts a {@link SignInCodeMessage} with a redacted address and code.
  *
  * @packageDocumentation
  */
@@ -18,6 +18,7 @@ import type { SignInCodeMessage } from "./values/SignInCode.value.ts"
 /**
  * A sign-in code was not accepted for sending
  *
+ * @see {@link SignInCodeUndelivered.Encoded} for the provider and error tag recorded on failure
  * @category errors
  */
 export class SignInCodeUndelivered extends S.TaggedError<SignInCodeUndelivered, { readonly brand: unique symbol }>(
@@ -32,6 +33,7 @@ export declare namespace SignInCodeUndelivered {
   /**
    * The provider that refused delivery and its error tag.
    *
+   * @see {@link SignInCodeUndelivered} for the schema that reconstructs a delivery failure
    * @category models
    */
   export interface Encoded {
@@ -41,8 +43,9 @@ export declare namespace SignInCodeUndelivered {
 }
 
 /**
- * What delivering sign-in codes does.
+ * The operations a provider implements for {@link SignInCodeDelivery}.
  *
+ * @see {@link SignInCodeUndelivered} for the failure a provider reports when it cannot accept a message
  * @category services
  */
 export interface SignInCodeDeliveryShape {
@@ -55,6 +58,7 @@ export interface SignInCodeDeliveryShape {
 /**
  * A delivery that accepts every message and keeps nothing. Schema checks and examples use it where no mailbox is under test.
  *
+ * @see {@link SyntheticMailbox} for the test mailbox to use when a test must inspect the messages
  * @category constants
  */
 export const quietDelivery: SignInCodeDeliveryShape = {
@@ -63,7 +67,7 @@ export const quietDelivery: SignInCodeDeliveryShape = {
 }
 
 /**
- * What the synthetic provider was handed, oldest first: the stand-in for a controlled mailbox.
+ * The messages kept by {@link SignInCodeDelivery.synthetic}, oldest first.
  *
  * @category services
  */
@@ -77,6 +81,7 @@ export interface SyntheticMailboxShape {
 /**
  * The synthetic provider's kept messages.
  *
+ * @see {@link SignInCodeDelivery.synthetic} for the layer that captures messages without sending them
  * @category services
  */
 export class SyntheticMailbox extends Context.Service<SyntheticMailbox, SyntheticMailboxShape>()(
@@ -86,12 +91,13 @@ export class SyntheticMailbox extends Context.Service<SyntheticMailbox, Syntheti
 /**
  * Carries sign-in codes to existing accounts' mailboxes.
  *
+ * @see {@link SignInCodeDeliveryShape} for the messages a provider must accept
  * @category services
  */
 export class SignInCodeDelivery extends Context.Service<SignInCodeDelivery, SignInCodeDeliveryShape>()(
   $I.id("SignInCodeDelivery")
 ) {
-  /** Keeps each message in memory, readable through `SyntheticMailbox`; nothing is sent. */
+  /** Keeps each message in memory, readable through {@link SyntheticMailbox}; nothing is sent. */
   static readonly synthetic: Layer.Layer<SignInCodeDelivery | SyntheticMailbox> = Layer.effectContext(
     Effect.gen(function* () {
       const kept = yield* Ref.make<ReadonlyArray<SignInCodeMessage>>(A.empty())

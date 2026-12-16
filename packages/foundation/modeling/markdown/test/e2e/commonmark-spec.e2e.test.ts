@@ -3,8 +3,7 @@ import * as A from "effect/Array"
 import * as R from "effect/Record"
 
 import { parseBlocks } from "../../src/internal/blockParser.ts"
-import type { SpecExample } from "../support/corpus.ts"
-import { loadSpecExamples } from "../support/corpus.ts"
+import { bySection, loadSpecExamples } from "../support/corpus.ts"
 import { renderHtml } from "../support/htmlWriter.ts"
 import { normalizeHtml } from "../support/normalizeHtml.ts"
 
@@ -36,11 +35,6 @@ const SECTIONS_GREEN: ReadonlyArray<string> = [
   "Soft line breaks",
   "Textual content"
 ]
-
-const bySection = (
-  examples: ReadonlyArray<SpecExample>
-): R.ReadonlyRecord.GroupByResult<string, A.NonEmptyReadonlyArray<SpecExample>> =>
-  A.groupBy(examples, (example) => example.section)
 
 const examples = loadSpecExamples()
 const sections = bySection(examples)

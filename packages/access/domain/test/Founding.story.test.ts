@@ -1,11 +1,12 @@
 /**
- * The founding of an organization as a story on the access model in memory: an operator founds it with its first
- * admin, the organization counts one admin (and the site's view of it reads founded), and the first admin's account is claimed in it. Refused: a founding with
- * the operator's own account as the first admin, a second founding of an organization founded already, a founding
- * whose first admin is a member already, and one whose first admin's account a member holds there already. The same
- * founding pressed twice is answered as the first, with nothing more recorded, and the founder added again as they
- * stand records nothing. The one thing not to break: a story fails on a rejection no `rejected` names and on an event
- * no `then` names, so the founding is shown to record exactly its three events and a refused one nothing.
+ * The founding of an organization as a story on the {@link Access} model in memory: an operator founds it with its
+ * first admin, the organization counts one admin (and the site's view of it reads founded), and the first admin's
+ * account is claimed in it. Refused: a founding with the operator's own account as the first admin, a second
+ * founding of an organization founded already, a founding whose first admin is a member already, and one whose
+ * first admin's account a member holds there already. The same founding pressed twice is answered as the first,
+ * with nothing more recorded, and the founder added again as they stand records nothing. The one thing not to
+ * break: a story fails on a rejection no `rejected` names and on an event no `then` names, so the founding is shown
+ * to record exactly its three events and a refused one nothing.
  *
  * @packageDocumentation
  */

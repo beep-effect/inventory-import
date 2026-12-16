@@ -4,6 +4,11 @@
   "private": true,
   "description": "TypeScript tsconfig.json document model with tsc merge semantics and compiler-option codecs",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/tsconfig"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

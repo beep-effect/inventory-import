@@ -1,10 +1,10 @@
 /**
- * Proves `AddingMember`, the decision behind `AddMember`, for every state of the organization, the member, the sender
- * and the account's claim and every input: no operator or agent adding a member, only an admin in the record, only to
- * a founded organization, only under a member id no one joined under, only an account no member holds there, the
- * member in with the account and the role asked and holding the account's claim, the count of admins following the
- * role, and every rule of the three aggregates it records on. A rule that is no longer
- * proved fails here by name. What it holds is what must never happen; that a valid add is taken is a story's
+ * Proves {@link AddingMember}, the decision behind `AddMember`, for every state of the organization, the member,
+ * the sender and the account's claim and every input: no operator or agent adding a member, only an admin in the
+ * record, only to a founded organization, only under a member id no one joined under, only an account no member
+ * holds there, the member in with the account and the role asked and holding the account's claim, the count of
+ * admins following the role, and every rule of the three aggregates it records on. A rule that is no longer proved
+ * fails here by name. What it holds is what must never happen; that a valid add is taken is a story's
  * (`Adding.story.test.ts`).
  *
  * @packageDocumentation

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:333cf0b753b3f260dce6a98f47b56e6cb6594c809915b9b9dcb2690995b97da1",
+  "review_key": "similar-code:review:v1:a5ea07f679089fcde7e75e7f6705d76359810b933836a8692648170363768016",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The report builder fixes report semantics and disables pagination. Entity compilation derives paging, query names and stream exports from classification."
+}

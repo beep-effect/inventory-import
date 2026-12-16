@@ -4,6 +4,11 @@
   "private": true,
   "description": "Scrape web pages through Firecrawl with bounded responses, typed errors, and live and test layers",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/firecrawl"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

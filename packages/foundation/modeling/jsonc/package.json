@@ -4,6 +4,11 @@
   "private": true,
   "description": "JSONC parsing, editing, formatting and RFC 8785 fingerprinting as Effect schemas and pure functions",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/jsonc"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

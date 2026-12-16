@@ -2,8 +2,13 @@
   "name": "@beep/hubspot",
   "version": "0.0.0",
   "private": true,
-  "description": "HubSpot API driver package",
+  "description": "Submit HubSpot forms and upsert contacts over the HubSpot HTTP API.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/hubspot"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

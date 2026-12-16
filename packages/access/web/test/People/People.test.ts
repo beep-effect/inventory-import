@@ -41,7 +41,7 @@ import { actor as signedIn } from "@inventory/access-web/Session/Session.atoms"
 import { readerSettings } from "@inventory/data-table/Formatted.rules"
 import type { HeldTableProps } from "@inventory/data-table/HeldTable.component"
 import { Drawn } from "@inventory/data-table/Kit.rules"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import { DisplayName, Sentence } from "@inventory/kernel/Text"
@@ -84,6 +84,7 @@ vi.hoisted(() => {
 
 const dana = Person.make({
   memberId: MemberId.make("mem_dana"),
+  userId: UserId.makeOption("usr_dana"),
   name: "Dana Whitfield",
   email: AccountEmail.decodeOption("dana@example.test"),
   role: "admin",
@@ -91,6 +92,7 @@ const dana = Person.make({
 })
 const sam = Person.make({
   memberId: MemberId.make("mem_sam"),
+  userId: UserId.makeOption("usr_sam"),
   name: "Sam Okafor",
   email: AccountEmail.decodeOption("sam@example.test"),
   role: "viewer",
@@ -296,7 +298,7 @@ it.effect.each([
     table.mockClear()
     const actor = Member.make(Struct.assign(admin, { role }))
     const withoutEmail = Person.make(
-      Struct.assign(sam, { memberId: MemberId.make("mem_lee"), name: "Lee", email: O.none() })
+      Struct.assign(sam, { memberId: MemberId.make("mem_lee"), userId: O.none(), name: "Lee", email: O.none() })
     )
     const body = yield* Person.Collection.JsonValue.encodeEffect([sam, dana, withoutEmail])
     const arrived = yield* Deferred.make<string>()

@@ -5,5 +5,5 @@
   "behaviorally_equivalent": false,
   "refactor_safe": false,
   "outcome": "related-but-distinct",
-  "rationale": "blockKinds (cli Kinds) is a string list field that defaults to empty on construction and decoding; named (app-map Stack) is a record of pattern lists that defaults to empty on decoding only. Both are a described field with an empty default, over different schemas in two unrelated tools."
+  "rationale": "blockKinds defaults an array of strings. named defaults a record of named Patterns. The shared annotation syntax describes different wire shapes."
 }

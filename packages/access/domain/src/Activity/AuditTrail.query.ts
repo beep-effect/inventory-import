@@ -8,9 +8,10 @@
  * check: the organization is the signed-in member's, read from the session and never from the input, so nobody reads
  * another organization's lines.
  *
- * Where it reads: the `activity` table, through `AuditTrailStore`. Its people lines are written by `MemberRows`, so
- * `waitsFor` names it: asked with the receipt of a change of people, it answers once that change's line is written.
- * The catalog's lines are read as they stand, with no wait: no receipt of another model is waited for here.
+ * Where it reads: the `activity` table, through {@link AuditTrailStore}. Its people lines are written by
+ * {@link MemberRows}, so `waitsFor` names it: asked with the receipt of a change of people, it answers once that
+ * change's line is written. The catalog's lines are read as they stand, with no wait: no receipt of another model
+ * is waited for here.
  *
  * @packageDocumentation
  */
@@ -34,9 +35,11 @@ import { AuditTrailStore } from "./AuditTrailStore.port.ts"
  *
  * **Details**
  *
- * Asked with the commits of a command's receipt as `atLeast`, it waits until `MemberRows` has written that command's
- * events, and fails `ConsistencyTimeout` after 10 seconds when it has not, with the command still committed.
+ * Asked with the commits of a command's receipt as `atLeast`, it waits until {@link MemberRows} has written that
+ * command's events, and fails `ConsistencyTimeout` after 10 seconds when it has not, with the command still
+ * committed.
  *
+ * @see {@link AuditTrailLive} for how the query limits reads to the signed-in member’s organization
  * @category models
  */
 export class AuditTrail extends Domain.Query(
@@ -55,6 +58,7 @@ export class AuditTrail extends Domain.Query(
 /**
  * The handler of `AuditTrail`: the organization of whoever is signed in, then its newest lines.
  *
+ * @see {@link AuditTrailStore} for the read required from the host
  * @category layers
  */
 export const AuditTrailLive = AuditTrail.toLayer(

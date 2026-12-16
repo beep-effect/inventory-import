@@ -4,7 +4,9 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -46,6 +48,16 @@ export declare namespace SpecExample {
     readonly section: string
   }
 }
+
+/**
+ * Group conformance examples by their specification section.
+ *
+ * @category utilities
+ */
+export const bySection = (
+  examples: ReadonlyArray<SpecExample>
+): R.ReadonlyRecord.GroupByResult<string, A.NonEmptyReadonlyArray<SpecExample>> =>
+  A.groupBy(examples, (example) => example.section)
 
 const decodeExamples = SpecExample.pipe(S.Array, S.fromJsonString, S.decodeResult)
 

@@ -11,6 +11,8 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
@@ -24,32 +26,54 @@ import { AddPersonOutcome } from "@inventory/access-contract/People/People.paylo
 import { AddPersonProblemKind } from "@inventory/access-contract/People/values/AddPersonProblem.value"
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
+import { AuthRefusalCode } from "@inventory/access-contract/Session/values/AuthRefusalCode.value"
 import { AlreadyFounded } from "@inventory/access-domain/People/commands/FoundOrganization.command"
 import { Forbidden } from "@inventory/kernel/AccessError"
-import type { Role } from "@inventory/kernel/Role"
+import { MemberId } from "@inventory/kernel/Ids"
+import { Role } from "@inventory/kernel/Role"
+import { DisplayName } from "@inventory/kernel/Text"
 
+import { $I } from "../../../../src/internal/identity.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
-import {
-  decoded,
-  exchange,
-  failed,
-  holds,
-  selectOrganization,
-  send,
-  signInWithPassword
-} from "../Auth/TrialSite.task.ts"
+import { decoded, exchange, failed, holds, kept, refusalOf, send, signInWithPassword } from "../Auth/TrialSite.task.ts"
 import type { SeedOperator, SeedSecret } from "./Seed.schema.ts"
 import { SeedFoundingReceipt } from "./Seed.schema.ts"
 
 type StoredPerson = {
-  readonly memberId: string
+  readonly memberId: MemberId
   readonly name: string
   readonly email: string
   readonly role: Role
 }
 
+const seedPersonIdentity = {
+  memberId: MemberId.pipe(S.annotateKey({ description: "The stored membership id of the seeded person" })),
+  name: DisplayName.pipe(S.annotateKey({ description: "The seeded person's name for the report" }))
+}
+
+/** What seeding did for a person under their stored membership id. */
+const SeedPersonOutcome = S.TaggedUnion({
+  Adopted: {
+    ...seedPersonIdentity,
+    role: Role.pipe(S.annotateKey({ description: "The stored role confirmed by the add or founding" }))
+  },
+  KeptRole: {
+    ...seedPersonIdentity,
+    heldRole: Role.pipe(S.annotateKey({ description: "The role the People list showed before seeding" }))
+  },
+  LeftOut: seedPersonIdentity
+}).pipe(
+  $I.annotate("SeedPersonOutcome", { description: "What seeding did for a person under their stored membership id." })
+)
+type SeedPersonOutcome = typeof SeedPersonOutcome.Type
+
 // The memberships the seed command checks against accounts.sql and organizations.sql.
-const dana = { memberId: "mem_dana", name: "Dana Whitfield", email: "dana@example-works.test", role: "admin" } as const
+const dana = {
+  memberId: MemberId.make("mem_dana"),
+  name: "Dana Whitfield",
+  email: "dana@example-works.test",
+  role: "admin"
+} as const
 const organizations = [
   {
     id: "org_prairie",
@@ -57,18 +81,28 @@ const organizations = [
     foundingKey: "e1a33bc4-0e5f-43cf-8ec9-07ba862372b7",
     admin: dana,
     others: [
-      { memberId: "mem_marcus", name: "Marcus Oyelaran", email: "marcus@example-works.test", role: "editor" },
-      { memberId: "mem_priya", name: "Priya Raman", email: "priya@example-works.test", role: "viewer" }
+      {
+        memberId: MemberId.make("mem_marcus"),
+        name: "Marcus Oyelaran",
+        email: "marcus@example-works.test",
+        role: "editor"
+      },
+      { memberId: MemberId.make("mem_priya"), name: "Priya Raman", email: "priya@example-works.test", role: "viewer" }
     ]
   },
   {
     id: "org_northline",
     name: "Northline",
     foundingKey: "f998276a-07c4-4225-93b1-b1b6933ee42e",
-    admin: { memberId: "mem_elena", name: "Elena Sokolova", email: "elena@sample-supply.test", role: "admin" },
+    admin: {
+      memberId: MemberId.make("mem_elena"),
+      name: "Elena Sokolova",
+      email: "elena@sample-supply.test",
+      role: "admin"
+    },
     others: [
-      { memberId: "mem_tom", name: "Tom Becker", email: "tom@sample-supply.test", role: "editor" },
-      { ...dana, memberId: "mem_dana_northline", role: "viewer" }
+      { memberId: MemberId.make("mem_tom"), name: "Tom Becker", email: "tom@sample-supply.test", role: "editor" },
+      { ...dana, memberId: MemberId.make("mem_dana_northline"), role: "viewer" }
     ]
   }
 ] as const
@@ -76,14 +110,6 @@ const organizations = [
 type SeedOrganization = (typeof organizations)[number]
 const peoplePath = "/api/v1/people"
 const roster = S.Array(Person)
-
-/** Check the exact stored membership ids and roles without relying on People list order. @category predicates */
-export const matchesSeedRoster = (input: {
-  readonly actual: ReadonlyArray<Pick<StoredPerson, "memberId" | "role">>
-  readonly expected: ReadonlyArray<Pick<StoredPerson, "memberId" | "role">>
-}): boolean =>
-  input.actual.length === input.expected.length &&
-  A.every(input.expected, (expected) => A.some(input.actual, (actual) => sameMembership({ actual, expected })))
 
 type Site = {
   readonly origin: string
@@ -98,6 +124,16 @@ const sameMembership = (input: {
   readonly actual: Pick<StoredPerson, "memberId" | "role">
   readonly expected: Pick<StoredPerson, "memberId" | "role">
 }): boolean => input.actual.memberId === input.expected.memberId && input.actual.role === input.expected.role
+
+/** Find a person by their stored membership id. */
+const storedMember = (input: {
+  readonly actual: ReadonlyArray<Person>
+  readonly memberId: MemberId
+}): O.Option<Person> =>
+  pipe(
+    input.actual,
+    A.findFirst((member) => member.memberId === input.memberId)
+  )
 
 /** Open the stored organization or accept its decoded already-founded response. */
 const foundOrganization = Effect.fnUntraced(function* (input: {
@@ -127,12 +163,12 @@ const foundOrganization = Effect.fnUntraced(function* (input: {
   })
 })
 
-/** Sign in as the first admin and select their stored organization. */
+/** Open the first admin's organization if their account still belongs to it. */
 const openOrganization = Effect.fnUntraced(function* (input: {
   readonly connection: SiteConnection
   readonly organization: SeedOrganization
   readonly adminPassword: SeedSecret
-}): Effect.fn.Return<Cookies.Cookies, CommandFailed, HttpClient.HttpClient> {
+}): Effect.fn.Return<O.Option<Cookies.Cookies>, CommandFailed, HttpClient.HttpClient> {
   const { connection, organization } = input
   const cookies = yield* signInWithPassword({
     ...connection,
@@ -140,15 +176,24 @@ const openOrganization = Effect.fnUntraced(function* (input: {
     password: input.adminPassword,
     what: `Signing in as ${organization.admin.name} for ${organization.name}`
   })
-  return yield* selectOrganization({
+  const what = `Selecting ${organization.name} for ${organization.admin.name}`
+  const response = yield* exchange({
     ...connection,
     cookies,
-    organizationId: organization.id,
-    what: `Selecting ${organization.name} for ${organization.admin.name}`
+    what,
+    method: "POST",
+    path: "/api/auth/organization/set-active",
+    body: { organizationId: organization.id }
   })
+  if (response.status === 200) return O.some(kept({ held: cookies, response }))
+  if (response.status === 403) {
+    const refusal = yield* refusalOf({ response, what })
+    if (AuthRefusalCode.is.USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION(refusal.code)) return O.none()
+  }
+  return yield* failed(`${what} did not return HTTP 200 (got HTTP ${response.status}).`)
 })
 
-/** Read and decode the active organization's People list using its admin session. */
+/** Read and decode the active organization's People list using the signed-in session. */
 const readRoster = (input: {
   readonly connection: SiteConnection
   readonly cookies: Cookies.Cookies
@@ -170,7 +215,7 @@ const confirmExistingMember = Effect.fnUntraced(function* (input: {
   const listed = yield* input.readPeople.pipe(
     Effect.mapError(() => failed(`${what} could not confirm the existing member's role.`))
   )
-  const held = A.findFirst(listed, (member) => member.memberId === person.memberId)
+  const held = storedMember({ actual: listed, memberId: person.memberId })
   if (held.pipe(O.exists((member) => member.role === person.role))) return
   const message = held.pipe(
     O.match({
@@ -235,7 +280,10 @@ const confirmAddResponse = Effect.fnUntraced(function* (input: {
   return yield* confirmAddOutcome({ ...input, answer })
 })
 
-/** Add a person only when the initial People list contains their stored membership id. */
+/**
+ * Add a stored person at the role the People list held when seeding began. The add changes nothing for the person:
+ * it is how a founded organization's record takes them up, so a later role change or removal is not refused.
+ */
 const addStoredPerson = Effect.fnUntraced(function* (input: {
   readonly connection: SiteConnection
   readonly cookies: Cookies.Cookies
@@ -243,68 +291,121 @@ const addStoredPerson = Effect.fnUntraced(function* (input: {
   readonly stored: ReadonlyArray<Person>
   readonly readPeople: PeopleRead
   readonly person: StoredPerson
-}): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
+}): Effect.fn.Return<SeedPersonOutcome, CommandFailed, HttpClient.HttpClient> {
   const { organization, person } = input
-  const what = `Adding ${person.name} to ${organization.name} as ${person.role}`
-  yield* holds({
-    ok: A.some(input.stored, (member) => member.memberId === person.memberId),
-    message: `${what} was skipped because the stored membership is absent from the People list.`
-  })
+  const { memberId, name, role } = person
+  const identity = { memberId, name }
+  const held = storedMember({ actual: input.stored, memberId })
+  if (O.isNone(held)) return SeedPersonOutcome.cases.LeftOut.make(identity)
+  const heldRole = held.value.role
+  const what = `Adding ${name} to ${organization.name} as ${heldRole}`
   const response = yield* exchange({
     ...input.connection,
     cookies: input.cookies,
     what,
     method: "POST",
     path: peoplePath,
-    body: { email: person.email, role: person.role }
+    body: { email: person.email, role: heldRole }
   })
-  yield* confirmAddResponse({ ...input, response, what })
+  yield* confirmAddResponse({ ...input, person: { ...person, role: heldRole }, response, what })
+  return heldRole === role
+    ? SeedPersonOutcome.cases.Adopted.make({ ...identity, role })
+    : SeedPersonOutcome.cases.KeptRole.make({ ...identity, heldRole })
 })
 
-/** Read the final roster, waiting up to five one-second intervals for the expected memberships. */
+/** Check whether the final list agrees with one person's seed outcome. */
+const agreesWithOutcome = (input: {
+  readonly actual: ReadonlyArray<Person>
+  readonly outcome: SeedPersonOutcome
+}): boolean => {
+  const held = storedMember({ actual: input.actual, memberId: input.outcome.memberId })
+  return SeedPersonOutcome.match(input.outcome, {
+    Adopted: ({ role }) => held.pipe(O.exists((member) => member.role === role)),
+    KeptRole: () => O.isSome(held),
+    LeftOut: () => O.isNone(held)
+  })
+}
+
+/** Read the final roster, allowing five one-second retries before reporting a contradiction. */
 const waitForRoster = Effect.fnUntraced(function* (input: {
   readonly readPeople: PeopleRead
-  readonly expected: ReadonlyArray<StoredPerson>
+  readonly organization: SeedOrganization
+  readonly outcomes: ReadonlyArray<SeedPersonOutcome>
 }): Effect.fn.Return<ReadonlyArray<Person>, CommandFailed, HttpClient.HttpClient> {
-  const { readPeople, expected } = input
-  let actual = yield* readPeople
-  for (let attempt = 0; attempt < 5 && !matchesSeedRoster({ expected, actual }); attempt += 1) {
+  for (let remaining = 5; ; remaining -= 1) {
+    const actual = yield* input.readPeople
+    const mismatch = pipe(
+      input.outcomes,
+      A.findFirst((outcome) => !agreesWithOutcome({ actual, outcome }))
+    )
+    if (O.isNone(mismatch)) return actual
+    if (remaining === 0) {
+      const { name, memberId } = mismatch.value
+      return yield* failed(
+        `The People list for ${input.organization.name} contradicts the seed outcome for ${name} (${memberId}).`
+      )
+    }
     yield* Effect.sleep("1 second")
-    actual = yield* readPeople
   }
-  return actual
 })
 
-/** Adopt the stored people as first admin and return the last roster read. */
+/** Seed and report an organization when its first admin still holds the stored admin membership. */
 const seedOrganization = Effect.fnUntraced(function* (input: {
   readonly connection: SiteConnection
   readonly organization: SeedOrganization
   readonly adminPassword: SeedSecret
-}): Effect.fn.Return<ReadonlyArray<Person>, CommandFailed, HttpClient.HttpClient> {
+}): Effect.fn.Return<number, CommandFailed, HttpClient.HttpClient> {
   const { organization } = input
-  const cookies = yield* openOrganization(input)
+  const session = yield* openOrganization(input)
+  yield* Console.log(`${organization.name} (${organization.id})`)
+  const { memberId, name, role } = organization.admin
+  const leftAsItIs = Console.log(
+    `  Organization left as it is: ${name} is no longer its admin under the stored id.`
+  ).pipe(Effect.as(1))
+  if (O.isNone(session)) return yield* leftAsItIs
+
+  const cookies = session.value
   const readPeople = readRoster({ ...input, cookies })
   const stored = yield* readPeople
-  yield* holds({
-    ok: A.some(stored, (member) => sameMembership({ actual: member, expected: organization.admin })),
-    message: `${organization.name} does not list ${organization.admin.name} under the stored first-admin id and role.`
-  })
-  for (const person of organization.others) {
-    yield* addStoredPerson({ ...input, cookies, stored, readPeople, person })
+  const isStoredAdmin = storedMember({ actual: stored, memberId }).pipe(O.exists((member) => member.role === role))
+  if (!isStoredAdmin) {
+    yield* logRoster(stored)
+    return yield* leftAsItIs
   }
-  return yield* waitForRoster({ readPeople, expected: [organization.admin, ...organization.others] })
+
+  const others = yield* Effect.forEach(
+    organization.others,
+    (person) => addStoredPerson({ ...input, cookies, stored, readPeople, person }),
+    { concurrency: 1 }
+  )
+  const outcomes = [SeedPersonOutcome.cases.Adopted.make({ memberId, name, role }), ...others]
+  const actual = yield* waitForRoster({ readPeople, organization, outcomes })
+  yield* logRoster(actual)
+  for (const outcome of others) yield* reportOutcome(outcome)
+  return A.filter(others, (outcome) => !SeedPersonOutcome.guards.Adopted(outcome)).length
 })
+
+/** Say whether every organization and person is as the seed writes them, or how many were left as they were. */
+const seedVerdict = (left: number): string =>
+  left === 0
+    ? "Seeded as written: every organization and person is as the seed has them."
+    : `Seeded in part: ${left} left as they were, each named above.`
 
 /** Print an organization's roster in the order the site returned it. */
-const logRoster = Effect.fnUntraced(function* (input: {
-  readonly organization: SeedOrganization
-  readonly actual: ReadonlyArray<Person>
-}): Effect.fn.Return<void> {
-  yield* Console.log(`${input.organization.name} (${input.organization.id})`)
-  for (const person of input.actual) yield* Console.log(`  ${person.name} · ${person.role} (${person.memberId})`)
+const logRoster = Effect.fnUntraced(function* (actual: ReadonlyArray<Person>): Effect.fn.Return<void> {
+  for (const person of actual) yield* Console.log(`  ${person.name} · ${person.role} (${person.memberId})`)
 })
 
-/** Found all organizations before adopting their people and reporting roster mismatches. */
+/** Explain why a seeded person's membership was left alone. */
+const reportOutcome = SeedPersonOutcome.match({
+  Adopted: () => Effect.void,
+  KeptRole: ({ name, heldRole }) =>
+    Console.log(`  ${name}: kept as ${heldRole} because that was their role when seeding began.`),
+  LeftOut: ({ name }) =>
+    Console.log(`  ${name}: left out because their stored membership is absent from the People list.`)
+})
+
+/** Found all organizations before seeding and reporting their people. */
 const seedAtSite = Effect.fnUntraced(function* (input: {
   readonly site: Site
   readonly operator: SeedOperator
@@ -331,17 +432,12 @@ const seedAtSite = Effect.fnUntraced(function* (input: {
     discard: true
   })
 
-  const mismatches = []
-  for (const organization of organizations) {
-    const actual = yield* seedOrganization({ connection, organization, adminPassword: input.adminPassword })
-    yield* logRoster({ organization, actual })
-    if (!matchesSeedRoster({ expected: [organization.admin, ...organization.others], actual }))
-      mismatches.push(organization.name)
-  }
-  if (A.isReadonlyArrayNonEmpty(mismatches))
-    return yield* failed(
-      `The People list did not match the three stored memberships and roles for ${A.join(mismatches, " and ")}.`
-    )
+  const left = yield* Effect.forEach(
+    organizations,
+    (organization) => seedOrganization({ connection, organization, adminPassword: input.adminPassword }),
+    { concurrency: 1 }
+  )
+  yield* Console.log(seedVerdict(Num.sumAll(left)))
 })
 
 /** Run the site part of seeding with isolated cookie jars and fixed-origin requests. @category programs */

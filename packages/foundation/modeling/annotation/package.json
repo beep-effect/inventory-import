@@ -4,6 +4,11 @@
   "private": true,
   "description": "Standoff annotations, content identities and generation provenance",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/annotation"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

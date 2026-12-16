@@ -4,6 +4,11 @@
   "private": true,
   "description": "The rules of who may do what, the ports a handler may use, in-memory twins of them, and the handlers: no SQL, no driver, no HTTP",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/access/domain"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

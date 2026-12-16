@@ -53,6 +53,7 @@ import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { PeopleFoundingLive } from "@inventory/access-domain/People/PeopleFounding.rules"
 import { HeaderIdentity, HeaderSessions, actingAs, directoryFollowing } from "@inventory/access-host/AccessTest"
 import { withAuthReference } from "@inventory/access-host/AuthReference"
 import { AccessLive, accessServices } from "@inventory/access-host/Host"
@@ -106,7 +107,12 @@ import { Handlers } from "../../../src/server/App.handlers.ts"
 import { McpItemsFromImports, makeApp, makeRoutes, servicesWith, toServe } from "../../../src/server/App.layer.ts"
 import type { FoundingAccountsShape } from "../../../src/server/FoundingAccounts.service.ts"
 import { FoundingAccounts } from "../../../src/server/FoundingAccounts.service.ts"
-import { ImportCommandsOverCatalog, ModelAllowanceOverUsage, Models } from "../../../src/server/Models.service.ts"
+import {
+  ImportCommandsOverCatalog,
+  MemberCommandsOverAccess,
+  ModelAllowanceOverUsage,
+  Models
+} from "../../../src/server/Models.service.ts"
 import * as Observability from "../../../src/server/Observability.layer.ts"
 import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
 import { devToolsSettings } from "../../../src/server/Settings.config.ts"
@@ -350,6 +356,7 @@ const InMemoryStores = Layer.mergeAll(
  */
 const InMemoryStorage = Layer.mergeAll(
   InMemoryStores,
+  PeopleFoundingLive.pipe(Layer.provide(MemberCommandsOverAccess)),
   McpItemsFromImports.pipe(Layer.provide(InMemoryStores)),
   ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins, ItemOriginsNone))),
   AnswererOpenRouter,

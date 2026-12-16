@@ -110,6 +110,7 @@ const danaEmail = Result.getOrThrow(AccountEmail.decodeResult("dana@example-work
 const marcusEmail = Result.getOrThrow(AccountEmail.decodeResult("marcus@example-works.test"))
 const seededDana = Person.make({
   memberId: dana,
+  userId: O.some(danaUser),
   name: "Dana Whitfield",
   email: O.some(danaEmail),
   role: "admin",
@@ -117,6 +118,7 @@ const seededDana = Person.make({
 })
 const seededMarcus = Person.make({
   memberId: marcus,
+  userId: O.some(marcusUser),
   name: "Marcus Oyelaran",
   email: AccountEmail.decodeOption("marcus@example-works.test"),
   role: "editor",

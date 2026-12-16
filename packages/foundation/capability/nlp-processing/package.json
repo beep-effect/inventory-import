@@ -4,6 +4,11 @@
   "private": true,
   "description": "Provider-neutral NLP processing services, graph execution, and AI tool contracts",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/capability/nlp-processing"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

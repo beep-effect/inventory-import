@@ -25,6 +25,9 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Headers from "effect/http/Headers"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as HttpEffect from "effect/http/HttpEffect"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
@@ -35,7 +38,9 @@ import * as Domain from "@alchemy.run/domain"
 import { throwInTest } from "@beep/test-throw"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
+import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
+import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
@@ -58,9 +63,12 @@ import {
 import { taken, uncounted, usedUp } from "@inventory/usage-contract/Allowance/values/AllowanceAnswer.value"
 
 import { modelRoutePrefix } from "../../src/api/Model.contract.ts"
+import type { FoundingAccountsShape } from "../../src/server/FoundingAccounts.service.ts"
+import { FoundingAccounts } from "../../src/server/FoundingAccounts.service.ts"
+import { ModelRoute } from "../../src/server/Model.route.ts"
 import type { ModelBinding } from "../../src/server/Models.service.ts"
 import { ModelAllowanceOverUsage, Models, StageUploadOverCatalog } from "../../src/server/Models.service.ts"
-import { CatalogTwins } from "./support/app.ts"
+import { CatalogTwins, TestFetch, testOrigin } from "./support/app.ts"
 import { recordingTracer } from "./support/spans.ts"
 
 const ana = Member.make({
@@ -119,22 +127,21 @@ const lookupSeeing = (seen: MutableRef.MutableRef<ReadonlyArray<Seen>>) =>
     return SessionLookup.of({ verdictOf, memberNow, operatorOf })
   })
 
-/**
- * The binding as the site's Worker holds it, answered by the model Worker's own `fetch` on the memory host: a request
- * in, a response out, through the platform's own web handler (`HttpEffect.toWebHandler`).
- */
+/** Hosts the same models and session lookup for both forwarding paths. */
+const hostSeen = (seen: MutableRef.MutableRef<ReadonlyArray<Seen>>) =>
+  modelsOn({
+    platform: Domain.InMemory,
+    sessions: lookupSeeing(seen),
+    catalogStores: CatalogTwins,
+    accessStores: AccessModelStoresMemory,
+    receipts: processReceiptKey
+  })
+
+/** The binding answered by the model Worker's own fetch. */
 const bindingTo = Effect.fnUntraced(function* (
   seen: MutableRef.MutableRef<ReadonlyArray<Seen>>
 ): Effect.fn.Return<ModelBinding, never, Scope.Scope> {
-  const hosted = yield* Layer.build(
-    modelsOn({
-      platform: Domain.InMemory,
-      sessions: lookupSeeing(seen),
-      catalogStores: CatalogTwins,
-      accessStores: AccessModelStoresMemory,
-      receipts: processReceiptKey
-    })
-  )
+  const hosted = yield* seen.pipe(hostSeen, Layer.build)
   const worker = yield* Effect.provideContext(modelsWorker, hosted)
   return answeredBy(worker.fetch)
 })
@@ -174,6 +181,81 @@ const take = ModelAllowanceGateway.pipe(
   Effect.flatMap((gateway) => gateway.take("View")),
   Effect.provideService(CurrentActor, ana)
 )
+
+const noFounders = Layer.sync(FoundingAccounts, () => {
+  const canFound: FoundingAccountsShape["canFound"] = () => Effect.succeed(false)
+  const storedFounding: FoundingAccountsShape["storedFounding"] = () => Effect.succeedNone
+  return FoundingAccounts.of({ canFound, storedFounding })
+})
+
+const accessRoute = `${testOrigin}${modelRoutePrefix}/access`
+const sameOrigin = { origin: testOrigin, "sec-fetch-site": "same-origin" }
+const accessHeaders = Headers.fromInput({
+  ...sameOrigin,
+  cookie: anasCookie,
+  [pageMemberHeader]: `${ana.id}/${ana.organizationId}`
+})
+
+const siteClient = (site: TestFetch["Service"]) =>
+  HttpClient.make((request) =>
+    HttpClientRequest.toWeb(request).pipe(
+      Effect.orDie,
+      Effect.flatMap(site.handle),
+      Effect.map((response) => HttpClientResponse.fromWeb(request, response))
+    )
+  )
+
+describe("Access through the site's model gateway", () => {
+  it.effect.each([{ mode: "Binding" }, { mode: "InProcess" }] as const)(
+    "serves only the member API with the page's session over $mode",
+    Effect.fnUntraced(function* ({ mode }): Effect.fn.Return<void, never, Scope.Scope> {
+      const seen = MutableRef.make<ReadonlyArray<Seen>>([])
+      const models = yield* mode === "Binding"
+        ? bindingTo(seen).pipe(Effect.map(Models.overBinding))
+        : Effect.succeed(Models.overHosted().pipe(Layer.provide(hostSeen(seen))))
+      const context = yield* Layer.build(
+        TestFetch.layer(ModelRoute.pipe(Layer.provide(Layer.mergeAll(models, lookupSeeing(seen), noFounders))))
+      )
+      const site = Context.get(context, TestFetch)
+      const http = siteClient(site)
+      const people = yield* AccessMemberApi.clientHttp(`${accessRoute}/member`).pipe(
+        Effect.provideService(HttpClient.HttpClient, http)
+      )
+      const privateOnMember = yield* AccessServerApi.clientHttp(`${accessRoute}/member`).pipe(
+        Effect.provideService(HttpClient.HttpClient, http)
+      )
+
+      const listed = yield* people.People({}, { headers: accessHeaders }).pipe(Effect.orDie)
+      expect(listed).toEqual([])
+      const wrongPage = Headers.set(accessHeaders, pageMemberHeader, "mem_marcus/org_prairie")
+      const wrongCookie = Headers.set(accessHeaders, "cookie", "session=unknown")
+      for (const headers of [wrongPage, wrongCookie]) {
+        const refused = yield* people.People({}, { headers }).pipe(Effect.flip, Effect.orDie)
+        expect(NotSignedIn.is(refused)).toBe(true)
+      }
+      // The member route serves no server command: the call fails or dies, and a success here would fail the test.
+      yield* privateOnMember.OrganizationRecord.get(ana.organizationId, {
+        headers: accessHeaders
+      }).pipe(Effect.sandbox, Effect.flip, Effect.orDie)
+
+      const privatePath = yield* site.handle(
+        new Request(`${accessRoute}/server`, {
+          method: "POST",
+          headers: accessHeaders
+        })
+      )
+      expect(privatePath.status).toBe(404)
+      const otherSite = yield* site.handle(
+        new Request(`${accessRoute}/member`, {
+          method: "POST",
+          headers: { origin: "https://elsewhere.example", "sec-fetch-site": "cross-site" }
+        })
+      )
+      expect(otherSite.status).toBe(403)
+      expect(seen.current).toHaveLength(3)
+    }, Effect.scoped)
+  )
+})
 
 describe("the allowance's gateway over the binding to the model's Worker", () => {
   it.effect(

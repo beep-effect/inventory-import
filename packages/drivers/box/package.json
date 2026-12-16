@@ -4,6 +4,11 @@
   "private": true,
   "description": "Use Box from Effect: typed calls to the Box content API through box-node-sdk, with byte streams, uploads, downloads and one error type.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/box"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

@@ -1,10 +1,10 @@
 /**
- * The access model under Verify: each decision's proof again, then a search of every sequence of up to three
- * commands sent through its three Apis, each event delivered twice, and 200 longer walks, each run on the model in
- * memory as a story. What comes back is said plainly: the rules of the three aggregates, of the four decisions and the
- * relation of an organization and its members are proved for every state and every input; the two invariants over
- * every instance at once (the counts are the members, the claims are the members) are only searched; and the four
- * `sometimes` rules are reached, which means one sequence was found for each.
+ * The {@link Access} model under Verify: each decision's proof again, then a search of every sequence of up to
+ * three commands sent through its three Apis, each event delivered twice, and 200 longer walks, each run on the
+ * model in memory as a story. What comes back is said plainly: the rules of the three aggregates, of the four
+ * decisions and the relation of an organization and its members are proved for every state and every input; the two
+ * invariants over every instance at once (the counts are the members, the claims are the members) are only
+ * searched; and the four `sometimes` rules are reached, which means one sequence was found for each.
  *
  * `Access.lock.json` beside this test keeps each rule's text as written, in the form Verify writes it: in CI a rule it
  * does not list fails, a rule taken out or renamed fails, and so does one whose text changed (but for an aggregate's

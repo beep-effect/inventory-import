@@ -15,7 +15,7 @@ import { Repo } from "../src/Repo.service.ts"
 import { readLines } from "../src/Text.schema.ts"
 import { EditRecord } from "../src/commands/Hook/EditOnce.schema.ts"
 import { CursorEditReply, cursorContextLimit } from "../src/commands/Hook/EditPayload.schema.ts"
-import { inGitTree, json } from "./support/tree.ts"
+import { committed, inGitTree, json } from "./support/tree.ts"
 
 const cli = "packages/tooling/tool/cli"
 const header = "/**\n * A module.\n *\n * @packageDocumentation\n */\n\n"
@@ -28,6 +28,7 @@ const hints = A.makeBy(
 it.effect("times only the forwarded refusal that reached Cursor and keeps one record per file", () =>
   inGitTree(
     {
+      ".gitignore": "/linked/\n/node_modules\n/ledgers\n",
       "packages/x/src/first.ts": refusal,
       "packages/x/src/hints.ts": header + A.join(hints, "\n"),
       "packages/x/src/last.ts": refusal
@@ -89,6 +90,41 @@ it.effect("times only the forwarded refusal that reached Cursor and keeps one re
       const forwarded = yield* EditRecord.FromJson.decodeEffect(last)
       expect(forwarded.hookDigest).toEqual(O.none())
       expect(O.flatMap(forwarded.diagnostic, (timing) => timing.first)).toEqual(A.head(first))
+
+      // Publish the original copy as main. The linked checkout has a different stage and launches the next edit.
+      const git = (args: ReadonlyArray<string>) => repo.run("git", args)
+      const primaryFile = repo.join(repo.root, "packages/x/src/first.ts")
+      const clean = header + "export const a = 1\n"
+      yield* repo.write(primaryFile, clean)
+      yield* committed("publish the edit program")
+      yield* git(["update-ref", "refs/remotes/origin/main", "HEAD"])
+      yield* git(["config", "--local", "beep.editHookRoot", repo.root])
+      const editFromBranch = repo.run("bun", [repo.join(other, cli, "src/bin.main.ts"), "hook", "edit"], {
+        cwd: other,
+        stdin: json({ tool_input: { file_path: "packages/x/src/first.ts" } }),
+        env: { BEEP_EDIT_HARNESS: "codex" }
+      })
+      const shared = yield* editFromBranch
+      expect(shared.code, shared.stderr).toBe(2)
+      expect(shared.stderr).toContain("dual:check")
+      const untouched = yield* repo.text(primaryFile)
+      expect(untouched).toBe(clean)
+      const primaryStage = repo.join(repo.root, cli, "src/commands/Hook/EditStage.data.ts")
+      yield* repo.write(primaryStage, before + "\n// Unpublished changes.\n")
+      const local = yield* editFromBranch
+      expect(local.code, local.stderr).toBe(2)
+      const finalText = yield* repo.text(repo.join(repo.root, ".git/beep/edit-hook.ndjson"))
+      const finalLines = yield* readLines(finalText)
+      expect(finalLines).toHaveLength(6)
+      const records = yield* Effect.forEach(
+        A.takeRight(finalLines, 2),
+        (line) => EditRecord.FromJson.decodeEffect(line),
+        { concurrency: 1 }
+      )
+      const selected = A.getSomes(A.map(records, (record) => record.hookDigest))
+      expect(selected).toHaveLength(2)
+      expect(A.head(selected)).toEqual(A.head(digests))
+      expect(A.last(selected)).not.toEqual(A.head(digests))
     })
   )
 )

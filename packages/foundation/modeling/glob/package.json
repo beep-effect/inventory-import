@@ -4,6 +4,11 @@
   "private": true,
   "description": "Full minimatch-dialect glob matching compiled to pure predicates as Effect schemas",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/glob"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

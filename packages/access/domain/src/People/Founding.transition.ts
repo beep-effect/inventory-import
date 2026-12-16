@@ -39,6 +39,7 @@ type Asked = (transition: Transition) => Effect.Effect<boolean, never, CurrentOp
 /**
  * The founder is never the operator who founds: the first admin's account is not the operator's own.
  *
+ * @see {@link CurrentOperator} for the identity compared with the founder
  * @category properties
  */
 export const TheFounderIsNotTheOperator: Asked = Effect.fn("Founding.TheFounderIsNotTheOperator")(function* ({
@@ -51,6 +52,7 @@ export const TheFounderIsNotTheOperator: Asked = Effect.fn("Founding.TheFounderI
 /**
  * An organization is founded once: the founding takes only an organization not founded yet.
  *
+ * @see {@link OrganizationState.Unfounded} for the starting state required to found an organization
  * @category properties
  */
 export const AnOrganizationIsFoundedOnce: Rule = ({ before }) => OrganizationState.guards.Unfounded(before.organization)
@@ -58,6 +60,7 @@ export const AnOrganizationIsFoundedOnce: Rule = ({ before }) => OrganizationSta
 /**
  * The organization is founded with one admin, and the founder is that admin.
  *
+ * @see {@link OrganizationState.Founded} for the initial administrator count
  * @category properties
  */
 export const TheFounderIsTheOneAdmin: Rule = ({ after }) =>
@@ -68,6 +71,7 @@ export const TheFounderIsTheOneAdmin: Rule = ({ after }) =>
 /**
  * The founder is the member the command names: in its organization, under its member id, with its account.
  *
+ * @see {@link MemberState.In} for the account recorded for the founder
  * @category properties
  */
 export const TheFounderIsTheAccountNamed: Rule = ({ after, command }) =>
@@ -79,6 +83,7 @@ export const TheFounderIsTheAccountNamed: Rule = ({ after, command }) =>
 /**
  * The founder holds their account's claim in the organization, under the member id the command names.
  *
+ * @see {@link MemberAccountState.Held} for the claim that ties the account to the founder
  * @category properties
  */
 export const TheFounderHoldsTheirAccountsClaim: Rule = ({ after, command }) =>
@@ -88,6 +93,7 @@ export const TheFounderHoldsTheirAccountsClaim: Rule = ({ after, command }) =>
  * The founding the organization records names its first admin and their account as the command does, so the
  * founder's row is written from the organization's events alone.
  *
+ * @see {@link OrganizationFounded.Event} for the founding record checked against the command
  * @category properties
  */
 export const TheFoundingNamesItsFounder: Rule = ({ command, events }) =>

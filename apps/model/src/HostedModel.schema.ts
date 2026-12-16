@@ -27,15 +27,16 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * The models the Worker hosts, by the name their addresses carry: the usage and catalog models.
+ * The usage, catalog and access models.
  *
+ * @see {@link HostedModel.Encoded} for the names in the URL.
  * @category models
  */
 // literal-case: the model's first URL path segment
-export const HostedModel = LiteralKit(["usage", "catalog"]).pipe(
+export const HostedModel = LiteralKit(["usage", "catalog", "access"]).pipe(
   $I.annotate("HostedModel", {
     description: "A model the model's Worker hosts, by the name its addresses carry",
-    examples: ["usage", "catalog"]
+    examples: ["usage", "catalog", "access"]
   }),
   withStatics((schema) => ({
     decodeUnknownOption: S.decodeUnknownOption(schema),
@@ -54,12 +55,13 @@ export type HostedModel = typeof HostedModel.Type
 
 export declare namespace HostedModel {
   /**
-   * The model name in the first URL segment, either usage or catalog.
+   * The model name in the first URL segment.
    *
+   * @see {@link HostedModel} for the schema and canonical paths.
    * @category models
    */
   // literal-case: the model's first URL path segment
-  export type Encoded = "usage" | "catalog"
+  export type Encoded = "usage" | "catalog" | "access"
 }
 
 /**

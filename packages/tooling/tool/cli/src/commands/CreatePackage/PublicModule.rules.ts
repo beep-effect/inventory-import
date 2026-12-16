@@ -17,7 +17,8 @@ import { ts as Ts } from "ts-morph"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
-import { Manifest } from "../../Repo.schema.ts"
+import { Manifest, isWorkspacePath } from "../../Repo.schema.ts"
+import { appendJson, duplicateKeys, fieldName, fields, jsonRoot, objectField } from "../../internal/jsonEdits.ts"
 import { kindOf } from "../Laws/Boundaries.check.ts"
 import type { Layer } from "../Laws/Kinds.schema.ts"
 import { Placement, declaredPlace, endingOf, layerOf, patternKey, place, registeredKind } from "../Laws/Kinds.schema.ts"
@@ -44,16 +45,13 @@ type ExportEntry = readonly [string, string | null]
 const readJson = UnknownValue.FromJson.decodeOption
 const encodeValue = S.encodeOption(S.fromJsonString(S.Union([S.String, S.Null])))
 
-const relativePath = (path: string): boolean =>
-  A.every(
-    Str.split("/")(path),
-    (part) =>
-      !Str.isEmpty(part) &&
-      part !== "." &&
-      part !== ".." &&
-      !/[%\\*?#:\s\p{Cc}]/u.test(part) &&
-      Str.toLowerCase(part) !== "node_modules"
-  )
+/** Check the segments shared by workspace directories, source paths and concrete export keys.
+ * @category predicates
+ */
+export const relativePath = (path: string): boolean =>
+  isWorkspacePath(path) &&
+  !/[%*?#\s\p{Cc}]/u.test(path) &&
+  !A.contains(Str.split("/")(Str.toLowerCase(path)), "node_modules")
 
 const publicSource = (path: string): boolean =>
   Str.startsWith("src/")(path) &&
@@ -74,59 +72,6 @@ const concreteKey = (file: string): string => `./${codePath(file)}`
 
 const reaches = (input: { readonly exports: ExportMap; readonly subpath: string; readonly file: string }): boolean =>
   O.exists(openedBy(input), (targets) => A.contains(targets, `./${input.file}`))
-
-/** Appends JSON entries, preserving the original text including conditional key order. */
-const appendJson = (input: {
-  readonly text: string
-  readonly document: Ts.JsonSourceFile
-  readonly node: Ts.ObjectLiteralExpression | Ts.ArrayLiteralExpression
-  readonly items: ReadonlyArray<string>
-}): string => {
-  if (A.isReadonlyArrayEmpty(input.items)) return input.text
-  const children: ReadonlyArray<Ts.Node> = Ts.isObjectLiteralExpression(input.node)
-    ? input.node.properties
-    : input.node.elements
-  const start = input.node.getStart(input.document)
-  const last = O.getOrUndefined(A.last(children))
-  const at = last?.end ?? start + 1
-  const spaced = /\r?\n/.exec(Str.slice(start, input.node.end)(input.text))
-  const first = children[0]
-  const lineIndent = (offset: number): string =>
-    /^[ \t]*/.exec(
-      Str.slice(O.getOrElse(Str.lastIndexOf("\n")(Str.slice(0, offset)(input.text)), () => -1) + 1, offset)(input.text)
-    )?.[0] ?? ""
-  const indent = first !== undefined ? lineIndent(first.getStart(input.document)) : `${lineIndent(start)}  `
-  const gap = spaced !== null ? `${spaced[0]}${indent}` : " "
-  const prefix = O.match(A.last(children), { onNone: () => (spaced === null ? "" : gap), onSome: () => `,${gap}` })
-  return `${Str.slice(0, at)(input.text)}${prefix}${A.join(input.items, `,${gap}`)}${Str.slice(at)(input.text)}`
-}
-
-const fields = (object: Ts.ObjectLiteralExpression): ReadonlyArray<Ts.PropertyAssignment> =>
-  A.filter(object.properties, Ts.isPropertyAssignment)
-
-const fieldName = (property: Ts.PropertyAssignment): string =>
-  Ts.isStringLiteral(property.name) ? property.name.text : ""
-
-const duplicateKeys = (object: Ts.ObjectLiteralExpression): boolean => {
-  const names = A.map(fields(object), fieldName)
-  return A.length(A.dedupe(names)) !== A.length(names)
-}
-
-const jsonRoot = (document: Ts.JsonSourceFile) => {
-  const statement = document.statements[0]
-  if (
-    statement === undefined ||
-    !Ts.isExpressionStatement(statement) ||
-    !Ts.isObjectLiteralExpression(statement.expression)
-  )
-    return O.none()
-  return O.some(statement.expression)
-}
-
-const objectField = (root: Ts.ObjectLiteralExpression) => (key: string) => {
-  const value = O.getOrUndefined(A.findFirst(fields(root), (property) => fieldName(property) === key))?.initializer
-  return value !== undefined && Ts.isObjectLiteralExpression(value) && !duplicateKeys(value) ? O.some(value) : O.none()
-}
 
 const moduleEdit = (input: {
   readonly root: Ts.ObjectLiteralExpression

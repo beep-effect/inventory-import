@@ -4,6 +4,11 @@
   "private": true,
   "description": "The agent record's model: the five layers (Evidence, Witness, Claim, Outcome, Link) as Effect Schemas, and the four ports (a source reader, a redactor, a store of evidence, a reader of tables) as Context.Service contracts, with no Node code",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/modeling/agent-record-model"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

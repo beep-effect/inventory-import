@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9de71bdba889b9b52cec90d61cc2b8769b3fd558f2a687267891cee2532bd3f9",
+  "review_key": "similar-code:review:v1:375ebf0b5d0736d627547f6dee0b1c80f798d633a3164911752c972968363296",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "metadataOf gathers findings and repair proposals for the entire manifest and stops before owned checks on vendor rows. checkIdentity handles only the owned name, version and family fields, using the collectors it receives from metadataOf."
+}

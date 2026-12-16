@@ -12,8 +12,9 @@ import type { SignUpEmail } from "./values/SignUpEmail.value.ts"
 import { SignUpRule } from "./values/SignUpRule.value.ts"
 
 /**
- * Whether a schema-normalized email key may make an account under a rule.
+ * Whether a normalized {@link SignUpEmail} can create an account under a {@link SignUpRule}.
  *
+ * @see {@link signUpOfferOf} for what the browser can learn about the rule without seeing the invitation list
  * @category predicates
  */
 export const mayCreateAccount: {
@@ -67,9 +68,10 @@ export const mayCreateAccount: {
 } = dual(2, (rule: SignUpRule, email: SignUpEmail): boolean => SignUpRule.allows(rule)(email))
 
 /**
- * What the sign-in page is told of a rule: `open` (offer sign-up), `invited` (offer it, saying it is for invited
- * emails) or `closed` (do not offer it). The emails themselves never leave the server.
+ * What the sign-in page learns about a {@link SignUpRule}: `open` (offer sign-up), `invited` (offer it, saying it
+ * is for invited emails) or `closed` (do not offer it). The emails themselves never leave the server.
  *
+ * @see {@link mayCreateAccount} for the server check for an individual address
  * @category getters
  */
 export const signUpOfferOf = SignUpRule.offer

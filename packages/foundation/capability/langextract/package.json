@@ -4,6 +4,11 @@
   "private": true,
   "description": "Provider-neutral LangExtract-style structured extraction with source-grounded spans",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/capability/langextract"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

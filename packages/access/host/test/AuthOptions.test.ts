@@ -129,6 +129,13 @@ describe("Better Auth configuration boundary", () => {
     )
   })
 
+  it("closes the relative create path on an operator-led host and keeps organization selection open", () => {
+    const options = authOptions({ ...choices, database: database(), secret, canCreateOrganization: false })
+    expect(options.disabledPaths).toContain("/organization/create")
+    expect(options.disabledPaths).not.toContain("/organization/set-active")
+    expect(options.disabledPaths).not.toContain("/organization/update")
+  })
+
   it("closes every route that writes a member or an invitation, and keeps teams, roles and the update open", () => {
     const options = authOptions({ ...choices, database: database(), secret })
     expect(options.disabledPaths).toEqual(

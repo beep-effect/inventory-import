@@ -16,7 +16,14 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import { ContextLayer, Family, FamilyName, UiSystemLayer } from "../../Repo.schema.ts"
+import {
+  ContextLayer,
+  Family,
+  FamilyName,
+  UiSystemLayer,
+  WorkspaceRepository,
+  WorkspaceType
+} from "../../Repo.schema.ts"
 import { SyncFinding } from "../../Sync.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { ModuleName } from "../Laws/internal/moduleFoldersCode.ts"
@@ -542,8 +549,11 @@ export class PackageJson extends S.Opaque<PackageJson, { readonly brand: unique 
     private: S.Boolean.pipe(S.annotateKey({ description: "Always true" })),
     description: S.String.pipe(S.annotateKey({ description: "What the package holds" })),
     license: S.String.pipe(S.annotateKey({ description: "The licence, as LICENSE names it" })),
+    repository: WorkspaceRepository.pipe(
+      S.annotateKey({ description: "The package directory in the canonical repository" })
+    ),
     // literal-case: package.json's type
-    type: S.Literal("module").pipe(S.annotateKey({ description: "Every package is an ES module" })),
+    type: S.Literal(WorkspaceType).pipe(S.annotateKey({ description: "Every package is an ES module" })),
     sideEffects: S.Array(S.String).pipe(S.annotateKey({ description: "None: every module may be left out" })),
     exports: names.pipe(S.annotateKey({ description: "The export map: only ./package.json while it is empty" })),
     scripts: names.pipe(S.annotateKey({ description: "The scripts turbo runs for what it holds" })),
@@ -571,6 +581,7 @@ export declare namespace PackageJson {
     readonly private: boolean
     readonly description: string
     readonly license: string
+    readonly repository: { readonly type: "git"; readonly url: string; readonly directory: string }
     readonly type: "module"
     readonly sideEffects: ReadonlyArray<string>
     readonly exports: { readonly [x: string]: string }

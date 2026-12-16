@@ -38,6 +38,7 @@ export interface PeopleListShape {
  * It fails only when storage is unreachable. It does not check who asks: the query's handler names the organization
  * from the session.
  *
+ * @see {@link PeopleListShape} for the organization-scoped lookup a store must implement
  * @category services
  */
 export class PeopleList extends Context.Service<PeopleList, PeopleListShape>()($I.id("PeopleList")) {}

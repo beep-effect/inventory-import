@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1788e4f67f1e19e2062297ac7a03fba1dddf31a71e46907148b16678f944324f",
+  "review_key": "similar-code:review:v1:f61a0b4fca85b92769b59d9fbad897e0c510e6a6beac66f149e58efac826c752",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "word translates a scalar string. wordAt reads and updates one string property while preserving the rest of its object."
+}

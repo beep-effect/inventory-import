@@ -4,6 +4,11 @@
   "private": true,
   "description": "DuckDB storage and reads of date-partitioned Witness tables",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/duckdb"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f4e75a9b22620604e797db6d1808a52d5cf07edb48f6e8c9436b8a3b2fbe8bad",
+  "review_key": "similar-code:review:v1:c5f2b54eb3869a917c8abdab245d6750edeb08739bdc83bd72f3b8ed867be47f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeContext derives the mapping, totals and unused columns that review uses to evaluate rows. Context construction alone produces no review."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5aa1dc7c1f76832bd888eb74b8bd90822eaeee2f0354c6574d4bde0a50eec1b2",
+  "review_key": "similar-code:review:v1:5e9136f059bbe9e73ad7ff5993b804f316cb7920190c6b7c936bc27a9e53ca4a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The lake experiment substitutes JSON null on failure. The Actions fixture preserves the encoding error message."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a3608cf433271ea51d85bad6ce8cdd820ddbe2045a26c07692e7608198f77128",
+  "review_key": "similar-code:review:v1:1ee73a686d94888862ad98b94d7e4f904b5b6fd6bec91938dd9c8d5f61026699",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The PDF handle injects stdout failures with a successful exit. Secret capture controls exit timing, status and diagnostic output independently."
+}

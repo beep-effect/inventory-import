@@ -46,6 +46,7 @@ import { addedBeforeTheList, removedBeforeTheList, roleChangedBeforeTheList } fr
 import type { MemberCommandsShape } from "./MemberCommands.port.ts"
 import { MemberCommands } from "./MemberCommands.port.ts"
 import * as Membership from "./Membership.rejection.ts"
+import { peopleFounded } from "./PeopleFounding.rules.ts"
 import type { PeopleStoreShape } from "./PeopleStore.port.ts"
 import { AddPersonWrite, PeopleStore, RemovePersonWrite, RoleLine, SetRoleWrite } from "./PeopleStore.port.ts"
 import * as AddMember from "./commands/AddMember.command.ts"
@@ -65,10 +66,7 @@ const missingPerson = () => Effect.fail(PersonNotFound.make({ reason: personNotF
 
 /**
  * The access model's people acts when it holds the actor's organization as founded; none, and the act takes today's
- * path. Founded is the model's `MemberRows` having written the organization's rows (a marker stands), or else the
- * model's own record of the founding: the rows can land before that record's view has, and an act sent to today's
- * path then would write beside the model. Absent `MemberCommands` (a test of today's path, the directory's handoff),
- * every organization is today's.
+ * path. Writes resolve founding again at the handler. Callers without `MemberCommands` use the stored path.
  */
 const modelActsFor: {
   (
@@ -86,8 +84,7 @@ const modelActsFor: {
   ): Effect.fn.Return<O.Option<MemberCommandsShape>, StorageUnavailable> {
     const commands = yield* Effect.serviceOption(MemberCommands)
     if (O.isNone(commands)) return O.none()
-    if (yield* store.rowsWritten(actor.organizationId)) return commands
-    const founded = yield* commands.value.founded(actor.organizationId)
+    const founded = yield* peopleFounded({ store, commands: commands.value })(actor.organizationId)
     return O.filter(commands, () => founded)
   })
 )
@@ -275,6 +272,7 @@ const addOnModel = Effect.fnUntraced(function* (add: {
     return ListBehind.make({
       person: Person.make({
         memberId: joined.success.member,
+        userId: O.some(add.account.userId),
         name: add.account.name,
         email: O.some(add.email),
         role: add.role,
@@ -320,10 +318,11 @@ export const listPeople = Effect.fnUntraced(function* (): Effect.fn.Return<
  * Adds the person who signed up with the command's email. Answers the person, or why not as data: nobody signed up
  * with that email, or they are already a member with another role. Already there with the role asked for is the
  * same add: the person comes back and nothing is written. In an organization the access model holds, the add is the
- * model's `AddMember`, answered once the list shows it, or with `ListBehind` (the person as recorded, and a sentence
+ * model's `AddMember`, answered once the list shows it, or with {@link ListBehind} (the person as recorded, and a sentence
  * saying the list follows) when it has not within the model's ten seconds; a list that caught up and no longer holds
  * the member says they were removed a moment ago.
  *
+ * @see {@link AddPersonOutcome} for how to distinguish a new membership from a refused add
  * @category programs
  */
 export const addPerson = Effect.fnUntraced(function* (
@@ -392,11 +391,10 @@ const personNamed: {
 )
 
 /**
- * Gives a member a role. Refused with `LastAdmin` when it would leave the organization with no admin; the audit
- * line is written only if the role was. In an organization the access model holds, the change is the model's
- * `ChangeRole`, answered once the list shows it, or with `ListBehind` (the member with the new role, and a sentence
- * saying the list follows) when it has not within the model's ten seconds; a list that caught up and no longer holds
- * the member is `PersonNotFound`.
+ * Changes a member's role. {@link LastAdmin} prevents removing the last admin's privileges. Only a change writes an
+ * audit line. For organizations held by the model, `ChangeRole` waits up to ten seconds for the list to reflect the
+ * new role. {@link ListBehind} returns the updated member if the list is still behind. If the list catches up and
+ * the member has left, the result is {@link PersonNotFound}.
  *
  * @category programs
  */
@@ -485,7 +483,7 @@ const removeStored = Effect.fnUntraced(function* ({
 
 /**
  * Removes a member from the organization as today's records hold it: the directory's handoff, which never sends to
- * the access model, and `removePerson` for an organization the model does not hold. Refused with `LastAdmin` when it
+ * the access model, and `removePerson` for an organization the model does not hold. Refused with {@link LastAdmin} when it
  * would leave no admin.
  *
  * @category programs
@@ -505,9 +503,9 @@ export const removeStoredPerson = Effect.fnUntraced(function* (
 })
 
 /**
- * Removes a member from the organization. Refused with `LastAdmin` when it would leave no admin. In an organization
+ * Removes a member from the organization. Refused with {@link LastAdmin} when it would leave no admin. In an organization
  * the access model holds, the removal is the model's `RemoveMember`, answered once the list no longer shows them, or
- * with `ListBehind` (the member as they were, and a sentence saying the list follows) when the list has not caught up
+ * with {@link ListBehind} (the member as they were, and a sentence saying the list follows) when the list has not caught up
  * within the model's ten seconds.
  *
  * @category programs

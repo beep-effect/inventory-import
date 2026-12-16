@@ -46,6 +46,8 @@ export class ListBehind extends S.TaggedClass<ListBehind, { readonly brand: uniq
   }
 ) {
   static readonly is = S.is(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly decodeEffect = S.decodeEffect(this)
 
   static readonly JsonValue = S.toCodecJson(this).pipe(
     withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))

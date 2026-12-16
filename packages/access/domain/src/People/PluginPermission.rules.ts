@@ -34,6 +34,7 @@ const kept: {
 /**
  * The plugin permissions that remain after taking `asked` down to what `base` already allows.
  *
+ * @see {@link pluginPermissionsOf} for the actions allowed by the base role
  * @category getters
  */
 export const permissionsWithinBase = (input: {
@@ -53,6 +54,7 @@ export const permissionsWithinBase = (input: {
 /**
  * True when every asked action is already on the base. An equal set is allowed: taking nothing away is a subset.
  *
+ * @see {@link permissionsWithinBase} for how to trim a request that exceeds the base role
  * @category predicates
  */
 export const permissionsFitBase = (input: {
@@ -84,6 +86,7 @@ export const permissionsFitBase = (input: {
  *
  * Before a store saves a defined role: the D1 store and its in-memory twin refuse the same roles in the same words.
  *
+ * @see {@link permissionsFitBase} for the subset check used before accepting a role
  * @category predicates
  */
 export const roleWithinBase = (role: DefinedRole): Effect.Effect<DefinedRole, DefinedRoleRefused> =>
@@ -98,6 +101,7 @@ export const roleWithinBase = (role: DefinedRole): Effect.Effect<DefinedRole, De
 /**
  * The refusal when a defined role's base is not the member's stored role.
  *
+ * @see {@link DefinedRoleRefused} for the refusal when the base and stored roles differ
  * @category formatting
  */
 export const grantBeforeBase = (input: {
@@ -110,6 +114,7 @@ export const grantBeforeBase = (input: {
 /**
  * Whether this stored role, and its defined role when it has one, may do a team action.
  *
+ * @see {@link TeamActionName} for the team operations that can be checked
  * @category predicates
  */
 export const teamActionAllowed = (input: {

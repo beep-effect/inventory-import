@@ -22,6 +22,7 @@ import * as MemberAccountState from "../MemberAccount.state.ts"
  * Recorded beside the member's `MemberJoined`, in the founding or the add that made them a member, so the account is
  * in the organization under one member id at a time.
  *
+ * @see {@link evolve} for how the member takes the account claim
  * @category models
  */
 export class Event extends Domain.Event(
@@ -52,6 +53,7 @@ export class Event extends Domain.Event(
  * MemberAccountState.guards.Held(held) && held.memberId // => MemberId.make("m2")
  * ```
  *
+ * @see {@link Event} for the AccountClaimed event applied to the prior state
  * @category combinators
  */
 export const evolve = evolveBy((s: MemberAccountState.State, e: Event): MemberAccountState.State =>

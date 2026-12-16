@@ -66,6 +66,7 @@ export class AlreadyMember extends Domain.Rejection(
  * as the member stands, or `AlreadyMember` naming the role they hold. If that member is removed before the add is
  * sent again, the add under their id is refused `MemberIdTaken`, and the account is free to be added under a fresh id.
  *
+ * @see {@link AlreadyMember} for the case where the member ID matches but the role differs
  * @category errors
  */
 export class AddedUnderAnotherId extends Domain.Rejection(
@@ -92,6 +93,7 @@ export class AddedUnderAnotherId extends Domain.Rejection(
  * `AddedUnderAnotherId` named is refused this when that member was removed in the meantime; the add is then sent once
  * more under a fresh id, which joins.
  *
+ * @see {@link AddedUnderAnotherId} for the converse conflict where the account already has a different ID
  * @category errors
  */
 export class MemberIdTaken extends Domain.Rejection(
@@ -118,6 +120,7 @@ export class MemberIdTaken extends Domain.Rejection(
  * member; `userId` is the account it found by the email typed. `by` is the sender's own member id, so the decision can
  * read the sender's record; it is refused unless it is the person acting.
  *
+ * @see {@link decide} for the checks that precede adding a member
  * @category models
  */
 export class Command extends Domain.Command(
@@ -134,6 +137,7 @@ export class Command extends Domain.Command(
 /**
  * Events recorded by `AddMember`.
  *
+ * @see {@link Command} for the request that produces these events
  * @category models
  */
 export type Decided = ReadonlyArray<
@@ -145,6 +149,7 @@ export type Decided = ReadonlyArray<
 /**
  * Refusals returned by `AddMember`.
  *
+ * @see {@link decide} for the order in which these refusals are checked
  * @category errors
  */
 export type Refusal = MembershipRefusal | AlreadyMember | AddedUnderAnotherId | MemberIdTaken
@@ -163,6 +168,8 @@ export type Refusal = MembershipRefusal | AlreadyMember | AddedUnderAnotherId | 
  * the account's claim `AccountClaimed`. A person removed can be added again: their claim was released, and the add is
  * under a new member id.
  *
+ * @see {@link Decided} for the events returned after adding a member
+ * @see {@link Refusal} for the reasons the request can fail
  * @category combinators
  */
 export const decide: {

@@ -31,6 +31,7 @@ import type { SignedInUser } from "./values/SignedInUser.value.ts"
 /**
  * What the member directory does: who a signed-in user acts as, and the organizations and people around them.
  *
+ * @see {@link MemberDirectory} for the service that supplies these lookups
  * @category services
  */
 export interface MemberDirectoryShape {
@@ -75,7 +76,7 @@ const joinOrder = Order.combine(
 export class MemberDirectory extends Context.Service<MemberDirectory, MemberDirectoryShape>()(
   $I.id("MemberDirectory")
 ) {
-  /** The directory over the shared in-memory state. */
+  /** The directory backed by the tables in {@link AccessMemoryRef}. */
   static readonly memory: Layer.Layer<MemberDirectory, never, AccessMemoryRef> = Layer.effect(
     MemberDirectory,
     Effect.gen(function* () {

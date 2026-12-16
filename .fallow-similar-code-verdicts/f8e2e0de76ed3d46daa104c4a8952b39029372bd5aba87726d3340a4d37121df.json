@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f8e2e0de76ed3d46daa104c4a8952b39029372bd5aba87726d3340a4d37121df",
+  "review_key": "similar-code:review:v1:56da8d89b1cad5c54af6ef8a7491689f1c4a454583de38a07ddc94749a67f65d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readSelected builds a runtime row reader from metadata. selectIn resolves a selector against property definitions and preserves optional type information."
+}

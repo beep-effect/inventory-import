@@ -21,6 +21,34 @@ and [a new module's first file is its data file](../../explorations/ideal-archit
 In a fresh clone, run `bun install --frozen-lockfile` from the repository root before the first
 `bun run beep create-package` invocation. The dry run also loads the repository CLI and needs its dependencies.
 
+## Find a public import
+
+For a task or symbol, check the public path against the workspace that will use it. For example,
+`JsonCodec.data.ts` has the public name `@beep/config-file/JsonCodec`. The file suffix alone cannot tell
+you which path a consumer can import.
+
+```sh
+bun run beep docs lookup "config loading events" --package @beep/config-file --caller @beep/xdg
+bun run beep docs lookup ConfigEventPayload --package @beep/config-file --caller @beep/xdg --json
+```
+
+Both queries should lead to `import { ConfigEventPayload } from "@beep/config-file/ConfigEvent"`.
+The purpose comes from the module lead when there is no separate use case. The command reads source and
+package declarations without executing the module. It leaves dependencies unchanged.
+
+Use `--from` with a file in the caller workspace when the rule depends on where the import appears.
+The app can load the access host on the server. Its browser entry gets an explanation and no import path.
+
+```sh
+bun run beep docs lookup AccessLive --package @inventory/access-host --caller @inventory/app --from apps/inventory/src/server/App.layer.ts --limit 1
+bun run beep docs lookup AccessLive --package @inventory/access-host --caller @inventory/app --from apps/inventory/src/web/web.main.tsx --limit 1
+```
+
+The default is five matches. Use `--limit N` or `--all` to see more. Check the match kind and export list
+before importing. Prose can mention a name that the module does not export. A member belongs to its
+parent, and a type-only name requires `import type`. If a dependency is missing, check for a cycle before
+adding it. An omitted or unrecognized caller gives no assurance that an import is allowed.
+
 ## Create or adopt a public module in an existing package
 
 Give the registered workspace name and a file path relative to `src/`, including its extension. Preview first.
@@ -48,6 +76,33 @@ A successful write prints the verified import and source. The command checks Typ
 from a simulated server app, including that a private sibling stays private. A failed verification restores the
 original manifest and removes files and directories created by that run. It does not run module code or install
 dependencies. Follow the [public surface rules](internals.md) when filling in the new module.
+
+## Check and repair workspace manifests
+
+The creator sets the Git repository, the workspace directory relative to its root and the MIT license.
+Write a description that tells a caller when to use the package. Check it again when adding the first
+public module or runnable entry. Leave out `homepage` unless you have a product or documentation page.
+Open any link you propose and check its destination. The local check validates the URL without fetching it.
+
+```sh
+bun run beep manifests
+bun run beep manifests --inventory
+bun run beep manifests --preview --workspace packages/drivers/d1
+bun run beep manifests --write --workspace packages/drivers/d1
+bun run beep config-sync --check
+bun run beep manifests
+```
+
+The first command checks all root workspaces. Inventory lists ownership and concrete export paths, including
+files a pattern opens. Review it after adding or moving source files even when the manifest stayed the same.
+Preview lists proposed fields and findings that need review. Only `--write` changes files. Give it an exact
+workspace directory, repeat `--workspace` for a batch or name a parent such as `packages/drivers` to include
+its workspaces. Review the diff and run the check again. Vendor findings belong to the upstream refresh.
+
+A rename, move or removal needs a review of imports and dependency declarations in the affected consumers.
+Use [public module creation](#create-or-adopt-a-public-module-in-an-existing-package) to expose a new path.
+Config sync still owns derived scripts. The [release procedure](../releasing.md) owns the inventory app
+version. Manifest repair leaves versions, dependencies, executable entries and export conditions alone.
 
 ## Write the guide with the package
 

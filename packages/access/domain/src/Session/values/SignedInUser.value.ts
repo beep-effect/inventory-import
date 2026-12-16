@@ -19,6 +19,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * What a valid session says: whose it is, and the organization they last chose.
  *
+ * @see {@link SignedInUser.Encoded} for the account and organization fields a session supplies
  * @category models
  */
 export class SignedInUser extends S.Opaque<SignedInUser, { readonly brand: unique symbol }>()(
@@ -34,6 +35,7 @@ export declare namespace SignedInUser {
   /**
    * The account identifier, email and active organization resolved from the session.
    *
+   * @see {@link SignedInUser} for the schema that checks the identity resolved from a session
    * @category models
    */
   export interface Encoded {

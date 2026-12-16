@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a06f372f60e845eb5e39733f4bc0c1752bf87668766dd4e2724c3bde8890fe73",
+  "review_key": "similar-code:review:v1:2061b33f866f52d1ba11fd6e26d0b17bf30743a3e59b2524ef5028f5c66435cf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The authenticator browser maintains a cookie jar across requests and accepts extra headers and boolean fields. The sign-in code test posts an isolated string body."
+}

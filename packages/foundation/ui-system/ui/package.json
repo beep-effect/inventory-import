@@ -4,6 +4,11 @@
   "private": true,
   "description": "The design system: the vendored shadcn, Dice UI and tablecn components and their hooks as published, the theme, and the small shared pieces every screen uses",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/ui-system/ui"
+  },
   "type": "module",
   "sideEffects": [
     "*.css"

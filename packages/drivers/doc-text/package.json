@@ -4,6 +4,11 @@
   "private": true,
   "description": "Extract the text of PDF and DOCX files in JavaScript, with unpdf and mammoth, for the file-processing capability",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/doc-text"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

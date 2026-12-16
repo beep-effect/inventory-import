@@ -21,6 +21,7 @@ import * as MemberState from "../Member.state.ts"
  *
  * Who changed it is recorded on the organization's `RoleChangeCounted`, in the same decision.
  *
+ * @see {@link evolve} for how a current member takes the new role
  * @category models
  */
 export class Event extends Domain.Event(
@@ -58,6 +59,7 @@ export class Event extends Domain.Event(
  * MemberState.guards.In(admin) && admin.role // => "admin"
  * ```
  *
+ * @see {@link Event} for the RoleChanged event applied to the prior state
  * @category combinators
  */
 export const evolve = evolveBy((s: MemberState.State, e: Event): MemberState.State =>

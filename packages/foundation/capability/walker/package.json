@@ -4,6 +4,11 @@
   "private": true,
   "description": "Effect directory walking: upward ascent, find-upward marker search, and glob-driven descent with prune and symlink control",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/foundation/capability/walker"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

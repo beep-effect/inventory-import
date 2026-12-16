@@ -4,6 +4,11 @@
   "private": true,
   "description": "The commands driver: run external processes with typed failures, bounded and redacted output, retries of transient failures, project-local launchers, tool discovery, and a scripted spawner for tests",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/beep-effect/inventory-import.git",
+    "directory": "packages/drivers/commands"
+  },
   "type": "module",
   "sideEffects": [],
   "exports": {

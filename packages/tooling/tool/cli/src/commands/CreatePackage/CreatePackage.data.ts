@@ -17,6 +17,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { License, PrivateVersion, WorkspaceRepository, WorkspaceType } from "../../Repo.schema.ts"
 import { docPackageScripts } from "../../Turbo.schema.ts"
 import { examplesWriteScript } from "../Docs/Examples.task.ts"
 import { encodedWriteTask } from "../Laws/Encoded.check.ts"
@@ -79,11 +80,12 @@ export const manifestOf = (input: { readonly target: PackageTarget; readonly des
     : "oxlint --quiet src test"
   return PackageJson.make({
     name: PackageTarget.packageNameOf(input.target),
-    version: "0.0.0",
+    version: PrivateVersion,
     private: true,
     description: input.description,
-    license: "MIT",
-    type: "module",
+    license: License,
+    repository: WorkspaceRepository.forDirectory(folder),
+    type: WorkspaceType,
     sideEffects: [],
     exports: { "./package.json": "./package.json" },
     scripts: {

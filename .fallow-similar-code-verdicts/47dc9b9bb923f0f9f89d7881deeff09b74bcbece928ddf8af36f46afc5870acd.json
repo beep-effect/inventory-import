@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:47dc9b9bb923f0f9f89d7881deeff09b74bcbece928ddf8af36f46afc5870acd",
+  "review_key": "similar-code:review:v1:23eced7d833c60ca94185269f57e5764c62e70e66faf441fbde0ed98dba4a6d7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "gapsAgainst walks requirements for absent or insufficient grants. extrasAgainst walks grants for excess privileges and emits a different diagnostic type."
+}

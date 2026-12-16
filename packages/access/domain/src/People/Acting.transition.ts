@@ -69,6 +69,7 @@ type Asked = (transition: MemberStep) => Effect.Effect<boolean, never, CurrentAc
  *
  * `span` is the name of the decision's own rule, as the trace shows it.
  *
+ * @see {@link CurrentActor} for the operator status supplied by the session
  * @category constructors
  */
 export const noOperatorActs = (span: string): Asked =>
@@ -84,6 +85,7 @@ export const noOperatorActs = (span: string): Asked =>
  *
  * `span` is the name of the decision's own rule, as the trace shows it.
  *
+ * @see {@link CurrentActor} for the session's optional agent run
  * @category constructors
  */
 export const noAgentActs = (span: string): Asked =>
@@ -100,6 +102,7 @@ export const noAgentActs = (span: string): Asked =>
  *
  * `span` is the name of the decision's own rule, as the trace shows it.
  *
+ * @see {@link MemberState.isAdminIn} for how the membership record establishes admin rights
  * @category constructors
  */
 export const onlyAnAdminInTheRecord = (span: string): Asked =>
@@ -116,6 +119,7 @@ export const onlyAnAdminInTheRecord = (span: string): Asked =>
 /**
  * The member changed was in, in a founded organization.
  *
+ * @see {@link OrganizationState.Founded} for the organization state required before a change
  * @category predicates
  */
 export const wasInAFoundedOrganization = ({ before }: Pick<MemberStep, "before">): boolean =>
@@ -125,6 +129,7 @@ export const wasInAFoundedOrganization = ({ before }: Pick<MemberStep, "before">
  * The organization's count of admins moved exactly as the member's adminship did: up one when they became an admin,
  * down one when they stopped being one, and not at all otherwise.
  *
+ * @see {@link MemberState.isAdminIn} for how each membership contributes to the count
  * @category predicates
  */
 export const theAdminCountFollowsTheMember = ({ before, after }: Pick<MemberStep, "before" | "after">): boolean =>
