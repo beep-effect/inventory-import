@@ -1,19 +1,22 @@
 # @beep/ffmpeg
 
-Driver-level native FFmpeg capability wrapper for product-neutral media processing.
+Extract frames and clips, probe videos and render contact sheets with FFmpeg.
 
 ## Use
 
-There is no public API yet. Run `bun run test` here to exercise the package identity.
+```ts
+import * as FFmpeg from "@beep/ffmpeg/FFmpeg"
+```
 
 ## Boundaries
 
-Only package metadata is exported. Keep imports out of `src/internal`.
+Needs the ffmpeg and ffprobe binaries on the host. Keep imports out of `src/internal`.
 
 ## Verify
 
-Run `bun run check` here to type-check the source and tests.
+Run `bun run check` here to type-check the workspace. Run `bun run test` for the local test suite.
 
 ## Related docs
 
+- [Entry point](./src/FFmpeg.service.ts)
 - [Package conventions](../../../docs/standards/new-packages.md)

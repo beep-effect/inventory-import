@@ -1,19 +1,22 @@
 # @beep/pdf-tools
 
-Driver-level wrappers for rsvg-convert and poppler (pdftoppm) plus PDF structure inspection.
+Render SVG to PDF and PDF pages to PNG, read page text and words, measure ink and inspect PDF structure.
 
 ## Use
 
-There is no public API yet. Run `bun run test` here to exercise the package identity.
+```ts
+import * as PdfTools from "@beep/pdf-tools/PdfTools"
+```
 
 ## Boundaries
 
-Only package metadata is exported. Keep imports out of `src/internal`.
+Needs the rsvg-convert and pdftoppm binaries on the host. Keep imports out of `src/internal`.
 
 ## Verify
 
-Run `bun run check` here to type-check the source and tests.
+Run `bun run check` here to type-check the workspace. Run `bun run test` for the local test suite.
 
 ## Related docs
 
+- [Entry point](./src/PdfTools.service.ts)
 - [Package conventions](../../../docs/standards/new-packages.md)
