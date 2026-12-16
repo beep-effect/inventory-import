@@ -5,6 +5,12 @@
 For an operations admin at a warehouse who is moving off spreadsheets: load inventory items in bulk from a messy
 .csv or .xlsx, see what was fixed for you, settle what is wrong in the app, and know exactly what got in.
 
+I built the importer as a one-hour interview take-home. I kept it as a [reference](docs/reference.md) for
+the agents that write code here and in my other projects. The [explorations](explorations/README.md) and
+[goals](goals/README.md) describe where the work is going.
+
+[Time to certainty](#time-to-certainty) · [Run the app](#run-it) · [Verify a change](#verify-a-change)
+
 ![The review: a proposal with its Why? card](docs/qa/review-why.webp)
 
 The review of the messy file: what needs a decision, with who proposed each change, how sure, and on what evidence.
@@ -12,6 +18,31 @@ The review of the messy file: what needs a decision, with who proposed each chan
 ![The result: what got in and what did not](docs/qa/result.webp)
 
 The result: imported and not imported add up to the rows in the file, each row left out with its reason.
+
+## Time to certainty
+
+Agents write the code here. I still care how it's written. I want the next agent to follow the same
+architectural boundaries and make the same choices I'd make in review, even when I never read the patch.
+
+The metric I care about most is **time to certainty**. The clock starts when an agent makes a change.
+It stops when the agent has evidence that the change does what I asked and follows the rules of this
+repository. Time spent finding and fixing mistakes counts.
+
+When I wrote code by hand, keeping track of this many rules slowed me down. Now I put as much of my
+engineering taste as I can into hooks, strict lint rules, type checks and [repository laws](docs/laws.md).
+That back pressure lets a new agent find out on its first edit what I'd ask it to change in review.
+I judge onboarding by how soon that agent can make a correct change and verify it.
+
+An edit hook can [repair an Effect import](docs/standards/effect-imports.md) on the spot. That settles
+the import. How do I know a workflow will accept a corrected submission after it refused the first one?
+We once had two runners that gave different answers. Now
+[the same test](packages/foundation/modeling/workflow/test/WorkflowAgreement.test.ts)
+sends both runners the correction and checks that each records one approval and runs the action once.
+
+I learned to optimize for time to certainty in Beep Effect. Across all branches, we merged
+[218 pull requests in July 2026](https://github.com/beep-effect/beep-effect/pulls?q=is%3Apr+merged%3A2026-07-01..2026-07-31)
+and [1,201 in November](https://github.com/beep-effect/beep-effect/pulls?q=is%3Apr+merged%3A2026-11-01..2026-11-30).
+What convinced me was seeing the code get better while we paid down debt and shipped features faster.
 
 ## Run it
 
