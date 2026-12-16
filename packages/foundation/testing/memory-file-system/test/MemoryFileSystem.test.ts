@@ -15,6 +15,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
+import * as Stream from "effect/Stream"
 
 import {
   Volume,
@@ -63,6 +64,54 @@ describe("@beep/memory-file-system seed", () => {
       assertSome(missing, "NotFound: FileSystem.stat (/missing)")
       assertSome(notFolder, "BadResource: FileSystem.readDirectory (/a.txt)")
       expect(exists).toBe(false)
+    })
+  )
+})
+
+describe("@beep/memory-file-system open", () => {
+  it.effect(
+    "streams a file's bytes, and an empty file as nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError> {
+      const { fileSystem } = makeSync({ "/a.txt": "hello", "/empty.txt": "" })
+      const text = yield* fileSystem.stream("/a.txt", { chunkSize: 2 }).pipe(Stream.decodeText(), Stream.mkString)
+      const empty = yield* fileSystem.stream("/empty.txt").pipe(Stream.runCollect)
+      expect(text).toBe("hello")
+      expect(empty).toEqual([])
+    })
+  )
+
+  it.effect(
+    "writes through a sink, appends with the a flag and fails a missing file NotFound",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError> {
+      const { fileSystem, volume } = makeSync({ "/log.txt": "one" })
+      yield* Stream.make(Uint8Array.of(104, 105)).pipe(Stream.run(fileSystem.sink("/new.txt")))
+      yield* Stream.make(Uint8Array.of(116, 119, 111)).pipe(Stream.run(fileSystem.sink("/log.txt", { flag: "a" })))
+      const missing = yield* fileSystem.open("/missing.txt").pipe(Effect.scoped, messageOf)
+      assertSome(volume.text("/new.txt"), "hi")
+      assertSome(volume.text("/log.txt"), "onetwo")
+      assertSome(missing, "NotFound: FileSystem.open (/missing.txt)")
+    })
+  )
+
+  it.effect(
+    "reads at a position without moving the cursor, and seeks",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError> {
+      const { fileSystem } = makeSync({ "/a.txt": "abcdef" })
+      const decoded = yield* Effect.gen(function* () {
+        const file = yield* fileSystem.open("/a.txt")
+        const at = yield* file.readAlloc(2, { position: BigInt(3) })
+        const first = yield* file.readAlloc(2)
+        yield* file.seek(BigInt(5), "start")
+        const last = yield* file.readAlloc(4)
+        const end = yield* file.readAlloc(4)
+        return [at, first, last, end]
+      }).pipe(Effect.scoped)
+      expect(decoded).toEqual([
+        O.some(Uint8Array.of(100, 101)),
+        O.some(Uint8Array.of(97, 98)),
+        O.some(Uint8Array.of(102)),
+        O.none()
+      ])
     })
   )
 })
