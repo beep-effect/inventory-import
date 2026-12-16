@@ -18,6 +18,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { ProfileJob } from "./CheckProfile.schema.ts"
+import { bareJobName } from "./CiPartition.schema.ts"
 
 /**
  * The name each job's check carries on a commit, as its workflow names it: for CI's check, the name its partition has
@@ -116,7 +117,7 @@ const byEnd = Order.mapInput(O.makeOrder(DateTime.Order), (run: CheckRun) => run
  * The names of the partitions one check ran: one, or several joined by " + " where CI's plan packed them onto one
  * runner.
  */
-const namesIn = (run: CheckRun): ReadonlyArray<string> => Str.split(" + ")(run.name)
+const namesIn = (run: CheckRun): ReadonlyArray<string> => Str.split(" + ")(bareJobName(run.name))
 
 /**
  * How a job's check last ended on a commit: the run of that name, or a packed run that names it among its partitions,

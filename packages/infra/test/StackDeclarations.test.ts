@@ -50,6 +50,8 @@ import {
 import { IncompleteCacheSettings } from "@beep/infra/TurboCache"
 
 import ciWorkflow from "../../../.github/workflows/ci.yml?raw"
+import fleetCiWorkflow from "../../../.github/workflows/fleet-ci.yml?raw"
+import fleetHoldWorkflow from "../../../.github/workflows/fleet-hold.yml?raw"
 import holdWorkflow from "../../../.github/workflows/hold.yml?raw"
 import {
   integrationSiteWorker,
@@ -280,25 +282,35 @@ layer(
     "requires the CI jobs on main and protects release tags and branches",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, Effect.Services<typeof declarations>> {
       const stack = yield* declarations
-      const matched = Str.match(/^  check:\r?\n    name: ([^\r\n]+)[\s\S]*?^  proofs:\r?\n    name: ([^\r\n]+)/m)(
-        ciWorkflow
-      )
-      const checkName = "Check, test and build"
-      const proofsName = "Proofs and search of the model"
+      const ciCaller = Str.match(/^  fleet:\r?\n    name: ([^\r\n]+)/m)(ciWorkflow)
       assertSome(
-        O.map(matched, ([, check, proofs]) => [check, proofs]),
+        O.map(ciCaller, ([, caller]) => caller),
+        "Fleet"
+      )
+      const holdCaller = Str.match(/^  fleet:\r?\n    name: ([^\r\n]+)/m)(holdWorkflow)
+      assertSome(
+        O.map(holdCaller, ([, caller]) => caller),
+        "Fleet"
+      )
+      const matched = Str.match(/^  check:\r?\n    name: ([^\r\n]+)[\s\S]*?^  proofs:\r?\n    name: ([^\r\n]+)/m)(
+        fleetCiWorkflow
+      )
+      const checkName = "Fleet / Check, test and build"
+      const proofsName = "Fleet / Proofs and search of the model"
+      assertSome(
+        O.map(matched, ([, check, proofs]) => [`Fleet / ${check}`, `Fleet / ${proofs}`]),
         [checkName, proofsName]
       )
-      const holdName = "Not held"
-      const holdJob = Str.match(/^  not-held:\r?\n    name: ([^\r\n]+)/m)(holdWorkflow)
+      const holdName = "Fleet / Not held"
+      const holdJob = Str.match(/^  not-held:\r?\n    name: ([^\r\n]+)/m)(fleetHoldWorkflow)
       assertSome(
-        O.map(holdJob, ([, name]) => name),
+        O.map(holdJob, ([, name]) => `Fleet / ${name}`),
         holdName
       )
-      const reviewName = "Fallow similar code review"
-      const reviewJob = Str.match(/^  similar-code-review:\r?\n    name: ([^\r\n]+)/m)(ciWorkflow)
+      const reviewName = "Fleet / Fallow similar code review"
+      const reviewJob = Str.match(/^  similar-code-review:\r?\n    name: ([^\r\n]+)/m)(fleetCiWorkflow)
       assertSome(
-        O.map(reviewJob, ([, name]) => name),
+        O.map(reviewJob, ([, name]) => `Fleet / ${name}`),
         reviewName
       )
       expect(resourceProps(stack, "Main")).toMatchObject({
