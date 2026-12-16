@@ -29,7 +29,9 @@ export class Event extends Domain.Event(
     role: Role.pipe(S.annotateKey({ description: "The member's role now" }))
   },
   $I.named("RoleChanged", { description: "A member's role changed" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * What a member is after `RoleChanged`: in, with the same ids and the new role.

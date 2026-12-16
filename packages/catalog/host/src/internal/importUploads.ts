@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -26,6 +27,7 @@ import { Drizzle } from "@beep/d1/Drizzle"
 import * as Meter from "@beep/observability/Meter"
 import * as Span from "@beep/observability/Span"
 import { withStatics } from "@beep/schema/SchemaUtils"
+import * as Utf8 from "@beep/text/Utf8"
 
 import { activity } from "@inventory/access-host/Activity.table"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -53,7 +55,7 @@ import { $I } from "./identity.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
 import { Acting, UploadInsert } from "./importRows.ts"
-import { utf8Bytes, valueBytes } from "./pieces.ts"
+import { valueBytes } from "./pieces.ts"
 import type { StorageFailure } from "./storage.ts"
 import { storageRefused } from "./storage.ts"
 
@@ -65,7 +67,7 @@ import { storageRefused } from "./storage.ts"
  */
 const OneValue = S.String.check(
   S.isMaxLength(maxChunkChars),
-  S.makeFilter((json: string) => utf8Bytes(json) <= valueBytes, {
+  S.makeFilter((json: string) => ByteSize.isLessThanOrEqualTo(Utf8.size(json), valueBytes), {
     description: "No more bytes than D1 holds in one value"
   })
 ).pipe(

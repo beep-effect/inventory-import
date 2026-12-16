@@ -30,9 +30,10 @@ import { isBlockedRemoteHost } from "@beep/schema/SafeRemoteHost"
 import { optionalDefect } from "@beep/schema/SchemaUtils/optionalDefect"
 import { BoolKeyDefaultFalse } from "@beep/schema/SchemaUtils/withKeyDefaults"
 import { UnknownValue } from "@beep/schema/Wire"
+import * as Utf8 from "@beep/text/Utf8"
 
 import { $I } from "../internal/identity.ts"
-import { trimEnds, utf8ByteLength } from "../internal/lines.ts"
+import { trimEnds } from "../internal/lines.ts"
 import { TextEncoding, readLines, readTextFile } from "./TextStream.service.ts"
 
 const defaultTimeoutMs = 30_000
@@ -491,7 +492,7 @@ export const loadText: {
         format: "text",
         loadedAt,
         location: self,
-        sizeBytes: O.some(utf8ByteLength(data)),
+        sizeBytes: O.some(Utf8.byteLength(data)),
         sourceType: remote ? "url" : "file"
       })
     })
@@ -570,7 +571,7 @@ export const loadLines: {
           format: "lines",
           loadedAt,
           location: self,
-          sizeBytes: O.some(utf8ByteLength(text)),
+          sizeBytes: O.some(Utf8.byteLength(text)),
           sourceType: "url"
         })
       })
@@ -583,7 +584,7 @@ export const loadLines: {
         format: "lines",
         loadedAt,
         location: self,
-        sizeBytes: O.some(utf8ByteLength(wholeText)),
+        sizeBytes: O.some(Utf8.byteLength(wholeText)),
         sourceType: "file"
       })
     })
@@ -677,7 +678,7 @@ export const loadJsonl: {
         format: "jsonl",
         loadedAt,
         location: self,
-        sizeBytes: O.some(utf8ByteLength(text)),
+        sizeBytes: O.some(Utf8.byteLength(text)),
         sourceType: remote ? "url" : "file"
       })
     })

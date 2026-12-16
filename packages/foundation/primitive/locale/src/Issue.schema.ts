@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -14,6 +15,7 @@ import type * as SchemaIssue from "effect/SchemaIssue"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { jsonCollection } from "@beep/schema/Wire"
+import * as Utf8 from "@beep/text/Utf8"
 
 import { $I } from "./internal/identity.ts"
 
@@ -270,7 +272,8 @@ export const maxRequestIssues = 32
  */
 export const maxRequestRejectionBytes = 8192
 
-const utf8 = new TextEncoder()
+const issueBudget = ByteSize.bytes(maxRequestRejectionBytes - 64)
+const separatorSize = ByteSize.bytes(1)
 
 /** Collect a bounded prefix in Effect's issue order, keeping the outer check and the path of each leaf.
  *
@@ -287,7 +290,7 @@ export const locatedIssues = ({
   let visited = 0
   let accepted = 0
   // Reserve room for the rejection's envelope. Charge each issue for its JSON and a separating comma.
-  let bytesLeft = maxRequestRejectionBytes - 64
+  let bytesLeft = issueBudget
   const walk = function* ({
     issue,
     path,
@@ -310,11 +313,12 @@ export const locatedIssues = ({
         more = true
         return []
       }
-      bytesLeft -= utf8.encode(encoded.success).byteLength + 1
-      if (bytesLeft < 0) {
+      const remaining = ByteSize.subtract(bytesLeft, ByteSize.sum(Utf8.size(encoded.success), separatorSize))
+      if (O.isNone(remaining)) {
         more = true
         return []
       }
+      bytesLeft = remaining.value
       accepted += 1
       return [located]
     }

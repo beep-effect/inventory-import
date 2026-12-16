@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
+import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
@@ -85,6 +86,18 @@ describe("@beep/memory-file-system symlink", () => {
       expect(info.type).toBe("File")
       expect(target).toBe("/real/file.txt")
       expect(real).toBe("/real/file.txt")
+    })
+  )
+
+  it.effect(
+    "lstat reports the UTF-8 byte size of a symlink target",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError> {
+      const { fileSystem } = makeSync({ "/é😀": "x", "/link": symlink("/é😀") })
+      const link = yield* fileSystem.lstat("/link")
+      const file = yield* fileSystem.stat("/link")
+      expect(link.type).toBe("SymbolicLink")
+      expect(ByteSize.toNumberUnsafe(link.size)).toBe(7)
+      expect(ByteSize.toNumberUnsafe(file.size)).toBe(1)
     })
   )
 

@@ -35,6 +35,7 @@ import type * as Take from "effect/Take"
 import * as Tuple from "effect/Tuple"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
+import * as Utf8 from "@beep/text/Utf8"
 import * as O from "@beep/utils/Option"
 
 import type { EnvelopeUnion, EnvelopeWithTag } from "./Envelope.ts"
@@ -75,7 +76,6 @@ import {
   readSampledWindow,
   readTailUntil
 } from "./internal/tail.ts"
-import { utf8Length } from "./internal/utf8.ts"
 
 /**
  * The failure channel of a write operation.
@@ -939,7 +939,7 @@ const makeEngine: {
         PlatformError.PlatformError | InvalidUtf8
       > {
         const window = yield* readRangeWindow(fs, config.path, from + bomBytes, to - from, bomBytes, false)
-        const advanced = window.start + utf8Length(window.text)
+        const advanced = window.start + Utf8.byteLength(window.text)
         let decoded = Chunk.empty<EnvelopeUnion<R>>()
         for (const line of Line.split(window.text)) {
           if (Line.isBlank(line)) continue
@@ -1617,7 +1617,7 @@ const makeEngine: {
               PlatformError.PlatformError | InvalidUtf8 | JournalResync
             > {
               const window = yield* widenUntilCompleteLine(position)
-              const advanced = window.start + utf8Length(window.text)
+              const advanced = window.start + Utf8.byteLength(window.text)
               const next = advanced > position && advanced < logicalSize ? O.some(advanced) : O.none<number>()
               return selectPage(window, next)
             })

@@ -11,6 +11,8 @@ options:
   - "No seeded organizations"
 recommended: "A post-deploy command"
 answer: "A post-deploy command"
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-15-the-seed-adds-people-as-each-organizations-first-admin#the operator sends AddMember for the seeded people"
 ---
 
 Asked as move 6 (people) began.

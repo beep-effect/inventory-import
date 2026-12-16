@@ -167,6 +167,28 @@ it.effect(
 )
 
 it.effect(
+  "accepts exactly 102400 bytes of multibyte metadata and refuses one more byte",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const overhead = "<!--" + idpMetadata + "-->"
+    const padding = 102_400 - overhead.length
+    const metadata =
+      idpMetadata + "<!--" + Str.repeat("é", Math.floor(padding / 2)) + Str.repeat("a", padding % 2) + "-->"
+    const { markVerified } = store({ marked: 2, verified: 2 })
+    const fits = answering({ answers: firstRun, overrides: { 3: () => new Response(metadata) } })
+    const allowed = yield* run({ fetch: fits, markVerified })
+    assertSuccess(allowed.result, undefined)
+
+    const exceeds = answering({ answers: firstRun, overrides: { 3: () => new Response(metadata + " ") } })
+    const refused = yield* run({ fetch: exceeds, markVerified })
+    assertFailure(
+      refused.result,
+      CommandFailed.make({ message: "The Entra SAML metadata is larger than the 102400 bytes the SSO plugin accepts." })
+    )
+    expect(sentRequests(exceeds)).toHaveLength(4)
+  })
+)
+
+it.effect(
   "a second run registers nothing and says both are already registered",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const fetch = answering({ answers: secondRun })

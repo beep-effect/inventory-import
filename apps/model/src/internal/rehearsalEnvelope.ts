@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -19,6 +20,7 @@ import * as Base64Url from "effect/encoding/Base64Url"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { JsonValue } from "@beep/schema/Wire"
+import * as Utf8 from "@beep/text/Utf8"
 
 import { $I } from "./identity.ts"
 
@@ -107,11 +109,12 @@ const isBigIntText = S.is(S.String.check(S.isPattern(/^(0|-?[1-9][0-9]*)$/)))
 /** The largest encoded plaintext snapshot this transport accepts.
  * @category constants
  */
-export const rehearsalSnapshotByteLimit = 8 * 1024 * 1024
+export const rehearsalSnapshotByteLimit = ByteSize.mebibytes(8)
 
 const nonceBytes = 12
 const tagBytes = 16
-const maxEnvelopeLength = Math.ceil(((rehearsalSnapshotByteLimit + nonceBytes + tagBytes) * 4) / 3)
+const snapshotLimitBytes = ByteSize.toNumberUnsafe(rehearsalSnapshotByteLimit)
+const maxEnvelopeLength = Math.ceil(((snapshotLimitBytes + nonceBytes + tagBytes) * 4) / 3)
 const maxDepth = 100
 
 class RehearsalEnvelopeRefused extends S.TaggedError<RehearsalEnvelopeRefused, { readonly brand: unique symbol }>(
@@ -495,7 +498,7 @@ const encodeBuffer = (value: ArrayBuffer): Result.Result<S.Json, RehearsalEnvelo
   if (Object.getPrototypeOf(value) !== ArrayBuffer.prototype || A.isReadonlyArrayNonEmpty(Reflect.ownKeys(value))) {
     return Result.fail(unsupported())
   }
-  return value.byteLength <= rehearsalSnapshotByteLimit && !value.resizable && !value.detached
+  return value.byteLength <= snapshotLimitBytes && !value.resizable && !value.detached
     ? Result.succeed(["buffer", Base64Url.encode(new Uint8Array(value))])
     : Result.fail(unsupported())
 }
@@ -687,7 +690,9 @@ export const encodeRehearsalSnapshot = (snapshot: unknown): Result.Result<string
   encodeValue(snapshot, new WeakSet(), 0).pipe(
     Result.flatMap((value) => Result.mapError(JsonValue.FromJson.encodeResult(value), unsupported)),
     Result.flatMap((json) =>
-      utf8.encode(json).byteLength <= rehearsalSnapshotByteLimit ? Result.succeed(json) : Result.fail(unsupported())
+      ByteSize.isLessThanOrEqualTo(Utf8.size(json), rehearsalSnapshotByteLimit)
+        ? Result.succeed(json)
+        : Result.fail(unsupported())
     )
   )
 

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:869b964234519869450462de92b800d4717f195fe73e4aae6ac23b9b40cec223",
+  "review_key": "similar-code:review:v1:33e577d8c14c3d3f780ece1dfc5488a86c9611d3a5f959baab6fb5152fa1e4e4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both readers preserve child order. The CLI adapts TypeScript’s forEachChild callback to the iterative syntax walk. Markdown follows firstChild and next links in its mutable inline tree. Sharing the traversal would still require both adapters and couple unrelated packages."
+}

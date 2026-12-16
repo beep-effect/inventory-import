@@ -1,7 +1,7 @@
 /** Exercises the one-object permit and authenticated snapshot transport with synthetic values. */
 
 import { expect, it } from "@effect/vitest"
-import { fail } from "@effect/vitest/utils"
+import { assertFailure, assertSuccess, fail } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -76,6 +76,19 @@ it.effect(
     expect(resealed).not.toBe(sealed)
   })
 )
+
+it("counts escaped JSON and multibyte text against the snapshot limit", () => {
+  const text = Str.repeat("é", 4 * 1024 * 1024 - 2)
+  const snapshot = text + "\n"
+  assertSuccess(
+    Result.map(encodeRehearsalSnapshot(snapshot), (json) => new TextEncoder().encode(json).byteLength),
+    8 * 1024 * 1024
+  )
+  assertFailure(
+    Result.mapError(encodeRehearsalSnapshot(snapshot + "a"), (error) => error.message),
+    "The rehearsal snapshot contains a value the transport cannot preserve."
+  )
+})
 
 it.effect(
   "refuses unexpected run, model, object, expiry, ciphertext or key before opening",
