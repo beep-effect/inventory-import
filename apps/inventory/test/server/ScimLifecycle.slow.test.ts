@@ -1,5 +1,5 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
-import { assert, expect, layer } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -33,7 +33,7 @@ import {
 } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
 import { HeldDirectoryChanges } from "@inventory/access-domain/People/HeldDirectoryChanges.port"
-import type { MemberCommandsShape } from "@inventory/access-domain/People/MemberCommands.port"
+import type { MemberCommandsShape, Sent } from "@inventory/access-domain/People/MemberCommands.port"
 import { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
 import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import { directoryLink, directoryRecords, linkedDirectory } from "@inventory/access-host/DirectoryHandoff"
@@ -347,8 +347,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         const heldBefore = yield* listHeld(prairieCookie)
         const beforeDeactivation = yield* readHeld(heldBefore)
         const oldGrant = A.findFirst(beforeDeactivation, HeldDirectoryChange.guards.ViewerGrant)
-        assert.isTrue(O.isSome(oldGrant))
-        if (O.isNone(oldGrant)) return
+        const oldGrantFound = yield* Effect.fromOption(oldGrant).pipe(Effect.orDie)
         const deactivated = yield* send({
           method: "PATCH",
           path: userPath,
@@ -365,9 +364,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         const changes = yield* readHeld(heldNow)
         expect(changes).toHaveLength(1)
         const removal = A.findFirst(changes, HeldDirectoryChange.guards.Deactivation)
-        assert.isTrue(O.isSome(removal))
-        if (O.isNone(removal)) return
-        expect(removal.value.key.revision).toBeGreaterThan(oldGrant.value.key.revision)
+        const removalFound = yield* Effect.fromOption(removal).pipe(Effect.orDie)
+        expect(removalFound.key.revision).toBeGreaterThan(oldGrantFound.key.revision)
         const decide = Effect.fnUntraced(function* (input: {
           readonly action: "confirm" | "dismiss"
           readonly cookie: string
@@ -382,7 +380,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           })
         })
         for (const action of ["confirm", "dismiss"] as const) {
-          const stale = yield* decide({ action, cookie: prairieCookie, key: oldGrant.value.key })
+          const stale = yield* decide({ action, cookie: prairieCookie, key: oldGrantFound.key })
           expect(stale.status).toBe(409)
           const reason = yield* Effect.promise(() => stale.json()).pipe(
             Effect.flatMap(S.decodeUnknownEffect(DirectoryChangeRefused))
@@ -392,21 +390,21 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         const previous = yield* Effect.promise(() =>
           pool.query(
             'SELECT state FROM "heldDirectoryChange" WHERE "organizationId"=$1 AND "linkId"=$2 AND revision=$3',
-            ["org_prairie", oldGrant.value.key.linkId, oldGrant.value.key.revision]
+            ["org_prairie", oldGrantFound.key.linkId, oldGrantFound.key.revision]
           )
         )
         expect(previous.rows).toEqual([{ state: "Superseded" }])
-        expect((yield* decide({ action: "confirm", cookie: northlineCookie, key: removal.value.key })).status).toBe(403)
+        expect((yield* decide({ action: "confirm", cookie: northlineCookie, key: removalFound.key })).status).toBe(403)
         // A confirmation that began and failed before it was recorded may have changed access, so it is not dismissed.
         const markBegun = (by: string | null) =>
           Effect.promise(() =>
             pool.query(
               'UPDATE "heldDirectoryChange" SET "confirmingBy"=$4 WHERE "organizationId"=$1 AND "linkId"=$2 AND revision=$3',
-              ["org_prairie", removal.value.key.linkId, removal.value.key.revision, by]
+              ["org_prairie", removalFound.key.linkId, removalFound.key.revision, by]
             )
           )
         yield* markBegun("mem_marcus")
-        const begun = yield* decide({ action: "dismiss", cookie: prairieCookie, key: removal.value.key })
+        const begun = yield* decide({ action: "dismiss", cookie: prairieCookie, key: removalFound.key })
         expect(begun.status).toBe(409)
         const begunReason = yield* Effect.promise(() => begun.json()).pipe(
           Effect.flatMap(S.decodeUnknownEffect(DirectoryChangeRefused))
@@ -416,7 +414,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         )
         yield* markBegun(null)
         // Marcus is an admin of Prairie here too, so confirming would remove Dana: the admin dismisses it instead.
-        expect((yield* decide({ action: "dismiss", cookie: prairieCookie, key: removal.value.key })).status).toBe(204)
+        expect((yield* decide({ action: "dismiss", cookie: prairieCookie, key: removalFound.key })).status).toBe(204)
         const afterDismiss = yield* listHeld(prairieCookie)
         expect(afterDismiss.status).toBe(200)
         const leftAfterDismiss = yield* readHeld(afterDismiss)
@@ -474,13 +472,13 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           })
         const commands = MemberCommands.of({
           founded: foundedAlready,
-          add: Effect.fn("MemberCommands.add")(function* (command: unknown, commandId?: string) {
+          add: Effect.fn("MemberCommands.add")(function* ({ command, commandId }: Sent<unknown>) {
             return yield* record({ command, commandId })
           }),
-          remove: Effect.fn("MemberCommands.remove")(function* (command: unknown, commandId?: string) {
+          remove: Effect.fn("MemberCommands.remove")(function* ({ command, commandId }: Sent<unknown>) {
             return yield* record({ command, commandId })
           }),
-          changeRole: Effect.fn("MemberCommands.changeRole")(function* (command: unknown, commandId?: string) {
+          changeRole: Effect.fn("MemberCommands.changeRole")(function* ({ command, commandId }: Sent<unknown>) {
             return yield* record({ command, commandId })
           }),
           people: nobodyListed
@@ -494,10 +492,9 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           )
         const heldAtEnd = yield* asAdmin(review.list).pipe(Effect.orDie)
         const recorded = A.findLast(heldAtEnd, HeldDirectoryChange.guards.Deactivation)
-        assert.isTrue(O.isSome(recorded))
-        if (O.isNone(recorded)) return
-        yield* asAdmin(review.confirm(recorded.value.key)).pipe(Effect.orDie)
-        yield* asAdmin(review.confirm(recorded.value.key)).pipe(Effect.orDie)
+        const recordedFound = yield* Effect.fromOption(recorded).pipe(Effect.orDie)
+        yield* asAdmin(review.confirm(recordedFound.key)).pipe(Effect.orDie)
+        yield* asAdmin(review.confirm(recordedFound.key)).pipe(Effect.orDie)
         expect(acted).toEqual([
           {
             command: expect.objectContaining({
@@ -510,7 +507,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           }
         ])
         // A later held reactivation carries a stable fresh ID and the new grant.
-        const next = { linkId: recorded.value.key.linkId, revision: recorded.value.key.revision + 1 }
+        const next = { linkId: recordedFound.key.linkId, revision: recordedFound.key.revision + 1 }
         yield* Effect.promise(() =>
           pool.query('UPDATE "directoryLink" SET revision=$1, active=true WHERE id=$2 AND "organizationId"=$3', [
             next.revision,
@@ -520,11 +517,11 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         )
         const reactivation = HeldDirectoryChange.cases.Reactivation.make({
           key: HeldDirectoryKey.make(next),
-          organizationId: recorded.value.organizationId,
-          memberId: recorded.value.memberId,
-          userId: recorded.value.userId,
-          name: recorded.value.name,
-          arrivedAt: recorded.value.arrivedAt,
+          organizationId: recordedFound.organizationId,
+          memberId: recordedFound.memberId,
+          userId: recordedFound.userId,
+          name: recordedFound.name,
+          arrivedAt: recordedFound.arrivedAt,
           newMemberId: MemberId.make("mem_dana_returned"),
           role: O.some("viewer")
         })
@@ -603,9 +600,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           const held = yield* readHeld(listed)
           expect(held).toHaveLength(1)
           const current = A.findFirst(held, (change) => change.kind === kind && change.userId === "usr_marcus")
-          assert.isTrue(O.isSome(current))
-          if (O.isNone(current)) return
-          const confirmed = yield* decide({ action: "confirm", cookie: prairieCookie, key: current.value.key })
+          const currentFound = yield* Effect.fromOption(current).pipe(Effect.orDie)
+          const confirmed = yield* decide({ action: "confirm", cookie: prairieCookie, key: currentFound.key })
           expect(confirmed.status).toBe(204)
         })
         yield* confirmMarcus("ViewerGrant")

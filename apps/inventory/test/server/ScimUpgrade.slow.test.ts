@@ -43,8 +43,8 @@ import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import {
   postgresDatabaseOver,
   trialBrowserDatabase,
-  trialDirectoryDatabase,
-  trialDatabase
+  trialDatabase,
+  trialDirectoryDatabase
 } from "@inventory/access-host/TrialPostgres"
 import * as schema from "@inventory/access-host/TrialSchema"
 import { trialSignIn } from "@inventory/access-host/TrialSignIn"

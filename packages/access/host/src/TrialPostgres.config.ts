@@ -92,8 +92,10 @@ export const trialDirectoryDatabase =
     const primary = drizzleAdapter(trialDatabase(pool), directoryAdapterOptions)(options)
     const held = (driver: DBTransactionAdapter): DBTransactionAdapter => ({
       ...driver,
-      delete: (query) => (query.model === "session" ? Promise.resolve() : driver.delete(query)),
-      deleteMany: (query) => (query.model === "session" ? Promise.resolve(0) : driver.deleteMany(query))
+      // Better Auth awaits each method, so a session it may not remove answers at once, as having removed none.
+      delete: (query) => (query.model === "session" ? Effect.runPromise(Effect.void) : driver.delete(query)),
+      deleteMany: (query) =>
+        query.model === "session" ? Effect.runPromise(Effect.succeed(0)) : driver.deleteMany(query)
     })
     return {
       ...primary,

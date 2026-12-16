@@ -49,8 +49,8 @@ import { testAccountPassword } from "./TestAccounts.config.ts"
 import {
   postgresDatabaseOver,
   trialBrowserDatabase,
-  trialDirectoryDatabase,
-  trialBrowserDatabaseLayer
+  trialBrowserDatabaseLayer,
+  trialDirectoryDatabase
 } from "./TrialPostgres.config.ts"
 import { authStartup } from "./internal/authStartup.ts"
 

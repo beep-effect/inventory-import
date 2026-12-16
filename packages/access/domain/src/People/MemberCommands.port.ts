@@ -29,6 +29,17 @@ import type * as ChangeRole from "./commands/ChangeRole.command.ts"
 import type * as RemoveMember from "./commands/RemoveMember.command.ts"
 
 /**
+ * One command sent to the access model, with the id that makes a resend the same act when the sender names one.
+ *
+ * @category models
+ */
+export interface Sent<Command> {
+  readonly command: Command
+  /** The id the model keeps the act under: a resend under it answers the first commit instead of acting again. */
+  readonly commandId?: string
+}
+
+/**
  * The operations provided by {@link MemberCommands}.
  *
  * @category services
@@ -38,18 +49,15 @@ export interface MemberCommandsShape {
   readonly founded: (organization: OrganizationId) => Effect.Effect<boolean, StorageUnavailable>
   /** Send {@link AddMember.Command} as the requester and return the commit position. */
   readonly add: (
-    command: AddMember.Command,
-    commandId?: string
+    sent: Sent<AddMember.Command>
   ) => Effect.Effect<Query.AtLeastInput, AddMember.Refusal | StorageUnavailable>
   /** Send {@link ChangeRole.Command} as the requester and return the commit position. */
   readonly changeRole: (
-    command: ChangeRole.Command,
-    commandId?: string
+    sent: Sent<ChangeRole.Command>
   ) => Effect.Effect<Query.AtLeastInput, ChangeRole.Refusal | StorageUnavailable>
   /** Send {@link RemoveMember.Command} as the requester and return the commit position. */
   readonly remove: (
-    command: RemoveMember.Command,
-    commandId?: string
+    sent: Sent<RemoveMember.Command>
   ) => Effect.Effect<Query.AtLeastInput, RemoveMember.Refusal | StorageUnavailable>
   /**
    * Read the organization's {@link Person} records once the rows include the acts named by `atLeast`.

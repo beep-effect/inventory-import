@@ -169,15 +169,15 @@ const addOnModel = Effect.fnUntraced(function* (add: {
   })
   const sent = (member: MemberId) =>
     add.model
-      .add(
-        AddMember.Command.make({
+      .add({
+        command: AddMember.Command.make({
           organizationId: add.actor.organizationId,
           memberId: member,
           by: add.actor.id,
           userId: add.account.userId,
           role: add.role
         })
-      )
+      })
       .pipe(Effect.map((commits) => ({ member, commits })))
   const joined = yield* sent(member).pipe(
     Effect.catchTag("AddedUnderAnotherId", (holder) => sent(holder.memberId)),
@@ -391,14 +391,14 @@ export const changeRole = Effect.fnUntraced(function* (change: {
       model: model.value,
       actor,
       person: before,
-      sent: model.value.changeRole(
-        ChangeRoleCommand.Command.make({
+      sent: model.value.changeRole({
+        command: ChangeRoleCommand.Command.make({
           organizationId: actor.organizationId,
           memberId: change.member,
           by: actor.id,
           role: to
         })
-      )
+      })
     })
     if (O.isNone(listed)) {
       return ListBehind.make({
@@ -547,14 +547,14 @@ export const removePerson = Effect.fnUntraced(function* (
     model: model.value,
     actor,
     person: before,
-    sent: model.value.remove(
-      RemoveMember.Command.make({
+    sent: model.value.remove({
+      command: RemoveMember.Command.make({
         organizationId: actor.organizationId,
         memberId: member,
         by: actor.id,
         userId: account.value
       })
-    )
+    })
   })
   if (O.isNone(listed)) return ListBehind.make({ person: before, reason: removedBeforeTheList(before.name) })
 })

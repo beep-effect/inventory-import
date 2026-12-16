@@ -12,13 +12,7 @@ import * as O from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { hasRole } from "@inventory/kernel/Role"
-import {
-  PageHeader,
-  PageHeaderActions,
-  PageHeaderContent,
-  PageHeaderLine,
-  PageHeaderTitle
-} from "@inventory/ui/PageHeader.component"
+import { PageHeader, PageHeaderActions, PageHeaderContent, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
 
 import { actor as signedIn } from "../Session/Session.atoms.ts"
 import { AddPersonDialog } from "./AddPerson.component.tsx"
@@ -26,31 +20,8 @@ import { GroupsPanel } from "./Groups.component.tsx"
 import { HeldDirectoryChangesPanel } from "./HeldDirectoryChanges.component.tsx"
 import { people, peoplePage, peopleWritePath, refreshAfterAdd, remove, setRole } from "./People.atoms.ts"
 import { readFailure } from "./People.rules.ts"
+import { PeopleCount } from "./PeopleCount.component.tsx"
 import { PeopleList } from "./PeopleList.component.tsx"
-
-/** The line under the title once the list is read: the organization and how many people it has. */
-const headerLine = (input: {
-  readonly who: O.Option<{ readonly organizationName: string }>
-  readonly data: O.Option<ReadonlyArray<unknown>>
-}) =>
-  O.all({ actor: input.who, data: input.data }).pipe(
-    O.map(({ actor, data }) => `${actor.organizationName} · ${data.length} ${data.length === 1 ? "person" : "people"}`)
-  )
-
-/** What the header's line is read from: the signed-in member, the list once read, and its read's failure. */
-interface PeopleCountProps {
-  readonly who: O.Option<{ readonly organizationName: string }>
-  readonly data: O.Option<ReadonlyArray<unknown>>
-  readonly error: O.Option<unknown>
-}
-
-/** The organization and how many people it has; still loading unless the read failed, which the page says below. */
-function PeopleCount({ who, data, error }: PeopleCountProps) {
-  return O.match(headerLine({ who, data }), {
-    onSome: (line) => <PageHeaderLine>{line}</PageHeaderLine>,
-    onNone: () => O.match(error, { onSome: () => null, onNone: () => <PageHeaderLine loading /> })
-  })
-}
 
 /** Who is in the organization and with what role. An admin adds people, changes roles and removes members here.
  *

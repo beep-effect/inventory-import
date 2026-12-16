@@ -258,8 +258,9 @@ it.effect(
 )
 
 layer(twins)("directory review authorization", (it) => {
-  it.effect("shows a viewer no held changes and refuses their confirm and dismiss", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "shows a viewer no held changes and refuses their confirm and dismiss",
+    Effect.fnUntraced(function* () {
       const endpoints = yield* peopleEndpoints
       const viewer = Member.make(Struct.assign(dana, { role: "viewer" as const }))
       const key = HeldDirectoryKey.make({ linkId: "staff-1", revision: 1 })
@@ -278,8 +279,9 @@ layer(twins)("directory review authorization", (it) => {
 })
 
 layer(twins)("directory review actions", (it) => {
-  it.effect("passes the stored People services and preserves a superseded review's refusal", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes the stored People services and preserves a superseded review's refusal",
+    Effect.fnUntraced(function* () {
       const admin = Member.make(Struct.assign(dana, { role: "admin" as const }))
       const old = HeldDirectoryKey.make({ linkId: "staff-1", revision: 1 })
       const latest = HeldDirectoryKey.make({ linkId: "staff-1", revision: 2 })

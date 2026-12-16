@@ -209,16 +209,19 @@ const send = Effect.fn("HeldDirectoryChanges.send")(function* ({
   const actorInput = { organizationId: actor.organizationId, by }
   const act = HeldDirectoryChange.match(change, {
     Deactivation: ({ memberId, userId }) =>
-      model.remove(RemoveMember.Command.make({ ...actorInput, memberId, userId }), commandId),
+      model.remove({ command: RemoveMember.Command.make({ ...actorInput, memberId, userId }), commandId }),
     Reactivation: ({ newMemberId, userId, role }) =>
       Effect.fromOption(role).pipe(
         Effect.mapError(grantRequired),
         Effect.flatMap((granted) =>
-          model.add(AddMember.Command.make({ ...actorInput, memberId: newMemberId, userId, role: granted }), commandId)
+          model.add({
+            command: AddMember.Command.make({ ...actorInput, memberId: newMemberId, userId, role: granted }),
+            commandId
+          })
         )
       ),
     ViewerGrant: ({ memberId, role }) =>
-      model.changeRole(ChangeRole.Command.make({ ...actorInput, memberId, role }), commandId)
+      model.changeRole({ command: ChangeRole.Command.make({ ...actorInput, memberId, role }), commandId })
   })
   return yield* act.pipe(
     Effect.mapError((failure) => {
@@ -354,15 +357,20 @@ const reviewHeld = Effect.fn("HeldDirectoryChanges.review")(function* <A, E, R>(
 type Confirmation = Result.Result<O.Option<AtLeast>, DirectoryChangeRefused>
 
 /** Set or clear who began confirming one held change, under its link's lock. */
-const confirming = ({ scope, by }: { readonly scope: HeldReview["scope"]; readonly by: O.Option<MemberId> }) =>
-  Effect.tryPromise({
-    try: () =>
-      scope.client.query(
-        'UPDATE "heldDirectoryChange" SET "confirmingBy"=$4 WHERE "organizationId"=$1 AND "linkId"=$2 AND revision=$3 AND state=$5',
-        [scope.organizationId, scope.key.linkId, scope.key.revision, O.getOrNull(by), HeldDirectoryState.Enum.Held]
-      ),
-    catch: writeFailed
-  }).pipe(Effect.asVoid)
+const confirming = ({ scope, by }: { readonly scope: HeldReview["scope"]; readonly by: O.Option<MemberId> }) => {
+  const held = [scope.organizationId, scope.key.linkId, scope.key.revision, HeldDirectoryState.Enum.Held]
+  const statement = O.match(by, {
+    onNone: () => ({
+      text: 'UPDATE "heldDirectoryChange" SET "confirmingBy"=NULL WHERE "organizationId"=$1 AND "linkId"=$2 AND revision=$3 AND state=$4',
+      values: held
+    }),
+    onSome: (member) => ({
+      text: 'UPDATE "heldDirectoryChange" SET "confirmingBy"=$5 WHERE "organizationId"=$1 AND "linkId"=$2 AND revision=$3 AND state=$4',
+      values: [...held, member]
+    })
+  })
+  return Effect.tryPromise({ try: () => scope.client.query(statement), catch: writeFailed }).pipe(Effect.asVoid)
+}
 
 /** Record the acting admin as the one confirming, in its own transaction, unless a confirmation already began. */
 const beginConfirming = ({ actor, confirmingBy, scope }: HeldReview) =>
@@ -384,7 +392,12 @@ const confirmHeld = Effect.fnUntraced(function* ({
   CurrentActor | MemberCommands | PeopleStore | SecureRandom.SecureRandom
 > {
   const change = yield* decodeChange(payload)
-  const by = O.getOrElse(confirmingBy, () => actor.id)
+  // A retry keeps the admin who began, so the model is sent the same command under the same id. A mark a refusal
+  // cleared since is set again here, and commits with the confirmation or not at all.
+  const by = yield* O.match(confirmingBy, {
+    onNone: () => confirming({ scope, by: O.some(actor.id) }).pipe(Effect.as(actor.id)),
+    onSome: Effect.succeed
+  })
   const applied = yield* apply({ change, actor, by }).pipe(
     Effect.map((commits): Confirmation => Result.succeed(commits)),
     Effect.catchTag("DirectoryChangeRefused", (refusal) =>

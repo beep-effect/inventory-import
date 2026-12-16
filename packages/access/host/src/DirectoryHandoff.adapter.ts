@@ -36,7 +36,6 @@ import {
 } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
-import { DisplayName } from "@inventory/kernel/Text"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
@@ -295,19 +294,11 @@ export const captureDirectoryIntent = Effect.fn("Access.captureDirectoryIntent")
       const common = {
         key: HeldDirectoryKey.make({ linkId: row.id, revision: row.revision }),
         organizationId: input.organizationId,
-        memberId: MemberId.make(
-          current.pipe(
-            O.map((member) => member.id),
-            O.getOrElse(() => row.memberId)
-          )
-        ),
+        // The membership the directory acts on now, or the one the link last named when nobody holds it.
+        memberId: MemberId.make(O.match(current, { onNone: () => row.memberId, onSome: (member) => member.id })),
         userId: UserId.make(row.userId),
-        name: DisplayName.make(
-          current.pipe(
-            O.flatMap((member) => member.name),
-            O.getOrElse(() => account.value.name)
-          )
-        ),
+        // The account's name, as the People page names a member whose account is linked.
+        name: account.value.name,
         arrivedAt: yield* DateTime.now
       }
       const change = yield* directoryChangeOf({ row, current, common })

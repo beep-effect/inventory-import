@@ -26,9 +26,9 @@ export class DirectoryChangeRefused extends S.TaggedError<DirectoryChangeRefused
 ) {
   static readonly is = S.is(this)
 
-  /** A refusal: one Info line naming what was refused, with no stack. */
+  /** A conflict with the change as stored: one Warn line naming what was refused, with no stack. */
   override get [ErrorReporter.severity](): LogLevel.Severity {
-    return "Info"
+    return "Warn"
   }
 }
 
