@@ -15,18 +15,14 @@ import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 
-const encode = ToolInstallerError.encodeEffect
-const decode = ToolInstallerError.decodeEffect
-const equivalent = ToolInstallerError.equivalence
-
 it.effect.prop(
   "ToolInstallerError decoding an encoded error never fails and preserves its fields and derived behavior",
   [Arbitrary.schema(ToolInstallerError)],
   Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-    const encoded = yield* encode(value)
-    const decoded = yield* decode(encoded)
-    assert.strictEqual(equivalent(decoded, value), true)
-    const reencoded = yield* encode(decoded)
+    const encoded = yield* ToolInstallerError.encodeEffect(value)
+    const decoded = yield* ToolInstallerError.decodeEffect(encoded)
+    assert.strictEqual(ToolInstallerError.equivalence(decoded, value), true)
+    const reencoded = yield* ToolInstallerError.encodeEffect(decoded)
     assert.deepStrictEqual(reencoded, encoded)
     assert.strictEqual(decoded.message, value.message)
     assert.strictEqual(decoded.retryable, value.retryable)
