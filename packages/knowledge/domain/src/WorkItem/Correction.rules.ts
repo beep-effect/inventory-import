@@ -15,15 +15,17 @@ import type { Published } from "./WorkItem.state.ts"
 
 type Recorded = Published["versions"][number]
 
-/**
- * Order live claims by effective time and then publication revision.
- *
- * @category constants
- */
-export const byStart = Order.combine(
+const byStart = Order.combine(
   Order.mapInput(DateTime.Order, (version: Recorded) => version.validFrom),
   Order.mapInput(Order.Number, (version: Recorded) => version.revision)
 )
+
+/**
+ * Pick the latest effective claim, breaking ties by publication revision.
+ *
+ * @category getters
+ */
+export const latestClaim = (versions: A.NonEmptyReadonlyArray<Recorded>) => A.max(versions, byStart)
 
 /**
  * Keep revisions that no recorded correction in this history has refuted.

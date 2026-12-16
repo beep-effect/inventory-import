@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a24f8c99185da8d008f0db443f51385e4546aad03607584c51a0b574423927b0",
+  "review_key": "similar-code:review:v1:25acca740692e472042e518ea4eff72539ab46880d8ad11c87d807bc0f70000c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Access agentFor gives an existing person an admin assistant and sets the access operator field. Knowledge identity builds human and delegated sessions across organizations with independent member roles and agent caps to exercise command authorization. Sharing the Access fixture would erase those distinctions and couple separate domain tests."
+}

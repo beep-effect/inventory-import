@@ -131,11 +131,16 @@ const other = OrganizationId.make("org_northline")
 const item = WorkItemRef.make("goals/t-17#1")
 const otherItem = WorkItemRef.make("goals/t-17#2")
 const unknownDigest = Digest.make(Str.repeat("0", 64))
+const memberRole = (name: Identity) => {
+  if (name === "viewer") return "viewer"
+  if (name === "editor" || name === "editorAgent") return "editor"
+  return "admin"
+}
 const identity = (name: Identity) =>
   Actor.make({
     organizationId: name === "otherOrganization" ? other : organizationId,
     memberId: MemberId.make(name),
-    role: name === "viewer" ? "viewer" : name === "editor" || name === "editorAgent" ? "editor" : "admin",
+    role: memberRole(name),
     agent: Str.endsWith(name, "Agent")
       ? O.some(
           AgentRun.make({
@@ -197,37 +202,42 @@ const submission = (request: Request) => {
   })
 }
 
-const ruling = (request: Request) => (digest: Digest) => {
+const signingContext = (request: Request) => {
   const fault = request.signature
-  const context = {
+  return {
     organizationId: fault === "organization" ? other : organizationId,
     head: fault === "head" ? request.head + 1 : request.head,
     commandId: fault === "command" ? "unrelated" : request.id
   }
-  const action = request.action === "AcceptProposal" ? "Accept" : "Reject"
+}
+
+const signedAction = (request: Request) => {
+  const acceptRequested = request.action === "AcceptProposal"
+  const invert = request.signature === "ruling" && request.action !== "WithdrawPublication"
+  return acceptRequested !== invert ? "Accept" : "Reject"
+}
+
+const signatureFor = (request: Request) => (digest: Digest) => {
+  const fault = request.signature
+  if (fault === "missing") return O.none()
+  const context = signingContext(request)
   const signedDigest = Result.getOrThrow(
     rulingDigest(
       request.action === "WithdrawPublication" && fault !== "ruling"
         ? { ...context, ruling: "Withdraw", item: fault === "item" ? otherItem : item }
-        : {
-            ...context,
-            ruling:
-              fault === "ruling" && request.action !== "WithdrawPublication"
-                ? action === "Accept"
-                  ? "Reject"
-                  : "Accept"
-                : action,
-            proposalDigest: fault === "digest" ? unknownDigest : digest
-          }
+        : { ...context, ruling: signedAction(request), proposalDigest: fault === "digest" ? unknownDigest : digest }
     )
   )
+  return O.some(Signed.make({ keyId: KeyId.make("review-key"), digest: signedDigest }))
+}
+
+const ruling = (request: Request) => (digest: Digest) => {
   const signer = identity(request.ruler)
   const ruler = Ruler.make({
     memberId: signer.memberId,
     role: signer.role,
     agent: signer.agent,
-    signed:
-      fault === "missing" ? O.none() : O.some(Signed.make({ keyId: KeyId.make("review-key"), digest: signedDigest }))
+    signed: signatureFor(request)(digest)
   })
   const base = { organizationId, item, head: request.head, ruler, openedAt: DateTime.makeUnsafe(request.openedAt) }
   if (request.action === "WithdrawPublication") return Withdraw.Command.make(base)
@@ -249,9 +259,13 @@ export const openStory = Effect.gen(function* () {
   return Effect.fnUntraced(function* (request: Request): Effect.fn.Return<Observation> {
     now = request.now
     const actor = request.recheck === undefined ? identity(request.actor) : rechecker
-    const digest = request.wrongDigest
-      ? unknownDigest
-      : O.getOrElse(HashMap.get(digests, request.proposalId), () => unknownDigest)
+    const digest =
+      request.wrongDigest === true
+        ? unknownDigest
+        : digests.pipe(
+            HashMap.get(request.proposalId),
+            O.getOrElse(() => unknownDigest)
+          )
     const command = request.action === "SubmitProposal" ? submission(request) : ruling(request)(digest)
     const outcome = yield* client
       .send(command, { commandId: request.id })
@@ -284,7 +298,7 @@ export const openStory = Effect.gen(function* () {
       ...withdrawal,
       status: state.status,
       head: state.head,
-      pending: A.fromIterable(HashMap.keys(state.pending)),
+      pending: state.pending.pipe(HashMap.keys, A.fromIterable),
       ruled: A.fromIterable(state.ruled)
     }
   })

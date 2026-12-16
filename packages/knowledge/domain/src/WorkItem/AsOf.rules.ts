@@ -11,7 +11,7 @@ import { dual } from "effect/Function"
 import { englishWorkItemAnswer } from "@inventory/knowledge-contract/WorkItemAnswer.catalog"
 import { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
 
-import { byStart, unrefuted } from "./Correction.rules.ts"
+import { latestClaim, unrefuted } from "./Correction.rules.ts"
 import type { Published } from "./WorkItem.state.ts"
 import { WorkItemState } from "./WorkItem.state.ts"
 
@@ -77,5 +77,5 @@ export const answerAt: {
 
   const known = A.filter(state.versions, (v) => DateTime.isLessThanOrEqualTo(v.recordedAt, knownAt))
   const applicable = A.filter(unrefuted(known), (v) => DateTime.isLessThanOrEqualTo(v.validFrom, validAt))
-  return A.isArrayNonEmpty(applicable) ? answered(A.max(applicable, byStart)) : notKnown
+  return A.isArrayNonEmpty(applicable) ? answered(latestClaim(applicable)) : notKnown
 })

@@ -21,9 +21,10 @@ import { Probe } from "@inventory/knowledge-contract/values/Probe.value"
 import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
 import { Revision } from "@inventory/knowledge-contract/values/Revision.value"
 
+import type { Actor } from "../Actor/Actor.context.ts"
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { $I } from "../internal/identity.ts"
-import { byStart, unrefuted } from "./Correction.rules.ts"
+import { latestClaim, unrefuted } from "./Correction.rules.ts"
 import { proposalDigest, rulingDigest } from "./Digest.rules.ts"
 import { mayPropose, mayRule } from "./Separation.rules.ts"
 import * as Refusal from "./WorkItem.rejection.ts"
@@ -42,16 +43,16 @@ import { Proposer } from "./values/Proposer.value.ts"
 import { Version } from "./values/Version.value.ts"
 import { Withdrawal } from "./values/Withdrawal.value.ts"
 
-const matches = (reason: Reason) => (probe: Probe) => {
+const matches = (reason: Reason): ((probe: Probe) => boolean) => {
   if (Reason.guards.WaitsOnPullRequest(reason))
-    return Probe.guards.PullRequestState(probe) && probe.number === reason.number && probe.is === "Merged"
+    return (probe) => Probe.guards.PullRequestState(probe) && probe.number === reason.number && probe.is === "Merged"
   if (Reason.guards.WaitsOnGoal(reason) || Reason.guards.WaitsOnStep(reason))
-    return Probe.guards.GoalDone(probe) && probe.goal === reason.goal
+    return (probe) => Probe.guards.GoalDone(probe) && probe.goal === reason.goal
   if (Reason.guards.WaitsOnDecision(reason))
-    return Probe.guards.DecisionAnswered(probe) && probe.decision === reason.decision
+    return (probe) => Probe.guards.DecisionAnswered(probe) && probe.decision === reason.decision
   if (Reason.guards.CheckFailing(reason))
-    return Probe.guards.CheckConclusion(probe) && probe.check === reason.check && probe.is === "Success"
-  return false
+    return (probe) => Probe.guards.CheckConclusion(probe) && probe.check === reason.check && probe.is === "Success"
+  return () => false
 }
 
 type RefusedBy<C extends Domain.Command.Any> = InstanceType<C["rejects"][number]>
@@ -64,44 +65,57 @@ type ReviewFailure =
   | Refusal.DigestChanged
   | Refusal.HeadMoved
 
-const submit = Effect.fn("WorkItem.SubmitProposal")(function* ({
-  state,
-  cmd,
-  now
-}: {
-  readonly state: WorkItemState
-  readonly cmd: Submit.Command
-  readonly now: DateTime.Utc
-}): Effect.fn.Return<ReadonlyArray<Submitted.Event>, RefusedBy<typeof Submit.Command>, CurrentActor> {
-  const actor = yield* CurrentActor
-  const who = cmd.proposer
-  const allowed = Proposer.guards.Recheck(who)
+type Submission = { readonly state: WorkItemState; readonly cmd: Submit.Command }
+type CurrentClaim = O.Option<Published["versions"][number]>
+type SubmissionFailure = RefusedBy<typeof Submit.Command>
+
+const represents = (actor: Actor) => (who: Proposer) =>
+  Proposer.guards.Recheck(who)
     ? actor.memberId === "system" && O.exists(actor.agent, (run) => run.agent === "Recheck" && run.maxRole === "editor")
     : actor.memberId === who.memberId &&
       (Proposer.guards.Agent(who) ? O.exists(actor.agent, (run) => run.agent === who.agent) : O.isNone(actor.agent))
-  if (actor.organizationId !== cmd.organizationId || !mayPropose(actor) || !allowed)
+
+const checkSubmission = Effect.fn("WorkItem.checkSubmission")(function* ({
+  state,
+  cmd
+}: Submission): Effect.fn.Return<void, SubmissionFailure, CurrentActor> {
+  const actor = yield* CurrentActor
+  if (actor.organizationId !== cmd.organizationId || !mayPropose(actor) || !represents(actor)(cmd.proposer))
     return yield* Refusal.NotPermitted.make({})
   if (WorkItemState.guards.Withdrawn(state)) return yield* Refusal.WorkItemWithdrawn.make({})
   if (cmd.head !== state.head) return yield* Refusal.HeadMoved.make({})
   if (HashMap.has(state.pending, cmd.proposalId) || HashSet.has(state.ruled, cmd.proposalId))
     return yield* Refusal.ProposalIdTaken.make({})
-  if (WorkItemState.guards.Unpublished(state) && O.isSome(cmd.correction))
-    return yield* Refusal.NothingToCorrect.make({})
-  if (WorkItemState.guards.Published(state) && O.isNone(cmd.correction))
-    return yield* Refusal.CorrectionMissing.make({})
-  const live = WorkItemState.guards.Published(state)
-    ? unrefuted(state.versions)
-    : A.empty<Published["versions"][number]>()
-  const current = A.isArrayNonEmpty(live) ? O.some(A.max(live, byStart)) : O.none()
-  if (O.isSome(cmd.correction)) {
-    const change = cmd.correction.value
-    if (Correction.guards.Changed(change)) {
-      if (O.exists(current, (v) => DateTime.isLessThanOrEqualTo(cmd.validFrom, v.validFrom)))
-        return yield* Refusal.StartsTooEarly.make({})
-    } else if (!A.some(live, (v) => v.revision === change.refutes)) return yield* Refusal.RefutesUnknownVersion.make({})
+})
+
+const checkCorrection = Effect.fn("WorkItem.checkCorrection")(function* ({
+  state,
+  cmd
+}: Submission): Effect.fn.Return<CurrentClaim, SubmissionFailure> {
+  if (!WorkItemState.guards.Published(state)) {
+    if (O.isSome(cmd.correction)) return yield* Refusal.NothingToCorrect.make({})
+    return O.none()
   }
+  if (O.isNone(cmd.correction)) return yield* Refusal.CorrectionMissing.make({})
+  const live = unrefuted(state.versions)
+  const current = A.isArrayNonEmpty(live) ? O.some(latestClaim(live)) : O.none()
+  const change = cmd.correction.value
+  if (Correction.guards.Changed(change)) {
+    if (O.exists(current, (v) => DateTime.isLessThanOrEqualTo(cmd.validFrom, v.validFrom)))
+      return yield* Refusal.StartsTooEarly.make({})
+  } else if (!A.some(live, (v) => v.revision === change.refutes)) return yield* Refusal.RefutesUnknownVersion.make({})
+  return current
+})
+
+const checkProbes = Effect.fn("WorkItem.checkProbes")(function* ({
+  cmd,
+  current
+}: {
+  readonly cmd: Submit.Command
+  readonly current: CurrentClaim
+}): Effect.fn.Return<void, SubmissionFailure> {
   if (
-    !Proposer.guards.Person(who) &&
+    !Proposer.guards.Person(cmd.proposer) &&
     (cmd.state === "Cleared" || O.exists(cmd.correction, Correction.guards.Refuted)) &&
     A.isReadonlyArrayEmpty(cmd.probes)
   )
@@ -113,6 +127,37 @@ const submit = Effect.fn("WorkItem.SubmitProposal")(function* ({
   )
     return yield* Refusal.ProbeNotForThisBlocker.make({})
   if (A.some(cmd.probes, (p) => p.answer !== "Holds")) return yield* Refusal.ProbeDoesNotHold.make({})
+})
+
+const reversesClaim = (cmd: Submit.Command) => (who: Proposer.Recheck) => (v: Published["versions"][number]) => {
+  if (v.state === "Cleared")
+    return (
+      cmd.state === "Blocked" &&
+      who.result.answer === "Fails" &&
+      A.some(v.probes, (p) => Eq.equals(p.probe, who.result.probe))
+    )
+  return cmd.state === "Cleared" && who.result.answer === "Holds" && matches(v.reason)(who.result.probe)
+}
+
+const challengesClaim = (cmd: Submit.Command) => (who: Proposer.Recheck) => (v: Published["versions"][number]) => {
+  if (v.revision !== who.against || !Eq.equals(v.support, cmd.support) || !Eq.equals(v.reason, cmd.reason)) return false
+  if (!O.exists(cmd.correction, Correction.guards.Changed)) return false
+  return reversesClaim(cmd)(who)(v)
+}
+
+const submit = Effect.fn("WorkItem.SubmitProposal")(function* ({
+  state,
+  cmd,
+  now
+}: {
+  readonly state: WorkItemState
+  readonly cmd: Submit.Command
+  readonly now: DateTime.Utc
+}): Effect.fn.Return<ReadonlyArray<Submitted.Event>, RefusedBy<typeof Submit.Command>, CurrentActor> {
+  yield* checkSubmission({ state, cmd })
+  const current = yield* checkCorrection({ state, cmd })
+  yield* checkProbes({ cmd, current })
+  const who = cmd.proposer
   if (Proposer.guards.Recheck(who)) {
     if (
       A.some(
@@ -124,22 +169,7 @@ const submit = Effect.fn("WorkItem.SubmitProposal")(function* ({
       )
     )
       return yield* Refusal.AlreadyChallenged.make({})
-    if (
-      !O.exists(
-        current,
-        (v) =>
-          v.revision === who.against &&
-          Eq.equals(v.support, cmd.support) &&
-          Eq.equals(v.reason, cmd.reason) &&
-          O.exists(cmd.correction, Correction.guards.Changed) &&
-          (v.state === "Cleared"
-            ? cmd.state === "Blocked" &&
-              who.result.answer === "Fails" &&
-              A.some(v.probes, (p) => Eq.equals(p.probe, who.result.probe))
-            : cmd.state === "Cleared" && who.result.answer === "Holds" && matches(v.reason)(who.result.probe))
-      )
-    )
-      return yield* Refusal.ProbeNotForThisBlocker.make({})
+    if (!O.exists(current, challengesClaim(cmd)(who))) return yield* Refusal.ProbeNotForThisBlocker.make({})
   }
   const digest = yield* Effect.fromResult(proposalDigest(cmd)).pipe(Effect.orDie)
   const proposal = Proposal.make({
@@ -163,6 +193,13 @@ const submit = Effect.fn("WorkItem.SubmitProposal")(function* ({
 })
 
 type Decision = Accept.Command | Reject.Command | Withdraw.Command
+const isRuler = (actor: Actor) => (cmd: Decision) =>
+  mayRule(actor) &&
+  actor.organizationId === cmd.organizationId &&
+  actor.memberId === cmd.ruler.memberId &&
+  actor.role === cmd.ruler.role &&
+  O.isNone(cmd.ruler.agent)
+
 const authorize = Effect.fn("WorkItem.authorize")(function* ({
   state,
   cmd,
@@ -173,14 +210,7 @@ const authorize = Effect.fn("WorkItem.authorize")(function* ({
   readonly commandId: string
 }): Effect.fn.Return<Version["signedWith"], AuthorizationFailure, CurrentActor> {
   const actor = yield* CurrentActor
-  if (
-    !mayRule(actor) ||
-    actor.organizationId !== cmd.organizationId ||
-    actor.memberId !== cmd.ruler.memberId ||
-    actor.role !== cmd.ruler.role ||
-    O.isSome(cmd.ruler.agent)
-  )
-    return yield* Refusal.NotPermitted.make({})
+  if (!isRuler(actor)(cmd)) return yield* Refusal.NotPermitted.make({})
   const signed = cmd.ruler.signed
   if (O.isNone(signed)) return yield* Refusal.NotSigned.make({})
   const context = { organizationId: cmd.organizationId, head: cmd.head, commandId }
