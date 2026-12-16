@@ -13,6 +13,7 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
@@ -73,7 +74,7 @@ export const recorded = Effect.fn("test.recorded")(function* (input: {
   const models = yield* Models
   const member = yield* models.catalogMember
   const history = yield* member.ImportStatus.list(input.importId, {
-    headers: { [actingAsHeader]: input.memberId }
+    headers: R.singleton(actingAsHeader, input.memberId)
   }).pipe(Effect.orDie)
   return A.map(history.entries, ({ event, envelope }) => ({
     tag: event._tag,
@@ -94,7 +95,7 @@ export const statusOf = Effect.fn("test.statusOf")(function* (input: {
   const member = yield* models.catalogMember
   // An import the model never staged is answered `ImportNotFound`: none here.
   return yield* member.ImportStatus.get(input.importId, {
-    headers: { [actingAsHeader]: input.memberId },
+    headers: R.singleton(actingAsHeader, input.memberId),
     atLeast: []
   }).pipe(
     Effect.map(O.fromNullOr),
@@ -131,7 +132,9 @@ export const itemsTakenBack = Effect.fn("test.itemsTakenBack")(function* (
   const member = yield* models.catalogMember
   const walked = (state: ImportState.State | null): state is ImportState.State =>
     P.isNotNull(state) && ImportState.guards.TakenBack(state) && !ImportState.itemsBeingTakenBack(state)
-  return yield* member.ImportStatus.watch(input.importId, { headers: { [actingAsHeader]: input.memberId } }).pipe(
+  return yield* member.ImportStatus.watch(input.importId, {
+    headers: R.singleton(actingAsHeader, input.memberId)
+  }).pipe(
     Stream.map(({ state }) => state),
     Stream.filter(walked),
     Stream.runHead,

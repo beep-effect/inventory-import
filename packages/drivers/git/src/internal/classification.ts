@@ -12,6 +12,7 @@ import { dual } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as PlatformError from "effect/PlatformError"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -349,7 +350,7 @@ const absentWhen =
     holds(outcome) ? O.some(Classified.cases.Absent.make({})) : O.none()
 
 /** Each mode's own rows. */
-const KIND_ROWS: { readonly [K in ClassifyKind]: (outcome: Collected) => O.Option<Classified> } = {
+const KIND_ROWS: R.ReadonlyRecord<ClassifyKind, (outcome: Collected) => O.Option<Classified>> = {
   Show: showRow,
   RefExists: (outcome) => (outcome.exitCode === 1 ? O.some(Classified.cases.RefMissing.make({})) : O.none()),
   Quiet: absentWhen(isSilentExitOne),

@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { RowDecision as DecisionValue } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -27,7 +28,7 @@ export class Side extends S.Opaque<Side, { readonly brand: unique symbol }>()(
     madeOn: S.Int.annotateKey({ description: "The draft revision this decision was made on" }),
     dates: S.Record(S.String, S.Int).pipe(
       S.annotateKey({ description: "Parts made on other revisions" }),
-      S.withConstructorDefault(Effect.succeed({}))
+      S.withConstructorDefault(Effect.succeed(R.empty<string, number>()))
     ),
     seen: DecisionValue.pipe(
       S.Option,
@@ -58,7 +59,7 @@ export declare namespace Side {
   export interface Encoded {
     readonly decision: O.Option<DecisionValue.Encoded>
     readonly madeOn: number
-    readonly dates: Readonly<Record<string, number>>
+    readonly dates: R.ReadonlyRecord<string, number>
     readonly seen: ReadonlyArray<O.Option<DecisionValue.Encoded>>
     readonly live: boolean
     readonly here: boolean
@@ -72,4 +73,4 @@ export declare namespace Side {
  *
  * @category models
  */
-export type Sides = Readonly<Record<string, Side>>
+export type Sides = R.ReadonlyRecord<string, Side>

@@ -12,6 +12,7 @@ import * as Logger from "effect/Logger"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as References from "effect/References"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -878,7 +879,7 @@ describe("the review region's atoms", () => {
     first.leave()
 
     const reopened = onPage({ ...startWorld, unticked })
-    expect(reopened.registry.get(unticked)).toEqual({ [group.id]: [untickedRow] })
+    expect(reopened.registry.get(unticked)).toEqual(R.singleton(group.id, [untickedRow]))
     expect([...reopened.registry.get(reopened.region.excluded)]).toEqual([untickedRow])
     expect(O.map(reopened.registry.get(progress), (saved) => saved.decided)).toEqual(O.some(2))
     reopened.regionTable.groupActions.accept(group.id)
@@ -909,7 +910,7 @@ describe("the review region's atoms", () => {
     const unticked = Atom.make<UntickedRows>(saved)
     const at = onPage({ ...startWorld, unticked })
     // Read: only the row still in its group counts as unticked.
-    expect(at.registry.get(at.region.unticked)).toEqual({ [group.id]: [rowId] })
+    expect(at.registry.get(at.region.unticked)).toEqual(R.singleton(group.id, [rowId]))
     expect([...at.registry.get(at.region.excluded)]).toEqual([rowId])
     // Stored: what the person saved, untouched.
     expect(at.registry.get(unticked)).toEqual(saved)
@@ -996,7 +997,7 @@ describe("the review region's atoms", () => {
     const option = facet.options[0]
     assertDefined(option)
 
-    at.region.change(() => ({ facetPicked: { [facet.column.id]: [option.key] } }))
+    at.region.change(() => ({ facetPicked: R.singleton(facet.column.id, [option.key]) }))
     const shown = at.registry.get(at.regionTable.ordered)
     expect(shown.length).toBe(option.n)
     expect(shown.length).toBeLessThan(all)

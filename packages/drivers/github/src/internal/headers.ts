@@ -12,6 +12,7 @@
 
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 
 /**
@@ -36,7 +37,7 @@ export const headerString: {
    * headerString({ "x-ratelimit-remaining": 5 }, "x-ratelimit-remaining") // => "5"
    * ```
    */
-  (headers: Readonly<Record<string, unknown>> | undefined, name: string): string | undefined
+  (headers: R.ReadonlyRecord<string, unknown> | undefined, name: string): string | undefined
   /**
    * Data-last: the header's name, giving a reader of headers.
    *
@@ -48,8 +49,8 @@ export const headerString: {
    * headerString("retry-after")({ "retry-after": "" }) // => undefined
    * ```
    */
-  (name: string): (headers: Readonly<Record<string, unknown>> | undefined) => string | undefined
-} = dual(2, (headers: Readonly<Record<string, unknown>> | undefined, name: string): string | undefined => {
+  (name: string): (headers: R.ReadonlyRecord<string, unknown> | undefined) => string | undefined
+} = dual(2, (headers: R.ReadonlyRecord<string, unknown> | undefined, name: string): string | undefined => {
   const value = headers?.[name]
   if (P.isString(value)) return Str.isNonEmpty(value) ? value : undefined
   if (P.isNumber(value)) return String(value)
@@ -78,7 +79,7 @@ export const headerNumber: {
    * headerNumber({ "retry-after": "2.9" }, "retry-after") // => 2
    * ```
    */
-  (headers: Readonly<Record<string, unknown>> | undefined, name: string): number | undefined
+  (headers: R.ReadonlyRecord<string, unknown> | undefined, name: string): number | undefined
   /**
    * Data-last: the header's name, giving a reader of headers.
    *
@@ -90,8 +91,8 @@ export const headerNumber: {
    * headerNumber("retry-after")({ "retry-after": "Infinity" }) // => undefined
    * ```
    */
-  (name: string): (headers: Readonly<Record<string, unknown>> | undefined) => number | undefined
-} = dual(2, (headers: Readonly<Record<string, unknown>> | undefined, name: string): number | undefined => {
+  (name: string): (headers: R.ReadonlyRecord<string, unknown> | undefined) => number | undefined
+} = dual(2, (headers: R.ReadonlyRecord<string, unknown> | undefined, name: string): number | undefined => {
   const raw = headerString(headers, name)
   if (P.isUndefined(raw)) return undefined
   const parsed = Number(raw)
@@ -134,7 +135,7 @@ export const retryAfterMillisFrom: {
    * // => 2000
    * ```
    */
-  (headers: Readonly<Record<string, unknown>> | undefined, nowMillis: number): number | undefined
+  (headers: R.ReadonlyRecord<string, unknown> | undefined, nowMillis: number): number | undefined
   /**
    * Data-last: the current time in milliseconds, giving a reader of headers.
    *
@@ -146,8 +147,8 @@ export const retryAfterMillisFrom: {
    * retryAfterMillisFrom(59000)({ "x-ratelimit-remaining": "1", "x-ratelimit-reset": "60" }) // => undefined
    * ```
    */
-  (nowMillis: number): (headers: Readonly<Record<string, unknown>> | undefined) => number | undefined
-} = dual(2, (headers: Readonly<Record<string, unknown>> | undefined, nowMillis: number): number | undefined => {
+  (nowMillis: number): (headers: R.ReadonlyRecord<string, unknown> | undefined) => number | undefined
+} = dual(2, (headers: R.ReadonlyRecord<string, unknown> | undefined, nowMillis: number): number | undefined => {
   const retryAfterSeconds = headerNumber(headers, "retry-after")
   if (P.isNotUndefined(retryAfterSeconds) && retryAfterSeconds >= 0) {
     return atMostSafe(retryAfterSeconds * 1000)

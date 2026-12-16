@@ -27,11 +27,9 @@ const upstreamTree = R.fromEntries(
         name,
         version: "0.0.0",
         description: name,
-        exports: R.fromEntries(
-          A.map(
-            A.filter(entries, Str.startsWith(`${name}/`)),
-            (entry) => [`.${Str.slice(name.length)(entry)}`, "./src/A.ts"] as const
-          )
+        exports: R.fromIterableWith(
+          A.filter(entries, Str.startsWith(`${name}/`)),
+          (entry) => [`.${Str.slice(name.length)(entry)}`, "./src/A.ts"] as const
         )
       })
     ],
@@ -57,7 +55,7 @@ const upstreamPatched = ({
 }: {
   readonly dir: string
   readonly file: string
-}): Readonly<Record<string, string>> => ({
+}): R.ReadonlyRecord<string, string> => ({
   ...upstreamTree,
   [`${dir}/package.json`]: Str.replaceAll("./src/A.ts", `./${file}`)(upstreamTree[`${dir}/package.json`] ?? ""),
   [`${dir}/${file}`]: A.join(
@@ -95,7 +93,7 @@ describe("vendor sync", () => {
         )
         const before = R.fromEntries(read)
         yield* inTree(
-          R.fromEntries(A.map(R.toEntries(before), ([file, text]) => [`${schemaDir}/${file}`, text] as const)),
+          R.mapKeys(before, (file) => `${schemaDir}/${file}` as const),
           Effect.gen(function* () {
             const repo = yield* Repo
             yield* vendorSync(upstream.root, O.none())
@@ -159,11 +157,9 @@ describe("vendor sync", () => {
               name,
               version: "0.0.0",
               description: name,
-              exports: R.fromEntries(
-                A.map(
-                  A.filter(entries, Str.startsWith(`${name}/`)),
-                  (entry) => [`.${Str.slice(name.length)(entry)}`, "./src/A.ts"] as const
-                )
+              exports: R.fromIterableWith(
+                A.filter(entries, Str.startsWith(`${name}/`)),
+                (entry) => [`.${Str.slice(name.length)(entry)}`, "./src/A.ts"] as const
               )
             })
           ],
@@ -211,7 +207,7 @@ describe("vendor sync", () => {
         yield* onMain()
         const sentinel = `${schemaDir}/src/sentinel.ts`
         yield* inTree(
-          { [sentinel]: "source sentinel" },
+          R.singleton(sentinel, "source sentinel"),
           Effect.gen(function* () {
             const repo = yield* Repo
             const refusal = yield* vendorSync(upstream.root, O.none()).pipe(Effect.flip)

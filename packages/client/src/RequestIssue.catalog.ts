@@ -298,7 +298,7 @@ const labelOf = ({
 }: {
   readonly say: IssueWording
   readonly path: LocatedIssue["path"]
-  readonly fields: Readonly<Record<string, string>>
+  readonly fields: R.ReadonlyRecord<string, string>
 }): string => {
   const within = A.drop(path, 1)
   const row = A.findFirst(within, Row.is)
@@ -383,7 +383,7 @@ const sayCheck = ({
  */
 export const locatedIssueFor =
   (reader: WordsShape) =>
-  ({ path, issue, fields }: LocatedIssue & { readonly fields: Readonly<Record<string, string>> }): string => {
+  ({ path, issue, fields }: LocatedIssue & { readonly fields: R.ReadonlyRecord<string, string> }): string => {
     const say = reader.say(requestIssueText)
     const label = labelOf({ path, fields, say })
     return Issue.match(issue, {
@@ -418,7 +418,7 @@ export const sayLocatedIssue: {
    * sayLocatedIssue({ cost: "Unit cost" })(missing) // => "Unit cost is required."
    * ```
    */
-  (fields: Readonly<Record<string, string>>): (issue: LocatedIssue) => string
+  (fields: R.ReadonlyRecord<string, string>): (issue: LocatedIssue) => string
   /**
    * Data-first. Naming the missing price.
    *
@@ -433,7 +433,7 @@ export const sayLocatedIssue: {
    * sayLocatedIssue(missing, { cost: "Unit price" }) // => "Unit price is required."
    * ```
    */
-  (issue: LocatedIssue, fields: Readonly<Record<string, string>>): string
-} = dual(2, (issue: LocatedIssue, fields: Readonly<Record<string, string>>): string =>
+  (issue: LocatedIssue, fields: R.ReadonlyRecord<string, string>): string
+} = dual(2, (issue: LocatedIssue, fields: R.ReadonlyRecord<string, string>): string =>
   locatedIssueFor(English.words)(Struct.assign(issue, { fields }))
 )

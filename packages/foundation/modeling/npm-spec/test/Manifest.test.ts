@@ -216,7 +216,7 @@ describe("Manifest.resolve", () => {
         Effect.fnUntraced(function* (): Effect.fn.Return<void, ManifestDecodeError | ResolveError, ResolveServices> {
           for (const field of DependencyField.literals) {
             const section = { ["__proto__"]: specifier, constructor: specifier, toString: specifier, p: specifier }
-            const manifest = yield* Manifest.decode({ [field]: section })
+            const manifest = yield* Manifest.decode(R.singleton<string, typeof section>(field, section))
             assert.deepStrictEqual(manifest[field], section)
             const resolved = yield* manifest.resolve()
             const output = resolved[field]
@@ -229,8 +229,8 @@ describe("Manifest.resolve", () => {
               toString: expected,
               p: expected
             })
-            assert.deepStrictEqual(resolved.toRecord(), { [field]: output })
-            assert.deepStrictEqual(manifest.toRecord(), { [field]: section })
+            assert.deepStrictEqual(resolved.toRecord(), R.singleton<string, typeof output>(field, output))
+            assert.deepStrictEqual(manifest.toRecord(), R.singleton<string, typeof section>(field, section))
           }
         })
       )

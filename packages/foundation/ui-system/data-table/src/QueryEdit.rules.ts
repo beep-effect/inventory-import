@@ -11,6 +11,7 @@ import * as Data from "effect/Data"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -51,7 +52,7 @@ import type { ResolvedColumn } from "./Resolve.rules.ts"
 import { isBlankText, readTrimmed } from "./Text.rules.ts"
 
 type ObjectFilter = FilterModel.ObjectFilter
-type PropertyTable = Readonly<Record<PropertyApiName, PropertyDefinition>>
+type PropertyTable = R.ReadonlyRecord<PropertyApiName, PropertyDefinition>
 
 const withParts: {
   (parts: {
@@ -105,9 +106,7 @@ const between: {
   FilterBehavior.every([FilterBehavior.gte(property, from), FilterBehavior.lte(property, to)])
 )
 
-const oneValue: {
-  readonly [K in OneValueOperator]: (property: PropertyApiName, value: ScalarValue) => ObjectFilter
-} = {
+const oneValue: R.ReadonlyRecord<OneValueOperator, (property: PropertyApiName, value: ScalarValue) => ObjectFilter> = {
   Is: FilterBehavior.eq,
   IsNot: FilterBehavior.ne,
   Contains: FilterBehavior.containsText,
@@ -2160,7 +2159,7 @@ export const conditionKindOf = (definition: PropertyDefinition): ConditionKind =
       )
 
 // The inputs that let a column offer an operator: a column offers it when its kit entry gives one of them.
-const inputsFor: { readonly [K in ConditionOperator]: ReadonlyArray<FilterInput> } = {
+const inputsFor: R.ReadonlyRecord<ConditionOperator, ReadonlyArray<FilterInput>> = {
   Is: ["Exact", "Toggle"],
   IsNot: ["Exact", "Toggle"],
   Contains: ["Text"],

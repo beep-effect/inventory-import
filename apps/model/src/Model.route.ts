@@ -13,6 +13,7 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import type * as HttpBody from "effect/http/HttpBody"
 import type * as HttpServerError from "effect/http/HttpServerError"
@@ -33,14 +34,14 @@ import { serveMemberRequest } from "./Session.layer.ts"
  *
  * @category models
  */
-export type ServedApis = { readonly [segment in ApiSegment]: ApiServer }
+export type ServedApis = R.ReadonlyRecord<ApiSegment, ApiServer>
 
 /**
  * The two APIs for each hosted model and the private API for the username registry.
  *
  * @category models
  */
-export type HostedApis = { readonly [model in HostedModel]: ServedApis } & { readonly usernameServer: ApiServer }
+export type HostedApis = R.ReadonlyRecord<HostedModel, ServedApis> & { readonly usernameServer: ApiServer }
 
 /**
  * The Worker's `fetch`: the Api of the hosted model its path names, and a 404 with no body for any other path, so

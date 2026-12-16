@@ -83,15 +83,18 @@ export function appliedGroups(views: ReadonlyArray<RowView>): ReadonlyArray<FixG
     )
   )
   // Prefix record keys so numeric group IDs also stay in first-seen order.
-  return A.map(R.values(A.groupBy(fixes, ({ id }) => `:${id}`)), (group) => {
-    const first = A.headNonEmpty(group)
-    return FixGroup.fromFix(first.fix, {
-      id: first.id,
-      heading: O.isSome(first.fix.label)
-        ? { kind: "Labelled", label: first.fix.label.value }
-        : { kind: A.some(group, ({ fix }) => fix.to !== first.fix.to) ? "Mixed" : "Value" },
-      variants: variantsOf(A.map(group, ({ from }) => from)),
-      rowIds: A.map(group, ({ rowId }) => rowId)
-    })
-  })
+  return R.collect(
+    A.groupBy(fixes, ({ id }) => `:${id}`),
+    (_id, group) => {
+      const first = A.headNonEmpty(group)
+      return FixGroup.fromFix(first.fix, {
+        id: first.id,
+        heading: O.isSome(first.fix.label)
+          ? { kind: "Labelled", label: first.fix.label.value }
+          : { kind: A.some(group, ({ fix }) => fix.to !== first.fix.to) ? "Mixed" : "Value" },
+        variants: variantsOf(A.map(group, ({ from }) => from)),
+        rowIds: A.map(group, ({ rowId }) => rowId)
+      })
+    }
+  )
 }

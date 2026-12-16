@@ -12,6 +12,7 @@
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import type { FileProcessingOperationErrorReason } from "@beep/file-processing/Operation/Operation"
@@ -106,7 +107,7 @@ export interface TikaOperationErrorTranslation {
 }
 
 interface TranslatedFailure {
-  readonly details: O.Option<{ readonly [key: string]: string }>
+  readonly details: O.Option<R.ReadonlyRecord<string, string>>
   readonly message: string
   readonly reason: FileProcessingOperationErrorReason
 }

@@ -799,11 +799,11 @@ const lowerSeq: {
 )
 
 const lowerMap: {
-  (value: { readonly [key: string]: unknown }, ancestors: Array<object>, depth: number): Modified<LoweredNode>
-  (ancestors: Array<object>, depth: number): (value: { readonly [key: string]: unknown }) => Modified<LoweredNode>
+  (value: R.ReadonlyRecord<string, unknown>, ancestors: Array<object>, depth: number): Modified<LoweredNode>
+  (ancestors: Array<object>, depth: number): (value: R.ReadonlyRecord<string, unknown>) => Modified<LoweredNode>
 } = dual(
   3,
-  (value: { readonly [key: string]: unknown }, ancestors: Array<object>, depth: number): Modified<LoweredNode> =>
+  (value: R.ReadonlyRecord<string, unknown>, ancestors: Array<object>, depth: number): Modified<LoweredNode> =>
     Result.gen(function* () {
       const pairs: Array<YamlPair> = []
       for (const [key, entry] of R.toEntries(value)) {

@@ -6,6 +6,7 @@
 
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 
 import { secure } from "./ApiResponse.rules.ts"
 
@@ -45,13 +46,13 @@ export const turnstileFrame: {
   (request: Request, sitekey: string | undefined): Response
 } = dual(2, (request: Request, sitekey: string | undefined): Response => {
   if (P.isUndefined(sitekey) || !/^[A-Za-z0-9_-]+$/.test(sitekey)) return secure(new Response(null, { status: 404 }))
-  if (request.method !== "GET") return secure(new Response(null, { status: 405, headers: { allow: "GET" } }))
+  if (request.method !== "GET") return secure(new Response(null, { status: 405, headers: R.singleton("allow", "GET") }))
   const page = secure(
     new Response(
       `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sign-in verification</title>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" crossorigin="anonymous" async defer></script>
 </head><body><div class="cf-turnstile" data-sitekey="${sitekey}" data-action="inventory_auth" data-size="flexible"></div></body></html>`,
-      { headers: { "content-type": "text/html; charset=utf-8" } }
+      { headers: R.singleton("content-type", "text/html; charset=utf-8") }
     )
   )
   page.headers.set("X-Frame-Options", "SAMEORIGIN")

@@ -18,6 +18,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -191,7 +192,7 @@ describe("a program's name", () => {
 
 /** A process table over a fixture `/proc` of `files` in a folder of the test's own, with `self` taken as this process. */
 const tableOver = Effect.fnUntraced(function* (input: {
-  readonly files: O.Option<Readonly<Record<string, string>>>
+  readonly files: O.Option<R.ReadonlyRecord<string, string>>
   readonly self: number
 }): Effect.fn.Return<ProcessTable["Service"], PlatformError, FileSystem.FileSystem | Path.Path | Scope.Scope> {
   const fs = yield* FileSystem.FileSystem

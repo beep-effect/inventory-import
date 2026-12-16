@@ -1062,13 +1062,13 @@ export const assertions = Effect.fn("Assertions.assertions")(function* (
 })
 
 /** The unsafe approvals as a part of their ledger holds them. */
-type UnsafeApprovals = Readonly<Record<string, Readonly<Record<string, UnsafeApproval>>>>
+type UnsafeApprovals = R.ReadonlyRecord<string, R.ReadonlyRecord<string, UnsafeApproval>>
 
 const decodeUnsafe = (text: string): O.Option<UnsafeApprovals> =>
   UnsafeLedger.decodeOption(text, { onExcessProperty: "error" })
 
 /** Each reason of an approval with its count. */
-const countsOf = (reasons: Readonly<Record<string, UnsafeApproval>>): Readonly<Record<string, number>> =>
+const countsOf = (reasons: R.ReadonlyRecord<string, UnsafeApproval>): R.ReadonlyRecord<string, number> =>
   R.map(reasons, (approval) => approval.count)
 
 /** The modes git gives a file of text in its index; a link is 120000 and a submodule 160000. */
@@ -1448,7 +1448,7 @@ const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(functi
     { concurrency: 1 }
   )
   const called = A.getSomes(examined)
-  const actual = R.fromEntries(A.map(called, ({ file, counts }) => [file, counts] as const))
+  const actual = R.fromIterableWith(called, ({ file, counts }) => [file, counts] as const)
   const total = A.reduce(called, 0, (sum, file) => sum + file.total)
   const mismatches = A.flatMap(A.dedupe(A.appendAll(R.keys(actual), R.keys(ledger))), (file) => {
     const now = O.getOrElse(R.get(actual, file), () => ({}))
@@ -1457,7 +1457,9 @@ const unsafeLedgerProblems = Effect.fn("Assertions.unsafeLedgerProblems")(functi
       countsOf
     )
     return [
-      ...(R.size(approved) === 0 && R.has(ledger, file) ? [`${file} has an empty unsafe approval: remove it`] : []),
+      ...(R.isEmptyReadonlyRecord(approved) && R.has(ledger, file)
+        ? [`${file} has an empty unsafe approval: remove it`]
+        : []),
       ...A.flatMap(A.dedupe(A.appendAll(R.keys(now), R.keys(approved))), (reason) => {
         const count = O.getOrElse(R.get(now, reason), () => 0)
         const held = O.getOrElse(R.get(approved, reason), () => 0)

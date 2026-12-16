@@ -293,12 +293,13 @@ export const FieldWords = S.String
     "says what to write for a value that is no table, and for a sentence outside a .rules.ts",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
-        {
-          [`${web}/src/Upload.atoms.ts`]: `import * as Atom from "effect/unstable/reactivity/Atom"
+        R.singleton(
+          `${web}/src/Upload.atoms.ts`,
+          `import * as Atom from "effect/unstable/reactivity/Atom"
 export const lineWords = Atom.make({ ready: "Ready" })
 export const crashedSentence = (file: string) => file
 `
-        },
+        ),
         inRepository
       )
       expect(printed(report)).toEqual([
@@ -384,7 +385,7 @@ export const crashedSentence = (file: string) => file
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const report = yield* inTree(
           held,
-          inRepositoryAfter({ [screen]: `${wordyScreen}export const tabWords = ["All"]\n` })
+          inRepositoryAfter(R.singleton(screen, `${wordyScreen}export const tabWords = ["All"]\n`))
         )
         expect(report.failed).toBe(true)
         expect(places(report)).toEqual([
@@ -423,7 +424,7 @@ export const crashedSentence = (file: string) => file
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
         const report = yield* inTree(
           held,
-          inRepositoryAfter({ [`${web}/src/Other.screen.tsx`]: 'const tabWords = ["All"]\n' })
+          inRepositoryAfter(R.singleton(`${web}/src/Other.screen.tsx`, 'const tabWords = ["All"]\n'))
         )
         expect(places(report)).toEqual([refused, `err: ${web}/src/Other.screen.tsx:1`])
       })
@@ -454,7 +455,10 @@ export const crashedSentence = (file: string) => file
     it.effect(
       "refuses a file listed in another package's part",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-        const report = yield* inTree({ [wordsLedger]: json({ [screen]: 2 }), [screen]: wordyScreen }, inRepository)
+        const report = yield* inTree(
+          { [wordsLedger]: json(R.singleton(screen, 2)), [screen]: wordyScreen },
+          inRepository
+        )
         expect(printed(report)).toEqual([
           `err: words:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`,
           `err: ${screen}  is in ${wordsLedger} but is a file of another package: move its line to ${webLedger}`

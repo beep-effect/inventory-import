@@ -9,6 +9,7 @@ import { useAtomMount, useAtomSubscribe, useAtomValue } from "@effect/atom-react
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Atom from "effect/reactivity/Atom"
 
 import { CircleHelpIcon, HistoryIcon, SearchIcon } from "lucide-react"
@@ -140,7 +141,7 @@ export type ReviewRegionProps = {
    */
   readonly recheck?: Atom.Atom<
     O.Option<
-      (input: { readonly row: ReviewRow; readonly cells: Readonly<Record<string, string>> }) => O.Option<Problem>
+      (input: { readonly row: ReviewRow; readonly cells: R.ReadonlyRecord<string, string> }) => O.Option<Problem>
     >
   >
   /** How the region stands on its page: on its own, with its import button, or inside a page that has one. */

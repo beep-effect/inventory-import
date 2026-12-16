@@ -230,7 +230,7 @@ const historicalFrom = (input: {
   readonly field: Definition
   readonly type: DocumentTypeName
   readonly mapping: Frontmatter.Mapping
-  readonly fields: Readonly<Record<string, unknown>>
+  readonly fields: R.ReadonlyRecord<string, unknown>
 }): boolean =>
   input.field.name === "from" &&
   originAction({ type: input.type, value: input.mapping.fields.from }) !== undefined &&
@@ -248,7 +248,9 @@ export const fieldEdges = (input: {
   const mapping = input.document.frontmatter
   const type = O.flatMap(input.document.type, DocumentTypeName.decodeUnknownOption)
   if (!Frontmatter.guards.Mapping(mapping)) return []
-  const fields: Readonly<Record<string, unknown>> = O.isSome(type) ? DocumentFrontmatter.cases[type.value].fields : {}
+  const fields: R.ReadonlyRecord<string, unknown> = O.isSome(type)
+    ? DocumentFrontmatter.cases[type.value].fields
+    : R.empty<string, unknown>()
   return A.flatMap(linkFields, (field) => {
     const line = mapping.keys[field.name]
     if (line !== undefined && misplacedOrigin({ field, type, path: input.document.path })) {

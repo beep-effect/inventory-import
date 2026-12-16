@@ -12,6 +12,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -34,7 +35,7 @@ import { catalogOrigin, serverLimit, servesOn, withoutColour } from "./Journey.r
 /** What the development server is started with: its port, and the variables it gets beside the process's own. */
 export interface ServerRun {
   readonly port: number
-  readonly env: Readonly<Record<string, string>>
+  readonly env: R.ReadonlyRecord<string, string>
 }
 
 /**

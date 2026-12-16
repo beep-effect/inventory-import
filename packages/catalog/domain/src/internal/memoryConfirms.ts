@@ -256,7 +256,10 @@ export const memoryConfirms = ({
       A.filter(state.confirms, (confirm) => confirm.organizationId === organizationId),
       byMoment
     )
-    const latest = R.fromEntries(A.map(confirmations, (last, position) => [last.importId, { last, position }] as const))
+    const latest = R.fromIterableWith(
+      confirmations.entries(),
+      ([position, last]) => [last.importId, { last, position }] as const
+    )
     const past = A.filterMap(
       A.filter(state.drafts, (entry) => entry.organizationId === organizationId),
       Filter.fromPredicateOption((entry) =>

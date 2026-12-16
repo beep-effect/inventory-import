@@ -37,7 +37,9 @@ const SECTIONS_GREEN: ReadonlyArray<string> = [
   "Textual content"
 ]
 
-const bySection = (examples: ReadonlyArray<SpecExample>): Record<string, ReadonlyArray<SpecExample>> =>
+const bySection = (
+  examples: ReadonlyArray<SpecExample>
+): R.ReadonlyRecord.GroupByResult<string, A.NonEmptyReadonlyArray<SpecExample>> =>
   A.groupBy(examples, (example) => example.section)
 
 const examples = loadSpecExamples()

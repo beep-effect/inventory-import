@@ -1296,7 +1296,7 @@ const emptyBody =
 
 const bodyReaders = (
   kinds: typeof OaKinds
-): { readonly [K in OaKindName]: (bodies: ReadonlyArray<Rdf.Quad>) => O.Option<Build> } => ({
+): R.ReadonlyRecord<OaKindName, (bodies: ReadonlyArray<Rdf.Quad>) => O.Option<Build>> => ({
   Mention: (bodies) =>
     single(bodies).pipe(
       O.map((q) => q.object),

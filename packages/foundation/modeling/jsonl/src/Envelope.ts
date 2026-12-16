@@ -330,7 +330,7 @@ const passesThroughAsPlainRecord: {
   3,
   (value: unknown, marker: string | undefined, links: NonNullable<PatchedEncoding>): value is Record<string, unknown> =>
     isRecordLike(value) &&
-    (P.isUndefined(marker) || (R.has(value, marker) && value[marker] === marker)) &&
+    (P.isUndefined(marker) || O.exists(R.get(value, marker), (found) => found === marker)) &&
     A.some(links, (link) => reachesWireContainer(link.to))
 )
 

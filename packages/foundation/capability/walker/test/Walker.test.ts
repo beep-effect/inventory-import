@@ -318,17 +318,20 @@ describe("Walker.firstMatch", () => {
 })
 
 const FsWith = (present: ReadonlyArray<string>) =>
-  MemoryFileSystem.layerWith(R.fromEntries(A.map(present, (path) => [path, ""] as const)))
+  MemoryFileSystem.layerWith(R.fromIterableWith(present, (path) => [path, ""] as const))
 
 const FsDenying = (denied: string) => (present: ReadonlyArray<string>) =>
-  MemoryFileSystem.layerWith(R.fromEntries(A.map(present, (path) => [path, ""] as const)), {
-    faults: {
-      exists: (path: string) =>
-        path === denied
-          ? Effect.fail(MemoryFileSystem.failure("PermissionDenied", { method: "exists", path }))
-          : undefined
+  MemoryFileSystem.layerWith(
+    R.fromIterableWith(present, (path) => [path, ""] as const),
+    {
+      faults: {
+        exists: (path: string) =>
+          path === denied
+            ? Effect.fail(MemoryFileSystem.failure("PermissionDenied", { method: "exists", path }))
+            : undefined
+      }
     }
-  })
+  )
 
 describe("Walker.findUpward callback contract", () => {
   it.effect(

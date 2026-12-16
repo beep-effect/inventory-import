@@ -330,7 +330,7 @@ it.live(
       const address = new URL(`${testOrigin}${path}`)
       address.searchParams.set("member", rejectedMember)
       address.searchParams.set("read", read)
-      const answer = yield* served.serve(new Request(address, { headers: { upgrade: "websocket" } }))
+      const answer = yield* served.serve(new Request(address, { headers: R.singleton("upgrade", "websocket") }))
       expect(answer.status).toBe(status)
       yield* settled(served.pending)
       const spans = A.drop(recording.spans(), from)
@@ -452,7 +452,7 @@ it.live(
     const answer = yield* served.serve(
       new Request(`${testOrigin}/api/v1/people`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: R.singleton("content-type", "application/json"),
         body: '{"email":"someone@example.com","role":"editor"}',
         signal
       })

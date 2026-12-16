@@ -69,12 +69,12 @@ const fixtures = (readFileString: FileSystem.FileSystem["readFileString"]) =>
   Layer.mergeAll(
     Path.layer,
     Layer.succeed(FileSystem.FileSystem, FileSystem.makeNoop({ readFileString })),
-    ConfigProvider.layer(ConfigProvider.fromEnv({ env: { CI: "true" } }))
+    ConfigProvider.layer(ConfigProvider.fromEnv({ env: R.singleton("CI", "true") }))
   )
 
 const packagePath = Str.slice(0, -"/test".length)(import.meta.dirname)
 const absentFiles = FileSystem.makeNoop({})
-const files = (contents: Readonly<Record<string, string>>) =>
+const files = (contents: R.ReadonlyRecord<string, string>) =>
   fixtures((file) =>
     O.match(R.get(contents, Str.slice(packagePath.length + 1)(file)), {
       onSome: Effect.succeed,
@@ -161,7 +161,7 @@ describe("the references a stack reads from its files", () => {
     )
   })
 
-  layer(files({ [opEnvFile]: text }))((it) => {
+  layer(files(R.singleton(opEnvFile, text)))((it) => {
     it.effect.each(["false", "0", ""])(
       "reads the committed file with CI=%j and no local file",
       Effect.fnUntraced(function* (CI: string): Effect.fn.Return<void, ReferenceFailure, ReferenceServices> {
@@ -191,7 +191,7 @@ describe("the references a stack reads from its files", () => {
     )
   })
 
-  layer(files({ [ownEnvFile]: own }))((it) => {
+  layer(files(R.singleton(ownEnvFile, own)))((it) => {
     it.effect(
       "reads a local file when the committed file is absent",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, ReferenceFailure, ReferenceServices> {
@@ -237,7 +237,7 @@ describe("a references file that is there but cannot be read", () => {
 })
 
 const vaultServices = Layer.mergeAll(
-  files({ [opEnvFile]: text }),
+  files(R.singleton(opEnvFile, text)),
   Layer.succeed(Alchemy.Stage, "prod"),
   Layer.succeed(Alchemy.Stack, {
     name: "test-references",

@@ -12,6 +12,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import type * as R from "effect/Record"
 import * as Schedule from "effect/Schedule"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -97,7 +98,7 @@ const xAuthority = () => {
   return new Uint8Array([255, 255, 0, 0, 0, 0, 0, protocol.length, ...protocol, 0, cookie.length, ...cookie])
 }
 
-type DisplayEnvironment = Readonly<Record<string, string>> & { readonly HOME: string; readonly DISPLAY: string }
+type DisplayEnvironment = R.ReadonlyRecord<string, string> & { readonly HOME: string; readonly DISPLAY: string }
 
 const privateDisplay = Effect.fn("privateDisplay")(
   function* (
@@ -275,7 +276,7 @@ const stopped = (child: ChildProcessSpawner.ChildProcessHandle) =>
  */
 export const withPrivateClipboard =
   ({ source, reuseAgentProfile }: { readonly source: string; readonly reuseAgentProfile: boolean }) =>
-  <A, E, R>(capture: (env: Readonly<Record<string, string>>) => Effect.Effect<A, E, R>) =>
+  <A, E, R>(capture: (env: R.ReadonlyRecord<string, string>) => Effect.Effect<A, E, R>) =>
     Effect.scoped(
       Effect.gen(function* () {
         const url = yield* validateSource(source)

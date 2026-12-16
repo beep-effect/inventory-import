@@ -434,14 +434,14 @@ describe("TanStack Form with the definition as its validator", () => {
       yield* Effect.promise(() => form.handleSubmit())
       const said = form.state.errorMap.onDynamic
       assertDefined(said)
-      expect(R.keys(said).length).toBe(4)
+      expect(R.size(said)).toBe(4)
       expect(said["leadDays"]?.[0]?.message).toBe(badSaid.leadDays)
 
       form.setFieldValue("leadDays", "4")
       const after = form.state.errorMap.onDynamic
       assertDefined(after)
       expect(after["leadDays"]).toBeUndefined()
-      expect(R.keys(after).length).toBe(3)
+      expect(R.size(after)).toBe(3)
     })
   )
 
@@ -514,7 +514,7 @@ describe("Save pressed through the definition's atom", () => {
       yield* AtomRegistry.getResult(registry, supplierForm.pressOf(form))
       const said = form.state.errorMap.onDynamic
       assertDefined(said)
-      expect(R.keys(said).length).toBe(4)
+      expect(R.size(said)).toBe(4)
       const notSubmitted = registry.get(supplierForm.submitOf(form))
       assertTrue(AsyncResult.isInitial(notSubmitted))
     })

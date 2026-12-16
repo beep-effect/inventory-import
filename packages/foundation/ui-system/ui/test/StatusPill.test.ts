@@ -28,7 +28,7 @@ const treatments = {
   Info: "bg-info text-info-foreground",
   Neutral: "bg-secondary text-secondary-foreground",
   Outline: "border border-input bg-transparent text-foreground"
-} satisfies Readonly<Record<Tone, string>>
+} satisfies R.ReadonlyRecord<Tone, string>
 
 describe("the status pill", () => {
   it.each(R.keys(treatments))("keeps the %s label visible and escapes it once", (tone) => {

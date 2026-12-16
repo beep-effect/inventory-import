@@ -10,6 +10,7 @@ import { constVoid, dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -353,7 +354,7 @@ export class ReleaseAgeGate extends S.Class<ReleaseAgeGate, { readonly brand: un
      * ```
      */
     (
-      times: Readonly<Record<string, string>>,
+      times: R.ReadonlyRecord<string, string>,
       name: string,
       now: number
     ): (versions: ReadonlyArray<string>) => ReadonlyArray<string>
@@ -376,7 +377,7 @@ export class ReleaseAgeGate extends S.Class<ReleaseAgeGate, { readonly brand: un
      */
     (
       versions: ReadonlyArray<string>,
-      times: Readonly<Record<string, string>>,
+      times: R.ReadonlyRecord<string, string>,
       name: string,
       now: number
     ): ReadonlyArray<string>
@@ -385,7 +386,7 @@ export class ReleaseAgeGate extends S.Class<ReleaseAgeGate, { readonly brand: un
       4,
       (
         versions: ReadonlyArray<string>,
-        times: Readonly<Record<string, string>>,
+        times: R.ReadonlyRecord<string, string>,
         name: string,
         now: number
       ): ReadonlyArray<string> => {

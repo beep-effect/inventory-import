@@ -173,7 +173,7 @@ const placesOf = (input: { readonly inferred: S.JsonObject; readonly app: S.Json
         app: jsonSchemaOf(own(appOperation)("requestBody")),
         inApp: isObject(appOperation)
       }
-      const responses = A.map(R.toEntries(objectOr(own(operation)("responses"))), ([status, response]): Place => {
+      const responses = R.collect(objectOr(own(operation)("responses")), (status, response): Place => {
         const appResponse = own(own(appOperation)("responses"))(status)
         return {
           at: `${method} ${path} ${status}`,

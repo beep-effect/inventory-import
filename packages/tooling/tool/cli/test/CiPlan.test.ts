@@ -244,6 +244,17 @@ describe("the root laws' partitions", () => {
     expect(heldBy("web")).toEqual(O.some([]))
   })
 
+  it("selects the typed Record count law for scratchpad and tooling changes", () => {
+    expect(heldBy("laws-heavy")).toEqual(O.some(expect.arrayContaining(["@beep/repo-cli#record-counts:check"])))
+    for (const file of [
+      "scratchpad/experiments/count/Count.ts",
+      "packages/tooling/tool/cli/src/commands/Laws/Comments.check.ts"
+    ]) {
+      const plan = planFor({ event: "pull_request", change: changeOf([file]), table: partitions })
+      expect(firstStage({ plan, table: partitions, shard: "Root" })).toContain("laws-heavy")
+    }
+  })
+
   it("refuses a law named by two partitions, a law no partition takes, and a name that is no law", () => {
     const named = (input: { readonly id: PartitionId; readonly names: ReadonlyArray<string> }) =>
       A.map(partitions, (partition) =>

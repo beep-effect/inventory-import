@@ -10,6 +10,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
@@ -48,7 +49,7 @@ const countingLayer = (validations: Ref.Ref<number>) =>
     schema: Document,
     codec: JsonCodec,
     strategy: MergeStrategy.firstMatch(),
-    files: { "nested/config.json": '{"port":4242}' },
+    files: R.singleton("nested/config.json", '{"port":4242}'),
     validate: (value) => validations.pipe(Ref.update(Num.increment), Effect.as(value))
   })
 
@@ -130,7 +131,7 @@ it.layer(
     schema: Document,
     codec: JsonCodec,
     strategy: MergeStrategy.firstMatch(),
-    files: { "config.json": '{"port":1}' },
+    files: R.singleton("config.json", '{"port":1}'),
     validate: () => Effect.fail(ConfigValidationError.make({ path: O.some("custom"), issue: "rejected" }))
   }).pipe(Layer.provide(platform)),
   { timeout: "30 seconds" }

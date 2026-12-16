@@ -199,6 +199,7 @@ export const diffEffectModuleIndexFiles: {
    * ```ts
    * import { diffEffectModuleIndexFiles } from "./EffectIdioms.task.ts"
    * import * as Effect from "effect/Effect"
+   * import * as R from "effect/Record"
    * import { Repo } from "../../Repo.service.ts"
    * import { inTree } from "../../../test/support/tree.ts"
    * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
@@ -212,7 +213,7 @@ export const diffEffectModuleIndexFiles: {
    *   const drift = yield* diffEffectModuleIndexFiles([page])(repo.root)
    *   return drift[0]?.change
    * })
-   * const result = await Effect.runPromise(inTree({ [folder + "/" + page.file]: "# Older" }, task))
+   * const result = await Effect.runPromise(inTree(R.singleton(folder + "/" + page.file, "# Older"), task))
    * result // => "Changed"
    * ```
    */
@@ -225,6 +226,7 @@ export const diffEffectModuleIndexFiles: {
    * ```ts
    * import { diffEffectModuleIndexFiles } from "./EffectIdioms.task.ts"
    * import * as Effect from "effect/Effect"
+   * import * as R from "effect/Record"
    * import { Repo } from "../../Repo.service.ts"
    * import { inTree } from "../../../test/support/tree.ts"
    * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
@@ -238,7 +240,7 @@ export const diffEffectModuleIndexFiles: {
    *   const drift = yield* diffEffectModuleIndexFiles(repo.root, [page])
    *   return drift[0]?.change
    * })
-   * const result = await Effect.runPromise(inTree({ [folder + "/notes.txt"]: "kept" }, task))
+   * const result = await Effect.runPromise(inTree(R.singleton(folder + "/notes.txt", "kept"), task))
    * result // => "Missing"
    * ```
    */
@@ -269,6 +271,7 @@ export const writeEffectModuleIndexFiles: {
    * ```ts
    * import { writeEffectModuleIndexFiles } from "./EffectIdioms.task.ts"
    * import * as Effect from "effect/Effect"
+   * import * as R from "effect/Record"
    * import { Repo } from "../../Repo.service.ts"
    * import { inTree } from "../../../test/support/tree.ts"
    * import { IdiomIndexFile } from "../IdiomIndex/IdiomIndex.schema.ts"
@@ -281,7 +284,7 @@ export const writeEffectModuleIndexFiles: {
    *   const repo = yield* Repo
    *   return yield* writeEffectModuleIndexFiles([page])(repo.root)
    * })
-   * const result = await Effect.runPromise(inTree({ [folder + "/" + page.file]: page.content }, task))
+   * const result = await Effect.runPromise(inTree(R.singleton(folder + "/" + page.file, page.content), task))
    * result // => []
    * ```
    */
@@ -339,6 +342,7 @@ export const readEffectModuleIndexSlice: {
    * ```ts
    * import { readEffectModuleIndexSlice } from "./EffectIdioms.task.ts"
    * import * as Effect from "effect/Effect"
+   * import * as R from "effect/Record"
    * import { Repo } from "../../Repo.service.ts"
    * import { inTree } from "../../../test/support/tree.ts"
    * import { EFFECT_MODULE_INDEX_DIRECTORY } from "./EffectIdiomsRender.rules.ts"
@@ -350,7 +354,7 @@ export const readEffectModuleIndexSlice: {
    *   const failure = yield* Effect.flip(readEffectModuleIndexSlice("resilience")(repo.root))
    *   return failure._tag
    * })
-   * const result = await Effect.runPromise(inTree({ [file + ".bak"]: "# Old" }, task))
+   * const result = await Effect.runPromise(inTree(R.singleton(file + ".bak", "# Old"), task))
    * result // => "RepoError"
    * ```
    */
@@ -363,6 +367,7 @@ export const readEffectModuleIndexSlice: {
    * ```ts
    * import { readEffectModuleIndexSlice } from "./EffectIdioms.task.ts"
    * import * as Effect from "effect/Effect"
+   * import * as R from "effect/Record"
    * import { Repo } from "../../Repo.service.ts"
    * import { inTree } from "../../../test/support/tree.ts"
    * import { EFFECT_MODULE_INDEX_DIRECTORY } from "./EffectIdiomsRender.rules.ts"
@@ -373,7 +378,7 @@ export const readEffectModuleIndexSlice: {
    *   const repo = yield* Repo
    *   return yield* readEffectModuleIndexSlice(repo.root, "resilience")
    * })
-   * const result = await Effect.runPromise(inTree({ [file]: "# Current" }, task))
+   * const result = await Effect.runPromise(inTree(R.singleton(file, "# Current"), task))
    * result // => "# Current"
    * ```
    */

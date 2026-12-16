@@ -5,6 +5,7 @@
  */
 
 import { dual } from "effect/Function"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -147,7 +148,7 @@ export class FileProcessingOperationError extends S.TaggedError<
       reason: FileProcessingOperationErrorReason,
       options: {
         readonly artifactId?: ArtifactId
-        readonly details?: { readonly [key: string]: string }
+        readonly details?: R.ReadonlyRecord<string, string>
         readonly engine?: string
         readonly format?: FileFormatFamily
         readonly message: string

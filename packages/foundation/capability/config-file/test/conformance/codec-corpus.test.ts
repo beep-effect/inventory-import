@@ -47,7 +47,7 @@ interface Lane {
   readonly oracle: (text: string) => unknown
 }
 
-const lanes: Readonly<Record<string, Lane>> = {
+const lanes: R.ReadonlyRecord<string, Lane> = {
   jsonc: { codec: JsoncCodec, oracle: jsoncOracle },
   yaml: { codec: YamlCodec, oracle: yamlOracle },
   toml: { codec: TomlCodec, oracle: parseToml }

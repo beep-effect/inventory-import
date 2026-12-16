@@ -14,6 +14,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -35,7 +36,7 @@ export const privatePath =
   "(^|[^A-Za-z0-9_.-])(/home/[A-Za-z0-9_][A-Za-z0-9._-]*|/Users/[A-Za-z0-9_][A-Za-z0-9._-]*|[A-Za-z]:[\\\\/]Users[\\\\/][A-Za-z]|~/\\.claude\\b|\\.config/Claude\\b|side-session-notes|claude-tmp/)"
 
 // Each exception names both the fixture file and its synthetic Linux account.
-const fixtureAccounts: Readonly<Record<string, ReadonlyArray<string>>> = {
+const fixtureAccounts: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
   "goals/redacted-audit/LEDGER.md": ["ada", "ben", "rows", "someone"],
   "goals/redacted-audit/PLAN.md": ["ada", "someone"],
   "goals/redacted-audit/census/critic.md": ["ada", "ben", "rows", "someone"],

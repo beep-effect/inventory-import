@@ -105,7 +105,7 @@ it.effect("preserves a row with three unset preferences", () =>
 it.effect("round trips named zones", () => new TestSchema.Asserts(ZoneName).verifyRoundTripEffect())
 
 const runs = { arbitrary: { runs: 50 } }
-const schemas: Readonly<Record<string, S.Top>> = {
+const schemas: R.ReadonlyRecord<string, S.Top> = {
   ReaderSettings,
   ZoneName,
   AccountEmail,
@@ -119,7 +119,7 @@ const schemas: Readonly<Record<string, S.Top>> = {
   AddPersonProblem,
   AuditTrail
 }
-const otherSchemas: Readonly<Record<string, S.ConstraintCodec<unknown, unknown>>> = {
+const otherSchemas: R.ReadonlyRecord<string, S.ConstraintCodec<unknown, unknown>> = {
   AddPersonOutcome,
   LastAdmin,
   PersonNotFound,

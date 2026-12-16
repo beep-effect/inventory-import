@@ -97,7 +97,7 @@ const answer = <A, E>(call: Effect.Effect<A, E>): Effect.Effect<unknown> =>
  * by its tag and its fields, never "refused or not"; the editor's own answers are held below, so a case that starts
  * being refused for who sends it fails by name.
  */
-const cases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>> = {
+const cases: R.ReadonlyRecord<string, (client: Client) => Effect.Effect<unknown>> = {
   StageImport: (client) =>
     answer(client.StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })),
   MatchColumn: (client) => answer(client.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 })),
@@ -205,7 +205,7 @@ const bolt = { organizationId: "org_prairie", sku: "BLT-0042" }
  * back, the edit names `v1` and makes `e1`, and the removal names `v1`, which the item is no longer on, so it is
  * accepted and keeps the item.
  */
-const itemCases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>> = {
+const itemCases: R.ReadonlyRecord<string, (client: Client) => Effect.Effect<unknown>> = {
   CreateItem: (client) =>
     answer(
       client.CreateItem({
@@ -240,7 +240,7 @@ const itemCases: Readonly<Record<string, (client: Client) => Effect.Effect<unkno
 const pending = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c77")
 
 /** The two commands of an upload a person sends, on the upload `ana` began. */
-const uploadCases: Readonly<Record<string, (client: Client) => Effect.Effect<unknown>>> = {
+const uploadCases: R.ReadonlyRecord<string, (client: Client) => Effect.Effect<unknown>> = {
   BeginUpload: (client) => answer(client.BeginUpload({ uploadId: pending, rows: 3, pieces: 1 })),
   DiscardUpload: (client) => answer(client.DiscardUpload({ uploadId: pending }))
 }

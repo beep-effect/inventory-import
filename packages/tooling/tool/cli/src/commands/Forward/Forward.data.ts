@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { Forwarded } from "./Forward.schema.ts"
 import { ForwardTarget } from "./Forward.schema.ts"
 
@@ -13,7 +15,7 @@ import { ForwardTarget } from "./Forward.schema.ts"
  *
  * @category constants
  */
-export const forwardTargets: { readonly [Cli in Forwarded]: ForwardTarget } = {
+export const forwardTargets: R.ReadonlyRecord<Forwarded, ForwardTarget> = {
   agents: ForwardTarget.make({
     folder: "packages/tooling/tool/agent-record",
     entry: "src/bin.main.ts",

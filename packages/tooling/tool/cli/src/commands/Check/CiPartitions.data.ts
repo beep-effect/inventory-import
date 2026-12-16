@@ -307,6 +307,7 @@ export const partitions: ReadonlyArray<Partition> = [
     required: "Check",
     work: namedRootLaws([
       law("configs"),
+      law("record-counts"),
       law("schema-operations"),
       law("logging-privacy"),
       law("fn-return"),
@@ -337,7 +338,7 @@ export const partitions: ReadonlyArray<Partition> = [
     name: "The documentation laws",
     required: "Check",
     work: PartitionWork.cases.Laws.make({ shard: "Documentation", laws: LawSelection.cases.Rest.make({}) }),
-    runner: laws({ concurrency: 2, times: "turbo-runs-documentation", timeoutMinutes: 25 }),
+    runner: laws({ concurrency: 2, times: "turbo-runs-documentation", timeoutMinutes: 35 }),
     reach: profiled("rest"),
     weight: 459,
     alone: O.some("its compilers would compete with the root laws for the runner's cores")

@@ -14,6 +14,7 @@
  */
 
 import type * as A from "effect/Array"
+import type * as R from "effect/Record"
 
 import type { EffectNeed } from "./EffectIdioms.schema.ts"
 import { EffectModuleTables } from "./EffectIdioms.schema.ts"
@@ -23,7 +24,7 @@ import { EffectModuleTables } from "./EffectIdioms.schema.ts"
  *
  * @category constants
  */
-export const EFFECT_NEED_TITLES: Readonly<Record<EffectNeed, string>> = {
+export const EFFECT_NEED_TITLES: R.ReadonlyRecord<EffectNeed, string> = {
   time: "time & scheduling",
   resilience: "resilience (retry, timeout, rate limit, circuit breaker)",
   concurrency: "concurrency & coordination",
@@ -54,7 +55,7 @@ export const EFFECT_NEED_TITLES: Readonly<Record<EffectNeed, string>> = {
  *
  * @category constants
  */
-export const EFFECT_MODULE_NEEDS: Readonly<Record<string, A.NonEmptyReadonlyArray<EffectNeed>>> = {
+export const EFFECT_MODULE_NEEDS: R.ReadonlyRecord<string, A.NonEmptyReadonlyArray<EffectNeed>> = {
   "@effect/ai-anthropic": ["ai"],
   "@effect/ai-openai": ["ai"],
   "@effect/ai-openrouter": ["ai"],
@@ -510,7 +511,7 @@ export const EFFECT_MODULE_NEEDS: Readonly<Record<string, A.NonEmptyReadonlyArra
  *
  * @category constants
  */
-export const EFFECT_MODULE_EXCLUSIONS: Readonly<Record<string, string>> = {
+export const EFFECT_MODULE_EXCLUSIONS: R.ReadonlyRecord<string, string> = {
   "@effect/tsgo": "The Effect language service binary and its lint presets: editor and CI tooling, no runtime module.",
   "effect/HKT": "Type-level plumbing for higher-kinded generic code; no program need imports it directly.",
   "effect/NonEmptyIterable": "Type-level marker for non-empty iterables; it ships no runtime operations to look up.",
@@ -766,7 +767,7 @@ export const EFFECT_MODULE_EXCLUSIONS: Readonly<Record<string, string>> = {
  *
  * @category constants
  */
-export const BEEP_MODULE_OVERLAY: Readonly<Record<string, string>> = {
+export const BEEP_MODULE_OVERLAY: R.ReadonlyRecord<string, string> = {
   "@effect/ai-anthropic": "@beep/anthropic",
   "@effect/ai-openai": "@beep/openai",
   "@effect/ai-openrouter": "@beep/openrouter",

@@ -22,6 +22,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { CalendarIcon } from "lucide-react"
@@ -153,7 +154,7 @@ const ProblemPopover = (props: { readonly id: string; readonly cell: CellAt; rea
 )
 
 // The keyboard a phone shows for a box of numbers: digits for a whole number, digits and a point for a decimal.
-const inputModeOf: { readonly [K in EditorKind]: O.Option<"numeric" | "decimal"> } = {
+const inputModeOf: R.ReadonlyRecord<EditorKind, O.Option<"numeric" | "decimal">> = {
   Whole: O.some("numeric"),
   Exact: O.some("decimal"),
   Fraction: O.some("decimal"),

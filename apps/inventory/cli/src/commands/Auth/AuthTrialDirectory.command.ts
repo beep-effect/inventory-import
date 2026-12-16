@@ -11,6 +11,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
@@ -114,7 +115,7 @@ const trial = Effect.gen(function* () {
   > {
     const refused = () => failed(`${input.what} did not return HTTP ${input.status}.`)
     const request = HttpClientRequest.make(input.method)(`${site}/api/auth/scim/v2/${input.path}`, {
-      headers: { accept: "application/scim+json" }
+      headers: R.singleton("accept", "application/scim+json")
     }).pipe(HttpClientRequest.bearerToken(input.credential ?? token))
     const body = yield* O.map(input.body, UnknownValue.FromJson.encodeEffect).pipe(
       Effect.transposeOption,

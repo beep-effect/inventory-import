@@ -71,6 +71,7 @@ import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -500,13 +501,13 @@ class EscapeCursor implements EscapeInput {
   }
 }
 
-const LEADING_WHITESPACE_REFERENCE: Readonly<Record<string, string>> = { "\t": "&#9;", " ": "&#32;" }
+const LEADING_WHITESPACE_REFERENCE: R.ReadonlyRecord<string, string> = { "\t": "&#9;", " ": "&#32;" }
 
 /**
  * Characters escaped wherever they appear in inline text (direct property
  * lookup per character, never a hashed collection probe).
  */
-const ALWAYS_ESCAPE: Readonly<Record<string, true>> = {
+const ALWAYS_ESCAPE: R.ReadonlyRecord<string, true> = {
   "\\": true,
   "`": true,
   "*": true,
@@ -520,7 +521,7 @@ const ALWAYS_ESCAPE: Readonly<Record<string, true>> = {
 /**
  * Line-start characters that could open a block construct.
  */
-const LINE_START_ESCAPE: Readonly<Record<string, true>> = {
+const LINE_START_ESCAPE: R.ReadonlyRecord<string, true> = {
   "#": true,
   ">": true,
   "+": true,
@@ -534,7 +535,7 @@ const LINE_START_ESCAPE: Readonly<Record<string, true>> = {
  * The canonical escapes that depend on where a character sits: each returns
  * the spelling of the character at the cursor's index.
  */
-const CONTEXTUAL_ESCAPE: Readonly<Record<string, (cursor: EscapeCursor) => string>> = {
+const CONTEXTUAL_ESCAPE: R.ReadonlyRecord<string, (cursor: EscapeCursor) => string> = {
   // MDX makes `{` open an expression anywhere in text (the oracle's unsafe
   // set: `{` in phrasing and at breaks); `<` is already in the always-escape
   // set. Only trees carrying MDX nodes pay this escape, so non-MDX output is
@@ -619,7 +620,7 @@ const canonicalNewline = ({
 const reCanonicalSpecial = /[\r\n\\`*[\]<~|{_&#.:@]/g
 
 /** The same characters as `reCanonicalSpecial`, for a direct per-character lookup. */
-const CANONICAL_SPECIAL: Readonly<Record<string, true>> = {
+const CANONICAL_SPECIAL: R.ReadonlyRecord<string, true> = {
   ...ALWAYS_ESCAPE,
   "\r": true,
   "\n": true,
@@ -721,7 +722,7 @@ const isSpaceOrTab = (char: string): boolean => char === " " || char === "\t"
  * A thematic-break or setext-shaped run of each marker: the marker or
  * spaces/tabs only.
  */
-const MARKER_RUN: Readonly<Record<string, RegExp>> = {
+const MARKER_RUN: R.ReadonlyRecord<string, RegExp> = {
   "-": /^[- \t]+$/,
   "*": /^[* \t]+$/,
   _: /^[_ \t]+$/
@@ -731,7 +732,7 @@ const MARKER_RUN: Readonly<Record<string, RegExp>> = {
  * An open fence line of one fence character only, which more text could
  * complete.
  */
-const FENCE_ONLY: Readonly<Record<string, RegExp>> = { "`": /^`+$/, "~": /^~+$/ }
+const FENCE_ONLY: R.ReadonlyRecord<string, RegExp> = { "`": /^`+$/, "~": /^~+$/ }
 
 /**
  * Only the characters a GFM delimiter row is made of (re2c's `spacechar` included).
@@ -883,7 +884,7 @@ const literalBackslash = (cursor: EscapeCursor): string => {
  * The literal escapes that survive away from a line start: each returns the
  * spelling of the character at the cursor's index.
  */
-const LITERAL_ESCAPE: Readonly<Record<string, (cursor: EscapeCursor) => string>> = {
+const LITERAL_ESCAPE: R.ReadonlyRecord<string, (cursor: EscapeCursor) => string> = {
   "\\": literalBackslash,
   // Escaped here as well as by the `escapeCellPipes` post-pass: if a raw
   // sibling ended on a lone backslash, a bare `|` would pair with it and eat
@@ -905,7 +906,7 @@ const LITERAL_ESCAPE: Readonly<Record<string, (cursor: EscapeCursor) => string>>
 const reLiteralSpecial = /[\n\\|{<#]/g
 
 /** The same characters as `reLiteralSpecial`, for a direct per-character lookup. */
-const LITERAL_SPECIAL: Readonly<Record<string, true>> = {
+const LITERAL_SPECIAL: R.ReadonlyRecord<string, true> = {
   "\n": true,
   "\\": true,
   "|": true,
@@ -1025,7 +1026,7 @@ const destination = (url: string): string =>
     : encodeAmpersands(url)
 
 /** How each parenthesis moves the nesting count. */
-const PAREN_DELTA: Readonly<Record<string, number>> = { "(": 1, ")": -1 }
+const PAREN_DELTA: R.ReadonlyRecord<string, number> = { "(": 1, ")": -1 }
 
 /**
  * Whether the destination's parentheses balance without dipping below zero
@@ -1875,7 +1876,7 @@ const serializeFootnoteDefinition: {
 })
 
 /** The delimiter-row cell for each column alignment (an unknown alignment is `---`). */
-const ALIGN_CELL: Readonly<Record<TableAlign, string>> = { left: ":--", right: "--:", center: ":-:" }
+const ALIGN_CELL: R.ReadonlyRecord<TableAlign, string> = { left: ":--", right: "--:", center: ":-:" }
 
 const alignCell = (align: TableAlign | null | undefined): string =>
   align === null || align === undefined ? "---" : ALIGN_CELL[align]

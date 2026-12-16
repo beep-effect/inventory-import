@@ -20,7 +20,7 @@ import { JsonRecord, fixtureText } from "./support/fixtureText.ts"
 const minimal = { name: "my-pkg", version: "1.0.0" }
 
 const decodeAndRender = (params: {
-  readonly raw: Readonly<Record<string, unknown>>
+  readonly raw: R.ReadonlyRecord<string, unknown>
   readonly options?: Parameters<Package["toJsonString"]>[0]
 }) => Effect.map(Package.decode(params.raw), (pkg) => pkg.toJsonString(params.options))
 

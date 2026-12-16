@@ -11,6 +11,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -70,13 +71,13 @@ describe("QuickBooks Online public consumer integration", () => {
                 DefaultTimeZone: "America/Los_Angeles"
               }
             },
-            headers: { intuit_tid: "tid-ci" }
+            headers: R.singleton("intuit_tid", "tid-ci")
           })
         }
         if (Str.endsWith("/customer")(url.pathname) && request.method === "POST") {
           return jsonResponse({
             body: { Customer: { Id: "88", SyncToken: "0", DisplayName: "Northwind" } },
-            headers: { intuit_tid: "tid-cust" }
+            headers: R.singleton("intuit_tid", "tid-cust")
           })
         }
         if (Str.endsWith("/query")(url.pathname)) {
@@ -93,14 +94,14 @@ describe("QuickBooks Online public consumer integration", () => {
           return Effect.succeed(
             new Response(new TextEncoder().encode("%PDF-1.4 INV-55"), {
               status: 200,
-              headers: { "content-type": "application/pdf" }
+              headers: R.singleton("content-type", "application/pdf")
             })
           )
         }
         return Effect.succeed(
           new Response(
             "<EntitlementsResponse><QboCompany>true</QboCompany><PlanName>QBOPlus</PlanName></EntitlementsResponse>",
-            { status: 200, headers: { "content-type": "application/xml" } }
+            { status: 200, headers: R.singleton("content-type", "application/xml") }
           )
         )
       })

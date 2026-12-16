@@ -18,11 +18,9 @@ const Word = S.String.check(S.isPattern(/^[a-z]{1,20}$/u))
 const withoutSourcePositions = (value: unknown): unknown => {
   if (A.isArray(value)) return A.map(value, withoutSourcePositions)
   if (P.isObject(value)) {
-    return R.fromEntries(
-      A.map(
-        A.filter(R.toEntries(value), ([key]) => key !== "position"),
-        ([key, child]) => [key, withoutSourcePositions(child)]
-      )
+    return R.fromIterableWith(
+      A.filter(R.toEntries(value), ([key]) => key !== "position"),
+      ([key, child]) => [key, withoutSourcePositions(child)]
     )
   }
   return value

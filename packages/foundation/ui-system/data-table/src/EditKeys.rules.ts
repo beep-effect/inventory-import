@@ -57,7 +57,7 @@ const tabKeyOf: {
 })
 
 // The keys an editor reads besides Tab, each pressed with no modifier.
-const plainEditorKeys: { readonly [key: string]: EditorKey } = {
+const plainEditorKeys: R.ReadonlyRecord<string, EditorKey> = {
   Enter: EditorKey.cases.Confirm.make({ leave: "Stay" }),
   Escape: EditorKey.cases.Abandon.make({})
 }

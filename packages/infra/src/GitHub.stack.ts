@@ -24,6 +24,7 @@ import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as GitHub from "@alchemy.run/github"
@@ -159,7 +160,7 @@ const account = (accountId: string): Cloudflare.ApiToken.Policy => ({
     "Secrets Store Write",
     "Workers Tail Read"
   ],
-  resources: { [`com.cloudflare.api.account.${accountId}`]: "*" }
+  resources: R.singleton(`com.cloudflare.api.account.${accountId}`, "*")
 })
 
 /**
@@ -169,7 +170,7 @@ const account = (accountId: string): Cloudflare.ApiToken.Policy => ({
 const zones = (accountId: string): Cloudflare.ApiToken.Policy => ({
   effect: "allow",
   permissionGroups: ["Zone Read", "Workers Routes Write", "DNS Write", "Page Rules Write"],
-  resources: { [`com.cloudflare.api.account.${accountId}`]: { "com.cloudflare.api.account.zone.*": "*" } }
+  resources: R.singleton(`com.cloudflare.api.account.${accountId}`, { "com.cloudflare.api.account.zone.*": "*" })
 })
 
 /**

@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { LogKey } from "@beep/observability/Keys"
@@ -267,7 +268,7 @@ const keyOffsets = ({
     return annotationKeyOffsets({ node, args, first: first.value })
   })
 
-const explicitOpenings: Readonly<Record<string, string>> = {
+const explicitOpenings: R.ReadonlyRecord<string, string> = {
   "apps/inventory/cli/src/commands/Db/Accounts.rules.ts": "account.email.pipe(Redacted.value, quoted)",
   "packages/access/domain/src/People/AddPerson.rules.ts": "Redacted.value(email)",
   "packages/access/web/src/People/AddPerson.form.ts": "Redacted.value(problem.problem)",

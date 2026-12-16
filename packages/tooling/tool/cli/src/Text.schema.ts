@@ -847,12 +847,12 @@ const unquoted = (value: string): string => {
 const quoted = (value: string): string => `"${pipe(value, Str.replaceAll("\\", "\\\\"), Str.replaceAll('"', '\\"'))}"`
 
 /** The fields of a text's frontmatter, the first of each name kept and the empty ones dropped. */
-const fieldsOf = (text: string): Readonly<Record<string, string>> => {
+const fieldsOf = (text: string): R.ReadonlyRecord<string, string> => {
   const lines = Str.split("\n")(text)
-  if (!O.exists(A.head(lines), (line) => Str.trim(line) === "---")) return {}
+  if (!O.exists(A.head(lines), (line) => Str.trim(line) === "---")) return R.empty<string, string>()
   const block = A.takeWhile(A.drop(lines, 1), (line) => Str.trim(line) !== "---")
   // A block never closed by `---` is no frontmatter, so no line of the body is read as a field.
-  if (!O.exists(A.get(lines, block.length + 1), (line) => Str.trim(line) === "---")) return {}
+  if (!O.exists(A.get(lines, block.length + 1), (line) => Str.trim(line) === "---")) return R.empty<string, string>()
   const pairs = A.filterMap(block, (line) =>
     pipe(
       Str.match(/^([A-Za-z_][\w-]*):(.*)$/)(line),
@@ -882,9 +882,9 @@ export const Frontmatter = S.String.pipe(
   S.decodeTo(S.Record(S.String, S.String), {
     decode: SchemaGetter.transform(fieldsOf),
     encode: SchemaGetter.transform(
-      (fields: Readonly<Record<string, string>>) =>
+      (fields: R.ReadonlyRecord<string, string>) =>
         `---\n${A.join(
-          A.map(R.toEntries(fields), ([name, value]) => `${name}: ${quoted(value)}\n`),
+          R.collect(fields, (name, value) => `${name}: ${quoted(value)}\n`),
           ""
         )}---\n`
     )

@@ -27,7 +27,7 @@ export interface CodeToken {
   readonly syntax: string
 }
 
-const styles: Readonly<Record<string, string>> = {
+const styles: R.ReadonlyRecord<string, string> = {
   "#D73A49": "keyword",
   "#032F62": "literal",
   "#005CC5": "literal",
@@ -59,7 +59,7 @@ export const tokenize = (input: {
   readonly lang: string
   readonly code: string
 }): ReadonlyArray<ReadonlyArray<CodeToken>> => {
-  const alias: Readonly<Record<string, string>> = { ts: "typescript", js: "javascript", sh: "bash", yml: "yaml" }
+  const alias: R.ReadonlyRecord<string, string> = { ts: "typescript", js: "javascript", sh: "bash", yml: "yaml" }
   const lang = A.findFirst(languages, (lang) => lang === input.lang || O.contains(R.get(alias, input.lang), lang))
   return O.match(lang, {
     onNone: () => [[{ text: input.code, syntax: "" }]],

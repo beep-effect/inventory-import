@@ -60,7 +60,7 @@ import { flowNodes } from "./tree.ts"
 
 const reXmlSpecial = /[&<>"]/g
 
-const XML_ESCAPES: Readonly<Record<string, string>> = Object.freeze({
+const XML_ESCAPES: R.ReadonlyRecord<string, string> = Object.freeze({
   "&": "&amp;",
   "<": "&lt;",
   ">": "&gt;",
@@ -100,7 +100,7 @@ const encodeAsciiUnit = (args: { readonly ch: string; readonly code: number }): 
     ? args.ch
     : `%${pipe(args.code.toString(16), decodeUpper, Str.padStart(2, "0"))}`
 
-const ASCII_ENCODING: Readonly<Record<string, string>> = Object.freeze(
+const ASCII_ENCODING: R.ReadonlyRecord<string, string> = Object.freeze(
   R.fromEntries(
     A.makeBy(128, (code) => {
       const ch = String.fromCharCode(code)
@@ -286,9 +286,7 @@ const phrasingStep = Match.type<PhrasingContent>().pipe(
   })
 )
 
-const REFERENCE_SUFFIX: {
-  readonly [K in LinkReference["referenceType"]]: (label: string) => string
-} = {
+const REFERENCE_SUFFIX: R.ReadonlyRecord<LinkReference["referenceType"], (label: string) => string> = {
   shortcut: () => "",
   collapsed: () => "[]",
   full: (label) => `[${label}]`

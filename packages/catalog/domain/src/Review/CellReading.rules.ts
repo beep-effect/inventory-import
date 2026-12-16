@@ -16,6 +16,7 @@ import * as Iterable from "effect/Iterable"
 import * as Match from "effect/Match"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
@@ -699,7 +700,7 @@ export const withPreferred = (input: { readonly text: string; readonly keep: num
  *
  * @category converting
  */
-export const itemText = (item: ItemFields): Readonly<Record<Field, string>> => ({
+export const itemText = (item: ItemFields): R.ReadonlyRecord<Field, string> => ({
   sku: item.sku,
   name: item.name,
   description: asCellText(item.description),

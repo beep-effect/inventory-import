@@ -54,7 +54,7 @@ const resultOf = (stored: ReadonlyArray<Stored>) => {
 
 // The parts of Not imported add up to it, and the outcomes to the rows of the file.
 const addsUp = (result: ImportResult) => {
-  const parts = Num.sumAll(R.values(countNotImportedParts(result.rows)))
+  const parts = R.reduce(countNotImportedParts(result.rows), 0, (sum, count) => sum + count)
   const outcomes = Num.sumAll([result.created, result.updated, result.already, result.notImported, result.takenBack])
   return parts === result.notImported && outcomes === result.rows.length
 }

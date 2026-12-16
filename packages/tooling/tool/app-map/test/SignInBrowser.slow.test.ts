@@ -18,6 +18,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -81,7 +82,7 @@ interface Arrival {
 
 const html = (body: string) =>
   HttpServerResponse.text("<!doctype html><html><body>" + body + "</body></html>", {
-    headers: { "content-type": "text/html" }
+    headers: R.singleton("content-type", "text/html")
   })
 
 layer(NodeServices.layer, { excludeTestServices: true })("the sign-in browser", (it) => {
@@ -116,7 +117,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("the sign-in browser", 
         return O.some(
           Effect.sleep("3 seconds").pipe(
             Effect.when(Effect.succeed(slow)),
-            Effect.as(HttpServerResponse.text("{}", { headers: { "content-type": "application/json" } }))
+            Effect.as(HttpServerResponse.text("{}", { headers: R.singleton("content-type", "application/json") }))
           )
         )
       }

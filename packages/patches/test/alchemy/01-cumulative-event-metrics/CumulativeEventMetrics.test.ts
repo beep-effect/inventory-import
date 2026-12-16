@@ -16,6 +16,7 @@ import * as Eq from "effect/Equal"
 import * as Layer from "effect/Layer"
 import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Struct from "effect/Struct"
 import * as Tracer from "effect/Tracer"
 import * as Headers from "effect/http/Headers"
@@ -56,7 +57,7 @@ it.effect(
       Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 200 })))
     )
     const configurations: ReadonlyArray<Record<string, string>> = [
-      {},
+      R.empty<string, string>(),
       { OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: "https://logs-collector.test/v1/logs" }
     ]
     for (const settings of configurations) {

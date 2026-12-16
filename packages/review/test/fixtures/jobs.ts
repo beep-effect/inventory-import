@@ -382,7 +382,7 @@ export const questionRows = dual<
 )
 
 /** The page's own check of a line after the person typed or picked a value: the same rule the server would run. */
-export function recheckLine(input: { readonly cells: Readonly<Record<string, string>> }): O.Option<Problem> {
+export function recheckLine(input: { readonly cells: R.ReadonlyRecord<string, string> }): O.Option<Problem> {
   const { cells } = input
   if (!O.exists(R.get(cells, "sku"), (sku) => A.contains(knownSkus, sku)))
     return Problem.makeOption({ kind: "stock", answer: { kind: "Type", column: "sku" }, ask: O.some("Type a SKU") })

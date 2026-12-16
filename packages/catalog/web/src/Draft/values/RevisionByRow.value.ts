@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
@@ -28,5 +29,5 @@ export declare namespace RevisionByRow {
    *
    * @category models
    */
-  export type Encoded = Readonly<Record<string, number>>
+  export type Encoded = R.ReadonlyRecord<string, number>
 }

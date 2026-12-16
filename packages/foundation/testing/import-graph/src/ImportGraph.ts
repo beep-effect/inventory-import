@@ -81,7 +81,7 @@ export const fromGlob: {
    * // => true
    * ```
    */
-  (prefix: string): (glob: Readonly<Record<string, string>>) => Sources
+  (prefix: string): (glob: R.ReadonlyRecord<string, string>) => Sources
   /**
    * Data-first: the glob and the prefix.
    *
@@ -96,9 +96,9 @@ export const fromGlob: {
    * // => 2
    * ```
    */
-  (glob: Readonly<Record<string, string>>, prefix: string): Sources
-} = dual(2, (glob: Readonly<Record<string, string>>, prefix: string): Sources =>
-  HashMap.fromIterable(A.map(R.toEntries(glob), ([path, text]) => [Str.slice(prefix.length)(path), text] as const))
+  (glob: R.ReadonlyRecord<string, string>, prefix: string): Sources
+} = dual(2, (glob: R.ReadonlyRecord<string, string>, prefix: string): Sources =>
+  HashMap.fromIterable(R.collect(glob, (path, text) => [Str.slice(prefix.length)(path), text] as const))
 )
 
 /**

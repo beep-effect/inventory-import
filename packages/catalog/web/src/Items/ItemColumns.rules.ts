@@ -432,7 +432,7 @@ export const withFilterValues: {
     columns: ReadonlyArray<ReturnType<typeof buildColumns>[number]>,
     found: O.Option<ItemFacets>
   ): ReadonlyArray<ReturnType<typeof buildColumns>[number]> => {
-    const values: Readonly<Record<string, object>> = {
+    const values: R.ReadonlyRecord<string, object> = {
       category: {
         options: found.pipe(
           O.map((facets) => facets.category),

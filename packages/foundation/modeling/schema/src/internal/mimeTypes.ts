@@ -35,7 +35,7 @@ type TableEntry = {
 }
 
 /** The media types of `mime-db`, keyed by type, in its own order. */
-const entries: Readonly<Record<string, CatalogEntry>> = catalog
+const entries: R.ReadonlyRecord<string, CatalogEntry> = catalog
 
 /** The top-level types that are a group of their own. */
 const named: ReadonlyArray<string> = ["application", "audio", "image", "text", "video"]
@@ -47,7 +47,7 @@ const groupOf = (mediaType: string): string => {
 }
 
 /** The media types of `from` that name their source and have an extension, each with its source and extensions. */
-const toTable = (from: Readonly<Record<string, CatalogEntry>>): Readonly<Record<string, TableEntry>> =>
+const toTable = (from: R.ReadonlyRecord<string, CatalogEntry>): R.ReadonlyRecord<string, TableEntry> =>
   R.filterMap(
     from,
     ({ source, extensions }): Result.Result<TableEntry, void> =>
@@ -69,7 +69,7 @@ const notIn: {
 })
 
 /** The extension table of one group: `mime-db`'s, with the supplement's media types and extensions merged in. */
-const tableOf = (group: string): Readonly<Record<string, TableEntry>> => {
+const tableOf = (group: string): R.ReadonlyRecord<string, TableEntry> => {
   const fromCatalog = R.filter(withExtensions, (_, mediaType) => groupOf(mediaType) === group)
   const extra = toTable(R.get(extensionSupplement, group).pipe(O.getOrElse(() => R.empty<string, CatalogEntry>())))
   return R.union(fromCatalog, extra, (entry, more) => {

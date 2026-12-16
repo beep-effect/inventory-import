@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7185f5cd35063c34de1e6fbbec7dfc16746801acfc3e9fda0b08e86ec84d7d28",
+  "review_key": "similar-code:review:v1:41828ef2907c4e4f4a107add9e4621ed8b4448297a2f73bf6323a5cd1f248c32",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "internalsCode openedBy resolves the targets a package subpath opens through exact or best pattern keys, while waysInto finds the subpaths that open a given file, calling openedBy to confirm each; inverse lookups."
+}

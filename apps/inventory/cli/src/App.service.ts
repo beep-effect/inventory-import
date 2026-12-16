@@ -29,7 +29,7 @@ import { CommandFailed, ToolUnstarted } from "./Cli.errors.ts"
 export interface ToolRun {
   readonly command: string
   readonly args: ReadonlyArray<string>
-  readonly env: Readonly<Record<string, string | Redacted.Redacted<string>>>
+  readonly env: R.ReadonlyRecord<string, string | Redacted.Redacted<string>>
 }
 
 /** A tool left running: what it says on both of its streams, as text in the order it said it, and how it ends. */

@@ -12,6 +12,7 @@ import { useAtom, useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-re
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -624,7 +625,7 @@ function FilterValueInput(props: FilterValueInputProps) {
     return <TypedFilterValue key={`${column.id}:${draft.operator}`} {...props} />
   }
 
-  const kinds: { readonly [K in ConditionKind]: () => React.ReactNode } = {
+  const kinds: R.ReadonlyRecord<ConditionKind, () => React.ReactNode> = {
     Text: typed,
     Number: typed,
     Boolean: () => <BooleanFilterValue {...props} />,

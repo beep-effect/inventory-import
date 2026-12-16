@@ -18,7 +18,6 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as Filter from "effect/Filter"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -185,14 +184,7 @@ export const carried = A.make("cookie", pageMemberHeader)
 
 /** `headers` with only what a model call carries. */
 const carriedOf = (headers: Headers.Headers): Headers.Headers =>
-  Headers.fromInput(
-    R.fromEntries(
-      A.filterMap(
-        carried,
-        Filter.fromPredicateOption((name) => O.map(Headers.get(headers, name), (value) => [name, value] as const))
-      )
-    )
-  )
+  Headers.fromInput(R.getSomes(R.fromIterableWith(carried, (name) => [name, Headers.get(headers, name)])))
 
 /**
  * The service binding as the site's Worker holds it: a request in, a response out, as the platform's `fetch`.
@@ -411,7 +403,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         const perCall = yield* Effect.context<RpcMiddleware.ForClient<Session>>()
         const hosted = yield* HostedModels
         // Each hosted model's member Api, by the name its address carries, resolved in that model's own context.
-        const members: { readonly [model in HostedModel]: ApiServer } = {
+        const members: R.ReadonlyRecord<HostedModel, ApiServer> = {
           usage: yield* Effect.provideContext(UsageMemberApi, hosted.usage),
           catalog: yield* Effect.provideContext(CatalogMemberApi, hosted.catalog)
         }

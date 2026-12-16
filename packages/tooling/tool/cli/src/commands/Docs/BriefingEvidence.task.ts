@@ -139,7 +139,7 @@ export const briefingEvidence = Effect.fn("docs.briefingEvidence")(function* (in
     ? Effect.gen(function* () {
         const ledger = yield* git("show", `${through}:${heldLedger}`)
         const provenance = yield* git("blame", "--first-parent", "--line-porcelain", through, "--", heldLedger)
-        const byLine = R.fromEntries(A.map(blameLines(provenance), ({ line, commit }) => [`${line}`, commit] as const))
+        const byLine = R.fromIterableWith(blameLines(provenance), ({ line, commit }) => [`${line}`, commit])
         const rows = A.flatMap(Str.split(ledger, "\n"), (text, index) => {
           const file = /^\| `([^:`]+):\d+` \|/.exec(text)?.[1]
           const line = index + 1

@@ -171,14 +171,10 @@ export const referencesIn = (input: {
 }): Record<string, string> => {
   const lines = A.filterMap(Str.split("\n")(input.text), (line) => EnvLine.decodeResult(line))
   return R.getSomes(
-    R.fromEntries(
-      A.map(input.names, (name) => [
-        name,
-        A.findLast(lines, (line) => line.name === name).pipe(
-          O.flatMap((line) => ReferenceValue.decodeOption(line.value))
-        )
-      ])
-    )
+    R.fromIterableWith(input.names, (name) => [
+      name,
+      A.findLast(lines, (line) => line.name === name).pipe(O.flatMap((line) => ReferenceValue.decodeOption(line.value)))
+    ])
   )
 }
 

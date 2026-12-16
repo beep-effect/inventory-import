@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { parseExpressions } from "../../src/internal/parser.ts"
@@ -39,7 +40,7 @@ describe("stringifyValue property floor", () => {
       Effect.sync(() => {
         const text = `${renderKey(key)} = ${renderInlineValue(value)}\n`
         const parsed = parse(text)
-        assert.deepStrictEqual(parsed, { [key]: value })
+        assert.deepStrictEqual(parsed, R.singleton(key, value))
         assert.strictEqual(stringifyValue(parsed, "\n"), text)
         assert.deepStrictEqual(parse(stringifyValue(parsed, "\n")), parsed)
       }),

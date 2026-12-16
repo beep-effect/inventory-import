@@ -15,6 +15,7 @@ import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Headers from "effect/http/Headers"
 
@@ -59,7 +60,7 @@ const people = HashMap.make([ada.memberId, ada], [ana.memberId, ana], [vic.membe
 const header = "x-test-person"
 
 /** The headers of a call made as `actor`. */
-export const as = (actor: Actor) => ({ headers: { [header]: actor.memberId } })
+export const as = (actor: Actor) => ({ headers: R.singleton(header, actor.memberId) })
 
 /** `Session` as the tests run it: the person the header names, or `NotSignedIn`. */
 export const SessionTest = Layer.succeed(Session, (effect, { headers }) =>

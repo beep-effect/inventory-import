@@ -9,6 +9,7 @@ import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -1504,7 +1505,7 @@ it("routes a group's cross-column choice to the destination in the patch, decisi
     rows: [row],
     fixable: fixableBy([]),
     rejects: false,
-    recheck: O.some(({ cells }: { readonly cells: Readonly<Record<string, string>> }) => {
+    recheck: O.some(({ cells }: { readonly cells: R.ReadonlyRecord<string, string> }) => {
       expect(cells).toEqual({ isActive: "true", discontinuedOn: "" })
       return O.none()
     })

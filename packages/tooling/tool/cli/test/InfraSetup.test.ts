@@ -103,7 +103,7 @@ interface World {
   readonly cloudflare: boolean
   readonly accounts: ReadonlyArray<{ readonly id: string; readonly name: string }>
   /** Each Alchemy profile with what it is connected to, as `profile list` prints it. */
-  readonly profiles: Readonly<Record<string, string>>
+  readonly profiles: R.ReadonlyRecord<string, string>
   readonly vaults: ReadonlyArray<{ readonly id: string; readonly name: string }>
   readonly items: ReadonlyArray<{
     readonly id: string
@@ -122,7 +122,7 @@ interface World {
   /** How many `alchemy profile list` calls answer before the listing fails; each call counts. */
   readonly listFailsAfter: number
   /** The account each profile ends up connected to when Alchemy's own login is used. */
-  readonly connects: Readonly<Record<string, string>>
+  readonly connects: R.ReadonlyRecord<string, string>
   /** The account the owner's own token belongs to. */
   readonly tokenAccount: string
   /** The second account's token: whether it verifies, and what it allows (none when it may not say). */
@@ -366,7 +366,7 @@ const profileListReply = ({
       A.join(
         [
           `Profiles (${R.size(w.current.profiles)})`,
-          ...A.map(R.toEntries(w.current.profiles), ([name, to]) => `- ${name}${Str.isEmpty(to) ? "" : `: ${to}`}`)
+          ...R.collect(w.current.profiles, (name, to) => `- ${name}${Str.isEmpty(to) ? "" : `: ${to}`}`)
         ],
         "\n"
       ),
@@ -376,7 +376,7 @@ const profileListReply = ({
   if (Str.startsWith("bunx alchemy profile create ")(asked)) {
     w.current = {
       ...w.current,
-      profiles: { ...w.current.profiles, [`${A.last(args).pipe(O.getOrElse(() => ""))}`]: "" }
+      profiles: R.set(w.current.profiles, `${A.last(args).pipe(O.getOrElse(() => ""))}`, "")
     }
     return answer("", {})
   }
@@ -458,10 +458,7 @@ const applyProfileEdit = ({
     const before = R.get(w.current.profiles, name).pipe(O.getOrElse(() => ""))
     w.current = {
       ...w.current,
-      profiles: {
-        ...w.current.profiles,
-        [name]: A.join([...(Str.isEmpty(before) ? [] : [before]), ...added], ", ")
-      }
+      profiles: R.set(w.current.profiles, name, A.join([...(Str.isEmpty(before) ? [] : [before]), ...added], ", "))
     }
   }
 }
@@ -520,7 +517,7 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
       Effect.sync(() => {
         const handed = line(self, args)
         if (self === "sh") return w.current.terminal ? 0 : 1
-        const names = A.map(R.toEntries(given), ([name, value]) => `${name}=${value}`)
+        const names = R.collect(given, (name, value) => `${name}=${value}`)
         w.current = {
           ...w.current,
           log: [
@@ -602,7 +599,7 @@ type RunOptions = {
   readonly env?: string
   readonly mine?: O.Option<string>
   /** Other files of the repository, such as a root `.env`. */
-  readonly beside?: Readonly<Record<string, string>>
+  readonly beside?: R.ReadonlyRecord<string, string>
 }
 
 /** One run in a repository holding this `op.env`: why it stopped (if it did), and the file afterwards. */
@@ -632,7 +629,7 @@ const run: {
     inTree(
       {
         [opEnvFile]: env,
-        ...O.match(mine, { onNone: () => ({}), onSome: (text) => ({ [localEnvFile]: text }) }),
+        ...R.getSomes({ [localEnvFile]: mine }),
         ...beside
       },
       Effect.gen(function* () {

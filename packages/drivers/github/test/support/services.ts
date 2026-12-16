@@ -18,6 +18,7 @@ import type * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 
@@ -277,7 +278,7 @@ const SentBody = S.fromJsonString(S.Record(S.String, S.Unknown)).pipe(
  *
  * @category getters
  */
-export const sentBody = (call: Recorded): Effect.Effect<{ readonly [x: string]: unknown }, S.SchemaError> =>
+export const sentBody = (call: Recorded): Effect.Effect<R.ReadonlyRecord<string, unknown>, S.SchemaError> =>
   SentBody.decodeUnknownEffect(call.body)
 
 /**

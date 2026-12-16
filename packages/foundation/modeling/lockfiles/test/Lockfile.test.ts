@@ -39,8 +39,8 @@ class GatedFixtureError extends S.TaggedError<GatedFixtureError, { readonly bran
 
 const taggedRecord = (input: {
   readonly tag: string
-  readonly fields?: Readonly<Record<string, unknown>>
-}): Readonly<Record<string, unknown>> => ({
+  readonly fields?: R.ReadonlyRecord<string, unknown>
+}): R.ReadonlyRecord<string, unknown> => ({
   ...R.singleton("_tag", input.tag),
   ...input.fields
 })
@@ -384,7 +384,7 @@ describe("Lockfile.parse", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
         const text = yield* UnknownValue.FromJson.encodeEffect({
           lockfileVersion: 3,
-          overrides: { parent: { child: 42 } }
+          overrides: R.singleton("parent", { child: 42 })
         })
         const error = yield* Effect.flip(Lockfile.parse(text, { format: "bun" }))
         assert.isTrue(LockfileParseError.is(error))
@@ -644,7 +644,7 @@ describe("peer declarations", () => {
         assert.deepStrictEqual(chalk.peerDependencies, {})
         assert.deepStrictEqual(chalk.peerDependenciesMeta, {})
         assert.isTrue(
-          A.every(lockfile.workspacePackages, (p) => A.isReadonlyArrayEmpty(R.keys(p.peerDependencies))),
+          A.every(lockfile.workspacePackages, (p) => R.isEmptyReadonlyRecord(p.peerDependencies)),
           "pnpm records a workspace project's resolved dependencies, never its peer declarations, so rows keep the defaults"
         )
       })

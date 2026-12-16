@@ -18,6 +18,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import type * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -40,7 +41,7 @@ type LiveFailure = GitFailure | PlatformError.PlatformError | OutputTooLarge
 type Live = Git | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 
 /** The locale and prompt pins the service runs git under, so a raw run reads the same words. */
-const servicePins: Readonly<Record<string, string>> = { LC_ALL: "C", GIT_TERMINAL_PROMPT: "0" }
+const servicePins: R.ReadonlyRecord<string, string> = { LC_ALL: "C", GIT_TERMINAL_PROMPT: "0" }
 
 /** A size no pipe buffer holds, so a read of it proves the output is drained while git writes. */
 const OVER_ANY_PIPE_BUFFER_BYTES = 1_500_000

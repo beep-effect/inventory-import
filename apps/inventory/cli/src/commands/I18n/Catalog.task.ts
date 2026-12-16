@@ -107,17 +107,17 @@ interface ObjectReader {
 const readObject: {
   (
     reader: ObjectReader
-  ): (object: ObjectLiteralExpression) => Effect.Effect<Readonly<Record<string, unknown>>, CommandFailed>
+  ): (object: ObjectLiteralExpression) => Effect.Effect<R.ReadonlyRecord<string, unknown>, CommandFailed>
   (
     object: ObjectLiteralExpression,
     reader: ObjectReader
-  ): Effect.Effect<Readonly<Record<string, unknown>>, CommandFailed>
+  ): Effect.Effect<R.ReadonlyRecord<string, unknown>, CommandFailed>
 } = dual(
   2,
   Effect.fnUntraced(function* (
     object: ObjectLiteralExpression,
     { read, unsupported }: ObjectReader
-  ): Effect.fn.Return<Readonly<Record<string, unknown>>, CommandFailed> {
+  ): Effect.fn.Return<R.ReadonlyRecord<string, unknown>, CommandFailed> {
     const { entries } = yield* Effect.reduce(
       object.getProperties(),
       () => ({ entries: Chunk.empty<readonly [string, unknown]>(), names: HashSet.empty<string>() }),
@@ -181,7 +181,7 @@ const readSpanishEntry: {
   })
 )
 
-const fieldBooks: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+const fieldBooks: R.ReadonlyRecord<string, R.ReadonlyRecord<string, string>> = {
   "packages/catalog/contract/src/Import/RowReason.catalog.ts": { fieldBook: "fieldLabels" },
   "packages/catalog/contract/src/Import/ProposalEvidence.catalog.ts": { fieldInSentence: "fieldWords" }
 }

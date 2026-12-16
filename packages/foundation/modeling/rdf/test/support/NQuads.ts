@@ -20,7 +20,7 @@ const linePattern = new RegExp(
 )
 const literalParts = /^"((?:[^"\\]|\\.)*)"(?:\^\^<([^>]*)>|@(.+))?$/u
 
-const echar: Readonly<Record<string, string>> = {
+const echar: R.ReadonlyRecord<string, string> = {
   t: "\t",
   b: "\b",
   n: "\n",

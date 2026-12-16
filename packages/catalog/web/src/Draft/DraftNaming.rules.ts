@@ -99,7 +99,7 @@ export const naming: {
         : Result.failVoid
     })
   )
-  return Named.make({ rows, beside, theirs: R.filter(theirs, (_decision, rowId) => R.has(rows, rowId)) })
+  return Named.make({ rows, beside, theirs: R.intersection(theirs, rows, (decision) => decision) })
 })
 
 /**

@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type {
   QuickBooksAttachableUploadPart,
   QuickBooksBatchItemRequest,
@@ -120,7 +122,7 @@ export interface GenericStreamQueryInput {
  */
 export interface ReportQueryInput {
   /** Query parameters such as start_date, end_date, date_macro, accounting_method or summarize_column_by. */
-  readonly params?: Readonly<Record<string, string>>
+  readonly params?: R.ReadonlyRecord<string, string>
   /** Optional per-call request options. */
   readonly options?: QuickBooksRequestOptions
 }
@@ -3567,7 +3569,7 @@ export const QuickBooksOperationSpecs = {
     requestIdMaxLength: 0,
     allowEmptyEnvelope: false
   }
-} as const satisfies Readonly<Record<string, OperationWireSpec>>
+} as const satisfies R.ReadonlyRecord<string, OperationWireSpec>
 
 /**
  * Union of all pinned QuickBooks Online Accounting API operation identifiers.

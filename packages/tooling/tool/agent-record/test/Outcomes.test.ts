@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -127,7 +128,7 @@ echo "$data" | jq -c '.[]' | jq -r "$7"
           {
             cwd: path.resolve(import.meta.dirname, "../../../../.."),
             extendEnv: true,
-            env: { ...env, PATH: `${root}:${searchPath}` }
+            env: R.set(env, "PATH", `${root}:${searchPath}`)
           }
         )
       )

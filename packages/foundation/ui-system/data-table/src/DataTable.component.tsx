@@ -21,6 +21,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 
 import { cn } from "cn"
 import { ChevronRight } from "lucide-react"
@@ -152,7 +153,7 @@ export interface DataTableProps {
 }
 
 // The custom properties a style sets, the one way a value worked out on screen reaches a class.
-type StyleVariables = { readonly [variable: `--${string}`]: string }
+type StyleVariables = R.ReadonlyRecord<`--${string}`, string>
 
 // A cell's place, as today's `getColumnPinningStyle` sets it: its width the column's, and a held cell sticky at its
 // offset from its edge with z-index 20, else relative. Each cell sets its column's width and offset as `--column-width`
@@ -546,7 +547,7 @@ export const DataTableHead = (props: DataTableHeadProps) => {
       style={place}
       {...pinMark(props.column)}
       tabIndex={-1}
-      {...{ [gridMarks.column]: props.column.id }}
+      {...R.singleton(gridMarks.column, props.column.id)}
       {...(props.resize === undefined
         ? {}
         : {
@@ -627,7 +628,7 @@ export const DataTableCell = (props: DataTableCellProps) => {
       style={place}
       {...pinMark(props.column)}
       tabIndex={-1}
-      {...{ [gridMarks.column]: props.column.id }}
+      {...R.singleton(gridMarks.column, props.column.id)}
     >
       {props.children}
     </TableCell>
@@ -722,7 +723,7 @@ export const DataTableFootCell = (props: DataTableFootCellProps) => {
       style={place}
       {...pinMark(props.column)}
       tabIndex={-1}
-      {...{ [gridMarks.column]: props.column.id }}
+      {...R.singleton(gridMarks.column, props.column.id)}
     >
       {props.children}
     </TableCell>
@@ -814,7 +815,7 @@ export const DataTableGroupRow = (props: DataTableGroupRowProps) => (
         <TableCell
           key={column.id}
           tabIndex={-1}
-          {...{ [gridMarks.column]: column.id }}
+          {...R.singleton(gridMarks.column, column.id)}
           place={placeOf(column)}
           focus="grid"
           tone="group"

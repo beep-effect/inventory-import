@@ -10,6 +10,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -26,7 +27,7 @@ import { bareJobName } from "./CiPartition.schema.ts"
  *
  * @category constants
  */
-export const jobCheckNames: Readonly<Record<ProfileJob, string>> = {
+export const jobCheckNames: R.ReadonlyRecord<ProfileJob, string> = {
   rest: "Check, test and build (all but the two longest)",
   web: "Check and test the catalog's screens",
   slow: "Slow tests and the data grid",

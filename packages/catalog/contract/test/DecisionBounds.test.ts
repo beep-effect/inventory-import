@@ -27,7 +27,7 @@ const runs = { arbitrary: { runs: 100 } }
 const press = { commandId: "0b5d3c0e-6a4c-4f8e-9a3e-2f6f1b7c9d10", seen: 0, shown: "" }
 
 /** What a confirm that says this of its rows is read as saying; none where it is refused. */
-const read = (madeOn: Readonly<Record<string, number>>) =>
+const read = (madeOn: R.ReadonlyRecord<string, number>) =>
   O.map(
     ConfirmRequest.decodeUnknownOption({ ...press, revision: 1, madeOn, set: {}, clear: [] }),
     (request) => request.madeOn
@@ -50,7 +50,7 @@ describe("the revisions a confirm's decisions were made on", () => {
     [Arbitrary.schema(Revisions), Arbitrary.schema(NoRowId), Arbitrary.schema(S.Natural)],
     ([madeOn, junk, revision]) => {
       expect(read(madeOn)).toEqual(O.some(madeOn))
-      expect(read({ ...madeOn, [junk]: revision })).toEqual(O.some(madeOn))
+      expect(read(R.set(madeOn, junk, revision))).toEqual(O.some(madeOn))
     },
     runs
   )
@@ -82,7 +82,7 @@ describe("the revisions a confirm's decisions were made on", () => {
     "are revisions, never negative and always whole: anything else is refused",
     [Arbitrary.schema(Revisions), Arbitrary.schema(RowId), Arbitrary.schema(NoRevision)],
     ([madeOn, row, wrong]) => {
-      assertNone(read({ ...madeOn, [row]: wrong }))
+      assertNone(read(R.set(madeOn, row, wrong)))
     },
     runs
   )

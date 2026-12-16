@@ -28,7 +28,7 @@ const isPropertyTarget = Relation.isAnyOf(PropertyTarget.literals)
  * @category getters
  */
 export const classEdges = ({ term, terms }: { readonly term: Term; readonly terms: ReadonlyArray<Term> }) => {
-  const byId = R.fromEntries(A.map(terms, (entry) => [entry.id, entry] as const))
+  const byId = R.fromIterableBy(terms, (entry) => entry.id)
   const parents = A.filterMap(
     Term.outgoing(term),
     Filter.fromPredicateOption((relation): O.Option<Edge> =>

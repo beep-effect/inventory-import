@@ -18,4 +18,4 @@ import { catalogTables } from "./internal/catalogTables.ts"
  * @category getters
  */
 export const catalogViolationRules = () =>
-  A.flatMap(R.keys(catalogRows), (name) => rowRules({ table: catalogTables[name], row: catalogRows[name] }))
+  A.flatMap(R.toEntries(catalogRows), ([name, row]) => rowRules({ table: catalogTables[name], row }))

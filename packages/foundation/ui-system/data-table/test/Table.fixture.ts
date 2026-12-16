@@ -7,6 +7,7 @@
 
 import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -192,7 +193,7 @@ const OnDay = (props: CellProps<CalendarDay>) => props.value
 const Instant = (props: CellProps<DateTime.Utc>) => DateTime.formatIso(props.value)
 const YesNo = (props: CellProps<boolean>) => (props.value ? "Yes" : "No")
 const List = (props: CellProps<ReadonlyArray<unknown>>) => props.value.length
-const Fields = (props: CellProps<{ readonly [field: string]: unknown }>) => props.property.name
+const Fields = (props: CellProps<R.ReadonlyRecord<string, unknown>>) => props.property.name
 
 const numeric = { filters: ["Range", "Blank"], metrics: ["Sum", "Avg", "Min", "Max"], groupings: ["Exact"] } as const
 

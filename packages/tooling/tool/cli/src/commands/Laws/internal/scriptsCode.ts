@@ -241,10 +241,8 @@ const Manifest = S.fromJsonString(
   S.Struct({
     scripts: S.Record(S.String, S.Unknown).pipe(
       S.decodeTo(S.Record(S.String, S.String), {
-        decode: SchemaGetter.transform((scripts: { readonly [name: string]: unknown }) =>
-          R.filter(scripts, P.isString)
-        ),
-        encode: SchemaGetter.transform((scripts: { readonly [name: string]: string }) => scripts)
+        decode: SchemaGetter.transform((scripts: R.ReadonlyRecord<string, unknown>) => R.filter(scripts, P.isString)),
+        encode: SchemaGetter.transform((scripts: R.ReadonlyRecord<string, string>) => scripts)
       }),
       S.withDecodingDefaultKey(Effect.succeed({})),
       S.annotateKey({

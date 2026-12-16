@@ -98,7 +98,7 @@ export const stagedTableOf = <H extends string>(input: {
   readonly headings: ReadonlyArray<H>
   readonly lines: ReadonlyArray<Partial<Record<H, string>>>
 }): StagedTable => {
-  const blank = R.fromEntries(A.map(input.headings, (heading) => [heading, emptyText] as const))
+  const blank = R.fromIterableWith(input.headings, (heading) => [heading, emptyText] as const)
   return StagedTable.make({
     fileName: input.fileName,
     kind: "Csv",

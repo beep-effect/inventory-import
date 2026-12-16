@@ -92,7 +92,7 @@ export interface PackageRead {
   readonly dir: string
   readonly name: O.Option<string>
   /** Its `exports`; none when its `package.json` has no such field. */
-  readonly exports: O.Option<Readonly<Record<string, unknown>>>
+  readonly exports: O.Option<R.ReadonlyRecord<string, unknown>>
   /** The text of its `package.json`, for the line of a key. */
   readonly manifest: string
   readonly layer: O.Option<Layer>
@@ -112,7 +112,7 @@ export interface PackageRead {
  */
 export interface Offered {
   readonly name: string
-  readonly exports: O.Option<Readonly<Record<string, unknown>>>
+  readonly exports: O.Option<R.ReadonlyRecord<string, unknown>>
 }
 
 const isPattern = (key: string): boolean => Str.includes("*")(key)
@@ -193,7 +193,7 @@ export const targetsOf = (value: unknown): ReadonlyArray<string> =>
     : A.isArray(value)
       ? A.flatMap(value, targetsOf)
       : P.isObject(value)
-        ? A.flatMap(R.toEntries(value), ([, inner]) => targetsOf(inner))
+        ? A.flatMap(R.values(value), targetsOf)
         : []
 
 interface Fit {
@@ -224,7 +224,7 @@ const bySpecificity: Order.Order<Fit> = Order.mapInput(
  * @category getters
  */
 export const openedBy = (input: {
-  readonly exports: Readonly<Record<string, unknown>>
+  readonly exports: R.ReadonlyRecord<string, unknown>
   readonly subpath: string
 }): O.Option<ReadonlyArray<string>> => {
   const exact = isPattern(input.subpath) ? O.none() : R.get(input.exports, input.subpath)
@@ -270,7 +270,7 @@ export interface Way {
  * @category getters
  */
 export const waysInto = (input: {
-  readonly exports: Readonly<Record<string, unknown>>
+  readonly exports: R.ReadonlyRecord<string, unknown>
   readonly within: string
 }): ReadonlyArray<Way> => {
   const file = `./${input.within}`
@@ -426,7 +426,7 @@ const rootOf = (node: Node): O.Option<string> =>
         : O.none()
 
 /** The keys under which a node holds what a type refers to. */
-const referring: Readonly<Record<string, string>> = {
+const referring: R.ReadonlyRecord<string, string> = {
   TSTypeReference: "typeName",
   TSTypeQuery: "exprName",
   TSInterfaceHeritage: "expression",
@@ -467,7 +467,7 @@ const calledValues = (node: Node): ReadonlyArray<string> =>
   )
 
 /** The values each kind of expression is built from, by its type. */
-const valuesGivenBy: Readonly<Record<string, (node: Node) => ReadonlyArray<string>>> = {
+const valuesGivenBy: R.ReadonlyRecord<string, (node: Node) => ReadonlyArray<string>> = {
   [syntaxNodeTypes.Identifier]: (node) => O.toArray(rootOf(node)),
   MemberExpression: (node) => O.toArray(rootOf(node)),
   CallExpression: calledValues,
@@ -661,7 +661,7 @@ const denyKeyOf = (input: {
 
 /** The breaks of the rules read from where a workspace's `internal/` folders are. */
 const folderBreaks = (pkg: PackageRead): ReadonlyArray<Break> => {
-  const exported = O.getOrElse(pkg.exports, (): Readonly<Record<string, unknown>> => ({}))
+  const exported = O.getOrElse(pkg.exports, (): R.ReadonlyRecord<string, unknown> => R.empty())
   return A.flatMap(internalFolders(pkg), (folder) => {
     const needed = A.dedupe(
       A.flatMap(R.toEntries(exported), ([key, value]) =>
@@ -717,10 +717,6 @@ const offeredBy = (input: {
 /** The layers that are run and not imported (the standard "Public surface and internals", "The words"). */
 const programLayers: ReadonlyArray<Layer> = ["app", "tool", "ontology"]
 
-/** Whether a key opens a module: the manifest's own key opens no code anything imports. */
-const opensModule = ([key, value]: readonly [string, unknown]): boolean =>
-  A.some(targetsOf(value), (target) => key !== "./package.json" || target !== "./package.json")
-
 /**
  * A library whose keys are all exact: the one family PS-14 binds. A package whose keys open no module is a program
  * whatever its layer (a host with a `bin`): nothing is imported from it.
@@ -731,18 +727,20 @@ const exactLibrary = (pkg: PackageRead): boolean =>
   O.exists(
     pkg.exports,
     (exports) =>
-      A.some(R.toEntries(exports), opensModule) &&
-      A.every(R.toEntries(exports), ([key, value]) => !isPattern(key) || A.isReadonlyArrayEmpty(targetsOf(value)))
+      // The manifest's own key opens no code anything imports.
+      R.some(exports, (value, key) =>
+        A.some(targetsOf(value), (target) => key !== "./package.json" || target !== "./package.json")
+      ) && R.every(exports, (value, key) => !isPattern(key) || A.isReadonlyArrayEmpty(targetsOf(value)))
   )
 
 /**
  * The files that may forward another module whole, with why: the restore rehearsal's source overlay forwards every
  * export of the operator-supplied Worker artifact, whose names it cannot know.
  */
-const barrelExceptions: Readonly<Record<string, string>> = {
-  "apps/model/src/internal/rehearsalSource.ts":
-    "forwards the operator-supplied Worker artifact's exports, which it cannot list"
-}
+const barrelExceptions: R.ReadonlyRecord<string, string> = R.singleton(
+  "apps/model/src/internal/rehearsalSource.ts",
+  "forwards the operator-supplied Worker artifact's exports, which it cannot list"
+)
 
 /** One file as its rules read it: its package, the files beside it, the ways into it, and how a break is placed. */
 interface FileContext {

@@ -3,6 +3,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import { CommitComparison, CommitSummary, GitHubCommit } from "@beep/github/GitHubCommit"
@@ -17,7 +18,7 @@ import { assertFailsWith, resourceCase } from "./support/services.ts"
 const STUB_REPO = RepoRef.make({ owner: "o", repo: "r" })
 const summary = CommitSummary.make({ sha: "c", message: "", author: "Unknown", url: "u", parents: [] })
 const comparison = CommitComparison.make({ status: "identical", aheadBy: 0, behindBy: 0, commits: [], files: [] })
-const rawCommit = (extra: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> => ({
+const rawCommit = (extra: R.ReadonlyRecord<string, unknown>): R.ReadonlyRecord<string, unknown> => ({
   sha: "c",
   html_url: "u",
   commit: { message: "" },

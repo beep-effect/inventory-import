@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
 import { Yaml } from "@beep/yaml/Yaml"
@@ -10,7 +11,7 @@ const values: ReadonlyArray<unknown> = [
   { name: "alice", age: 30, admin: true },
   { deps: { a: "*", b: ">=1.2.3" }, scripts: { test: "vitest run", lint: "biome check" } },
   { list: [1, 2, 3], nested: { seq: ["a", "b", "c"], map: { deep: { deeper: "still" } } } },
-  { steps: [{ run: "build" }, { run: "test", env: { CI: "true" } }] },
+  { steps: [{ run: "build" }, { run: "test", env: R.singleton("CI", "true") }] },
   { text: "line one\nline two\n", note: "needs: quoting" },
   { empty: {}, emptyList: [], nul: null, pi: 3.14 }
 ]

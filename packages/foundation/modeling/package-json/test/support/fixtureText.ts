@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -45,5 +46,5 @@ export declare namespace JsonRecord {
    *
    * @category models
    */
-  export type Encoded = { readonly [x: string]: unknown }
+  export type Encoded = R.ReadonlyRecord<string, unknown>
 }

@@ -51,7 +51,7 @@ export const orderable = {
 
   Array: false,
   Struct: false
-} as const satisfies { readonly [K in PropertyTypeKind]: boolean }
+} as const satisfies R.ReadonlyRecord<PropertyTypeKind, boolean>
 
 const OrderingViolationKind = LiteralKit(["UnknownSortProperty", "NotOrderable"])
 
@@ -138,7 +138,7 @@ export declare namespace OrderingViolation {
   export type Encoded = UnknownSortProperty.Encoded | NotOrderable.Encoded
 }
 
-type PropertyTable = Readonly<Record<PropertyApiName, PropertyDefinition>>
+type PropertyTable = R.ReadonlyRecord<PropertyApiName, PropertyDefinition>
 
 const checkKey =
   (properties: PropertyTable) =>
@@ -165,6 +165,7 @@ export const checkOrdering: {
    * ```ts
    * import * as A from "effect/Array"
    * import { pipe } from "effect/Function"
+   * import * as R from "effect/Record"
    * import { StringType } from "@beep/table-schema/DataType"
    * import { PropertyApiName } from "@beep/table-schema/Identifier"
    * import { PropertyOrdering } from "@beep/table-schema/Ordering"
@@ -172,7 +173,7 @@ export const checkOrdering: {
    * import { PropertyDefinition } from "@beep/table-schema/Property"
    *
    * const name = PropertyApiName.make("name")
-   * const properties = { [name]: PropertyDefinition.make({ dataType: StringType.make({}) }) }
+   * const properties = R.singleton(name, PropertyDefinition.make({ dataType: StringType.make({}) }))
    * const orderBy = [PropertyOrdering.make({ property: name }), PropertyOrdering.make({ property: PropertyApiName.make("age") })]
    * const found = pipe(orderBy, checkOrdering(properties))
    * A.map(found, (violation) => violation.type) // => ["UnknownSortProperty"]
@@ -186,6 +187,7 @@ export const checkOrdering: {
    *
    * ```ts
    * import * as A from "effect/Array"
+   * import * as R from "effect/Record"
    * import { StringType } from "@beep/table-schema/DataType"
    * import { PropertyApiName } from "@beep/table-schema/Identifier"
    * import { ArrayType, PropertyDefinition } from "@beep/table-schema/Property"
@@ -194,7 +196,7 @@ export const checkOrdering: {
    *
    * const tags = PropertyApiName.make("tags")
    * const list = ArrayType.make({ elementType: StringType.make({}) })
-   * const properties = { [tags]: PropertyDefinition.make({ dataType: list }) }
+   * const properties = R.singleton(tags, PropertyDefinition.make({ dataType: list }))
    * const found = checkOrdering([PropertyOrdering.make({ property: tags })], properties)
    * A.map(found, (violation) => violation.type) // => ["NotOrderable"]
    * ```

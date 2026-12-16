@@ -109,9 +109,9 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
     <style
       dangerouslySetInnerHTML={{
         __html: A.join(
-          A.map(
-            R.toEntries(THEMES),
-            ([theme, prefix]) => `
+          R.collect(
+            THEMES,
+            (theme, prefix) => `
 ${prefix} [data-chart=${id}] {
 ${A.join(
   // A colour that is not there gives an empty line, as the `null` upstream's native `join` drew as "".

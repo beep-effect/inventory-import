@@ -145,7 +145,7 @@ describe("AnnotatedTextGraph queries", () => {
     "countNodesByType sums to the node count",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NLPBackendError> {
       const graph = yield* ATG.fromDocumentAnnotated("Hello world.", {}).pipe(provideScopedLayer(StubBackend))
-      const sum = pipe(graph, ATG.countNodesByType, R.values, Num.sumAll)
+      const sum = pipe(graph, ATG.countNodesByType, R.reduce(0, Num.sum))
       strictEqual(sum, ATG.nodeCount(graph))
     })
   )

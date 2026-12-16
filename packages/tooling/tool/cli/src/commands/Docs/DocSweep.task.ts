@@ -120,7 +120,7 @@ const subjects = (entry: Module) => {
   )
 }
 
-const targetFiles = (byId: Readonly<Record<string, ReadonlyArray<string>>>) => (entry: Module) => {
+const targetFiles = (byId: R.ReadonlyRecord<string, ReadonlyArray<string>>) => (entry: Module) => {
   const links = [...entry.links, ...A.flatMap(entry.exports, (api) => [...api.inline, ...api.see])]
   const ids = [
     ...A.flatMap(entry.exports, (api) => api.expected),
@@ -375,7 +375,7 @@ const reviewModule = Effect.fn("Docs.reviewLinkModule")(function* (input: {
 // Include the declarations behind barrels even when the barrel itself is unchanged.
 const reviewTargets = (input: {
   readonly entry: Module
-  readonly byFile: Readonly<Record<string, Module>>
+  readonly byFile: R.ReadonlyRecord<string, Module>
   readonly paths: ReadonlyArray<string>
 }) => {
   const lookup = (file: string) => O.toArray(R.get(input.byFile, file))
@@ -425,7 +425,7 @@ export const sweepLinks = Effect.fn("Docs.sweepLinks")(function* (input: {
   const files = A.filter(report.files, (entry) => entry.owner === owner)
   const excluded = A.filter(report.excluded, (entry) => entry.owner === owner)
   if (files.length + excluded.length === 0) return yield* fail(`No inventory files for ${input.asked}`)
-  const byFile = R.fromEntries(A.map(report.files, (entry) => [entry.file, entry] as const))
+  const byFile = R.fromIterableBy(report.files, (entry) => entry.file)
   const links = A.flatMap(report.files, (entry) => A.map(entry.exports, (api) => ({ id: api.id, file: entry.file })))
   const neighbors = targetFiles(
     R.map(

@@ -8,6 +8,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import type { BetterAuthDriverApi } from "@beep/better-auth/BetterAuth"
@@ -185,9 +186,10 @@ export const verifyOrganizationKey = (api: Pick<BetterAuthDriverApi, "verifyApiK
       Effect.fromOption,
       Effect.mapError(() => ApiKeyRefused.make({ reason: "Invalid" }))
     )
-    const permissions: Record<string, Array<string>> = {
-      items: A.fromIterable<string>(itemsReadPermission.items)
-    }
+    const permissions: Record<string, Array<string>> = R.singleton(
+      "items",
+      A.fromIterable<string>(itemsReadPermission.items)
+    )
     const verifyIn = (configId: string) =>
       verifyApiKey({ body: { key, configId, permissions } }).pipe(
         BetterAuth.runApi,

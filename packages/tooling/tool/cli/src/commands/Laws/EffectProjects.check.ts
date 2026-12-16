@@ -182,9 +182,10 @@ const onePlugin = (config: EffectProject): Effect.Effect<unknown, RepoError> => 
 // Each rule the pinned engine publishes whose severity differs from the policy (off for an inactive rule, error for
 // any other), and each severity the profile sets for a rule the engine does not publish or has retired.
 const severityProblems = (input: {
-  readonly diagnosticSeverity: Readonly<Record<string, string>>
-  readonly published: Readonly<
-    Record<string, { readonly deprecated?: boolean | undefined; readonly description: string }>
+  readonly diagnosticSeverity: R.ReadonlyRecord<string, string>
+  readonly published: R.ReadonlyRecord<
+    string,
+    { readonly deprecated?: boolean | undefined; readonly description: string }
   >
 }): ReadonlyArray<string> => {
   const { diagnosticSeverity } = input
@@ -246,7 +247,7 @@ const checkInheritance = Effect.fn("EffectProjects.inheritance")(function* ({
   configs
 }: {
   readonly file: string
-  readonly configs: Readonly<Record<string, EffectProject>>
+  readonly configs: R.ReadonlyRecord<string, EffectProject>
 }): Effect.fn.Return<void, RepoError, Repo> {
   const repo = yield* Repo
   let seen = HashSet.empty<string>()
@@ -272,7 +273,7 @@ const checkProject = Effect.fn("EffectProjects.project")(function* (
   const answer = yield* repo.run(
     repo.join(repo.root, "node_modules", ".bin", "effect-tsgo"),
     ["diagnostics", "--project", file, "--format", "json", "--list-files"],
-    { env: { GOMAXPROCS: "2" } }
+    { env: R.singleton("GOMAXPROCS", "2") }
   )
   const report = yield* EffectDiagnosticReport.FromJson.decodeEffect(answer.stdout).pipe(
     Effect.mapError((error) =>
@@ -338,7 +339,7 @@ const typeCheck = Effect.fn("EffectProjects.typeCheck")(function* (
   const answer = yield* repo.run(
     repo.join(repo.root, "node_modules", ".bin", "tsrs"),
     ["-p", file, "--noEmit", "--pretty", "false"],
-    { env: { GOMAXPROCS: "2" } }
+    { env: R.singleton("GOMAXPROCS", "2") }
   )
   if (answer.code !== 0) {
     return yield* RepoError.make({

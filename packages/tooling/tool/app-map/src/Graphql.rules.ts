@@ -230,7 +230,7 @@ const inspect = ({ ctx, envelope }: { readonly ctx: Context; readonly envelope: 
   if (query === undefined)
     return persisted === undefined ? invalid(refused.noQuery) : Decision.cases.PersistedQueryNotFound.make({})
   if (!matchesPersistedHash({ query, persisted })) return invalid(refused.persistedHash)
-  return judgeDocument({ ctx, query, name: operationName, vars: variables ?? {} })
+  return judgeDocument({ ctx, query, name: operationName, vars: variables ?? R.empty<string, S.Json>() })
 }
 
 // Every member passed: what the saved schema could not check in any of them is said once, at most three messages.

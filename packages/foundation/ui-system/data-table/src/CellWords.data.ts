@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import type { FormatRefusedReason } from "@beep/table-schema/ValueFormatBehavior"
 
@@ -50,6 +52,6 @@ export const cellWords = {
   readonly no: string
   readonly notShown: string
   readonly missing: string
-  readonly kinds: { readonly [T in PropertyTypeKind]: string }
-  readonly refused: { readonly [R in FormatRefusedReason]: string }
+  readonly kinds: R.ReadonlyRecord<PropertyTypeKind, string>
+  readonly refused: R.ReadonlyRecord<FormatRefusedReason, string>
 }

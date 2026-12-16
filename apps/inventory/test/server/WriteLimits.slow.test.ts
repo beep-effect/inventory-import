@@ -267,7 +267,7 @@ layer(App)("a confirm of long typed values whose bytes are more than their chara
         })
         const typed = (by: string) =>
           RowDecision.fromFlags({ accepted: ["uom"], edits: { description: Str.repeat(1500)(text), name: by } })
-        const set = (by: string): Readonly<Record<string, RowDecision>> =>
+        const set = (by: string): R.ReadonlyRecord<string, RowDecision> =>
           R.fromEntries(counted(2000, (n) => [`row-${n + 2}`, typed(by)] as const))
         const draft = yield* draftNow
         const confirmed = yield* store.commit(

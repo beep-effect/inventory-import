@@ -79,7 +79,7 @@ const agrees = (parts: DayParts): void => {
   expect(isoDate(parts)).toEqual(landsOn === parts.day ? O.some(DateTime.makeUnsafe(text)) : O.none())
 }
 
-const schemas: Readonly<Record<string, S.Codec<unknown, unknown>>> = {
+const schemas: R.ReadonlyRecord<string, S.Codec<unknown, unknown>> = {
   UnitCost,
   Vendor,
   ItemFields,

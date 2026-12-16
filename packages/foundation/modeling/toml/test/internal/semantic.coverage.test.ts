@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
 import * as Struct from "effect/Struct"
 
 import {
@@ -112,7 +113,7 @@ describe("semantic defensive inputs from synthetic CSTs that bypass the parser's
   it.effect("navigates the most recent array-table element and preserves own prototype keys", () =>
     Effect.sync(() => {
       assert.deepStrictEqual(buildValue(parseExpressions("[[a]]\nv=1\n[[a]]\nv=2\n[a.child]\n__proto__.x=3\n")), {
-        a: [{ v: 1 }, { v: 2, child: { ["__proto__"]: { x: 3 } } }]
+        a: [{ v: 1 }, { v: 2, child: R.singleton("__proto__", { x: 3 }) }]
       })
       const paths: Array<ReadonlyArray<string>> = []
       analyze({

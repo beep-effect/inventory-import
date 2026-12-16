@@ -148,7 +148,7 @@ const waitSeconds = S.decodeUnknownOption(S.FiniteFromString.check(S.isBetween({
  *
  * @category constructors
  */
-export const retryAfterDelay = (headers: Readonly<Record<string, string | undefined>>): Duration.Duration =>
+export const retryAfterDelay = (headers: R.ReadonlyRecord<string, string | undefined>): Duration.Duration =>
   O.orElse(waitSeconds(headers["retry-after"]), () => waitSeconds(headers["x-retry-after"])).pipe(
     O.map((seconds) => Duration.seconds(seconds + 1)),
     O.getOrElse(() => Duration.minutes(1))
@@ -181,9 +181,9 @@ type Call = {
   readonly status: number
   readonly what: string
   readonly body?: unknown
-  readonly form?: Readonly<Record<string, string>>
+  readonly form?: R.ReadonlyRecord<string, string>
   readonly cookies?: Cookies.Cookies
-  readonly headers?: Readonly<Record<string, string>>
+  readonly headers?: R.ReadonlyRecord<string, string>
   /** Carry the always-pass challenge. */
   readonly challenge?: boolean
 }
@@ -337,7 +337,10 @@ export const locationOf = (response: HttpClientResponse.HttpClientResponse): O.O
  * @category predicates
  */
 export const hasSessionCookie = (cookies: Cookies.Cookies): boolean =>
-  cookies.pipe(Cookies.toRecord, R.keys, A.some(Str.endsWith("session_token")))
+  cookies.pipe(
+    Cookies.toRecord,
+    R.some((_, name) => Str.endsWith("session_token")(name))
+  )
 
 /**
  * Sign a seeded account in by password through the challenge, and keep its session cookies.

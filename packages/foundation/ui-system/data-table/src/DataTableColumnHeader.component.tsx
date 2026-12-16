@@ -15,6 +15,7 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 
 import { cn } from "cn"
 import type { LucideIcon } from "lucide-react"
@@ -184,7 +185,7 @@ const ActionItem = (props: {
   })
 
 // The mark beside a heading's label: the column's direction in the sort, else both arrows.
-const marks: { readonly [Direction in SortDirection | "None"]: LucideIcon } = {
+const marks: R.ReadonlyRecord<SortDirection | "None", LucideIcon> = {
   Asc: ChevronUp,
   Desc: ChevronDown,
   None: ChevronsUpDown

@@ -13,6 +13,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import type * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import * as Formatters from "@beep/locale/Formatters"
@@ -84,7 +85,7 @@ const same: {
 // The order and equality of each scalar data type over its decoded values. A decimal is never read as a float, a long
 // is a bigint, a day compares as its `YYYY-MM-DD` text, an instant by its time; text orders in the person's language
 // and is equal only when it is the same text (a code).
-const scalars = (locale: LocaleTag): { readonly [T in SharedValueKind]: Scalar } => ({
+const scalars = (locale: LocaleTag): R.ReadonlyRecord<SharedValueKind, Scalar> => ({
   Boolean: scalar(isValue.Boolean, booleanOrder, same),
   Byte: scalar(isValue.Byte, Order.Number, same),
   Short: scalar(isValue.Short, Order.Number, same),

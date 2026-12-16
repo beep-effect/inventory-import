@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as HttpClientError from "effect/http/HttpClientError"
@@ -103,7 +104,7 @@ const refused = UploadNotFound.make({ detail: ReviewFailure.cases.MissingUpload.
 
 const Stage = LiteralKit(["Begin", "Chunk", "Finish"])
 type Stage = typeof Stage.Type
-type Attempts = Readonly<Record<Stage, number>>
+type Attempts = R.ReadonlyRecord<Stage, number>
 
 /** Starts an upload with one chunk. The stand-in counts each execution of the request, including retries. */
 const upload = Effect.fnUntraced(function* (

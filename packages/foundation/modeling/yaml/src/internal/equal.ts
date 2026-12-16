@@ -82,7 +82,7 @@ const recordsEqual: {
   (bObj: PlainRecord): (aObj: PlainRecord) => boolean
 } = dual(2, (aObj: PlainRecord, bObj: PlainRecord): boolean => {
   const aKeys = R.keys(aObj)
-  if (aKeys.length !== R.keys(bObj).length) return false
+  if (aKeys.length !== R.size(bObj)) return false
   for (const key of aKeys) {
     if (!R.has(bObj, key) || !deepEqual(aObj[key], bObj[key])) return false
   }

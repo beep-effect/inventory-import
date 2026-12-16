@@ -43,6 +43,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
@@ -936,7 +937,7 @@ const ownerSide = Effect.fnUntraced(function* (input: {
         stdin: "inherit",
         stdout: "pipe",
         stderr: "inherit",
-        env: { BEEP_GIT_PRE_PUSH: "1" },
+        env: R.singleton("BEEP_GIT_PRE_PUSH", "1"),
         extendEnv: false
       }),
       command: "turbo",

@@ -361,7 +361,7 @@ const inspectDump = (allowsTable: (table: string) => boolean) => {
     rowCount++
     if (ByteSize.isGreaterThan(Utf8.size(withoutIndent), statementLimit)) {
       const count = O.getOrElse(R.get(overLimit, table.value), () => 0)
-      overLimit = { ...overLimit, [table.value]: count + 1 }
+      overLimit = R.set(overLimit, table.value, count + 1)
     }
     return true
   }
@@ -399,7 +399,7 @@ const inspectDump = (allowsTable: (table: string) => boolean) => {
       hasText,
       preamble,
       rowCount,
-      overLimit: A.map(R.toEntries(overLimit), ([table, rows]) => ({ table, rows })),
+      overLimit: R.collect(overLimit, (table, rows) => ({ table, rows })),
       complete: Str.isEmpty(quote) && depth === 0 && !A.some(parts, (part) => Str.isNonEmpty(Str.trim(part)))
     })
   }

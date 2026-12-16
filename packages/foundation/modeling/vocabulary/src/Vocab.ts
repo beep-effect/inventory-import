@@ -4,12 +4,14 @@
  * @packageDocumentation
  */
 
+import type * as R from "effect/Record"
+
 /**
  * The namespace IRI and known local names for each prefix.
  *
  * @category models
  */
-export type VocabShape = Readonly<Record<string, { readonly iri: string; readonly terms: ReadonlyArray<string> }>>
+export type VocabShape = R.ReadonlyRecord<string, { readonly iri: string; readonly terms: ReadonlyArray<string> }>
 
 /**
  * The qualified names permitted by the vocabulary.

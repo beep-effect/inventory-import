@@ -59,8 +59,8 @@ const configFor: {
   rule.id === "parse-validity"
     ? YamlLintConfig.make({ rules: {} })
     : O.match(O.fromUndefinedOr(fixture.setting), {
-        onNone: () => YamlLintConfig.make({ rules: { [rule.id]: "error" } }),
-        onSome: (setting: YamlLintRuleSetting) => YamlLintConfig.make({ rules: { [rule.id]: setting } })
+        onNone: () => YamlLintConfig.make({ rules: R.singleton(rule.id, "error") }),
+        onSome: (setting: YamlLintRuleSetting) => YamlLintConfig.make({ rules: R.singleton(rule.id, setting) })
       })
 )
 
@@ -315,7 +315,7 @@ export const testRuleInference: {
         const evidence = evidenceFor(dead, fixture.inputs)
         if (
           P.isNotUndefined(fixture.floors) &&
-          A.isReadonlyArrayNonEmpty(R.keys(fixture.floors)) &&
+          !R.isEmptyReadonlyRecord(fixture.floors) &&
           A.isReadonlyArrayEmpty(evidence.floors)
         ) {
           return true

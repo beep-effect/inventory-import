@@ -18,6 +18,7 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -1142,7 +1143,7 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
       // Another run of the same mutant, started in the same millisecond, still at work in its copy.
       const other = ".scratch/mutants-packages-shop-domain/sell-negative.0"
-      const result = yield* run({ sample: true, jobs: 1 }, { files: { ...tree, [`${other}/kept.txt`]: "its copy" } })
+      const result = yield* run({ sample: true, jobs: 1 }, { files: R.set(tree, `${other}/kept.txt`, "its copy") })
       expect(result.report.failed).toBe(false)
       expect(result.copies.length).toBe(3)
       // A copy's own folder is mktemp's `sell-negative.XXXXXX`, whose random part may start with 0: it is the other

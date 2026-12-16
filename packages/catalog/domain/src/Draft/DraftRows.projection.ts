@@ -147,7 +147,7 @@ type GroupKnown = GroupMade & { readonly step: string; readonly by: string }
 /** The facts of one import, read: the columns at each matching, each row's own decision, every act on a group. */
 type Known = {
   readonly columnsAt: ColumnsAt
-  readonly own: Readonly<Record<string, OwnKnown>>
+  readonly own: R.ReadonlyRecord<string, OwnKnown>
   readonly groups: ReadonlyArray<GroupKnown>
 }
 
@@ -163,7 +163,7 @@ const byChange = Order.mapInput(Order.Number, (group: GroupKnown) => group.chang
 const byAct = Order.mapInput(Order.Number, (fact: DraftFact.Own) => fact.act)
 
 /** One fact of each key: a row's latest act, a group's one record, a matching's one set of columns. */
-const latestOwn = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, DraftFact.Own>> =>
+const latestOwn = (facts: ReadonlyArray<DraftFact>): R.ReadonlyRecord<string, DraftFact.Own> =>
   R.map(
     A.groupBy(ownOf(facts), (fact) => fact.row),
     (own) => A.reduce(own, A.headNonEmpty(own), (latest, fact) => (latest.act >= fact.act ? latest : fact))
@@ -232,7 +232,7 @@ const knownOf = (facts: ReadonlyArray<DraftFact>): Known => {
 }
 
 /** Read the last undone decision on every row at the same place as the other inputs. */
-const ownUndone = (facts: ReadonlyArray<DraftFact>): Readonly<Record<string, number>> => {
+const ownUndone = (facts: ReadonlyArray<DraftFact>): R.ReadonlyRecord<string, number> => {
   const [, changes] = A.mapAccum(
     A.sort(ownOf(facts), byAct),
     HashMap.empty<string, DraftFact.Own>(),
@@ -622,7 +622,7 @@ const matchedLineOf = (input: {
   readonly importId: string
   readonly facts: ReadonlyArray<DraftFact>
   readonly compared: DraftCompared
-  readonly names: Readonly<Record<string, string>>
+  readonly names: R.ReadonlyRecord<string, string>
   readonly match: DraftFact.Matched
   readonly takenBack: ReadonlyArray<TakenBack>
 }): O.Option<DraftMatchActivity> => {
@@ -677,7 +677,7 @@ const matchedLineOf = (input: {
  */
 export const writesOf = (input: {
   readonly organizationId: O.Option<string>
-  readonly names: Readonly<Record<string, string>>
+  readonly names: R.ReadonlyRecord<string, string>
   readonly stored: ReadonlyArray<DraftFact>
   readonly compared: DraftCompared
   readonly batch: ReadonlyArray<DraftRowsInput>
@@ -817,7 +817,7 @@ export const DraftRowsLive = DraftRows.toLayer(
     const namesNow = Effect.fn("DraftRows.namesNow")(function* (input: {
       readonly organizationId: O.Option<string>
       readonly facts: ReadonlyArray<DraftFact>
-    }): Effect.fn.Return<Readonly<Record<string, string>>, StorageUnavailable> {
+    }): Effect.fn.Return<R.ReadonlyRecord<string, string>, StorageUnavailable> {
       if (O.isNone(input.organizationId)) return R.empty<string, string>()
       const organizationId = input.organizationId.value
       const unnamed = A.dedupe(
@@ -829,12 +829,13 @@ export const DraftRowsLive = DraftRows.toLayer(
       const found = yield* Effect.forEach(
         unnamed,
         (by) =>
-          Effect.map(memberNow(sessions, { id: by, organizationId }), (member) =>
-            O.map(member, (one) => [by, one.name] as const)
+          Effect.map(
+            memberNow(sessions, { id: by, organizationId }),
+            (member) => [by, O.map(member, (one) => one.name)] as const
           ),
         { concurrency: 1 }
       )
-      return R.fromEntries(A.getSomes(found))
+      return R.getSomes(R.fromEntries(found))
     })
     return Effect.fn("DraftRows.write")(function* (
       batch: ReadonlyArray<DraftRowsInput>

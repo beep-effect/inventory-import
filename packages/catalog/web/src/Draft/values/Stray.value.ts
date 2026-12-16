@@ -5,6 +5,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import { $I } from "../../internal/identity.ts"
@@ -36,7 +37,7 @@ export declare namespace Stray {
    * @category models
    */
   export interface Encoded {
-    readonly rows: Readonly<Record<string, Side.Encoded>>
+    readonly rows: R.ReadonlyRecord<string, Side.Encoded>
     readonly owed: ReadonlyArray<string>
     readonly closedAt: number
   }

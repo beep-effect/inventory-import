@@ -40,6 +40,7 @@ import { vi } from "vitest"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { HookRefused } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { relayHarness } from "../src/commands/Hook/EditHook.task.ts"
 import { EditRecord } from "../src/commands/Hook/EditOnce.schema.ts"
 import { CursorEditReply, cursorContextLimit } from "../src/commands/Hook/EditPayload.schema.ts"
 import { EditRecords } from "../src/commands/Hook/EditRecords.service.ts"
@@ -77,7 +78,7 @@ interface Hooked {
 const hooked = Effect.fn("HookCommandTest.hooked")(function* (input: {
   readonly hook: string
   readonly stdin: string
-  readonly env?: Readonly<Record<string, string>>
+  readonly env?: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<Hooked, never, Services> {
   const io = yield* HookIO
   yield* io.reset({ stdin: input.stdin, env: O.getOrElse(O.fromUndefinedOr(input.env), () => ({})) })
@@ -108,7 +109,7 @@ const checkout = new URL("../../../../../", import.meta.url).pathname
 /** A folder of its own under a folder of this checkout, removed when the case ends. */
 const plantedIn = (under: string) =>
   Effect.fn("HookCommandTest.planted")(function* (
-    files: Readonly<Record<string, string>>
+    files: R.ReadonlyRecord<string, string>
   ): Effect.fn.Return<string, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path | Scope.Scope> {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
@@ -165,7 +166,7 @@ layer(services, { timeout: "60 seconds" })("hook bash, run as Claude Code runs i
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Services> {
       const runs = yield* Effect.forEach(
         ["git push --force", "git push origin main", "git push origin v0.7.0"],
-        (command) => hooked({ hook: "bash", stdin: bash(command), env: { HOME: "/home/someone" } }),
+        (command) => hooked({ hook: "bash", stdin: bash(command), env: R.singleton("HOME", "/home/someone") }),
         { concurrency: 1 }
       )
       A.forEach(runs, (ran) => {
@@ -675,8 +676,16 @@ layer(services, { timeout: "60 seconds" })("hook schema-idiom, run as Claude Cod
         tool_name: "Write",
         tool_input: { file_path: path.join(folder, "wire.ts"), content: schemaSource }
       })
-      const first = yield* hooked({ hook: "schema-idiom", stdin: payload, env: { XDG_RUNTIME_DIR: runtime } })
-      const again = yield* hooked({ hook: "schema-idiom", stdin: payload, env: { XDG_RUNTIME_DIR: runtime } })
+      const first = yield* hooked({
+        hook: "schema-idiom",
+        stdin: payload,
+        env: R.singleton("XDG_RUNTIME_DIR", runtime)
+      })
+      const again = yield* hooked({
+        hook: "schema-idiom",
+        stdin: payload,
+        env: R.singleton("XDG_RUNTIME_DIR", runtime)
+      })
       const target = path.join(runtime, "target.json")
       yield* fs.writeFileString(target, "{}")
       yield* fs.symlink(target, path.join(runtime, "link.json"))
@@ -758,6 +767,28 @@ const countsOf = (line: EditRecord) =>
   A.map(line.laws, ({ law, fixed, refusedLines }) => [law, fixed, refusedLines] as const)
 
 layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and record", (it) => {
+  it.effect(
+    "delivers a refusal with unknown timing when a child returns an unreadable record",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlatformError.PlatformError | S.SchemaError,
+      Services | Scope.Scope
+    > {
+      const path = yield* Path.Path
+      const other = yield* otherCheckoutWithEdit(
+        `console.log("${relayHarness} invalid")\nconsole.error("refused in child")\nprocess.exit(2)\n`
+      )
+      const record = yield* recordFile()
+      const reply = yield* hooked({ hook: "edit", stdin: edit(path.join(other, "packages/x/src/a.ts")) }).pipe(
+        recordedAt(record)
+      )
+      assertFailure(reply.ended, HookRefused.make({}))
+      expect([reply.err, reply.out]).toEqual([["refused in child"], ""])
+      const { lines } = yield* recordsIn(record)
+      expect(A.map(lines, (line) => [line.outcome, line.diagnostic])).toEqual([["Refused", O.none()]])
+    }, Effect.scoped)
+  )
+
   it.effect(
     "writes the hazards law's fix and the formatting once, tells the agent, and records the counts and no path",
     Effect.fnUntraced(function* (): Effect.fn.Return<

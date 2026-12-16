@@ -192,7 +192,7 @@ interface DocxScan {
   readonly maxNodes: number
   readonly members: MutableHashMap.MutableHashMap<string, UnzipFile>
   readonly names: MutableHashSet.MutableHashSet<string>
-  readonly relationships: MutableHashMap.MutableHashMap<string, Readonly<Record<string, string>>>
+  readonly relationships: MutableHashMap.MutableHashMap<string, R.ReadonlyRecord<string, string>>
   readonly entries: MutableRef.MutableRef<number>
   readonly expanded: MutableRef.MutableRef<number>
   readonly failure: MutableRef.MutableRef<O.Option<DocTextErrorReason>>
@@ -302,7 +302,7 @@ const inflateMember =
 
 /** The namespace prefixes an element's attributes declare, the default namespace under the empty prefix. */
 const namespaceScope = (
-  attributes: Readonly<Record<string, string>>
+  attributes: R.ReadonlyRecord<string, string>
 ): MutableHashMap.MutableHashMap<string, string> => {
   const scope = MutableHashMap.empty<string, string>()
   A.forEach(R.toEntries(attributes), ([attribute, uri]) => {
@@ -345,8 +345,8 @@ const joinPathLikeMammoth = (link: { readonly source: string; readonly target: s
  */
 const scanRelationships =
   (scan: DocxScan) =>
-  (part: { readonly name: string; readonly text: string }): Readonly<Record<string, string>> => {
-    let targets: Readonly<Record<string, string>> = {}
+  (part: { readonly name: string; readonly text: string }): R.ReadonlyRecord<string, string> => {
+    let targets: R.ReadonlyRecord<string, string> = R.empty()
     let depth = 0
     let scopes: ReadonlyArray<MutableHashMap.MutableHashMap<string, string>> = []
     const remember = (relationship: { readonly target: string; readonly type: string }): void => {
@@ -389,16 +389,16 @@ const scanRelationships =
 
 const loadPart =
   (scan: DocxScan) =>
-  (part: { readonly file: UnzipFile; readonly name: string }): Readonly<Record<string, string>> => {
+  (part: { readonly file: UnzipFile; readonly name: string }): R.ReadonlyRecord<string, string> => {
     const content = inflateMember(scan)(part.file)
     if (O.isNone(content)) {
-      return {}
+      return R.empty()
     }
     MutableRef.update(scan.parts, A.append([part.name, content.value] as const))
     const text = decodeXmlText(content.value)
     if (O.isNone(text)) {
       refuse(scan)("Extraction")
-      return {}
+      return R.empty()
     }
     const targets = scanRelationships(scan)({ name: part.name, text: text.value })
     MutableHashMap.set(scan.relationships, part.name, targets)
@@ -408,14 +408,14 @@ const loadPart =
 /** Read one part once, keeping its bytes for the repacked archive; a missing part reads as no relationships. */
 const readPart =
   (scan: DocxScan) =>
-  (name: string): Readonly<Record<string, string>> => {
+  (name: string): R.ReadonlyRecord<string, string> => {
     const cached = MutableHashMap.get(scan.relationships, name)
     if (O.isSome(cached)) {
       return cached.value
     }
     const member = MutableHashMap.get(scan.members, name)
     if (failed(scan) || O.isNone(member)) {
-      return {}
+      return R.empty()
     }
     return loadPart(scan)({ file: member.value, name })
   }

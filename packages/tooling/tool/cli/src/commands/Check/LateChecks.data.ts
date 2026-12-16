@@ -64,7 +64,6 @@ export const lateCheckNames = [
   "The root laws",
   "The documentation laws",
   "The bans' ledgers against the last passing push",
-  "The documentation ledgers against the last passing push",
   "The slow tests and the live one",
   "The other workspaces' slow tests",
   "Type on the data grid",

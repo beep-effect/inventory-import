@@ -170,7 +170,7 @@ const decode: {
 )
 
 /** A row as a database hands it back. */
-type Row = Readonly<Record<string, unknown>>
+type Row = R.ReadonlyRecord<string, unknown>
 
 /** The writes of a store. */
 type Writes = Pick<OntologyStore, "assert" | "retract" | "declare" | "undeclare">
@@ -635,7 +635,7 @@ export const make: {
       (given: End, is: unknown): (property: PropertyExpression) => Effect.Effect<ReadonlyArray<unknown>, StoreError>
       (property: PropertyExpression, given: End, is: unknown): Effect.Effect<ReadonlyArray<unknown>, StoreError>
     } = dual(3, (property: PropertyExpression, given: End, is: unknown) => {
-      const types: Readonly<Record<End, ValueType>> = {
+      const types: R.ReadonlyRecord<End, ValueType> = {
         subject: compiled.typeOf(domainOf(property)),
         value: compiled.typeOf(rangeOf(property))
       }

@@ -136,7 +136,7 @@ const cmdlineOf = (process: FixtureProcess): string =>
 export const procFiles = (input: {
   readonly processes: ReadonlyArray<FixtureProcess>
   readonly host?: { readonly meminfo: string; readonly loadavg: string; readonly pressure: O.Option<string> }
-}): Readonly<Record<string, string>> => {
+}): R.ReadonlyRecord<string, string> => {
   const host = input.host ?? fixtureHost
   return R.fromEntries([
     ["meminfo", host.meminfo],
@@ -156,7 +156,7 @@ export const procFiles = (input: {
 /** Writes `files` under `root`, replacing what is there, so a test can change the table between two samples. */
 export const writeProc = Effect.fnUntraced(function* (input: {
   readonly root: string
-  readonly files: Readonly<Record<string, string>>
+  readonly files: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<void, PlatformError, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path

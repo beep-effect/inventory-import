@@ -418,19 +418,19 @@ export const provenanceTagAssignments = (provenance: BeepQaProvenance): Readonly
 /** The raw value of a beep QA tag in an exiftool record, when the record has it. */
 const rawAt =
   (name: BeepQaTagName) =>
-  (raw: Readonly<Record<string, unknown>>): O.Option<unknown> =>
+  (raw: R.ReadonlyRecord<string, unknown>): O.Option<unknown> =>
     R.get(raw, beepQaRawTagKey(name))
 
 /** The text of a beep QA tag in an exiftool record. */
 const rawTextAt =
   (name: BeepQaTagName) =>
-  (raw: Readonly<Record<string, unknown>>): O.Option<string> =>
+  (raw: R.ReadonlyRecord<string, unknown>): O.Option<string> =>
     O.flatMap(rawAt(name)(raw), textOf)
 
 /** The finite number of a beep QA tag in an exiftool record, written as a JSON number or as text. */
 const rawNumberAt =
   (name: BeepQaTagName) =>
-  (raw: Readonly<Record<string, unknown>>): O.Option<number> =>
+  (raw: R.ReadonlyRecord<string, unknown>): O.Option<number> =>
     O.flatMap(rawAt(name)(raw), finiteNumberOf)
 
 /**
@@ -459,7 +459,7 @@ const rawNumberAt =
  *
  * @category converting
  */
-export const provenanceFromRawTags = (raw: Readonly<Record<string, unknown>>): O.Option<BeepQaProvenance> =>
+export const provenanceFromRawTags = (raw: R.ReadonlyRecord<string, unknown>): O.Option<BeepQaProvenance> =>
   pipe(
     O.all({
       actionId: rawTextAt("actionId")(raw),

@@ -51,9 +51,9 @@ export const diagnosticPath = ({
   if (
     P.isString(file) &&
     Path.isAbsolute(file) &&
-    !A.some(R.keys(prefixes), (dir) => file === dir || Str.startsWith(file, dir + Path.sep))
+    !R.some(prefixes, (_, dir) => file === dir || Str.startsWith(file, dir + Path.sep))
   ) {
-    prefixes[file] = Path.relative(from, file)
+    R.assignProperty(prefixes, file, Path.relative(from, file))
   }
   const alternatives = A.sort(
     A.filter(R.keys(prefixes), (part) => part.length > 1),

@@ -46,7 +46,7 @@ const matchNoticesOf = (input: {
   readonly review: {
     readonly columnsAt: ColumnsAt
     readonly decisions: ReadonlyArray<DecisionRow>
-    readonly namesByChange: Readonly<Record<string, string>>
+    readonly namesByChange: R.ReadonlyRecord<string, string>
     readonly takenBack: ReadonlyArray<TakenBack>
   }
   readonly dismissed: ReadonlyArray<string>
@@ -54,7 +54,7 @@ const matchNoticesOf = (input: {
   readonly words: WordsShape
 }): ReadonlyArray<{ readonly key: string; readonly text: string }> => {
   const { review, dismissed, canDecide, words } = input
-  const decisions = R.fromEntries(A.map(review.decisions, (decision) => [decision.row, decision] as const))
+  const decisions = R.fromIterableBy(review.decisions, (decision) => decision.row)
   const matches = HashMap.fromIterable(A.map(review.columnsAt, (entry) => [entry.matching, entry] as const))
   const groups = A.groupBy(
     review.takenBack,
@@ -72,7 +72,7 @@ const matchNoticesOf = (input: {
           O.exists(change, (at) => saved.holds > at && decidedAgain(saved.decision, part))
         )
     )
-    const ordered = inFileOrder(R.fromEntries(A.map(affected, ({ rowId }) => [rowId, true] as const)))
+    const ordered = inFileOrder(R.fromIterableWith(affected, ({ rowId }) => [rowId, true] as const))
     const rows = A.map(ordered, ([rowId]) => rowId)
     if (A.isReadonlyArrayEmpty(rows)) return []
     const by = O.flatMap(change, (change) => R.get(review.namesByChange, String(change)))

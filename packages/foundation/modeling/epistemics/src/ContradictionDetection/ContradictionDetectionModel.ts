@@ -125,7 +125,7 @@ export type ContradictionDetectionVocabulary = ReturnType<typeof makeContradicti
  *   ContradictionMatchBasis: { fields: { leftEvidenceIds: S.NonEmptyArray(S.String) } },
  *   ContradictionProposalContent: { fields: { fact: S.JsonObject } }
  * })
- * R.keys(DetectionBeliefSchema.fields).length // => 9
+ * R.size(DetectionBeliefSchema.fields) // => 9
  * ```
  *
  * @category constructors
@@ -302,7 +302,7 @@ export const makeContradictionDetectionSnapshot = <
  *     }
  *   }
  * })
- * R.keys(DetectedContradictionSchema.fields).length // => 7
+ * R.size(DetectedContradictionSchema.fields) // => 7
  * ```
  *
  * @category constructors

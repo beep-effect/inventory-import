@@ -133,8 +133,7 @@ const canonContainer = (value: unknown): unknown => {
     return A.map(value, canon)
   }
   if (P.isObject(value)) {
-    const record = value
-    return R.fromEntries(A.map(R.keys(record), (key): [string, unknown] => [key, canon(record[key])]))
+    return R.map(value, canon)
   }
   return value
 }

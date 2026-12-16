@@ -12,6 +12,7 @@ import { assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -255,7 +256,11 @@ describe("each law over a tree", () => {
         )
       const at = (count: number) =>
         inTree(
-          { "packages/x/package.json": json({ name: "x" }), [ledger]: json({ [listed]: 2 }), [listed]: marked(count) },
+          {
+            "packages/x/package.json": json({ name: "x" }),
+            [ledger]: json(R.singleton(listed, 2)),
+            [listed]: marked(count)
+          },
           inRepository({ ledger: O.some(ledger), law: provenanceLaw })
         )
       const held = yield* at(2)

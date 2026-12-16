@@ -26,6 +26,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import type * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -49,7 +50,7 @@ type LiveFailure = GitFailure | PlatformError.PlatformError | OutputTooLarge
 type Live = Git | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 
 /** The machine's git configuration kept out, and the file protocol allowed for the superproject's local clones. */
-const surfaceEnv: Readonly<Record<string, string>> = {
+const surfaceEnv: R.ReadonlyRecord<string, string> = {
   GIT_ALLOW_PROTOCOL: "file",
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_SYSTEM: "/dev/null"
@@ -59,7 +60,7 @@ const surfaceEnv: Readonly<Record<string, string>> = {
 const GIT_2_38_FILE_SUBMODULE_OPT_IN: ReadonlyArray<string> = ["config", "protocol.file.allow", "always"]
 
 /** The locale and prompt pins the service runs git under, so a raw run reads the same words. */
-const servicePins: Readonly<Record<string, string>> = { LC_ALL: "C", GIT_TERMINAL_PROMPT: "0" }
+const servicePins: R.ReadonlyRecord<string, string> = { LC_ALL: "C", GIT_TERMINAL_PROMPT: "0" }
 
 /** The ceiling a raw run is collected under: the service's default. */
 const rawCeiling = GitOptions.make({}).maxOutputBytes

@@ -8,6 +8,7 @@
 
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import type * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -123,7 +124,7 @@ export const Engine = <E = never, R = never>(
       const password = yield* Effect.isEffect(options.password) ? options.password : Effect.succeed(options.password)
       const query: Lake.EngineShape["query"] = Effect.fn("ClickHouse.query")(function* (
         sql: string
-      ): Effect.fn.Return<ReadonlyArray<Readonly<Record<string, unknown>>>, StoreError> {
+      ): Effect.fn.Return<ReadonlyArray<R.ReadonlyRecord<string, unknown>>, StoreError> {
         const refused = (cause: unknown) => StoreError.make({ message: `ClickHouse refused: ${sql}`, cause })
         const response = yield* client
           .execute(

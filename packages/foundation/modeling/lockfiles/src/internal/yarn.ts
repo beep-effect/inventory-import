@@ -123,7 +123,7 @@ export const parseYarn = Effect.fn("YarnLockfile.parse")(function* (
   const raw = yield* YarnLockfileRaw.decodeUnknownEffect(document).pipe(Effect.mapError(validationFailure))
   const lockfileVersion = yield* yarnLockfileVersion(raw.__metadata)
   const decoded = yield* Effect.forEach(
-    A.filter(R.toEntries(raw), ([key]) => key !== "__metadata"),
+    R.toEntries(R.remove(raw, "__metadata")),
     ([key, value]) =>
       YarnEntry.decodeUnknownEffect(value).pipe(
         Effect.mapBoth({ onFailure: validationFailure, onSuccess: (entry) => [key, entry] as const })
@@ -254,9 +254,9 @@ const resolveYarnEdges = (input: {
     A.flatMap([input.entry.dependencies, input.entry.optionalDependencies], (section) =>
       P.isUndefined(section)
         ? []
-        : A.map(
-            R.toEntries(section),
-            ([name, range]) =>
+        : R.collect(
+            section,
+            (name, range) =>
               [
                 name,
                 input.locators.pipe(
@@ -302,9 +302,4 @@ const extractYarnWorkspacePath = (key: string): O.Option<string> =>
 const cleanYarnDeps = (deps: DependencyMap | undefined): DependencyMap | undefined =>
   P.isUndefined(deps)
     ? undefined
-    : R.fromEntries(
-        A.map(
-          R.toEntries(deps),
-          ([name, value]) => [name, Str.startsWith("npm:")(value) ? Str.slice(4)(value) : value] as const
-        )
-      )
+    : R.map(deps, (value) => (Str.startsWith("npm:")(value) ? Str.slice(4)(value) : value))

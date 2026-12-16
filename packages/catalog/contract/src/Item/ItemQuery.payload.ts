@@ -224,7 +224,7 @@ const countsOf: {
   (valueOf: (item: FacetItem) => string): (items: ReadonlyArray<FacetItem>) => Listed
   (items: ReadonlyArray<FacetItem>, valueOf: (item: FacetItem) => string): Listed
 } = dual(2, (items: ReadonlyArray<FacetItem>, valueOf: (item: FacetItem) => string): Listed =>
-  A.map(R.toEntries(A.groupBy(items, valueOf)), ([value, group]) => ({ value, count: group.length }))
+  R.collect(A.groupBy(items, valueOf), (value, group) => ({ value, count: group.length }))
 )
 
 const rangeOf = (ends: ReadonlyArray<number>): Range =>

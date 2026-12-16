@@ -39,7 +39,7 @@ describe("public vocabulary index", () => {
           A.map(R.keys(scheme.concepts), (notation) => `Concept inv:${key}-${notation}`)
         ),
         ...A.map(R.keys(source.gist.classes), (key) => `Class gist:${key}`),
-        ...A.map(R.toEntries(source.gist.properties), ([key, property]) => `${property.kind}Property gist:${key}`)
+        ...R.collect(source.gist.properties, (key, property) => `${property.kind}Property gist:${key}`)
       ]
       const actual = A.map(index.terms, ({ kind, id }) => `${kind} ${id}`)
       expect(index.version).toEqual(source.version)
@@ -94,7 +94,7 @@ describe("public vocabulary index", () => {
     "retains distinct Person identities, directed properties and controlled scheme membership",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const index = yield* publicIndex
-      const byId = R.fromEntries(A.map(index.terms, (term) => [term.id, term]))
+      const byId = R.fromIterableBy(index.terms, (term) => term.id)
       expect(byId["inv:Person"]).toMatchObject({
         label: "Person",
         iri: `${vocabulary.namespace}Person`,

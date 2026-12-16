@@ -23,7 +23,7 @@ import type { RowChanges, State } from "./values/State.value.ts"
  * @category getters
  */
 export const flying = (draft: State): Sides =>
-  O.match(draft.flight, { onNone: () => ({}), onSome: (flight) => flight.rows })
+  O.match(draft.flight, { onNone: R.empty<string, Sides[string]>, onSome: (flight) => flight.rows })
 
 /**
  * The rows an answer said the server holds, over the picture held.
@@ -31,7 +31,7 @@ export const flying = (draft: State): Sides =>
  * @category getters
  */
 export const landedRows = (draft: State): RowChanges =>
-  O.match(draft.landed, { onNone: () => ({}), onSome: (landed) => landed.rows })
+  O.match(draft.landed, { onNone: R.empty<string, RowChanges[string]>, onSome: (landed) => landed.rows })
 
 /**
  * The revision of the picture held, or 0 before one is.
@@ -47,7 +47,7 @@ export const heldAt = (draft: State): number =>
  * @category getters
  */
 export const heldDecisions = (draft: State): SavedDecisions =>
-  O.match(draft.held, { onNone: (): SavedDecisions => ({}), onSome: (held) => held.decisions })
+  O.match(draft.held, { onNone: (): SavedDecisions => R.empty(), onSome: (held) => held.decisions })
 
 /**
  * Applies the person's row decisions and removals to the decisions already held.

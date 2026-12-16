@@ -29,4 +29,4 @@ const generatesOnlyValid: {
   )
 )
 
-for (const name of R.keys(catalogRows)) generatesOnlyValid(catalogRows[name], name)
+for (const [name, row] of R.toEntries(catalogRows)) generatesOnlyValid(row, name)

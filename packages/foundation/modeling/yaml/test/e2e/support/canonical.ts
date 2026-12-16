@@ -18,7 +18,7 @@ import * as Str from "effect/String"
 import { YamlMap, YamlScalar, YamlSeq } from "@beep/yaml/YamlNode"
 import type { RawYamlDocument } from "@beep/yaml/YamlRawDocument"
 
-const DQ_SHORT_ESCAPES: Readonly<Record<string, string>> = {
+const DQ_SHORT_ESCAPES: R.ReadonlyRecord<string, string> = {
   "\\": "\\\\",
   '"': '\\"',
   "\n": "\\n",
@@ -30,7 +30,7 @@ const DQ_CONTROL_ESCAPES = R.fromEntries(
   A.makeBy(0x20, (code) => [String.fromCharCode(code), `\\x${Str.padStart(2, "0")(code.toString(16))}`])
 )
 
-const DQ_ESCAPES: Readonly<Record<string, string>> = { ...DQ_CONTROL_ESCAPES, ...DQ_SHORT_ESCAPES }
+const DQ_ESCAPES: R.ReadonlyRecord<string, string> = { ...DQ_CONTROL_ESCAPES, ...DQ_SHORT_ESCAPES }
 
 function renderSingleLineDoubleQuoted(s: string): string {
   let out = ""
