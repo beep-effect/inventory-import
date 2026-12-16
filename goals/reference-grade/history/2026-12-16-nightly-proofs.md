@@ -46,5 +46,28 @@ for `evolve-newday-taken` and the event date for `evolve-newday-day`. It keeps a
 expected classifications and their named rules. A separate test applies a Friday event
 directly to a full Thursday count to cover replay without an intervening closing event.
 
-Each replacement matched once in the selected branch. Hosted verification of the three
-mutations and the replay test is pending. The workstation ran no proof or mutation suite.
+Each replacement matched once in the selected branch. The workstation ran no proof
+or mutation suite.
+
+## The manual recovery
+
+[Run 49800847287](https://github.com/beep-effect/inventory-import/actions/runs/49800847287)
+started by manual dispatch at 12:51 UTC on `d426b57b8239495aba73ede8fc60a44cbff2c06d`.
+All 11 jobs passed. The scheduled streak remains at zero.
+
+The nine Step 8 manifests at that commit name 608 mutations. Matching each package and key
+against the job logs found exactly one result for each, with no extra results.
+
+- [Usage](https://github.com/beep-effect/inventory-import/actions/runs/49800847287/job/153432315890)
+  caught all 41 mutations. Rules caught 18, other proof assertions caught seven and stories caught 16.
+  The rule `ANewDayStartsAtOne` caught all three earlier survivors after
+  [#1986](https://github.com/beep-effect/inventory-import/pull/1986).
+- The four Catalog shards caught 84, 84, 84 and 83 mutations. The separate
+  [row-open job](https://github.com/beep-effect/inventory-import/actions/runs/49800847287/job/153432315814)
+  caught the last of the 336. Each Access shard caught 54.
+- [Stories](https://github.com/beep-effect/inventory-import/actions/runs/49800847287/job/153432315370)
+  caught 123 mutations across six packages, including the three Knowledge contract and four
+  Knowledge domain mutations added in [#2036](https://github.com/beep-effect/inventory-import/pull/2036).
+- [Catalog exploration](https://github.com/beep-effect/inventory-import/actions/runs/49800847287/job/153432315976)
+  passed with the same seed, 20803. The [proofs, search and fold](https://github.com/beep-effect/inventory-import/actions/runs/49800847287/job/153432315998)
+  also passed. The unread policies listed in the plan remain outside the search.
