@@ -374,12 +374,12 @@ const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
     yield* packageStep({ partition: "rest-modeling", name: "CI packages (modeling packages)" }),
     yield* packageStep({ partition: "rest-others", name: "CI packages (other workspaces)" }),
     [
-      runs("rest-app") && runsAppTests,
-      { name: "CI kit and Result controls", args: beep("app", "journey", "ui-verification") }
-    ],
-    [
       runs("rest-docs") && runsDocsBuild,
       { name: "CI static reference", args: ["run", "--cwd", "apps/docs", "test:reference"] }
+    ],
+    [
+      runs("rest-app") && runsAppTests,
+      { name: "CI kit and Result controls", args: beep("app", "journey", "ui-verification") }
     ]
   ]
   return A.map(
