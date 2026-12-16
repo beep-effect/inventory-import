@@ -390,7 +390,7 @@ export const packageLookup = Effect.fn("Docs.packageLookup")(function* (
 /**
  * Render the lookup result in concise text, with the same data and order as JSON.
  *
- * @category rendering
+ * @category converting
  */
 export const lookupText = (result: LookupResult): ReadonlyArray<Line> => {
   const header = `${A.length(result.results)} of ${result.total} matches in ${result.package}${result.ambiguous ? " (ambiguous)" : ""}`
@@ -422,7 +422,7 @@ export const lookupText = (result: LookupResult): ReadonlyArray<Line> => {
 /**
  * Encode the versioned output for JSON consumers.
  *
- * @category rendering
+ * @category converting
  */
 export const lookupJson = (result: LookupResult): Effect.Effect<ReadonlyArray<Line>, RepoError> =>
   UnknownValue.FromJson.encodeUnknownEffect(result).pipe(
