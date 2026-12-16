@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:af8c4bbbf099aa3d3183c5c748868df2996f1b789c6159a8661b8dd1cca9ea39",
+  "review_key": "similar-code:review:v1:fd95cca62f94ca51d9e0584922600d0cff8386a1f349ab0bcc249a27d792a80b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pageFontsOf lists the font dictionaries of one page's resources with their keys; fontsOf walks every page's fonts and settles each one's embedding into PdfFont records. One page's listing versus the document's report."
+}

@@ -39,6 +39,7 @@ const personOf = ([at, row]: readonly [MemberAt, StoredMember]): O.Option<Person
   O.map(row.account, (account) =>
     Person.make({
       memberId: at.memberId,
+      userId: row.account,
       name: account,
       email: O.none(),
       role: row.role,

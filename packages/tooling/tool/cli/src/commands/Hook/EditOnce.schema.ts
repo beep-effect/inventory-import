@@ -17,6 +17,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { PeakBytes, PressureHarness } from "../Check/Pressure.schema.ts"
+import { Sha256Hex } from "../Ci/PrePushWorkflows.schema.ts"
 import { ImportRepair } from "../Fix/Fix.schema.ts"
 import { EditWrite } from "./Hook.schema.ts"
 
@@ -308,7 +309,8 @@ export declare namespace EditTimes {
  * One line a call, appended to `<git common dir>/beep/edit-hook.ndjson`, which every worktree of the clone shares.
  * `laws` names only the laws that fixed or refused something. There is no path, no file name, no line and no code:
  * `ending`, the law names and the harness are the only words. A line written before the harness and the peak were
- * recorded reads them back as none. `EditRecord.FromJson` is one line as JSON text, as it is appended and read back.
+ * recorded reads them back as none. The optional digest identifies the hook sources shared by both checkouts.
+ * `EditRecord.FromJson` is one line as JSON text, as it is appended and read back.
  *
  * @category models
  */
@@ -318,6 +320,11 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
     at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the call began" })),
     // literal-case: typed on the command line (`beep hook edit`), so a later hook can share the file
     hook: S.Literal("edit").pipe(S.annotateKey({ description: "The hook that wrote the line" })),
+    hookDigest: Sha256Hex.pipe(
+      S.annotateKey({ description: "Digest of the hook and advice sources, absent for older or mixed calls" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     ending: EditEnding.pipe(
       S.annotateKey({ description: "The edited file's ending; none when no file was read" }),
       S.OptionFromOptionalKey
@@ -378,6 +385,7 @@ export declare namespace EditRecord {
     readonly v: 1
     readonly at: string
     readonly hook: "edit"
+    readonly hookDigest?: Sha256Hex.Encoded
     readonly ending?: EditEnding.Encoded
     readonly outcome: EditOutcome.Encoded
     readonly fixEnd: FixStageEnd.Encoded

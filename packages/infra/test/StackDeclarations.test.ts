@@ -121,7 +121,11 @@ const repoSettings = {
   PRODUCTION_APPROVER: "release-reviewer",
   SIGN_UP: signUpList,
   PREVIEW_TEST_ACCOUNT_PASSWORD: "synthetic-preview-password",
-  PREVIEW_ACCESS: previewEmailList
+  PREVIEW_ACCESS: previewEmailList,
+  SEED_OPERATOR_EMAIL: "operator@example.test",
+  SEED_OPERATOR_PASSWORD: "synthetic-operator-password",
+  PREVIEW_AGENT_CLIENT_ID: "synthetic-agent-client-id",
+  PREVIEW_AGENT_CLIENT_SECRET: "synthetic-agent-client-secret"
 }
 
 const cacheSettings = {
@@ -206,9 +210,15 @@ layer(
         ["OPENROUTER_API_KEY", "Production"],
         ["CLOUDFLARE_API_TOKEN", "Preview"],
         ["PREVIEW_TEST_ACCOUNT_PASSWORD", "Preview"],
+        ["SEED_OPERATOR_EMAIL", "Preview"],
+        ["SEED_OPERATOR_PASSWORD", "Preview"],
+        ["PREVIEW_AGENT_CLIENT_ID", "Preview"],
+        ["PREVIEW_AGENT_CLIENT_SECRET", "Preview"],
         ["PREVIEW_ACCESS", "Preview"],
         ["STAGING_CLOUDFLARE_API_TOKEN", "Staging"],
         ["STAGING_TEST_ACCOUNT_PASSWORD", "Staging"],
+        ["SEED_OPERATOR_EMAIL", "Staging"],
+        ["SEED_OPERATOR_PASSWORD", "Staging"],
         ["TURBO_CACHE_READ_TOKEN", undefined],
         ["TURBO_CACHE_WRITE_TOKEN", "TurboCacheWrite"]
       ])
@@ -449,9 +459,15 @@ layer(declarationLayer({ stage: "prod", env: { ...repoSettings, DEPLOY_WITHOUT_M
           ["SIGN_UP", "Production"],
           ["CLOUDFLARE_API_TOKEN", "Preview"],
           ["PREVIEW_TEST_ACCOUNT_PASSWORD", "Preview"],
+          ["SEED_OPERATOR_EMAIL", "Preview"],
+          ["SEED_OPERATOR_PASSWORD", "Preview"],
+          ["PREVIEW_AGENT_CLIENT_ID", "Preview"],
+          ["PREVIEW_AGENT_CLIENT_SECRET", "Preview"],
           ["PREVIEW_ACCESS", "Preview"],
           ["STAGING_CLOUDFLARE_API_TOKEN", "Staging"],
-          ["STAGING_TEST_ACCOUNT_PASSWORD", "Staging"]
+          ["STAGING_TEST_ACCOUNT_PASSWORD", "Staging"],
+          ["SEED_OPERATOR_EMAIL", "Staging"],
+          ["SEED_OPERATOR_PASSWORD", "Staging"]
         ])
         expect(A.filter(R.keys(stack.resources), Str.startsWith("TurboCache"))).toEqual([])
       })
@@ -1022,21 +1038,24 @@ for (const stage of ["pr-42", "staging"] as const) {
         PREVIEW_ACCESS: previewEmailList,
         PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
         STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.STAGING_TEST_ACCOUNT_PASSWORD,
-        AUTH_INTEGRATION_OPERATOR_EMAILS: "operator@example.test"
+        SEED_OPERATOR_EMAIL: "operator@example.test"
       }
     })
-  )(`${stage} with the auth trial's operator list`, (it) => {
+  )(`${stage} with the seed operator's address`, (it) => {
     it.effect(
       "binds the one operator list to both Workers",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Effect.Error<typeof inventoryForStage>,
-        Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+        RenderError,
+        Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
       > {
         yield* inventoryForStage
         const stack = yield* Alchemy.Stack
         expect(Redacted.isRedacted(websiteEnv(stack).AUTH_OPERATOR_EMAILS)).toBe(true)
         expect(Redacted.isRedacted(modelEnv(stack).AUTH_OPERATOR_EMAILS)).toBe(true)
+        const siteOperators = yield* readSecret(websiteEnv(stack).AUTH_OPERATOR_EMAILS)
+        const modelOperators = yield* readSecret(modelEnv(stack).AUTH_OPERATOR_EMAILS)
+        expect([siteOperators, modelOperators]).toEqual(["operator@example.test", "operator@example.test"])
       })
     )
   })
@@ -1100,45 +1119,49 @@ layer(declarationLayer({ stage: "auth-integration", env: {} }))("unconfigured au
   )
 })
 
-layer(declarationLayer({ stage: "prod", env: { OPENROUTER_API_KEY: modelKeyValue, SIGN_UP: signUpList } }))(
-  "production inventory",
-  (it) => {
-    it.effect(
-      "declares no seeds and answers only on its custom hostname, with its key and sign-up list",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        RenderError,
-        Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
-      > {
-        const result = yield* inventoryForStage
-        const stack = yield* Alchemy.Stack
-        expect(resourceProps(stack, "Database")).toMatchObject({ importFiles: [] })
-        expect(stack.resources).not.toHaveProperty("Documentation")
-        expect(websiteEnv(stack)).not.toHaveProperty("APP_HISTORY")
-        expect(resourceProps(stack, "Website")).toMatchObject({
-          workersDev: false,
-          domain: { name: "inventory.beep-effect.com", zoneName: "beep-effect.com" }
-        })
-        expect(resourceProps(stack, "HttpsRedirect")).toMatchObject({
-          target: "http://inventory.beep-effect.com/*",
-          actions: [{ id: "always_use_https" }]
-        })
-        const env = websiteEnv(stack)
-        const modelKey = yield* readSecret(env.OPENROUTER_API_KEY)
-        expect(modelKey).toBe(modelKeyValue)
-        const signUp = yield* readSecret(env.SIGN_UP)
-        expect(signUp).toBe(signUpList)
-        expect(env).not.toHaveProperty("TEST_ACCOUNT_PASSWORD")
-        expect(result).toMatchObject({
-          model: "a model answers",
-          signUp: "the named emails",
-          testAccountPassword: "none: this stage has no test account",
-          opens: "for anyone; sign-in is the lock"
-        })
+layer(
+  declarationLayer({
+    stage: "prod",
+    env: { OPENROUTER_API_KEY: modelKeyValue, SIGN_UP: signUpList, SEED_OPERATOR_EMAIL: "operator@example.test" }
+  })
+)("production inventory", (it) => {
+  it.effect(
+    "declares no seeds and answers only on its custom hostname, with its key and sign-up list",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RenderError,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
+    > {
+      const result = yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      expect(resourceProps(stack, "Database")).toMatchObject({ importFiles: [] })
+      expect(stack.resources).not.toHaveProperty("Documentation")
+      expect(websiteEnv(stack)).not.toHaveProperty("APP_HISTORY")
+      expect(resourceProps(stack, "Website")).toMatchObject({
+        workersDev: false,
+        domain: { name: "inventory.beep-effect.com", zoneName: "beep-effect.com" }
       })
-    )
-  }
-)
+      expect(resourceProps(stack, "HttpsRedirect")).toMatchObject({
+        target: "http://inventory.beep-effect.com/*",
+        actions: [{ id: "always_use_https" }]
+      })
+      const env = websiteEnv(stack)
+      expect(env).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
+      expect(modelEnv(stack)).not.toHaveProperty("AUTH_OPERATOR_EMAILS")
+      const modelKey = yield* readSecret(env.OPENROUTER_API_KEY)
+      expect(modelKey).toBe(modelKeyValue)
+      const signUp = yield* readSecret(env.SIGN_UP)
+      expect(signUp).toBe(signUpList)
+      expect(env).not.toHaveProperty("TEST_ACCOUNT_PASSWORD")
+      expect(result).toMatchObject({
+        model: "a model answers",
+        signUp: "the named emails",
+        testAccountPassword: "none: this stage has no test account",
+        opens: "for anyone; sign-in is the lock"
+      })
+    })
+  )
+})
 
 layer(declarationLayer({ stage: "prod", env: R.singleton("DEPLOY_WITHOUT_MODEL_KEY", "true") }))(
   "production inventory without a model key, on purpose",
@@ -1171,7 +1194,7 @@ layer(
     env: {
       PREVIEW_ACCESS: previewEmailList,
       PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
-      GITHUB_HEAD_REF: "feat/purchasing-demo"
+      GITHUB_HEAD_REF: "fix/purchasing-guest-choice"
     }
   })
 )("purchasing preview", (it) => {
@@ -1205,6 +1228,7 @@ layer(
     env: {
       PREVIEW_ACCESS: previewEmailList,
       PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
+      GITHUB_HEAD_REF: "feat/purchasing-demo",
       OPENROUTER_API_KEY: modelKeyValue,
       SIGN_UP: signUpList
     }

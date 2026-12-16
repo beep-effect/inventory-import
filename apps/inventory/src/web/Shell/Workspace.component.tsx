@@ -47,6 +47,8 @@ import { noImport } from "./Shell.atoms.ts"
 import { offeredPages } from "./Shell.rules.ts"
 import { AppPath } from "./values/AppPath.value.ts"
 
+import "@/Runtime/Catalog.runtime"
+
 // Each page is its own chunk, fetched when it is first opened: the shell loads without the review table, the
 // spreadsheet reader or the other pages.
 const importPage: ChunkLoad<typeof import("@inventory/catalog-web/Import/ImportPage.screen")> = () =>

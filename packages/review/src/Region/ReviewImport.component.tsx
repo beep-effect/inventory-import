@@ -89,6 +89,7 @@ export function ReviewImportDownload(props: ReviewImportDownloadProps) {
 
 type ReviewImportActionProps = {
   readonly main: Primary
+  readonly needsConfirmation: boolean
   readonly ready: number
   readonly held: number
   readonly importing: boolean
@@ -127,6 +128,10 @@ export function ReviewImportAction(props: ReviewImportActionProps) {
   return <ActiveImportButton {...props} />
 }
 
+// When there is no dialog the primary press itself commits the rows.
+const directConfirmation = ({ main, needsConfirmation }: ReviewImportActionProps) =>
+  !needsConfirmation && Primary.$is("Import")(main) ? main.label : undefined
+
 function ActiveImportButton(props: ReviewImportActionProps) {
   const label = useImportLabel(props)
   const idle = Primary.$is("Idle")(props.main)
@@ -134,6 +139,7 @@ function ActiveImportButton(props: ReviewImportActionProps) {
     <Button
       ref={props.buttonRef}
       data-import-button=""
+      data-agent-confirm={directConfirmation(props)}
       variant={props.waits || idle ? "outline" : "default"}
       size={props.narrow ? "touch" : "sm"}
       className={props.confirmOpen ? "invisible flex-none" : "flex-none"}

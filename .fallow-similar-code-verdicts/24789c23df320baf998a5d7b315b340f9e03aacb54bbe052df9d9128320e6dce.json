@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:24789c23df320baf998a5d7b315b340f9e03aacb54bbe052df9d9128320e6dce",
+  "review_key": "similar-code:review:v1:40b3225db314148767d324eae0de8c2982545dee7dfb39d1e119719f7de0bbae",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "failure builds an OutboxStoredAttachmentError with a count of attachments; refusal builds an OutboxAttachmentError for a local file. Constructors of two different error types."
+}

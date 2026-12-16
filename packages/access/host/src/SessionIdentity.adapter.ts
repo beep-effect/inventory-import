@@ -107,6 +107,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
   /** `Sessions` for a build: `production` picks the sign-in defaults. */
   static readonly layer = (build: {
     readonly production: boolean
+    readonly postgresAuth?: boolean
     readonly passkey?: boolean
     readonly authenticator?: boolean
     readonly emailCode?: boolean
@@ -142,6 +143,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
               TestAccountsOffer.make({ password: testAccountPassword, accounts: offered })
             ),
             pwnedPasswordCheck: settings.pwnedPasswordCheck,
+            canCreateOrganization: settings.organizationCreation.canCreateOrganization,
             signUp: signUpOfferOf(settings.signUp)
           })
           const session = yield* requestSession({ auth, headers }).pipe(sessionRefused)

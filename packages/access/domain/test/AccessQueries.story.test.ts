@@ -43,6 +43,7 @@ it.effect("People lists the reader's own organization's people who are in, and n
     Story.provide(CurrentActor, sessionOf({ who: ana, role: "editor" })),
     Story.query(People, {}, (people) => {
       expect(A.map(people, (person) => person.memberId)).toEqual([ana.memberId, bo.memberId, cy.memberId])
+      expect(A.map(people, (person) => person.userId)).toEqual(A.map([ana, bo, cy], (person) => O.some(person.userId)))
       expect(A.map(people, (person) => person.role)).toEqual(["admin", "editor", "admin"])
     })
   )

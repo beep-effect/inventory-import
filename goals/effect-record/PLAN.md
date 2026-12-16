@@ -7,20 +7,20 @@ description: Prove a key count, migrate confirmed sites by file owner, then use 
 # Plan for adopting effect/Record
 
 Seeded 2026-12-15 from the [signed brief](../../explorations/effect-record/BRIEF.md).
-Launched 2026-12-15. No current blocker. The [specification](SPEC.md)
-owns acceptance. Benjamin's approval of the exact trait is required at step 8.
+Launched 2026-12-15. The [specification](SPEC.md)
+owns acceptance. Benjamin approved the [read-order trait](../../explorations/traits/decisions/2026-12-15-preserve-dictionary-read-order.md) at step 8.
 
 | # | Step | Status |
 | --- | --- | --- |
 | 1 | Reconcile the pinned census with the launch revision. Verify export drift and scope, assign each file to one writer and open the [migration and pattern inventories](inventory.md). | done [proof](history/2026-12-15-launch.md) |
 | 2 | Prove REC-3554 end to end. Replace the ledger key count with R.size, add regression coverage, verify the inferred count type and record the first migration and pattern. | done [proof](history/2026-12-15-launch.md) |
-| 3 | Resolve the 827 reviews and adjudicate new findings with their owners. Read every related row with its lead. Test uncertain assumptions, preserve representative controls and record the separate example review. | doing |
-| 4 | Migrate all confirmed sites in file-disjoint batches, including type-only and isolated changes. Update both inventories with each batch. Recheck callers and package boundaries before merging. | doing |
-| 5 | Repeat every export search on current source. Reconcile changed sites, newly introduced opportunities and remaining exceptions. Return new confirmations to step 4. Audit the pattern inventory before implementing a rule. | todo |
-| 6 | Replay fixtures against existing diagnostics. Probe type-aware Oxlint. Implement and document the new blocking law for proven gaps, using a typed repository check if needed. Measure cost and coverage. | todo |
-| 7 | Integrate the check into local quality commands, change selection and hosted CI. Demonstrate the failing regression and passing restoration in both environments. | todo |
-| 8 | Extend the idiom hook and skills from migrated examples. Ask Benjamin to approve the five-field judgment trait, then save it with its decision and standards entry. Verify positive and silent cases. | todo |
-| 9 | Repeat the final search and quality checks including enforcement code, verify every acceptance item and merge the separate closeout PR. Confirm completion from main. | todo |
+| 3 | Resolve the 827 reviews and adjudicate new findings with their owners. Read every related row with its lead. Test uncertain assumptions, preserve representative controls and record the separate example review. | done [proof](history/2026-12-15-review.md) |
+| 4 | Migrate all confirmed sites in file-disjoint batches, including type-only and isolated changes. Update both inventories with each batch. Recheck callers and package boundaries before merging. | done [proof](history/2026-12-15-traversals.md) |
+| 5 | Repeat every export search on current source. Reconcile changed sites, newly introduced opportunities and remaining exceptions. Return new confirmations to step 4. Audit the pattern inventory before implementing a rule. | done [proof](history/2026-12-16-audit.md) |
+| 6 | Replay fixtures against existing diagnostics. Probe type-aware Oxlint. Implement and document the new blocking law for proven gaps, using a typed repository check if needed. Measure cost and coverage. | done [proof](history/2026-12-15-enforcement.md) |
+| 7 | Integrate the check into local quality commands, change selection and hosted CI. Demonstrate the failing regression and passing restoration in both environments. | done [proof](history/2026-12-15-enforcement.md) |
+| 8 | Extend the idiom hook and skills from migrated examples. Ask Benjamin to approve the five-field judgment trait, then save it with its decision and standards entry. Verify positive and silent cases. | done [proof](history/2026-12-15-enforcement.md) |
+| 9 | Repeat the final search and quality checks including enforcement code, verify every acceptance item and merge the separate closeout PR. Confirm completion from main. | done [proof](history/2026-12-16-audit.md) |
 
 ## First slice
 
@@ -73,3 +73,19 @@ Name `goals/effect-record` in every goal PR. Follow the [goal run procedure](../
 Record what changed, what was learned and residual limitations in the closing note
 during the separate documentation closeout. Only after that PR merges can
 `bun run beep goals done effect-record` establish `goals/effect-record: complete`.
+
+## Closing note
+
+[PR 1968](https://github.com/beep-effect/inventory-import/pull/1968) replaced
+the first ledger count. [PR 1996](https://github.com/beep-effect/inventory-import/pull/1996)
+extended the migration across the repository and added the typed check,
+edit hook and guidance. [PR 2018](https://github.com/beep-effect/inventory-import/pull/2018)
+covered a release fixture added during integration. The [audit](history/2026-12-16-audit.md)
+reconciles the original 4,564 observations and the later discoveries.
+
+Counting keys needs no value reads. A traversal can change which getters run,
+and an update can evaluate the replacement before the original copy. That
+distinction explains why the law blocks proven key counts while the hook
+asks the author to check read order. A similar type distinction matters for
+index signatures. Changing their spelling can remove number from keyof.
+The [inventory](inventory.md) preserves these exceptions and their evidence.

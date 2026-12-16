@@ -557,6 +557,27 @@ layer(services, { timeout: "120 seconds" })("hook edit, run as Claude Code runs 
   )
 
   it.effect(
+    "lets the parent render advice on a pass and keeps the child's advice on a refusal",
+    Effect.fnUntraced(
+      function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
+        vi.stubEnv("BEEP_EDIT_HARNESS", relayHarness)
+        const path = yield* Path.Path
+        const folder = yield* planted({ "pass.ts": switchSource, "refuse.ts": switchSource + spacedFallbacks })
+        const passed = yield* hooked({ hook: "edit", stdin: edit(path.join(folder, "pass.ts")) })
+        assertSuccess(passed.ended, undefined)
+        expect(passed.out).toContain(relayHarness)
+        expect(passed.out).not.toContain("effect/Match")
+        const refused = yield* hooked({ hook: "edit", stdin: edit(path.join(folder, "refuse.ts")) })
+        assertFailure(refused.ended, HookRefused.make({}))
+        expect(A.join(refused.err, "\n")).toContain("effect/Match")
+        expect(refused.out).toContain(relayHarness)
+      },
+      Effect.scoped,
+      Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs()))
+    )
+  )
+
+  it.effect(
     "leaves a file .oxfmtrc.json ignores as it was written, and still says what the three hooks say",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
       const path = yield* Path.Path
@@ -785,7 +806,9 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       assertFailure(reply.ended, HookRefused.make({}))
       expect([reply.err, reply.out]).toEqual([["refused in child"], ""])
       const { lines } = yield* recordsIn(record)
-      expect(A.map(lines, (line) => [line.outcome, line.diagnostic])).toEqual([["Refused", O.none()]])
+      expect(A.map(lines, (line) => [line.outcome, line.diagnostic, line.hookDigest])).toEqual([
+        ["Refused", O.none(), O.none()]
+      ])
     }, Effect.scoped)
   )
 
@@ -810,6 +833,7 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
       assertSuccess(ran.ended, undefined)
       expect([ran.err, hintOf(ran.out), text]).toEqual([[], hazardNotice, expected])
       const said = yield* recordsIn(record)
+      expect(A.getSomes(A.map(said.lines, (line) => line.hookDigest))).toHaveLength(1)
       expect(A.map(said.lines, (line) => [line.outcome, line.fixEnd, line.ending, countsOf(line)])).toEqual([
         ["Passed", "Settled", O.some("ts"), [["hazards", 1, 0]]]
       ])

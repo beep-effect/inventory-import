@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:578eade1c42ce21c17d3cb9eee0aa80bdb665c4c59bb951aef6daca791945c1f",
+  "review_key": "similar-code:review:v1:55255de14fa1686bd0d3d60a853a535f3e64858de7f8bd75abda80e2705755c4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OutboxHandlers.test conversationMessage builds a received message in one conversation with a change key and a required sender and time; OutboxBasis.test message builds a message whose sender and time may be absent, to test how the basis reads gaps. Fixtures shaped for different cases."
+}

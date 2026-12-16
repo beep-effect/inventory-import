@@ -758,10 +758,11 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const importButton = React.useRef<HTMLButtonElement>(null)
   // The confirm step is opened by the import button without being its trigger, so it hands focus back itself.
   const backToImport = () => importButton.current
+  const needsConfirmation = counts.needs + counts.cannot + counts.out > 0
   const { pressMain, lookAt, confirm } = importConfirmation({
     mode: props.mode,
     main,
-    needsConfirmation: counts.needs + counts.cannot + counts.out > 0,
+    needsConfirmation,
     readResult: () => result({ views, problemKinds, words }),
     chooseFilter,
     setConfirmOpen,
@@ -838,6 +839,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const importButtonNode = actions.canImport ? (
     <ReviewImportAction
       main={main}
+      needsConfirmation={needsConfirmation}
       ready={counts.ready}
       held={held}
       importing={importing}

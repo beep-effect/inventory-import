@@ -208,6 +208,9 @@ describe("people", () => {
         assertDefined(admin)
         assertDefined(editor)
         assertDefined(viewer)
+        admin.userId.pipe(O.contains(danaAccount.userId), assertTrue)
+        editor.userId.pipe(O.contains(marcusAccount.userId), assertTrue)
+        assertNone(viewer.userId)
         admin.email.pipe(O.contains(danaAccount.email), assertTrue)
         editor.email.pipe(O.contains(marcusAccount.email), assertTrue)
         assertNone(viewer.email)
@@ -752,6 +755,7 @@ describe("people", () => {
 
   const person = Person.make({
     memberId: marcus.member.id,
+    userId: O.some(marcusAccount.userId),
     name: marcus.member.name,
     role: marcus.member.role,
     email: O.none(),

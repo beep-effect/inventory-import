@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:052ab5181935686b351cd99d9b4efebe2cc31b3d93672c43ccb95b5015b79a19",
+  "review_key": "similar-code:review:v1:56f255f18f772f49da5b9919645cb0a91455efafd6f3ae4f8fbd373c6b9501cd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refOfKind builds a message or conversation reference from a typed kind and an id; kindOfRef reads the kind back from a reference. Inverse mappings."
+}

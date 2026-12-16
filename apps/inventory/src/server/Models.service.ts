@@ -439,7 +439,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
    * The models `inMemoryOn` hosts, on a memory host `platform` and the catalog's `catalogStores`: the model Worker's own
    * composition (`modelsOn`), behind the model Worker's own sessions over the one session lookup this Worker already
    * holds. A test that sends what the model Worker itself sends (its cron's seed) builds these once and gives them to
-   * `overHosted` as well. The access model is hosted on its stores' twins in memory: no page reaches it here.
+   * `overHosted` as well. The access model is hosted on its stores' twins in memory.
    */
   static readonly hostedInMemory = <A, E, R, E2, R2>(host: MemoryHost<A, E, R, E2, R2>) =>
     modelsOn({
@@ -470,7 +470,8 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         // Each hosted model's member Api, by the name its address carries, resolved in that model's own context.
         const members: R.ReadonlyRecord<HostedModel, ApiServer> = {
           usage: yield* Effect.provideContext(UsageMemberApi, hosted.usage),
-          catalog: yield* Effect.provideContext(CatalogMemberApi, hosted.catalog)
+          catalog: yield* Effect.provideContext(CatalogMemberApi, hosted.catalog),
+          access: yield* Effect.provideContext(AccessMemberApi, hosted.access)
         }
         const usageServer: ModelsShape["usageServer"] = UsageServerApi.clientInProcess.pipe(
           Effect.provideContext(hosted.usage),

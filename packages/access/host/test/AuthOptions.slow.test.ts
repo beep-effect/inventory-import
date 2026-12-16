@@ -124,6 +124,53 @@ it.effect(
 )
 
 it.effect(
+  "refuses direct organization creation even with a system user id on an operator-led host",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | void> {
+    const store = makeStore()
+    const auth = betterAuth(
+      withTestUtils(
+        authOptions({
+          ...choices,
+          database: memoryAdapter(store),
+          secret,
+          rateLimit: false,
+          canCreateOrganization: false
+        })
+      )
+    )
+    const { test } = yield* Effect.promise(() => auth.$context)
+    const ada = yield* Effect.tryPromise({
+      try: () => test.saveUser(test.createUser({ name: "Ada", email: "ada@example.test" })),
+      catch: rejectedAuthCall
+    })
+    const headers = yield* Effect.tryPromise({
+      try: () => test.getAuthHeaders({ userId: ada.id }),
+      catch: rejectedAuthCall
+    })
+    const body = { name: "Closed Works", slug: "closed-works" }
+    const attempts = [
+      Effect.tryPromise({ try: () => auth.api.createOrganization({ headers, body }), catch: rejectedAuthCall }),
+      Effect.tryPromise({
+        try: () => auth.api.createOrganization({ body: { ...body, userId: ada.id } }),
+        catch: rejectedAuthCall
+      })
+    ]
+    yield* Effect.forEach(
+      attempts,
+      (attempt) =>
+        attempt.pipe(
+          Effect.asVoid,
+          Effect.flip,
+          Effect.tap((failure) => Effect.sync(() => expect(failure.cause).toMatchObject({ status: "FORBIDDEN" })))
+        ),
+      { concurrency: 1, discard: true }
+    )
+    expect(store["organization"]).toEqual([])
+    expect(store["member"]).toEqual([])
+  })
+)
+
+it.effect(
   "lets an account create its fifth organization and refuses the sixth",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | void> {
     const store = makeStore()

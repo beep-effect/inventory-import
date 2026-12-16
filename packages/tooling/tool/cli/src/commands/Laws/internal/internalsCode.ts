@@ -203,10 +203,34 @@ interface Fit {
 }
 
 /** Node's order of pattern keys: the longest text before the `*` first, then the longest key. */
-const bySpecificity: Order.Order<Fit> = Order.mapInput(
-  Order.Number,
-  (fit: Fit) => -(O.getOrElse(Str.indexOf("*")(fit.key), () => 0) * 10_000 + fit.key.length)
+const bySpecificity: Order.Order<Fit> = Order.flip(
+  Order.combine(
+    Order.mapInput(Order.Number, (fit: Fit) => O.getOrElse(Str.indexOf("*")(fit.key), () => 0)),
+    Order.mapInput(Order.Number, (fit: Fit) => fit.key.length)
+  )
 )
+
+/**
+ * The winning export key, keeping null and conditional targets visible to manifest editors.
+ *
+ * @category getters
+ */
+export const matchingExport = (input: {
+  readonly exports: R.ReadonlyRecord<string, unknown>
+  readonly subpath: string
+}): O.Option<Fit> => {
+  const exact = isPattern(input.subpath) ? O.none() : R.get(input.exports, input.subpath)
+  if (O.isSome(exact)) return O.some({ key: input.subpath, value: exact.value, taken: "" })
+  const fits = A.filterMap(
+    R.toEntries(input.exports),
+    Filter.fromPredicateOption(([key, value]) =>
+      isPattern(key)
+        ? O.map(captureOf({ pattern: key, text: input.subpath }), (taken): Fit => ({ key, value, taken }))
+        : O.none()
+    )
+  )
+  return A.head(A.sort(fits, bySpecificity))
+}
 
 /**
  * The files a subpath of a package opens, as Node resolves `exports`; none when no key fits it or the key that fits
@@ -226,24 +250,15 @@ const bySpecificity: Order.Order<Fit> = Order.mapInput(
 export const openedBy = (input: {
   readonly exports: R.ReadonlyRecord<string, unknown>
   readonly subpath: string
-}): O.Option<ReadonlyArray<string>> => {
-  const exact = isPattern(input.subpath) ? O.none() : R.get(input.exports, input.subpath)
-  if (O.isSome(exact)) return O.liftPredicate(targetsOf(exact.value), A.isReadonlyArrayNonEmpty)
-  const fits = A.filterMap(
-    R.toEntries(input.exports),
-    Filter.fromPredicateOption(([key, value]) =>
-      isPattern(key)
-        ? O.map(captureOf({ pattern: key, text: input.subpath }), (taken): Fit => ({ key, value, taken }))
-        : O.none()
-    )
-  )
-  return O.flatMap(A.head(A.sort(fits, bySpecificity)), (fit) =>
+}): O.Option<ReadonlyArray<string>> =>
+  O.flatMap(matchingExport(input), (fit) =>
     O.liftPredicate(
-      A.map(targetsOf(fit.value), (target) => Str.replace("*", fit.taken)(target)),
+      isPattern(fit.key)
+        ? A.map(targetsOf(fit.value), (target) => A.join(Str.split("*")(target), fit.taken))
+        : targetsOf(fit.value),
       A.isReadonlyArrayNonEmpty
     )
   )
-}
 
 /**
  * One way into a file: the key that opens it and the subpath an import would write.
@@ -281,7 +296,7 @@ export const waysInto = (input: {
         isPattern(key)
           ? O.map(captureOf({ pattern: target, text: file }), (taken): Way => ({
               key,
-              subpath: Str.replace("*", taken)(key)
+              subpath: A.join(Str.split("*")(key), taken)
             }))
           : target === file
             ? O.some<Way>({ key, subpath: key })
@@ -632,11 +647,11 @@ const keyBreaks = (pkg: PackageRead): ReadonlyArray<Break> => {
 }
 
 /** The `internal/` folders of a workspace, each from its folder. */
-const internalFolders = (pkg: PackageRead): ReadonlyArray<string> =>
+const internalFolders = (files: ReadonlyArray<string>): ReadonlyArray<string> =>
   A.dedupe(
     A.filterMap(
-      pkg.files,
-      Filter.fromPredicateOption(({ within }) =>
+      files,
+      Filter.fromPredicateOption((within) =>
         O.map(internalAt(within), (at) => Str.slice(0, at + "/internal".length)(within))
       )
     )
@@ -659,12 +674,18 @@ const denyKeyOf = (input: {
       : O.none()
   })
 
-/** The breaks of the rules read from where a workspace's `internal/` folders are. */
-const folderBreaks = (pkg: PackageRead): ReadonlyArray<Break> => {
-  const exported = O.getOrElse(pkg.exports, (): R.ReadonlyRecord<string, unknown> => R.empty())
-  return A.flatMap(internalFolders(pkg), (folder) => {
+/**
+ * Every missing null key needed to close an internal folder against the export patterns.
+ *
+ * @category getters
+ */
+export const missingInternalDenials = (input: {
+  readonly exports: R.ReadonlyRecord<string, unknown>
+  readonly files: ReadonlyArray<string>
+}): ReadonlyArray<{ readonly key: string; readonly folder: string }> =>
+  A.flatMap(internalFolders(input.files), (folder) => {
     const needed = A.dedupe(
-      A.flatMap(R.toEntries(exported), ([key, value]) =>
+      A.flatMap(R.toEntries(input.exports), ([key, value]) =>
         isPattern(key)
           ? A.filterMap(
               targetsOf(value),
@@ -673,8 +694,20 @@ const folderBreaks = (pkg: PackageRead): ReadonlyArray<Break> => {
           : A.empty<string>()
       )
     )
-    const open = A.filter(needed, (key) => !O.exists(R.get(exported, key), P.isNull))
-    return A.map(open, (key) =>
+    return A.map(
+      A.filter(needed, (key) => !O.exists(R.get(input.exports, key), P.isNull)),
+      (key) => ({ key, folder })
+    )
+  })
+
+/** The breaks of the rules read from where a workspace's `internal/` folders are. */
+const folderBreaks = (pkg: PackageRead): ReadonlyArray<Break> =>
+  A.map(
+    missingInternalDenials({
+      exports: O.getOrElse(pkg.exports, (): R.ReadonlyRecord<string, unknown> => R.empty()),
+      files: A.map(pkg.files, ({ within }) => within)
+    }),
+    ({ key, folder }) =>
       Break.make({
         rule: "undenied-internal",
         dir: pkg.dir,
@@ -683,9 +716,7 @@ const folderBreaks = (pkg: PackageRead): ReadonlyArray<Break> => {
         detail: `a pattern key can reach ${folder}/: no "${key}": null`,
         vendored: pkg.vendored
       })
-    )
-  })
-}
+  )
 
 /** The file of a workspace a relative specifier names: as written, then with an ending, then its index. */
 const fileNamed = (input: {

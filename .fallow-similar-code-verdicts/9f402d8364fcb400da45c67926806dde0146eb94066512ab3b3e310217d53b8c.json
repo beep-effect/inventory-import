@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9f402d8364fcb400da45c67926806dde0146eb94066512ab3b3e310217d53b8c",
+  "review_key": "similar-code:review:v1:01226f2ee94670e11025bf848d80e5370a0d2485871ccd2ce03ece02d74bc471",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "accessAt orders the boundary, location and kind checks before consulting checkDeclaration. The latter alone distinguishes declared, test-only and missing dependencies. A declared dependency alone cannot grant access."
+}

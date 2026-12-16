@@ -1,0 +1,43 @@
+{
+  "name": "@beep/tesseract",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Tesseract OCR driver: page recognition with word confidence, installed language models and script detection",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [],
+  "exports": {
+    "./package.json": "./package.json",
+    "./Tesseract": "./src/Tesseract.service.ts",
+    "./TesseractModels": "./src/TesseractModels.schema.ts",
+    "./TesseractOutput": "./src/TesseractOutput.rules.ts"
+  },
+  "scripts": {
+    "check": "tsrs -p tsconfig.test.json",
+    "doc-findings": "beep-cli laws doc-findings",
+    "doc-inputs": "beep-cli docs model --package . --inputs-only --use-prepared-inputs",
+    "docs:model": "beep-cli docs model --package . --force --use-prepared-inputs",
+    "encoded:write": "beep-cli laws encoded --write --package .",
+    "examples:write": "beep-cli docs examples --write --package .",
+    "lint": "oxlint --quiet src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@beep/commands": "workspace:*",
+    "@beep/file-processing": "workspace:*",
+    "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/utils": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@beep/memory-file-system": "workspace:*",
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "beep": {
+    "family": "drivers"
+  }
+}

@@ -396,7 +396,7 @@ const elsewhere = Effect.fn("EditOnce.elsewhere")(function* (input: {
     return { answer, child: childRecord(settled.value) }
   }
   yield* formatHook(input.payload)
-  const answer = yield* withinDeadline(lawHooksAnswerOn(input))
+  const answer = yield* withinDeadline(lawHooksAnswerOn({ ...input, relay: false }))
   return { answer, child: O.none() }
 })
 
@@ -460,6 +460,7 @@ const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (input: {
   readonly here: string
   readonly fixes: EditFixes
   readonly started: number
+  readonly recipient: Recipient
 }): Effect.fn.Return<EditCall, RepoError, Repo | Platform> {
   const edited = yield* editedIn({ payload: input.payload, endings: formatted })
   if (O.isNone(edited)) return skipped
@@ -472,7 +473,7 @@ const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (input: {
   const done = yield* writtenOnce({ edited: edited.value, fixes: input.fixes })
   if (EditWrite.is.ChangedUnder(done.written)) return { ...skipped, done: O.some(done), ending }
   const left = yield* timeLeft(input.started)
-  const said = yield* lawHooksAnswerOn(judged).pipe(Effect.timeoutOption(left))
+  const said = yield* lawHooksAnswerOn({ ...judged, relay: input.recipient.relay }).pipe(Effect.timeoutOption(left))
   const answer = withNotice({ answer: O.flatten(said), done })
   const outcome = O.isNone(said) ? "Skipped" : judgedAs(answer)
   return { child: O.none(), answer, done: O.some(done), ending, outcome }
@@ -513,6 +514,7 @@ interface Measurement {
   readonly delivered: O.Option<DateTime.Utc>
   readonly began: DateTime.Utc
   readonly call: EditCall
+  readonly hookDigest: O.Option<string>
   readonly total: number
   readonly harness: O.Option<PressureHarness>
   readonly peak: O.Option<PeakBytes>
@@ -529,6 +531,7 @@ const relayedRecord =
       Struct.assign(child, {
         at: at.began,
         harness: at.harness,
+        hookDigest: O.filter(child.hookDigest, (digest) => O.contains(at.hookDigest, digest)),
         peak: higherPeak(child.peak, at.peak),
         ms: EditTimes.make({ fix: child.ms.fix, total: at.total }),
         diagnostic: O.zipWith(child.diagnostic, at.delivered, ({ first }, delivered) => ({
@@ -548,6 +551,7 @@ const recordOf = (at: Measurement): EditRecord => {
     v: 1,
     at: at.began,
     hook: "edit",
+    hookDigest: O.isSome(at.call.done) ? at.hookDigest : O.none(),
     ending: at.call.ending,
     outcome: at.call.outcome,
     fixEnd,
@@ -594,9 +598,27 @@ interface TimedCall {
   readonly record: (delivered: O.Option<DateTime.Utc>) => Effect.Effect<void, never, Stdio.Stdio>
 }
 
+// hereRepo starts in the hook source directory. Read once per batch and let a missing file leave the digest unknown.
+const hookDigestOf = Effect.fn("EditOnce.hookDigestOf")(function* (): Effect.fn.Return<string, RepoError, Repo> {
+  const repo = yield* Repo
+  const sources = yield* Effect.forEach(
+    [
+      "EditOnce.task.ts",
+      "EditHook.task.ts",
+      "EditStage.data.ts",
+      "../Laws/SchemaOperations.check.ts",
+      "../Laws/internal/schemaOperationsCode.ts"
+    ],
+    (file) => repo.text(repo.resolve(file)),
+    { concurrency: 1 }
+  )
+  return yield* repo.sha256(new TextEncoder().encode(A.join(sources, "\0")))
+})
+
 /** Time one file separately, then record delivery only once the whole reply has been emitted. */
 const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
   readonly recipient: Recipient
+  readonly digest: Effect.Effect<O.Option<string>, never, Repo>
   readonly written: DateTime.Utc
   readonly payload: string
   readonly here: string
@@ -604,6 +626,7 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
 }): Effect.fn.Return<O.Option<TimedCall>, never, Repo | Platform> {
   const began = yield* DateTime.now
   const started = yield* Clock.currentTimeMillis
+  const hookDigest = yield* input.digest
   const call = yield* editHookCall({ ...input, started }).pipe(
     Effect.catchCause((cause) =>
       Effect.logDebug("The edit hook failed; a hook never stops an edit", cause).pipe(
@@ -619,7 +642,7 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
     delivered: O.Option<DateTime.Utc>
   ): Effect.fn.Return<void, never, Stdio.Stdio> {
     const line = yield* Effect.try({
-      try: () => recordOf({ began, call, total, harness, peak, written: input.written, delivered }),
+      try: () => recordOf({ began, call, hookDigest, total, harness, peak, written: input.written, delivered }),
       catch: () => Unencodable.make({ message: "The edit hook's record line" })
     }).pipe(Effect.option)
     if (O.isNone(line)) return
@@ -679,9 +702,15 @@ export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (
 ): Effect.fn.Return<void, HookRefused, Platform | Stdio.Stdio> {
   const written = yield* DateTime.now
   const recipient = yield* recipientOf()
+  const digest = yield* Effect.cached(
+    hookDigestOf().pipe(
+      Effect.asSome,
+      Effect.catchCause(() => Effect.succeedNone)
+    )
+  )
   const measured = yield* Effect.forEach(
     payloadsOf(payload),
-    (one) => fromHere((here) => recordedCall({ payload: one, here, fixes: hereFixes, written, recipient })),
+    (one) => fromHere((here) => recordedCall({ payload: one, here, fixes: hereFixes, written, recipient, digest })),
     { concurrency: 1 }
   )
   const calls = A.getSomes(measured)

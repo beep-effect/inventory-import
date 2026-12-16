@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a1a025f8fd4dd953d8554d4206ef7b2d41ade5104e8c127e045f6cc0591b600b",
+  "review_key": "similar-code:review:v1:c152573aaf6fdf5777bb8748533c17a59dc4189e99fadad76cc6b8d3372f4d0a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OutboxAuditLog.test draftCreated varies time, draft id and attachments; OutboxCheckDrafts.test created varies draft id, internet message id and whether the record is pinned to an event. Fixtures for different tests."
+}

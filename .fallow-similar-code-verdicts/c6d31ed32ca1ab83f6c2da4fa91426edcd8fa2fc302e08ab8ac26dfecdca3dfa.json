@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c6d31ed32ca1ab83f6c2da4fa91426edcd8fa2fc302e08ab8ac26dfecdca3dfa",
+  "review_key": "similar-code:review:v1:8a5614dc864e8cdad78319fe5ac632d29fb3cd7e320958bc53e14d0123ce3cd2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entriesOf already delegates the family and index checks to wrongPattern. It then scans other source files for an alias collision and returns the export edits or reuses an existing key. The predicate alone cannot construct those edits."
+}

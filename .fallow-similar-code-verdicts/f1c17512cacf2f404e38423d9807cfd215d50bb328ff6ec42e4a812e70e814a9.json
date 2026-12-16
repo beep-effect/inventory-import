@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f1c17512cacf2f404e38423d9807cfd215d50bb328ff6ec42e4a812e70e814a9",
+  "review_key": "similar-code:review:v1:b6259d786bb36292f5d5c41e9a3b02e6289bda9db110766c00d614497069cac4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both match on which of the two forms is shown and take the same pair of form boxes. copyCredentialsOnSwitch writes the typed email and password into the other form and returns the form to show next; activeFormState writes nothing and reads which form is pending, whose press it was and which boxes are on screen. One is an act on a switch, the other a read on every render."
+}

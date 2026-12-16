@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7677a84a1329918a03655436c673cae0cf70bd9efe33f92f086803f849c7659d",
+  "review_key": "similar-code:review:v1:57dc6b809e51cee8920b589008536b6827d22bedcb00e7878c875292d2402f68",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "toOutboxToolError maps one failure to an OutboxToolError; finalizeOutboxTool applies it to a handler's effect. finalizeOutboxTool already reuses toOutboxToolError."
+}

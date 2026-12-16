@@ -43,11 +43,74 @@
         "src/WorkItem/{Correction,Digest,Ruling,Separation}.rules.ts",
         "src/**/*.{command,event,state,transition,union,rejection}.ts",
         "src/**/*.model.ts",
+        "src/**/*.port.ts",
+        "src/**/*.rules.ts",
+        "src/internal/*.ts",
         "src/**/*.{view,query,projection,stream,policy,saga,external,api,middleware,context,rewrite,compaction,schema,value,id}.ts",
         "test/**/*.verify.test.ts",
         "test/**/*.lock.json",
         "$TURBO_ROOT$/tsconfig.base.json",
         "$TURBO_ROOT$/vendor/alchemy/*.tgz",
+        "$TURBO_ROOT$/vitest.shared.ts"
+      ],
+      "outputs": []
+    },
+    "mutants:sample": {
+      "dependsOn": [
+        "@inventory/patches#patches:installed",
+        "@beep/repo-cli#transit",
+        "@beep/identity#transit",
+        "@beep/jsonc#transit",
+        "@beep/schema#transit",
+        "@inventory/kernel#transit",
+        "@inventory/knowledge-contract#transit"
+      ],
+      "inputs": [
+        "package.json",
+        "turbo.json",
+        "tsconfig.json",
+        "vitest.config.ts",
+        "src/**",
+        "mutants/**",
+        "test/Separation.story.test.ts",
+        "test/WorkItem.story.test.ts",
+        "test/commandStory.ts",
+        "$TURBO_ROOT$/vendor/alchemy/*.tgz",
+        "$TURBO_ROOT$/packages/kernel/package.json",
+        "$TURBO_ROOT$/packages/kernel/src/**",
+        "$TURBO_ROOT$/packages/knowledge/contract/package.json",
+        "$TURBO_ROOT$/packages/knowledge/contract/src/**",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/vitest.shared.ts"
+      ],
+      "outputs": []
+    },
+    "mutants": {
+      "dependsOn": [
+        "@inventory/patches#patches:installed",
+        "@beep/repo-cli#transit",
+        "@beep/identity#transit",
+        "@beep/jsonc#transit",
+        "@beep/schema#transit",
+        "@inventory/kernel#transit",
+        "@inventory/knowledge-contract#transit"
+      ],
+      "inputs": [
+        "package.json",
+        "turbo.json",
+        "tsconfig.json",
+        "vitest.config.ts",
+        "src/**",
+        "mutants/**",
+        "test/Separation.story.test.ts",
+        "test/WorkItem.story.test.ts",
+        "test/commandStory.ts",
+        "$TURBO_ROOT$/vendor/alchemy/*.tgz",
+        "$TURBO_ROOT$/packages/kernel/package.json",
+        "$TURBO_ROOT$/packages/kernel/src/**",
+        "$TURBO_ROOT$/packages/knowledge/contract/package.json",
+        "$TURBO_ROOT$/packages/knowledge/contract/src/**",
+        "$TURBO_ROOT$/tsconfig.base.json",
         "$TURBO_ROOT$/vitest.shared.ts"
       ],
       "outputs": []

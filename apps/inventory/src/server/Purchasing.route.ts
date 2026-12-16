@@ -27,7 +27,9 @@ import {
   confirmedPurchasingRequest,
   needsPurchasingMember,
   purchasingRequest,
-  purchasingWrite
+  purchasingResponse,
+  purchasingWrite,
+  savedSampleSignIn
 } from "./Purchasing.rules.ts"
 
 /**
@@ -39,18 +41,18 @@ export interface PurchasingBinding {
   readonly fetch: typeof globalThis.fetch
 }
 
-const answer = (status: number) => (message: string) =>
-  HttpServerResponse.raw(Response.json({ message }, { status, headers: { "Cache-Control": "no-store" } }), { status })
-
 const raw = (response: Response) => HttpServerResponse.raw(response, { status: response.status })
+const problem = (status: number) => (message: string) =>
+  Response.json({ message }, { status, headers: { "Cache-Control": "no-store" } })
+const answer = (status: number) => (message: string) => raw(problem(status)(message))
 
 const forward = (service: PurchasingBinding) => (request: Request | Response) =>
   request instanceof Response
-    ? Effect.succeed(raw(request))
+    ? Effect.succeed(request)
     : Effect.tryPromise({
         try: () => service.fetch(request),
-        catch: () => "Purchasing could not be reached."
-      }).pipe(Effect.match({ onSuccess: raw, onFailure: answer(502) }))
+        catch: () => "PurchasingUnavailable"
+      }).pipe(Effect.orElseSucceed(() => problem(502)("Purchasing could not be reached.")))
 
 const withRouter = HttpRouter.use
 
@@ -86,7 +88,11 @@ export const purchasingRoutes = (binding: PurchasingBinding | undefined) =>
       const digest = yield* Digest.Digest
       const send = forward(service.value)
       const proxy = (input: Parameters<typeof purchasingRequest>[0]) =>
-        purchasingRequest(input).pipe(Effect.flatMap(send))
+        purchasingRequest(input).pipe(
+          Effect.flatMap(send),
+          Effect.map(purchasingResponse(input.request)),
+          Effect.map(raw)
+        )
 
       // The router ignores a trailing slash. Only redirect the bare path, never the shell itself.
       const guest = (request: Request) =>
@@ -124,7 +130,7 @@ export const purchasingRoutes = (binding: PurchasingBinding | undefined) =>
           )
         const read = result.value
         const handoff = yield* confirmedPurchasingRequest({ member: { organizationId, memberId }, read })
-        return yield* send(handoff)
+        return yield* send(handoff).pipe(Effect.map(raw))
       })
 
       const handle = Effect.fnUntraced(
@@ -149,7 +155,7 @@ export const purchasingRoutes = (binding: PurchasingBinding | undefined) =>
           return yield* proxy({ request: source, member: { organizationId, memberId } })
         },
         Effect.provideService(Digest.Digest, digest),
-        Effect.catchTag("NotSignedIn", () => Effect.succeed(answer(401)("Sign in again to open this saved sample."))),
+        Effect.catchTag("NotSignedIn", () => Effect.succeed(answer(401)(savedSampleSignIn))),
         Effect.orElseSucceed(() => answer(503)("The exercise could not be opened. Try again."))
       )
       yield* router.add("GET", "/purchasing", handle(false))

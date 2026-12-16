@@ -273,6 +273,7 @@ export class MemoryMembership extends S.Opaque<MemoryMembership, { readonly bran
   } = dual(2, (row: MemoryMembership, account: O.Option<MemoryAccount>): Person =>
     Person.make({
       memberId: row.member.id,
+      userId: MemoryMembership.userOf(row),
       name: O.match(account, { onNone: () => row.member.name, onSome: (a) => a.name }),
       email: O.map(account, (a) => a.email),
       role: row.member.role,

@@ -16,6 +16,7 @@ import { JsoncFingerprint } from "@beep/jsonc/JsoncFingerprint"
 
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Digest } from "@inventory/knowledge-contract/values/Digest.value"
+import type { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
 import type { Revision } from "@inventory/knowledge-contract/values/Revision.value"
 import type { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
 
@@ -26,7 +27,7 @@ type Ruling = {
   readonly head: Revision
   readonly commandId: string
 } & (
-  | { readonly ruling: "Accept" | "Reject"; readonly proposalDigest: Digest }
+  | { readonly ruling: "Accept" | "Reject"; readonly proposalId: ProposalId; readonly proposalDigest: Digest }
   | { readonly ruling: "Withdraw"; readonly item: WorkItemRef }
 )
 
@@ -64,7 +65,8 @@ export const proposalDigest = (proposal: Claim) =>
   })
 
 /**
- * Bind the ruling to the organization, reviewed head and command. A withdrawal names the step directly.
+ * Bind an acceptance or return to the exact submission even when two claims hash alike.
+ * A withdrawal names the step directly.
  *
  * @category converting
  */
@@ -72,5 +74,5 @@ export const rulingDigest = (decision: Ruling) => {
   const context = Struct.pick(decision, ["organizationId", "head", "commandId", "ruling"])
   return decision.ruling === "Withdraw"
     ? fingerprint({ ...context, item: decision.item })
-    : fingerprint({ ...context, proposalDigest: decision.proposalDigest })
+    : fingerprint({ ...context, proposalId: decision.proposalId, proposalDigest: decision.proposalDigest })
 }

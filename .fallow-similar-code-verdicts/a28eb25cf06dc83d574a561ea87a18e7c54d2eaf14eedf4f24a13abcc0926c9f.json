@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a28eb25cf06dc83d574a561ea87a18e7c54d2eaf14eedf4f24a13abcc0926c9f",
+  "review_key": "similar-code:review:v1:dcb005b6b2729da349d352022ff3e0d902f06e8b601cb503b08c485e08dd3eca",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "optionalText reads a string setting and trims it to present text; optionalInt reads a whole-number setting and fails when it is not one. Different config types and failure wording."
+}

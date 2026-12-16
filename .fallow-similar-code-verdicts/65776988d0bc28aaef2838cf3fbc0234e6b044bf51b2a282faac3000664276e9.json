@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:65776988d0bc28aaef2838cf3fbc0234e6b044bf51b2a282faac3000664276e9",
+  "review_key": "similar-code:review:v1:7ddd82dd9bfce609e44b87f3b2dda870d904826486d4122e391aceddc0263beb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "resolvedSetting keeps a non-empty setting that is not an unresolved 1Password reference and keeps read failures; setVariable keeps any non-empty variable and treats a read failure as absent. Different rules, in unrelated packages."
+}

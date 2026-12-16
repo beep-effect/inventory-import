@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2e46478e6cf644492c24bfd377ff24d477999c216a352c3c87d4986c4e3a8b50",
+  "review_key": "similar-code:review:v1:aae0e62f70bcf037d83c4f583ca869bd133344616b4be80b525906c4d43e72a1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "agent-record's finished encodes text and uses a supplied exit code; pdf-tools' handleWith accepts a streamed stdout and always reports exit zero."
+}

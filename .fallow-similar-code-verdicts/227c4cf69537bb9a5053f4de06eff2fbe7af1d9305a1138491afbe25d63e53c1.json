@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:227c4cf69537bb9a5053f4de06eff2fbe7af1d9305a1138491afbe25d63e53c1",
+  "review_key": "similar-code:review:v1:fbc4a7ce9795555e426d3a9309a30f453fd2746ed3f51e944222777b7a6489bd",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "decodeOutput, in the NLP MCP streaming test, decodes a tool's streamed answer against a test schema and fails with the bare SchemaError; decodeRequest passes an M365 caller's request through when it already is the type and otherwise decodes it, failing with an M365 RequestEncoding error. Different packages, inputs and failures."
+}

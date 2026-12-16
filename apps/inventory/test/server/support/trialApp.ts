@@ -95,7 +95,10 @@ export const openTrialApp = Effect.fn("TrialAppTest.openTrialApp")(function* (in
     Effect.sync(() =>
       toServe(
         makeApp({
-          access: (build) => accessServices(build).pipe(Layer.provideMerge(Layer.merge(AccessAdaptersD1, guarded))),
+          access: (build) =>
+            accessServices({ ...build, postgresAuth: true }).pipe(
+              Layer.provideMerge(Layer.merge(AccessAdaptersD1, guarded))
+            ),
           database: D1.layer({ db: source }),
           identity: SessionIdentityLive,
           sessions: SessionLookupLive,

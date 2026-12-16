@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1a40208cb428538fec800afe85a27e43d6b1220d18690551ca6495a9908690fd",
+  "review_key": "similar-code:review:v1:535a54b82bcafcdd94331c422c66fe96b2dd284a4f253309682f3685ea95c6d8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "writeRaster writes the PPM the scripted pdftoppm produces; writeOutputs picks which scripted tool writes what and calls it. Writer versus dispatcher."
+}

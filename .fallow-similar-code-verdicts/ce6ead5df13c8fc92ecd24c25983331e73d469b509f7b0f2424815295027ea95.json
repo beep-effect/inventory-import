@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ce6ead5df13c8fc92ecd24c25983331e73d469b509f7b0f2424815295027ea95",
+  "review_key": "similar-code:review:v1:541f985c3bcd1c26d85e154e39a59d614e0f025c3e5b94c2e10d06eeae6ba37e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both join byte chunks into one array: doc-text's concatChunks in its DOCX reader, pdf-tools' concatBytes in its test support that crafts PDFs. Two independent driver packages; a test fixture cannot import doc-text's private helper and no shared byte helper exists in the workspace."
+}

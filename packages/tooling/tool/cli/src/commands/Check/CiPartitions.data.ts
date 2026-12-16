@@ -274,7 +274,7 @@ export const partitions: ReadonlyArray<Partition> = [
     required: "Check",
     work: PartitionWork.cases.Packages.make({
       selection: PackageSelection.cases.Named.make({ packages: appAndLongTests }),
-      extras: ["StartupCpu"]
+      extras: ["StartupCpu", "UiVerification"]
     }),
     runner: packageChecks("turbo-runs-rest-app"),
     reach: profiled("rest"),

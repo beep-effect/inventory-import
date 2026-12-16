@@ -48,7 +48,7 @@ import { TestAccount } from "@inventory/access-contract/Session/values/TestAccou
 import { TestAccountsOffer } from "@inventory/access-contract/Session/values/TestAccountsOffer.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { Activity } from "@inventory/kernel/Activity"
-import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { ActivityId, MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
 it.each([
@@ -154,6 +154,7 @@ describe("every schema generates only valid values", () => {
 
 const features = SignInFeatures.make({ testAccounts: O.none(), pwnedPasswordCheck: false })
 const featuresWire = { testAccounts: null, pwnedPasswordCheck: false }
+const selfServiceWire = { canCreateOrganization: true }
 
 describe("the wire", () => {
   it.effect(
@@ -163,38 +164,44 @@ describe("the wire", () => {
       const wire = yield* SessionState.encodeEffect(state)
       expect(wire).toEqual({
         status: "SignedOut",
-        features: { testAccounts: null, pwnedPasswordCheck: false, signUp: "Closed" }
+        features: { ...featuresWire, ...selfServiceWire, signUp: "Closed" }
       })
       assertNone(actorOfSession(state))
     })
   )
 
   it.effect(
-    "a person with no account is null on the wire and none in code, and comes back the same",
+    "a null or omitted account id decodes as none and encodes as null",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const wire = { memberId: "mem_priya", name: "Priya Raman", email: null, role: "viewer", joinedAt: null }
       const person = yield* Person.decodeUnknownEffect(wire)
+      assertNone(person.userId)
+      const unlinkedWire = Struct.assign(wire, { userId: null })
+      const explicitlyUnlinked = yield* Person.decodeUnknownEffect(unlinkedWire)
+      expect(explicitlyUnlinked).toEqual(person)
       assertNone(person.email)
       assertNone(person.joinedAt)
       const back = yield* Person.encodeEffect(person)
-      expect(back).toEqual(wire)
+      expect(back).toEqual(unlinkedWire)
     })
   )
 
   it.effect(
-    "preserves a person's known joining time in both directions",
+    "preserves a linked person's account and known joining time in both directions",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const wire = {
         memberId: "mem_priya",
+        userId: "usr_priya",
         name: "Priya Raman",
-        email: null,
+        email: "priya@example.test",
         role: "viewer",
         joinedAt: "2026-11-18T09:30:00.000Z"
       } satisfies Person.Encoded
       const person = Person.make({
         memberId: MemberId.make(wire.memberId),
+        userId: UserId.makeOption(wire.userId),
         name: wire.name,
-        email: O.none(),
+        email: AccountEmail.decodeOption(wire.email),
         role: wire.role,
         joinedAt: O.some(DateTime.makeUnsafe(wire.joinedAt))
       })
@@ -222,7 +229,7 @@ describe("the session cases", () => {
   const signedInWire = {
     email: "dana@example.test",
     organizations: [{ id: "org_prairie", name: "Example Works" }],
-    features: { ...featuresWire, signUp: "Closed" }
+    features: { ...featuresWire, ...selfServiceWire, signUp: "Closed" }
   } satisfies Omit<NoOrganization.Encoded, "status">
 
   it("keeps the session discriminants in vocabulary order", () => {
@@ -263,7 +270,7 @@ describe("the session cases", () => {
       })
       const wire = {
         status: "SignedOut",
-        features: { testAccounts: null, pwnedPasswordCheck: true, signUp: "Open" }
+        features: { ...featuresWire, ...selfServiceWire, pwnedPasswordCheck: true, signUp: "Open" }
       } satisfies SignedOut.Encoded
       yield* new TestSchema.Asserts(SessionState).decoding().succeedEffect(wire, state)
       yield* encoding.succeedEffect(state, wire)
@@ -279,7 +286,7 @@ describe("the session cases", () => {
       })
       const wire = {
         status: "SignedOut",
-        features: { ...featuresWire, testAccounts: offer, signUp: "Closed" }
+        features: { ...featuresWire, ...selfServiceWire, testAccounts: offer, signUp: "Closed" }
       } satisfies SignedOut.Encoded
       yield* new TestSchema.Asserts(SessionState).decoding().succeedEffect(wire, state)
       yield* encoding.succeedEffect(state, wire)
@@ -298,6 +305,18 @@ describe("the sign-up offer", () => {
     decoding.succeedEffect({ ...featuresWire, signUp }, SignInFeatures.make(Struct.assign(features, { signUp })))
   )
 })
+
+it.effect(
+  "defaults old session features to self-service and preserves an explicit closure",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const codec = new TestSchema.Asserts(SignInFeatures)
+    const closed = SignInFeatures.make(Struct.assign(features, { canCreateOrganization: false }))
+    const wire = { ...featuresWire, canCreateOrganization: false, signUp: "Closed" } satisfies SignInFeatures.Encoded
+    yield* codec.decoding().succeedEffect(featuresWire, features)
+    yield* codec.decoding().succeedEffect(wire, closed)
+    yield* codec.encoding().succeedEffect(closed, wire)
+  })
+)
 
 it("keeps the access contract identity on the decoded account email", () => {
   expect(S.resolveAnnotations(AccountEmail)?.identifier).toBe("@inventory/access-contract/AccountEmail")

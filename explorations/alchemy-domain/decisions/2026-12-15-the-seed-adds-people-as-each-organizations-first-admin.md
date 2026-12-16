@@ -6,6 +6,8 @@ state: answered
 chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#6
+governs:
+  - apps/inventory/cli/src/commands/Seeds/SeedPeople.task.ts
 options:
   - "First admin adds"
   - "Operator-only command"

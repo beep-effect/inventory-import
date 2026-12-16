@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cba3e9c79ca2db677102c79395d04efb8de60aad5f90a2e80ced9257f2b6de3e",
+  "review_key": "similar-code:review:v1:fde80d0849a52aaf3ddee6941e4bbfbfb1cd34c22d7dae393ab336348376511c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "git's startsWithWord tests an argv's first word, the git subcommand; tesseract's languageIs tests the fourth argument, the -l language. Different argument positions in two drivers' tests."
+}

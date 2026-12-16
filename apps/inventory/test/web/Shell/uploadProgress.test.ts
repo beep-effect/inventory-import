@@ -41,8 +41,11 @@ const uploadStep = Effect.fnUntraced(function* (kept: Record<string, string>): E
 }> {
   const page = openPage({ ...pageStart(), kept })
   vi.resetModules()
-  // The page normally binds Catalog at startup. File selection runs on that runtime outside the registry.
-  yield* Effect.promise(() => import("../../../src/web/Runtime/Api.runtime.ts"))
+  // The workspace normally binds Catalog as it loads. File selection runs on that runtime outside the registry.
+  yield* Effect.promise(() => import("../../../src/web/Runtime/Catalog.runtime.ts"))
+  // The workspace is drawn once the runtime's clients are in it: a file's progress is saved on the built runtime.
+  const { ready } = yield* Effect.promise(() => import("../../../src/web/Runtime/Api.runtime.ts"))
+  yield* Effect.orDie(ready)
   const [root, atomReact, step, fileUpload, members] = yield* Effect.all(
     [
       Effect.promise(() => import("../../../src/web/Runtime/Page.runtime.ts")),

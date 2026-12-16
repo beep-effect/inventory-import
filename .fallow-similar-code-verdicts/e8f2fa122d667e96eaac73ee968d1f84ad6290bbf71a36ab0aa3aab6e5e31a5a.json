@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e8f2fa122d667e96eaac73ee968d1f84ad6290bbf71a36ab0aa3aab6e5e31a5a",
+  "review_key": "similar-code:review:v1:b0386d456d8a692d2e3b85264c6acad428b1ae61abe8418c7f89d54db34f3004",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both record every native span a tracer starts; better-auth's hands back a tracer layer, m365's the tracer itself. Test helpers of two driver packages that do not depend on each other, and the shared span-tests tracer records attributes, not spans."
+}
