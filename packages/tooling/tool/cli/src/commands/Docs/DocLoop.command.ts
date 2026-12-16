@@ -18,7 +18,7 @@ import { DocExtractorLive } from "./DocExtract.service.ts"
 import { runDocLoop } from "./DocLoop.task.ts"
 
 /**
- * Reviews a package's stale export blocks and changed source prose for publication.
+ * Reviews one owner's complete link inventory or a package's stale documentation for publication.
  *
  * @category programs
  */
@@ -26,6 +26,12 @@ export const docsLoopCommand = Command.make(
   "loop",
   {
     package: Argument.String("package").pipe(Argument.withDescription("The workspace name or folder to review")),
+    fullInventory: Flag.Boolean("full-inventory").pipe(
+      Flag.withDescription(
+        "Review every inventory item independently twice and save local receipts without publishing"
+      ),
+      Flag.withDefault(false)
+    ),
     applyOnly: Flag.Boolean("apply-only").pipe(
       Flag.withDescription("Apply reviewed edits and print verdicts for the owning pull request"),
       Flag.withDefault(false)
@@ -40,8 +46,14 @@ export const docsLoopCommand = Command.make(
       Flag.optional
     )
   },
-  ({ package: pkg, applyOnly, writtenCategories, under }) =>
-    runDocLoop({ asked: pkg, applyOnly, writtenCategories, under: O.getOrElse(under, A.empty<string>) }).pipe(
+  ({ package: pkg, fullInventory, applyOnly, writtenCategories, under }) =>
+    runDocLoop({
+      asked: pkg,
+      fullInventory,
+      applyOnly,
+      writtenCategories,
+      under: O.getOrElse(under, A.empty<string>)
+    }).pipe(
       (run) =>
         DocExtractorLive.pipe(
           Layer.build,
@@ -52,7 +64,7 @@ export const docsLoopCommand = Command.make(
 ).pipe(
   Command.withShortDescription("Review and fix one package's documentation on the workstation"),
   Command.withDescription(
-    "On a workstation with flock, start in a clean worktree at origin/main with the package's export ledger seeded by docs stale. Review stale export blocks and unreviewed source prose, verify findings independently and apply only confirmed replacements. Each stage requires a tool-free subscription runner with structured output and no MCP or saved session. Record reviewed fingerprints with the changes. Run the publication checks and open one normal pull request for the package. With --apply-only, start at any clean commit, apply the changes in place, and print the verdicts for the owning pull request. Add --written-categories for a migration pass over current written categories and documented functions still missing one. Add --under <path> (repeatable) to review only source files under those package-relative source paths and record only that subset in the review ledgers so large packages can be reviewed in resumable slices. If interrupted, rerun with the same flags in its worktree to resume from the saved edits and verdicts."
+    "Use --full-inventory alone at a clean checked commit for a read-only review of every block and uncovered export in a workspace or . for the repository root. Two isolated readers save resumable verdicts under .data/docs/link-sweep. Open findings fail the run. For the stale queue on a workstation with flock, start in a clean worktree at origin/main with the package's export ledger seeded by docs stale. Review stale export blocks and unreviewed source prose, verify findings independently and apply only confirmed replacements. Each stage requires a tool-free subscription runner with structured output and no MCP or saved session. Record reviewed fingerprints with the changes. Run the publication checks and open one normal pull request for the package. With --apply-only, start at any clean commit, apply the changes in place, and print the verdicts for the owning pull request. Add --written-categories for a migration pass over current written categories and documented functions still missing one. Add --under <path> (repeatable) to review only source files under those package-relative source paths and record only that subset in the review ledgers so large packages can be reviewed in resumable slices. If interrupted, rerun with the same flags in its worktree to resume from the saved edits and verdicts."
   ),
   examples([
     {
