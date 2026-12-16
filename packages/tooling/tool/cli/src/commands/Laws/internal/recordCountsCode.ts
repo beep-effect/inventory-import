@@ -12,6 +12,7 @@ import * as Str from "effect/String"
 
 import { Project, ts } from "ts-morph"
 
+import { folderOf } from "./identityChains.ts"
 import { emptinessTests } from "./idiomsCode.ts"
 import { parsedAs } from "./tryCode.ts"
 import { isVendoredUi } from "./uiPackages.ts"
@@ -71,57 +72,65 @@ const call = (node: ts.Expression): ts.CallExpression | undefined => {
     : undefined
 }
 
-const keyReader =
-  (apiOf: ApiOf) =>
-  (expression: ts.Expression): KeyRead | undefined => {
-    const invoked = call(expression)
-    if (invoked === undefined) return undefined
-    const [first, second, ...rest] = invoked.arguments
-    if (first === undefined || A.isReadonlyArrayNonEmpty(rest)) return undefined
-    const api = apiOf(invoked.expression)
-    if (second === undefined && api === "Record.keys") return { keys: invoked.expression, record: first }
-    if (second !== undefined && api === "Function.pipe" && apiOf(second) === "Record.keys") {
-      return { keys: second, record: first }
-    }
-    return undefined
-  }
+/** Normalize a direct call or a short pipe into its input and ordered stages. */
+const stagesOf = (apiOf: ApiOf) => (expression: ts.Expression) => {
+  const invoked = call(expression)
+  if (invoked === undefined) return undefined
+  const [input, ...stages] = invoked.arguments
+  if (input === undefined) return undefined
+  if (apiOf(invoked.expression) === "Function.pipe") return { input, stages }
+  return A.isReadonlyArrayEmpty(stages) ? { input, stages: [invoked.expression] } : undefined
+}
 
 const countReader = (apiOf: ApiOf) => {
-  const readsKeys = keyReader(apiOf)
-  return (node: ts.Node): KeyRead | undefined => {
-    if (ts.isPropertyAccessExpression(node)) {
-      return node.name.text === "length" && !ts.isOptionalChain(node) ? readsKeys(node.expression) : undefined
-    }
-    if (!ts.isCallExpression(node)) return undefined
-    const invoked = call(node)
-    if (invoked === undefined) return undefined
-    const [first, second, third, ...rest] = invoked.arguments
-    if (first === undefined || A.isReadonlyArrayNonEmpty(rest)) return undefined
-    const api = apiOf(invoked.expression)
-    if (api === "Array.length" && second === undefined) return readsKeys(first)
-    if (api !== "Function.pipe" || second === undefined) return undefined
-    if (third === undefined && apiOf(second) === "Array.length") return readsKeys(first)
-    if (third !== undefined && apiOf(second) === "Record.keys" && apiOf(third) === "Array.length") {
-      return { keys: second, record: first }
-    }
-    return undefined
+  const stages = stagesOf(apiOf)
+  const keysOf = (expression: ts.Expression): KeyRead | undefined => {
+    const chain = stages(expression)
+    if (chain === undefined || chain.stages.length !== 1) return undefined
+    const keys = chain.stages[0]
+    return keys !== undefined && apiOf(keys) === "Record.keys" ? { keys, record: chain.input } : undefined
   }
+  const keysThenLength = (keys: ts.Expression) => (length: ts.Expression) =>
+    apiOf(keys) === "Record.keys" && apiOf(length) === "Array.length"
+  const countCall = (expression: ts.CallExpression): KeyRead | undefined => {
+    const chain = stages(expression)
+    if (chain === undefined) return undefined
+    const [first, second, ...rest] = chain.stages
+    if (first === undefined || A.isReadonlyArrayNonEmpty(rest)) return undefined
+    if (second === undefined) return apiOf(first) === "Array.length" ? keysOf(chain.input) : undefined
+    return keysThenLength(first)(second) ? { keys: first, record: chain.input } : undefined
+  }
+  return (node: ts.Node): KeyRead | undefined => {
+    if (ts.isCallExpression(node)) return countCall(node)
+    if (!ts.isPropertyAccessExpression(node) || ts.isOptionalChain(node) || node.name.text !== "length")
+      return undefined
+    return keysOf(node.expression)
+  }
+}
+
+const importedName = (binding: ts.ImportSpecifier) => binding.propertyName?.text ?? binding.name.text
+
+const valueImport = (statement: ts.Statement) => {
+  if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) return undefined
+  const module = statement.moduleSpecifier.text
+  const clause = statement.importClause
+  if (clause === undefined) return undefined
+  const bindings = clause.namedBindings
+  if (bindings === undefined || clause.phaseModifier !== undefined || !Str.startsWith("effect/")(module))
+    return undefined
+  return { name: Str.slice("effect/".length)(module), bindings }
 }
 
 const importsOf = (source: ts.SourceFile): ApiOf => {
   const names = MutableHashMap.empty<string, string>()
   for (const statement of source.statements) {
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue
-    const module = statement.moduleSpecifier.text
-    const clause = statement.importClause
-    const bindings = clause?.namedBindings
-    if (!Str.startsWith("effect/")(module) || clause?.phaseModifier !== undefined || bindings === undefined) continue
-    const name = Str.slice("effect/".length)(module)
+    const imported = valueImport(statement)
+    if (imported === undefined) continue
+    const { name, bindings } = imported
     if (ts.isNamespaceImport(bindings)) MutableHashMap.set(names, bindings.name.text, name)
     else {
       for (const binding of bindings.elements) {
-        if (!binding.isTypeOnly)
-          MutableHashMap.set(names, binding.name.text, `${name}.${binding.propertyName?.text ?? binding.name.text}`)
+        if (!binding.isTypeOnly) MutableHashMap.set(names, binding.name.text, `${name}.${importedName(binding)}`)
       }
     }
   }
@@ -146,29 +155,32 @@ const importsOf = (source: ts.SourceFile): ApiOf => {
   }
 }
 
-const resolvedApi =
+const declaredApi =
   (checker: ts.TypeChecker) =>
-  (expression: ts.Expression): Api | undefined => {
-    const node = parentheses(expression)
-    const member = ts.isPropertyAccessExpression(node) ? node : undefined
-    const binding = checker.getSymbolAtLocation(member?.expression ?? node)
-    const imports = binding?.declarations
-    if (
-      binding === undefined ||
-      (binding.flags & ts.SymbolFlags.Alias) === 0 ||
-      imports === undefined ||
-      !A.some(imports, (declaration) =>
-        member === undefined ? ts.isImportSpecifier(declaration) : ts.isNamespaceImport(declaration)
-      )
-    )
-      return undefined
-    const symbol = member === undefined ? binding : checker.getSymbolAtLocation(member.name)
-    if (symbol === undefined) return undefined
+  (symbol: ts.Symbol): Api | undefined => {
     const target = (symbol.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(symbol) : symbol
     const declaration = target.valueDeclaration ?? A.head(target.declarations ?? []).pipe(O.getOrUndefined)
     const module =
       declaration === undefined ? undefined : installedEffect.exec(declaration.getSourceFile().fileName)?.[1]
     return module === undefined ? undefined : apiName(`${module}.${target.getName()}`)
+  }
+
+const importedBinding = (namespace: boolean) => (binding: ts.Symbol) =>
+  (binding.flags & ts.SymbolFlags.Alias) !== 0 &&
+  A.some(binding.declarations ?? [], (declaration) =>
+    namespace ? ts.isNamespaceImport(declaration) : ts.isImportSpecifier(declaration)
+  )
+
+const resolvedApi =
+  (checker: ts.TypeChecker) =>
+  (expression: ts.Expression): Api | undefined => {
+    const node = parentheses(expression)
+    const member = ts.isPropertyAccessExpression(node) ? node : undefined
+    const binding = checker.getSymbolAtLocation(member === undefined ? node : member.expression)
+    if (binding === undefined || !importedBinding(member !== undefined)(binding)) return undefined
+    const symbol = member === undefined ? binding : checker.getSymbolAtLocation(member.name)
+    if (symbol === undefined) return undefined
+    return declaredApi(checker)(symbol)
   }
 
 const provenApi = (input: { readonly checker: ts.TypeChecker; readonly source: ts.SourceFile }): ApiOf => {
@@ -186,31 +198,38 @@ const assertion = (node: ts.Node) =>
 const hasAssertion = (node: ts.Node): boolean =>
   assertion(node) || ts.forEachChild(node, (child) => (hasAssertion(child) ? true : undefined)) === true
 
+const assertedInitializer = (checker: ts.TypeChecker) => (node: ts.Expression) => {
+  const symbol = checker.getSymbolAtLocation(ts.isPropertyAccessExpression(node) ? node.name : node)
+  const declaration = symbol?.valueDeclaration
+  return (
+    declaration !== undefined &&
+    ts.isVariableDeclaration(declaration) &&
+    declaration.initializer !== undefined &&
+    hasAssertion(declaration.initializer)
+  )
+}
+
+const classType = (type: ts.Type) => ((type.getSymbol()?.flags ?? 0) & ts.SymbolFlags.Class) !== 0
+
+const nonDictionary = (checker: ts.TypeChecker) => (type: ts.Type) => {
+  return (
+    (type.flags & ts.TypeFlags.Object) === 0 ||
+    classType(type) ||
+    checker.isArrayType(type) ||
+    checker.isTupleType(type) ||
+    A.isReadonlyArrayNonEmpty(checker.getSignaturesOfType(type, ts.SignatureKind.Call)) ||
+    A.isReadonlyArrayNonEmpty(checker.getSignaturesOfType(type, ts.SignatureKind.Construct))
+  )
+}
+
 const dictionaryReader =
   (checker: ts.TypeChecker) =>
   (record: ts.Expression): boolean => {
     if (hasAssertion(record)) return false
     const node = parentheses(record)
-    const symbol = checker.getSymbolAtLocation(ts.isPropertyAccessExpression(node) ? node.name : node)
-    const declaration = symbol?.valueDeclaration
-    if (
-      declaration !== undefined &&
-      ts.isVariableDeclaration(declaration) &&
-      declaration.initializer !== undefined &&
-      hasAssertion(declaration.initializer)
-    )
-      return false
+    if (assertedInitializer(checker)(node)) return false
     const type = checker.getTypeAtLocation(node)
-    if (
-      (type.flags & ts.TypeFlags.Object) === 0 ||
-      ((type.getSymbol()?.flags ?? 0) & ts.SymbolFlags.Class) !== 0 ||
-      checker.isArrayType(type) ||
-      checker.isTupleType(type) ||
-      A.isReadonlyArrayNonEmpty(checker.getSignaturesOfType(type, ts.SignatureKind.Call)) ||
-      A.isReadonlyArrayNonEmpty(checker.getSignaturesOfType(type, ts.SignatureKind.Construct))
-    )
-      return false
-
+    if (nonDictionary(checker)(type)) return false
     const indexes = checker.getIndexInfosOfType(type)
     if (A.some(indexes, ({ keyType }) => (keyType.flags & ts.TypeFlags.String) === 0)) return false
     const properties = checker.getPropertiesOfType(type)
@@ -237,38 +256,43 @@ const hasCount = (source: ts.SourceFile): boolean => {
   return some(source) === true
 }
 
+const loopTarget = (node: ts.Node) => {
+  const parent = node.parent
+  return (
+    parent !== undefined && (ts.isForInStatement(parent) || ts.isForOfStatement(parent)) && parent.initializer === node
+  )
+}
+
+const assignment = (operator: ts.SyntaxKind) =>
+  operator >= ts.SyntaxKind.FirstAssignment && operator <= ts.SyntaxKind.LastAssignment
+
+const writesTo = (node: ts.Node): boolean => {
+  const parent = node.parent
+  if (ts.isDeleteExpression(parent) || ts.isPostfixUnaryExpression(parent)) return true
+  if (ts.isPrefixUnaryExpression(parent))
+    return parent.operator === ts.SyntaxKind.PlusPlusToken || parent.operator === ts.SyntaxKind.MinusMinusToken
+  if (!ts.isBinaryExpression(parent) || parent.left !== node) return false
+  return assignment(parent.operatorToken.kind)
+}
+
+const existingTest = (existing: HashSet.HashSet<number>) => (node: ts.Node) =>
+  assertion(node) ||
+  ((ts.isBinaryExpression(node) || ts.isPrefixUnaryExpression(node)) && HashSet.has(existing, node.getStart()))
+
 const unsafeUse = (input: {
   readonly node: ts.Node
   readonly source: ts.SourceFile
   readonly existing: HashSet.HashSet<number>
 }): boolean => {
+  const covered = existingTest(input.existing)
   let child = input.node
   for (let parent = child.parent; parent !== undefined && !ts.isStatement(parent); parent = child.parent) {
-    if (assertion(parent) || HashSet.has(input.existing, child.getStart(input.source))) return true
-    if (
-      ts.isDeleteExpression(parent) ||
-      ts.isPostfixUnaryExpression(parent) ||
-      (ts.isPrefixUnaryExpression(parent) &&
-        (parent.operator === ts.SyntaxKind.PlusPlusToken || parent.operator === ts.SyntaxKind.MinusMinusToken)) ||
-      (ts.isBinaryExpression(parent) &&
-        parent.left === child &&
-        parent.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
-        parent.operatorToken.kind <= ts.SyntaxKind.LastAssignment)
-    )
-      return true
-    if (
-      HashSet.has(input.existing, parent.getStart(input.source)) &&
-      (ts.isBinaryExpression(parent) || ts.isPrefixUnaryExpression(parent))
-    )
-      return true
+    if (HashSet.has(input.existing, child.getStart(input.source))) return true
+    if (writesTo(child)) return true
+    if (covered(parent)) return true
     child = parent
   }
-  return (
-    HashSet.has(input.existing, child.getStart(input.source)) ||
-    (child.parent !== undefined &&
-      (ts.isForInStatement(child.parent) || ts.isForOfStatement(child.parent)) &&
-      child.parent.initializer === child)
-  )
+  return HashSet.has(input.existing, child.getStart(input.source)) || loopTarget(child)
 }
 
 const issuesIn = (input: {
@@ -299,11 +323,13 @@ const issuesIn = (input: {
   return issues
 }
 
-const parentFolder = (path: string): string =>
-  Str.slice(
-    0,
-    O.getOrElse(Str.lastIndexOf(path, "/"), () => 0)
-  )(path)
+const readConfig = (path: string) => {
+  if (!ts.sys.fileExists(path)) return undefined
+  const read = ts.readConfigFile(path, ts.sys.readFile)
+  return read.error === undefined
+    ? ts.parseJsonConfigFileContent(read.config, ts.sys, folderOf(path), undefined, path)
+    : undefined
+}
 
 const projectsIn = (root: string) => {
   const configs = MutableHashMap.empty<string, ts.ParsedCommandLine | undefined>()
@@ -315,27 +341,41 @@ const projectsIn = (root: string) => {
     types: []
   }
   return (file: string): ts.CompilerOptions => {
-    let dir = parentFolder(file)
+    let dir = folderOf(file)
     while (dir === root || Str.startsWith(`${root}/`)(dir)) {
       for (const name of ["tsconfig.json", "tsconfig.test.json", "tsconfig.config.json"]) {
         const path = `${dir}/${name}`
-        if (!MutableHashMap.has(configs, path)) {
-          const read = ts.sys.fileExists(path) ? ts.readConfigFile(path, ts.sys.readFile) : undefined
-          MutableHashMap.set(
-            configs,
-            path,
-            read === undefined || read.error !== undefined
-              ? undefined
-              : ts.parseJsonConfigFileContent(read.config, ts.sys, dir, undefined, path)
-          )
-        }
+        if (!MutableHashMap.has(configs, path)) MutableHashMap.set(configs, path, readConfig(path))
         const config = configs.pipe(MutableHashMap.get(path), O.getOrUndefined)
         if (config !== undefined && A.contains(config.fileNames, file)) return config.options
       }
-      dir = parentFolder(dir)
+      dir = folderOf(dir)
     }
     return fallback
   }
+}
+
+const hasCandidate = (path: string): boolean => {
+  const text = ts.sys.readFile(path)
+  if (text === undefined || !Str.includes("effect/Record")(text)) return false
+  return hasCount(ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, true))
+}
+
+const strictNullChecks = (options: ts.CompilerOptions) => options.strictNullChecks ?? options.strict
+
+const candidatesByProject = ({ root, files, excluded }: ScanInput) => {
+  const projectOf = projectsIn(root)
+  const projects: Array<readonly [ts.CompilerOptions, Array<string>]> = []
+  for (const file of files) {
+    if (!readsRecordCounts(file) || HashSet.has(excluded, file)) continue
+    if (!hasCandidate(`${root}/${file}`)) continue
+    const options = projectOf(`${root}/${file}`)
+    if (strictNullChecks(options) !== true) continue
+    const project = A.findFirst(projects, ([key]) => key === options)
+    if (O.isNone(project)) projects.push([options, [file]])
+    else project.value[1].push(file)
+  }
+  return projects
 }
 
 /**
@@ -343,22 +383,9 @@ const projectsIn = (root: string) => {
  *
  * @category programs
  */
-export const scanRecordCounts = ({ root, files, excluded }: ScanInput): ReadonlyArray<RecordCountIssue> => {
-  const projectOf = projectsIn(root)
-  const projects: Array<readonly [ts.CompilerOptions, Array<string>]> = []
-  for (const file of files) {
-    if (!readsRecordCounts(file) || HashSet.has(excluded, file)) continue
-    const path = `${root}/${file}`
-    const text = ts.sys.readFile(path)
-    if (text === undefined || !Str.includes("effect/Record")(text)) continue
-    const source = ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, true)
-    if (!hasCount(source)) continue
-    const options = projectOf(path)
-    if ((options.strictNullChecks ?? options.strict) !== true) continue
-    const project = A.findFirst(projects, ([key]) => key === options)
-    if (O.isNone(project)) projects.push([options, [file]])
-    else project.value[1].push(file)
-  }
+export const scanRecordCounts = (input: ScanInput): ReadonlyArray<RecordCountIssue> => {
+  const { root, files } = input
+  const projects = candidatesByProject(input)
   const byFile = MutableHashMap.empty<string, ReadonlyArray<RecordCountIssue>>()
   for (const [options, project] of projects) {
     const typed = new Project({ compilerOptions: { ...options, skipLibCheck: true } })

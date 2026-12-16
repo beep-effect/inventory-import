@@ -27,6 +27,13 @@ const updateHint =
 const typeOf = (node: SyntaxNode) =>
   O.flatMap(child(node, "typeAnnotation"), (annotation) => child(annotation, "typeAnnotation"))
 
+const stringKey = (type: SyntaxNode) => {
+  const key = O.flatMap(child(type, "typeArguments"), (args) => A.head(nodes(args["params"])))
+  return O.exists(key, (node) => node.type === "TSStringKeyword")
+}
+
+const globalDictionary = (globalRecord: boolean) => (name: SyntaxNode) => globalRecord && nameOf(name) === "Record"
+
 const dictionaryType = ({
   type,
   globalRecord,
@@ -38,9 +45,8 @@ const dictionaryType = ({
 }): boolean => {
   if (type.type !== "TSTypeReference") return false
   const typeName = O.getOrUndefined(child(type, "typeName"))
-  const key = O.flatMap(child(type, "typeArguments"), (args) => A.head(nodes(args["params"])))
-  if (typeName === undefined || !O.exists(key, (node) => node.type === "TSStringKeyword")) return false
-  if (typeName.type === syntaxNodeTypes.Identifier) return nameOf(typeName) === "Record" && globalRecord
+  if (typeName === undefined || !stringKey(type)) return false
+  if (typeName.type === syntaxNodeTypes.Identifier) return globalDictionary(globalRecord)(typeName)
   return (
     typeName.type === "TSQualifiedName" &&
     O.exists(
@@ -51,59 +57,69 @@ const dictionaryType = ({
   )
 }
 
-const entriesCall = (node: Argument | undefined) => {
-  if (
-    node?.type !== "CallExpression" ||
-    node.optional ||
-    node.arguments.length !== 1 ||
-    node.callee.type !== "MemberExpression" ||
-    node.callee.optional ||
-    node.callee.computed ||
-    node.callee.object.type !== syntaxNodeTypes.Identifier ||
-    node.callee.property.type !== syntaxNodeTypes.Identifier
-  )
-    return undefined
-  const owner = node.callee.object.name
-  const method = node.callee.property.name
-  if (owner === "Object" && method === "entries") return { source: node.arguments[0], record: undefined }
-  return method === "toEntries" ? { source: node.arguments[0], record: owner } : undefined
-}
-
-/** Read the traversal source from `Object.entries(source).map(f)` or an imported Array namespace's map. */
-const traversal = (node: CallExpression) => {
+/** Only a direct method call has a receiver and method we can identify. */
+const methodCall = (node: CallExpression) => {
   const member = node.callee
   if (
     node.optional ||
     member.type !== "MemberExpression" ||
-    member.computed ||
     member.optional ||
-    member.property.type !== syntaxNodeTypes.Identifier ||
-    member.property.name !== "map"
+    member.computed ||
+    member.property.type !== syntaxNodeTypes.Identifier
   )
     return undefined
-  const receiver = entriesCall(member.object)
-  if (receiver !== undefined && node.arguments.length === 1)
-    return { ...receiver, callback: node.arguments[0], array: undefined }
-  const entries = entriesCall(node.arguments[0])
-  if (member.object.type === syntaxNodeTypes.Identifier && node.arguments.length === 2 && entries !== undefined)
-    return { ...entries, callback: node.arguments[1], array: member.object.name }
-  return undefined
+  return { receiver: member.object, method: member.property.name }
 }
 
-/** A copy followed by exactly one dynamic property assignment. */
+const unaryCall = (node: Argument | undefined) =>
+  node?.type === "CallExpression" && node.arguments.length === 1 ? node : undefined
+
+const entriesCall = (argument: Argument | undefined) => {
+  const node = unaryCall(argument)
+  if (node === undefined) return undefined
+  const method = methodCall(node)
+  if (method?.receiver.type !== syntaxNodeTypes.Identifier) return undefined
+  const owner = method.receiver.name
+  if (owner === "Object" && method.method === "entries") return { source: node.arguments[0], record: undefined }
+  return method.method === "toEntries" ? { source: node.arguments[0], record: owner } : undefined
+}
+
+const firstOfPair = (node: CallExpression) => (node.arguments.length === 2 ? node.arguments[0] : undefined)
+
+const traversal = (node: CallExpression) => {
+  const member = methodCall(node)
+  if (member?.method !== "map") return undefined
+  if (node.arguments.length === 1) {
+    const entries = entriesCall(member.receiver)
+    return entries === undefined ? undefined : { ...entries, callback: node.arguments[0], array: undefined }
+  }
+  if (member.receiver.type !== syntaxNodeTypes.Identifier) return undefined
+  const entries = entriesCall(firstOfPair(node))
+  return entries === undefined ? undefined : { ...entries, callback: node.arguments[1], array: member.receiver.name }
+}
+
+const dynamicProperty = (property: ObjectExpression["properties"][number]) =>
+  property.type === syntaxNodeTypes.Property &&
+  property.kind === "init" &&
+  !property.method &&
+  property.computed &&
+  property.key.type !== syntaxNodeTypes.Literal &&
+  property.key.type !== "TemplateLiteral"
+
 const updateSource = ({ properties }: ObjectExpression) => {
   const [copy, override] = properties
   return properties.length === 2 &&
     copy?.type === "SpreadElement" &&
-    override?.type === syntaxNodeTypes.Property &&
-    override.kind === "init" &&
-    !override.method &&
-    override.computed &&
-    override.key.type !== syntaxNodeTypes.Literal &&
-    override.key.type !== "TemplateLiteral"
+    override !== undefined &&
+    dynamicProperty(override)
     ? copy.argument
     : undefined
 }
+
+const takesPair = (callback: Argument | undefined) =>
+  callback?.type === "ArrowFunctionExpression" &&
+  callback.params.length === 1 &&
+  callback.params[0]?.type === "ArrayPattern"
 
 interface Candidate {
   readonly node: Node
@@ -112,6 +128,12 @@ interface Candidate {
   readonly array: string | undefined
   readonly record: string | undefined
 }
+
+const protectedSource = ({ file, source }: { readonly file: string; readonly source: string }) =>
+  !schemaFile.test(file) ||
+  /\.d\.[cm]?ts$|(?:^|\/)(?:generated|vendor|vendored|node_modules)\/|(?:^|\/)Generated\.data\.ts$/.test(file) ||
+  isVendored(source) ||
+  isVendoredUi(file)
 
 /**
  * One hint per recognized dictionary idiom in an edited file.
@@ -130,27 +152,14 @@ export const recordIdiomHints = ({
   readonly file: string
   readonly source: string
 }): ReadonlyArray<string> => {
-  if (
-    !schemaFile.test(file) ||
-    /\.d\.[cm]?ts$|(?:^|\/)(?:generated|vendor|vendored|node_modules)\/|(?:^|\/)Generated\.data\.ts$/.test(file) ||
-    isVendored(source) ||
-    isVendoredUi(file)
-  )
-    return []
-
+  if (protectedSource({ file, source })) return []
   const { program, errors } = parseIdiomSource(file, source)
   if (A.isReadonlyArrayNonEmpty(errors) || !isNode(program)) return []
   const candidates: Array<Candidate> = []
   new Visitor({
     CallExpression: (node) => {
       const visit = traversal(node)
-      if (
-        visit?.source?.type !== syntaxNodeTypes.Identifier ||
-        visit.callback?.type !== "ArrowFunctionExpression" ||
-        visit.callback.params.length !== 1 ||
-        visit.callback.params[0]?.type !== "ArrayPattern"
-      )
-        return
+      if (visit?.source?.type !== syntaxNodeTypes.Identifier || !takesPair(visit.callback)) return
       candidates.push({ node, name: visit.source.name, hint: traversalHint, array: visit.array, record: visit.record })
     },
     ObjectExpression: (node) => {
@@ -175,13 +184,14 @@ export const recordIdiomHints = ({
   const globalRecord = !A.some(declared, (binding) => nameOf(binding) === "Record")
   const globalObject = !A.some(declared, (binding) => nameOf(binding) === "Object")
   const isRecordNamespace = (name: string): boolean => namespace({ name, path: "effect/Record", typesToo: true })
-  const dictionaries = A.filter(candidates, ({ name, hint, array, record }) => {
-    if (
-      hint === traversalHint &&
-      ((record === undefined ? !globalObject : !namespace({ name: record, path: "effect/Record", typesToo: false })) ||
-        (array !== undefined && !namespace({ name: array, path: "effect/Array", typesToo: false })))
-    )
-      return false
+  const knownTraversal = ({ array, record }: Candidate) => {
+    const snapshot =
+      record === undefined ? globalObject : namespace({ name: record, path: "effect/Record", typesToo: false })
+    return snapshot && (array === undefined || namespace({ name: array, path: "effect/Array", typesToo: false }))
+  }
+  const dictionaries = A.filter(candidates, (candidate) => {
+    if (candidate.hint === traversalHint && !knownTraversal(candidate)) return false
+    const name = candidate.name
     const matches = A.filter(declared, (binding) => nameOf(binding) === name)
     return (
       A.isReadonlyArrayNonEmpty(matches) &&

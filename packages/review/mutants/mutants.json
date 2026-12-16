@@ -640,7 +640,7 @@
       "kind": "Check",
       "file": "src/Draft/values/ReviewDecision.value.ts",
       "anchors": ["static readonly protectsRival"],
-      "old": " || !R.isEmptyRecord(d.edits)",
+      "old": " || !R.isEmptyReadonlyRecord(d.edits)",
       "new": "",
       "expect": "Story",
       "trialRules": [],

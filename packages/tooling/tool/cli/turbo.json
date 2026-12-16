@@ -1280,6 +1280,8 @@
         "$TURBO_ROOT$/**/package.json",
         "$TURBO_ROOT$/**/tsconfig*.json",
         "$TURBO_ROOT$/**/vendor.json",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
         "$TURBO_ROOT$/bun.lock"
       ],
       "outputs": []

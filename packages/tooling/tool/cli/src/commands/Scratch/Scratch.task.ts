@@ -1299,6 +1299,13 @@ interface Reading {
   readonly manifest: ScratchPackage
 }
 
+const declaredDependencies = (manifest: ScratchPackage) =>
+  R.union(
+    manifest.dependencies ?? R.empty<string, string>(),
+    manifest.devDependencies ?? R.empty<string, string>(),
+    (_, next) => next
+  )
+
 /** Read the independent scratchpad manifest from the repository root. */
 const readScratchManifest = Effect.fn("Scratch.readScratchManifest")(function* (): Effect.fn.Return<
   Pick<Reading, "dir" | "manifestFile" | "manifestText" | "manifest">,
@@ -1335,11 +1342,7 @@ export const scratchDependencies = Effect.fn("Scratch.scratchDependencies")(func
   const { dir, manifest } = yield* readScratchManifest()
   const lockfile = `${scratchpad}/bun.lock`
   if (!(yield* repo.exists(repo.join(dir, "bun.lock")))) {
-    const declared = R.union(
-      manifest.dependencies ?? R.empty<string, string>(),
-      manifest.devDependencies ?? R.empty<string, string>(),
-      (_, next) => next
-    )
+    const declared = declaredDependencies(manifest)
     if (R.isEmptyReadonlyRecord(declared)) return
     return yield* refuse(`${scratchpad}/package.json`, missingLockfile)
   }
@@ -1792,11 +1795,7 @@ export const scratchCheck: {
         onSome: (note) => A.map(note.libraries, (library) => ({ library, slug: experiment.slug }))
       })
     )
-    const dependencies = R.union(
-      state.manifest.dependencies ?? R.empty<string, string>(),
-      state.manifest.devDependencies ?? R.empty<string, string>(),
-      (_, next) => next
-    )
+    const dependencies = declaredDependencies(state.manifest)
     const declared = R.toEntries(dependencies)
     const shared = yield* Effect.filter(
       A.map(declared, ([dependency]) => dependency),
