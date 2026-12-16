@@ -203,8 +203,6 @@ class StoredFoundingAsked extends S.Opaque<StoredFoundingAsked, { readonly brand
   )
 ) {}
 
-const FoundingRequest = S.Union([FoundingAsked, StoredFoundingAsked])
-
 /**
  * The ids of the founded organization and its first admin's membership
  *
@@ -421,7 +419,14 @@ const forwardAdmin = ({
     if (O.isSome(refused)) return refused.value
     const operator = yield* sessions.operatorOf(request.headers).pipe(Effect.orElseSucceed(() => O.none()))
     if (O.isNone(operator)) return HttpServerResponse.empty({ status: 404 })
-    const asked = yield* HttpServerRequest.schemaBodyJson(FoundingRequest, { onExcessProperty: "error" }).pipe(
+    const headers = request.headers
+    // The body is read once and kept, so each shape decodes it strictly: a body mixing the two fits neither.
+    const stored = yield* HttpServerRequest.schemaBodyJson(StoredFoundingAsked, { onExcessProperty: "error" }).pipe(
+      Effect.option
+    )
+    if (O.isSome(stored))
+      return yield* foundStored({ accounts, found, asked: stored.value, headers, operator: operator.value })
+    const asked = yield* HttpServerRequest.schemaBodyJson(FoundingAsked, { onExcessProperty: "error" }).pipe(
       Effect.option
     )
     if (O.isNone(asked))
@@ -431,11 +436,7 @@ const forwardAdmin = ({
           "Send a UUID idempotency key with either the stored organization id or the new organization's name and founder's account id."
         )
       })
-    const input = asked.value
-    const headers = request.headers
-    if ("organizationId" in input)
-      return yield* foundStored({ accounts, found, asked: input, headers, operator: operator.value })
-    const command = yield* newFounding({ asked: input, operator: operator.value })
+    const command = yield* newFounding({ asked: asked.value, operator: operator.value })
     return yield* found({ command, headers, storedKey: O.none() })
   })
 }

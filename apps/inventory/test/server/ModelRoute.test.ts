@@ -53,14 +53,14 @@ const forwarded = MutableRef.make<ReadonlyArray<Forwarded>>([])
 const foundings = MutableRef.make<ReadonlyArray<FoundOrganization.Command>>([])
 const storedReceipt = MutableRef.make<O.Option<string>>(O.none())
 
-const recordStoredFounding = (commandId: string) => {
-  const receipt = MutableRef.get(storedReceipt)
-  if (O.isNone(receipt)) {
-    MutableRef.set(storedReceipt, O.some(commandId))
-    return Effect.void
-  }
-  return receipt.value === commandId ? Effect.void : Effect.fail(FoundOrganization.AlreadyFounded.make({}))
-}
+const recordStoredFounding = (commandId: string): Effect.Effect<void, FoundOrganization.AlreadyFounded> =>
+  MutableRef.get(storedReceipt).pipe(
+    O.match({
+      onNone: () => Effect.sync(() => MutableRef.set(storedReceipt, O.some(commandId))).pipe(Effect.asVoid),
+      onSome: (receipt) =>
+        receipt === commandId ? Effect.void : Effect.fail(FoundOrganization.AlreadyFounded.make({}))
+    })
+  )
 
 const loseNextFoundingAnswer = MutableRef.make(false)
 const RecordingModels = Layer.sync(Models, () => {

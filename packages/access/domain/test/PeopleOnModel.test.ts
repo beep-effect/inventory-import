@@ -19,6 +19,7 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type * as Query from "@alchemy.run/domain/Query"
@@ -49,7 +50,6 @@ import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDir
 import { Forbidden, sayAccessReason } from "@inventory/kernel/AccessError"
 import { MemberId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
-import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { as, dana, marcus, seed } from "./support.ts"
@@ -94,11 +94,10 @@ type Needs = MemberDirectory | PeopleStore | SecureRandom.SecureRandom
 const addSam = Effect.flatMap(AddPerson.decodeEffect({ email: "sam@example.test", role: "viewer" }), addPerson)
 
 const samRow = MemoryMembership.make({
-  member: Member.make({
-    ...marcus.member,
+  member: Struct.assign(marcus.member, {
     id: MemberId.make("mem_sam_stored"),
     name: sam,
-    role: "viewer"
+    role: "viewer" as const
   }),
   link: MembershipLink.cases.Linked.make({ userId: UserId.make("usr_sam") }),
   joinedAt: O.none()

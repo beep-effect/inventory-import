@@ -269,7 +269,11 @@ export class AccountMembership extends S.Opaque<AccountMembership, { readonly br
 }
 
 export declare namespace AccountMembership {
-  /** The stored membership read by the add handler. */
+  /**
+   * The stored membership read by the add handler.
+   *
+   * @category models
+   */
   export interface Encoded {
     readonly memberId: MemberId.Encoded
     readonly role: Role.Encoded
