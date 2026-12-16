@@ -708,6 +708,19 @@
         "vitest": "catalog:",
       },
     },
+    "packages/drivers/github-actions": {
+      "name": "@beep/github-actions",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/drivers/google-workspace": {
       "name": "@beep/google-workspace",
       "version": "0.0.0",
@@ -2400,6 +2413,8 @@
     "@beep/git": ["@beep/git@workspace:packages/drivers/git"],
 
     "@beep/github": ["@beep/github@workspace:packages/drivers/github"],
+
+    "@beep/github-actions": ["@beep/github-actions@workspace:packages/drivers/github-actions"],
 
     "@beep/github-commands": ["@beep/github-commands@workspace:packages/foundation/modeling/github-commands"],
 
