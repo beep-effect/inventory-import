@@ -2,6 +2,13 @@
  * Builds the browser runtime and provides its services to the page's atoms.
  * The one thing a reader must not break: the atoms and background work share the same runtime and clients.
  *
+ * **Details**
+ *
+ * This module is in the first download and the clients are not: the API's contract and the catalog's domain are most
+ * of the app's own code, and the sign-in screen needs neither. The runtime asks for them (`Clients.layer.ts`) as it is
+ * built, when the page's first work runs on it, so they arrive while the first screen is drawn. Whatever runs on the
+ * runtime, or reads an atom of the API, waits until they have.
+ *
  * @packageDocumentation
  */
 
@@ -10,82 +17,23 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as HttpApiClient from "effect/http-api/HttpApiClient"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
-import * as HttpClient from "effect/http/HttpClient"
-import * as HttpClientError from "effect/http/HttpClientError"
-import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
-import { AccessClient } from "@inventory/access-web/Access.runtime"
-import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog.runtime"
-import { makeApi } from "@inventory/client/Call.runtime"
-import { takeEarly } from "@inventory/client/Early.browser"
+import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
+import { loadChunk } from "@inventory/client/Chunk.browser"
 
 import { devToolsLayer } from "@/Telemetry/DevTools.layer"
 import { browserTelemetry } from "@/Telemetry/Telemetry.layer"
 
-import { Api } from "../../api/v1/Api.contract.ts"
-import { apiPrefix } from "../../api/v1/Version.data.ts"
-import { $I } from "../../internal/identity.ts"
-import { CatalogClientLive, UsageClientLive, catalogLiveReads } from "./Models.runtime.ts"
-import { ofThisPage } from "./OfThisPage.rules.ts"
+// The clients' code, fetched when the runtime is built: one `import()`, so asking twice fetches once.
+const clientsCode = loadChunk(() => import("./Clients.layer.ts"))
 
-/**
- * A client derived from the API contract. Its methods, payloads and errors use the same definition as the server.
- *
- * @category models
- */
-export type Client = HttpApiClient.ForApi<typeof Api>
-
-/** Reuses each early GET once; all other calls keep the API runtime's HTTP client and tracing. */
-const withEarly = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
-  HttpClient.transform(
-    client,
-    Effect.fnUntraced(function* (response, request): Effect.fn.Return<
-      HttpClientResponse.HttpClientResponse,
-      HttpClientError.HttpClientError
-    > {
-      if (request.method !== "GET") return yield* response
-      // Keyed by the address within the site, as it was asked for: an absolute URL is read for its path and query.
-      const answer = S.decodeOption(S.URLFromString)(request.url).pipe(
-        O.match({
-          onNone: () => request.url,
-          onSome: (url) => `${url.pathname}${url.search}`
-        }),
-        takeEarly
-      )
-      return yield* O.match(answer, {
-        onNone: () => response,
-        onSome: Effect.map((native: Response) => HttpClientResponse.fromWeb(request, native))
-      })
-    })
-  )
-
-/**
- * The browser's client for all groups of the app's API.
- *
- * @category services
- */
-export interface ApiClientShape extends Client {}
-
-class ApiClient extends Context.Service<ApiClient, ApiClientShape>()($I.id("ApiClient")) {
-  static readonly layer = Layer.effect(
-    ApiClient,
-    Effect.gen(function* () {
-      // Same origin: the browser sends the session cookie with every call, so nothing names the actor here.
-      const client = yield* HttpApiClient.make(Api, { transformClient: (client) => client.pipe(withEarly, ofThisPage) })
-      const system: ApiClientShape["system"] = client.system
-      const identity: ApiClientShape["identity"] = client.identity
-      const activity: ApiClientShape["activity"] = client.activity
-      const imports: ApiClientShape["imports"] = client.imports
-      const items: ApiClientShape["items"] = client.items
-      const people: ApiClientShape["people"] = client.people
-      const assistant: ApiClientShape["assistant"] = client.assistant
-      return ApiClient.of({ system, identity, activity, imports, items, people, assistant })
-    })
-  ).pipe(Layer.provide(FetchHttpClient.layer))
-}
+// A chunk that does not load is the page being older than the server: the runtime dies with `ChunkNotLoaded`, and so
+// does every run on it. `ready` says so in its own words first, to whoever waits for the runtime before drawing.
+const clients = clientsCode.pipe(
+  Effect.map((module) => module.clients),
+  Effect.orDie,
+  Layer.unwrap
+)
 
 /**
  * Shares one browser runtime across the API client, model member clients and catalog screens. Reading a file,
@@ -95,16 +43,19 @@ class ApiClient extends Context.Service<ApiClient, ApiClientShape>()($I.id("ApiC
  * @category constants
  */
 export const appRuntime = ManagedRuntime.make(
-  Layer.mergeAll(
-    // The access and the catalog screens' clients are this one client, each seen through the groups it may call.
-    Layer.mergeAll(
-      ApiClient.pipe(Effect.service, Layer.effect(AccessClient)),
-      ApiClient.pipe(Effect.service, Layer.effect(CatalogClient))
-    ).pipe(Layer.provideMerge(ApiClient.layer)),
-    UsageClientLive,
-    CatalogClientLive,
-    devToolsLayer
-  ).pipe(Layer.provideMerge(browserTelemetry))
+  Layer.mergeAll(clients, devToolsLayer).pipe(Layer.provideMerge(browserTelemetry))
+)
+
+/**
+ * The runtime with its clients in it: done once their code has loaded and the runtime is built, failed with
+ * `ChunkNotLoaded` when that code did not load. The workspace is drawn after it, so what a screen runs on the runtime
+ * at once (`runSync`) finds it built.
+ *
+ * @category programs
+ */
+export const ready: Effect.Effect<void, ChunkNotLoaded> = clientsCode.pipe(
+  Effect.andThen(appRuntime.contextEffect),
+  Effect.asVoid
 )
 
 // One runtime under hot reload (development only; a production build has no `import.meta.hot`): when Vite runs this
@@ -123,12 +74,3 @@ if (O.isSome(hot))
  * @category layers
  */
 export const appLayer = Layer.effectContext(appRuntime.contextEffect)
-
-// The catalog screens start uploads and prefetch outside any component, so they are bound to this runtime here, once,
-// before anything of theirs runs.
-configureCatalog({
-  ...makeApi(appRuntime, CatalogClient),
-  runtime: appRuntime,
-  apiPrefix,
-  model: O.some(catalogLiveReads)
-})

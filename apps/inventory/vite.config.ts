@@ -257,20 +257,22 @@ const workerPlugins = ({
  * How the browser's first load is cut into files: React, Effect and the UI SDK each get a chunk of their own, the other
  * libraries share one, and the app's own code that the page loads before anything else is one more. A deploy changes
  * the app's code far more often than a library, so a person who comes back after one keeps the four library files and
- * fetches only the app's (about 219 kB of 557 kB brotli). A first visit fetches 2 kB more than with the libraries in
- * the app's chunk, in six script files instead of four.
+ * fetches only the app's.
  *
  * Each group takes only modules on the first load (`$initial`): one that only a lazy screen imports stays in that
  * screen's chunk. Without the last group, the modules the first load shares with lazy screens became files of their own:
  * 41 on the first load, 31 kB more brotli.
  *
- * The warning limit is the budget for the largest of the five, the app's own, set just above its 922 kB when the
- * libraries left it. Most of that is the catalog's domain and contract, which the API client and the model clients
- * bring in before sign-in. A chunk that grows past it warns on every build.
+ * The API's contract and the catalog's domain are not on the first load: the browser's runtime asks for its clients as
+ * it is built (`src/web/Runtime/Api.runtime.ts`), so they arrive while the first screen is drawn.
+ *
+ * The warning limit is the budget for every chunk of the browser's build, set just above the largest: the runtime's
+ * clients at 407 kB, then Effect's at 390 kB on the first load, where the app's own is 332 kB. A chunk that grows past
+ * the limit warns on every build.
  */
 const firstLoad = {
-  // decision: 2026-12-16-the-first-load-splits-every-library-from-the-app
-  chunkSizeWarningLimit: 950,
+  // decision: 2026-12-16-the-runtime-s-clients-load-after-the-first-paint
+  chunkSizeWarningLimit: 450,
   rolldownOptions: {
     output: {
       codeSplitting: {

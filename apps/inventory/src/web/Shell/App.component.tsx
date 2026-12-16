@@ -20,16 +20,21 @@ import { loadChunk } from "@inventory/client/Chunk.browser"
 import { location } from "@inventory/ui/Route.atoms"
 import { Skeleton } from "@inventory/ui/components/skeleton"
 
+import { ready } from "@/Runtime/Api.runtime"
+
 import { AppShell } from "./AppShell.component.tsx"
 import { workspace } from "./Preload.browser.ts"
 import { SignedIn } from "./SignedIn.component.tsx"
 import { StalePage } from "./StalePage.component.tsx"
 
 // The first download is the sign-in screen and what it needs: React, the atoms, the session request and the
-// sign-in page. Everything a signed-in member sees (the shell's sidebar, the API client and every page) is the
-// workspace's chunk, fetched once someone is signed in.
-// A workspace whose code did not load (a deploy replaced it) reads "A newer version is out" in its place.
-const workspaceScreen = loadChunk(workspace).pipe(Effect.map((module) => module.default))
+// sign-in page. Everything a signed-in member sees (the shell's sidebar and every page) is the workspace's chunk,
+// fetched once someone is signed in; the API's clients are the runtime's, fetched as it is built.
+// A workspace whose code did not load (a deploy replaced it) reads "A newer version is out" in its place. It is drawn
+// once the runtime's clients are here too (`ready`): they are asked for at the page's start and arrive beside it.
+const workspaceScreen = Effect.all([loadChunk(workspace), ready], { concurrency: "unbounded" }).pipe(
+  Effect.map(([module]) => module.default)
+)
 
 const pageTitle = ({ consent, device }: { readonly consent: boolean; readonly device: boolean }): string => {
   if (consent) return "Allow access"
