@@ -3,4 +3,4 @@ feat: Open the three saved items from the food supplier sample in the signed-in 
 feat: Manage people and their roles through the access model in organizations that have moved to it.
 perf: Load the catalog screens when they are needed so the sign-in page can open sooner.
 chore: Before upgrading from v0.8.0, serve the workspace script and styles from the private Purchasing service. Keep the standalone guest page available.
-chore: Review the model Worker’s new Access backfill binding in the deployment plan and retain existing data. Updating the website does not move an existing organization into the new people model.
+chore: Check that the production plan retains the database and all four existing model namespaces for Access, Catalog, Usage and Usernames. Updating the website does not move an existing organization into the new people model.
