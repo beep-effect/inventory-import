@@ -74,10 +74,15 @@ const refusedWith =
   <A, E, R>(request: Effect.Effect<A, E, R>) =>
     Effect.flip(request).pipe(Effect.map((error) => expect(S.is(refusal)(error)).toBe(true)))
 
-const fromCaughtUpAdd = Effect.filterOrElse(
-  (answer: AddPersonOutcome | ListBehind): answer is AddPersonOutcome => !ListBehind.is(answer),
-  () => Effect.die(Invariant.make({ message: "Expected the people list to be caught up" }))
-)
+const fromCaughtUpAdd = <E, R>(
+  add: Effect.Effect<AddPersonOutcome | ListBehind, E, R>
+): Effect.Effect<AddPersonOutcome, E, R> =>
+  add.pipe(
+    Effect.filterOrElse(
+      (answer): answer is AddPersonOutcome => !ListBehind.is(answer),
+      () => Effect.die(Invariant.make({ message: "Expected the people list to be caught up" }))
+    )
+  )
 
 layer(SignedInTypedApp)("people", (it) => {
   it.effect(
