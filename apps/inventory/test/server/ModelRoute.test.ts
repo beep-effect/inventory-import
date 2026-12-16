@@ -135,7 +135,7 @@ interface RouteRequest {
   // literal-case: HTTP method names.
   readonly method: "GET" | "POST"
   readonly headers: Record<string, string>
-  readonly body?: string | undefined
+  readonly body?: string
 }
 
 const sent: {
@@ -143,16 +143,11 @@ const sent: {
   (path: string, options: RouteRequest): Effect.Effect<RouteAnswer, never, TestFetch>
 } = dual(
   2,
-  Effect.fn("sent")(function* (
-    path: string,
-    { method, headers, body }: RouteRequest
-  ): Effect.fn.Return<RouteAnswer, never, TestFetch> {
+  Effect.fn("sent")(function* (path: string, request: RouteRequest): Effect.fn.Return<RouteAnswer, never, TestFetch> {
     MutableRef.set(forwarded, [])
     MutableRef.set(foundings, [])
     const { handle } = yield* TestFetch
-    const response = yield* handle(
-      new Request(`${testOrigin}${path}`, { method, headers, body: O.fromUndefinedOr(body).pipe(O.getOrNull) })
-    )
+    const response = yield* handle(new Request(`${testOrigin}${path}`, request))
     return {
       status: response.status,
       body: response.status === 204 ? undefined : yield* jsonOf(response),
