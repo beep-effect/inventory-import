@@ -73,3 +73,4 @@ requests to Benjamin. Each correction still needs two fresh readings.
 | AdminCandidate | Both readers requested the keepsAnAdmin rule that uses the candidate fields. Keep AdminCandidate.Encoded for their representation. |
 | MemberRowStoreMemory | Both readers requested the service and state links. The layer provides MemberRowStore over MemberRowsMemory and writeOnce explains replay. |
 | MemberRowStoreShape.write | Both readers requested adoptable. Link that shared check where the write contract describes how removal or a different account prevents row adoption. |
+| renameTeam | The readers split. Benjamin chose “for the replacement name” because RenameTeam carries only the name. The handler receives the team ID separately. |

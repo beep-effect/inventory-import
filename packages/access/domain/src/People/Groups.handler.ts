@@ -136,7 +136,7 @@ export const createTeam = Effect.fnUntraced(function* (
 /**
  * Renames a team in this organization. Needs the admin role.
  *
- * @see {@link RenameTeam} for the team identifier and replacement name
+ * @see {@link RenameTeam} for the replacement name
  * @category programs
  */
 export const renameTeam = Effect.fnUntraced(function* (input: {
