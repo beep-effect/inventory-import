@@ -39,6 +39,7 @@ import { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAns
 import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
 import { reviewOf, settledIds } from "@inventory/knowledge-domain/WorkItem/Ruling.rules"
 import { Unpublished, WorkItemState } from "@inventory/knowledge-domain/WorkItem/WorkItem.state"
+import * as ProposalRejected from "@inventory/knowledge-domain/WorkItem/events/ProposalRejected.event"
 import { Proposal } from "@inventory/knowledge-domain/WorkItem/values/Proposal.value"
 import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.value"
 import { RejectionOrigin } from "@inventory/knowledge-domain/WorkItem/values/RejectionOrigin.value"
@@ -187,7 +188,8 @@ it.effect(
     const origin = yield* S.decodeEffect(S.fromJsonString(RejectionOrigin))(
       '{"_tag":"AlreadyPublished","acceptedProposalId":"accepted"}'
     )
-    expect(settledIds({ proposalId: ProposalId.make("duplicate"), origin })).toEqual(["duplicate"])
+    const event = ProposalRejected.Event.make({ proposalId: ProposalId.make("duplicate"), origin })
+    expect(settledIds(event)).toEqual(["duplicate"])
   })
 )
 

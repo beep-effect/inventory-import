@@ -23,6 +23,8 @@ import { Published, Unpublished, WorkItemState } from "./WorkItem.state.ts"
 import type * as Accept from "./commands/AcceptProposal.command.ts"
 import type * as Reject from "./commands/RejectProposal.command.ts"
 import type * as Withdraw from "./commands/WithdrawPublication.command.ts"
+import type * as Accepted from "./events/ProposalAccepted.event.ts"
+import type * as Rejected from "./events/ProposalRejected.event.ts"
 import type { Proposal } from "./values/Proposal.value.ts"
 import { RejectionOrigin } from "./values/RejectionOrigin.value.ts"
 import type { Version } from "./values/Version.value.ts"
@@ -192,7 +194,7 @@ export const evolveOpen =
   ({ state, event, envelope }: TimedEvent<E>): WorkItemState =>
     WorkItemState.isAnyOf(["Withdrawn"])(state) ? state : apply({ state, event, at: envelope.at })
 
-type Settlement = { readonly proposalId: ProposalId; readonly origin?: RejectionOrigin }
+type Settlement = Accepted.Event | Rejected.Event
 
 /**
  * Read both the original single-id events and a batch of duplicate returns.
@@ -201,7 +203,7 @@ type Settlement = { readonly proposalId: ProposalId; readonly origin?: Rejection
  */
 export const settledIds = (event: Settlement): ReadonlyArray<ProposalId> => {
   if (
-    event.origin !== undefined
+    "origin" in event
     && RejectionOrigin.guards.AlreadyPublished(event.origin)
     && O.isSome(event.origin.additionalProposalIds)
   )
