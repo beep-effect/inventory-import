@@ -416,6 +416,8 @@ packages/usage/          The usage context (the day's model calls), as two packa
                         and domain/ (the
                         allowance as a model of `@alchemy.run/domain`: its aggregate, view, Apis, proof, stories and
                         mutants, hosted by apps/model).
+packages/knowledge/      The knowledge context. contract/ defines goal step claims and review vocabulary. domain/
+                        tracks evidence and corrections in memory.
 packages/agent-briefings/host/  @inventory/agent-briefings-host, the local stdio MCP process for enrolled Witness readers.
 packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter, duckdb, agent-record-ingest, quickbooks-online, commands, exiftool, github, libpff, n3, wink, nlp-mcp). The kernel
                         also holds the ERP vocabulary (`Terms.vocab.ts`: the one place a term's facts are written) and
@@ -555,6 +557,7 @@ A technique that reads the same in another product fails the test. It goes to a 
 
 | Where | What it holds | Example |
 | --- | --- | --- |
+| `packages/knowledge/` | Claims about numbered goal steps and the evidence for them. | `contract/`, `domain/` |
 | `packages/kernel/` | Language that the contexts share. | `MemberId`, `Role`, `CurrentActor`, the ERP terms |
 | `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv`, `@beep/identity`, `@beep/kit-description` |
 | `packages/foundation/browser/` | The browser's APIs, read once and answered as an Option or an Effect, and what every package that runs in the browser shares. | `@beep/browser` |

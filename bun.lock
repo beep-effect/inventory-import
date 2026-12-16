@@ -1748,6 +1748,38 @@
         "vitest": "catalog:",
       },
     },
+    "packages/knowledge/contract": {
+      "name": "@inventory/knowledge-contract",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "@beep/locale": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/knowledge/domain": {
+      "name": "@inventory/knowledge-domain",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@inventory/kernel": "workspace:*",
+        "@inventory/knowledge-contract": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/platform-node": "catalog:",
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/ontology": {
       "name": "@inventory/ontology",
       "version": "0.0.0",
@@ -3157,6 +3189,10 @@
     "@inventory/form": ["@inventory/form@workspace:packages/foundation/ui-system/form"],
 
     "@inventory/kernel": ["@inventory/kernel@workspace:packages/kernel"],
+
+    "@inventory/knowledge-contract": ["@inventory/knowledge-contract@workspace:packages/knowledge/contract"],
+
+    "@inventory/knowledge-domain": ["@inventory/knowledge-domain@workspace:packages/knowledge/domain"],
 
     "@inventory/model-app": ["@inventory/model-app@workspace:apps/model"],
 
