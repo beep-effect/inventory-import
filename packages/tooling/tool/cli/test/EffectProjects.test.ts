@@ -29,6 +29,9 @@ declare const key: O.Option<string>
 `
 const dataFirst = `${key}export const redacted = O.map(O.filter(key, Str.isNonEmpty), Redacted.make)\n`
 const dataLast = `${key}export const redacted = key.pipe(O.filter(Str.isNonEmpty), O.map(Redacted.make))\n`
+/** A typing that asks for the browser's library, as a dependency's does: the compiler loads it for the whole project. */
+const domReference = '/// <reference lib="dom" />\nexport interface Xml {}\n'
+const workerTypes = ["@cloudflare/workers-types"]
 
 const fixture = Effect.fnUntraced(function* ({
   test,
@@ -109,7 +112,7 @@ describe("Effect project coverage", () => {
           json({ extends: "../../tsconfig.base.json", include: ["src"] })
         )
         const rejected = yield* Effect.flip(checkEffectProjects())
-        expect(rejected.message).toContain("2 of 3 Effect diagnostics projects failed")
+        expect(rejected.message).toContain("2 checks of 3 Effect diagnostics projects failed")
         expect(rejected.message).toContain(`${source}:5:25 effect(missedPipeableOpportunity)`)
         expect(rejected.message).toContain(`${packagePath}:5:25 effect(missedPipeableOpportunity)`)
       }).pipe(Effect.orDie)
@@ -177,6 +180,79 @@ describe("Effect project coverage", () => {
           expect(rejected.message).toContain("Remove the directive suppressing Effect diagnostics")
         }).pipe(Effect.orDie)
       }).pipe(inRepository)
+  )
+
+  it.effect("refuses a Worker's project that a typing gives the DOM library, naming the typing", () =>
+    fixture({
+      test: Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.write(repo.join(repo.root, "packages/worker/src/xml.d.ts"), domReference)
+        yield* repo.write(repo.join(repo.root, "packages/worker/src/Worker.main.ts"), dataLast)
+        yield* repo.write(
+          repo.join(repo.root, "packages/worker/tsconfig.json"),
+          json({ extends: "../../tsconfig.base.json", include: ["src"], compilerOptions: { types: workerTypes } })
+        )
+        const rejected = yield* Effect.flip(checkEffectProjects())
+        expect(rejected.path).toBe("packages/worker/tsconfig.json")
+        expect(rejected.message).toContain("packages/worker/tsconfig.json: packages/worker/src/xml.d.ts")
+        // Beside another project's finding, both are named.
+        yield* repo.write(repo.join(repo.root, source), dataFirst)
+        const both = yield* Effect.flip(checkEffectProjects())
+        expect(both.message).toContain("packages/worker/tsconfig.json: packages/worker/src/xml.d.ts")
+        expect(both.message).toContain(`${source}:5:25 effect(missedPipeableOpportunity)`)
+        // Nor does a project that cannot be listed hide it.
+        yield* repo.write(repo.join(repo.root, source), "export const broken: = 3\n")
+        const unlisted = yield* Effect.flip(checkEffectProjects())
+        expect(unlisted.message).toContain("packages/worker/tsconfig.json: packages/worker/src/xml.d.ts")
+        expect(unlisted.message).toContain("Listing the project's files exited")
+        expect(unlisted.message).not.toContain("lib.esnext.d.ts")
+      }).pipe(Effect.orDie)
+    }).pipe(inRepository)
+  )
+
+  it.effect.each([
+    {
+      name: "a Worker's project with no such typing",
+      project: "packages/worker/tsconfig.json",
+      options: { types: workerTypes },
+      typing: "export interface Xml {}\n"
+    },
+    {
+      name: "a project that declares the DOM library itself",
+      project: "packages/worker/tsconfig.json",
+      options: { types: workerTypes, lib: ["ESNext", "DOM"] },
+      typing: domReference
+    },
+    {
+      name: "a project that reads no Worker typings",
+      project: "packages/worker/tsconfig.json",
+      options: { types: ["node"] },
+      typing: domReference
+    },
+    {
+      name: "the root's own configuration files, which run in Node",
+      project: "tsconfig.config.json",
+      options: { types: workerTypes },
+      typing: domReference
+    }
+  ])("accepts $name", ({ project, options, typing }) =>
+    fixture({
+      test: Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.write(repo.join(repo.root, "packages/worker/src/xml.d.ts"), typing)
+        yield* repo.write(repo.join(repo.root, "packages/worker/src/Worker.main.ts"), dataLast)
+        yield* repo.write(
+          repo.join(repo.root, project),
+          json({
+            extends: project === "tsconfig.config.json" ? "./tsconfig.base.json" : "../../tsconfig.base.json",
+            include: project === "tsconfig.config.json" ? ["*.ts", "packages/worker/src"] : ["src"],
+            compilerOptions: options
+          })
+        )
+        const checked = yield* Effect.result(checkEffectProjects())
+        expect(checked).toStrictEqual(Result.succeed(undefined))
+      }).pipe(Effect.orDie)
+    }).pipe(inRepository)
   )
 
   it.effect.each([

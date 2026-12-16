@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:89ecadb95fbce73d2cc6f09b0769ffa695c7397322d1efd4b39d26fb996986e3",
+  "review_key": "similar-code:review:v1:28ac2288d7d561e1bb8ee1b8d7c5edb20099e3e2f4d69f24b2a4eb3736983550",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "laws takes its width from each part, reads the workflow's runs, stops on a failure and is given 15 minutes; packageChecks has a set width, goes on after a failure and is given 30. Two rows of settings of one schema, RunnerSettings."
+}

@@ -161,6 +161,18 @@ const withStale = {
   )
 }
 
+/** The tree, its one mutant held by two rules in its first run. */
+const withTwoRules = {
+  ...tree,
+  "packages/shop/domain/mutants/mutants.json": mutantsJson(
+    MutantsFile.make({
+      stories: ["test/Shop.story.test.ts"],
+      sample: [SampleEntry.make({ key: "sell-negative", why: "check, rule" })],
+      mutants: [Struct.assign(sellNegative, { trialRules: ["NeverNegative", "AlwaysCounted"] })]
+    })
+  )
+}
+
 const flags = (given: Partial<MutantsFlags>): MutantsFlags => ({
   folder: "packages/shop/domain",
   all: false,
@@ -800,6 +812,169 @@ mutantTests("beep mutants: what keeps a run from passing quietly", (it) => {
       ])
       expect(A.map(errors(result), (line) => Str.split(". Change")(line)[0])).toEqual([
         "err: FAIL sell-negative: a rule got weaker: no rule is named now, where the trial saw NeverNegative"
+      ])
+    })
+  )
+
+  it.effect.each([
+    {
+      name: "a command's standing",
+      said: "✗ NeverNegative\n    ✗ Sell: not decided",
+      why: "NeverNegative (Sell not decided)"
+    },
+    {
+      name: "every command's standing",
+      said: "✗ NeverNegative\n    ✗ Sell: not decided\n    ✗ Count: not decided",
+      why: "NeverNegative (Sell not decided, Count not decided)"
+    },
+    {
+      name: "a command's standing, beside the commands the rule is proved for",
+      said: "✗ NeverNegative\n    ✓ holds on the initial state\n    ✓ proved for Sell, Return\n    ✗ Count: not decided",
+      why: "NeverNegative (proved for Sell and Return, Count not decided)"
+    },
+    { name: "a decision's standing", said: "✗ NeverNegative: not decided", why: "NeverNegative: not decided" },
+    {
+      name: "a compared line",
+      said: "expected [ 'not decided  NeverNegative' ] to deeply equal []",
+      why: "not decided NeverNegative"
+    },
+    {
+      name: "a report and a compared line that say the same, said once",
+      said: "✗ NeverNegative\n    ✗ Sell: not decided\nexpected [ 'not decided  NeverNegative' ] to deeply equal []",
+      why: "NeverNegative (Sell not decided)"
+    }
+  ])(
+    "a rule the prover gave no answer for is undecided, not weaker, and fails the run: $name",
+    Effect.fnUntraced(function* ({ said, why }): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-negative"), baseline: false },
+        { files: tree, answer: proofFails(`AssertionError: the proof failed\n${said}`) }
+      )
+      expect(result.report.failed).toBe(true)
+      expect(ranLine(result, "sell-negative")).toEqual([
+        `out: sell-negative                        proof        #s  undecided   ${why}`
+      ])
+      expect(A.map(errors(result), (line) => Str.split(". Change")(line)[0])).toEqual([
+        "err: FAIL sell-negative: not decided, so whether the rule still notices it is unknown: no full answer for NeverNegative"
+      ])
+    })
+  )
+
+  it.effect(
+    "a command whose schema is violated, in the compared lines beside a report, is no rule: a story's mutant is weaker",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-label"), baseline: false },
+        {
+          files: tree,
+          answer: (one) =>
+            Effect.succeed(
+              reported(one, {
+                proof: [
+                  one.labelChanged
+                    ? failed(
+                        "Shop is proved",
+                        "AssertionError: the proof failed\n✗ NeverNegative: not proved\nexpected [ 'violated  Sell' ] to deeply equal []"
+                      )
+                    : passed("Shop is proved")
+                ],
+                story: [passed("a sale is labelled sold")]
+              })
+            )
+        }
+      )
+      expect(result.report.failed).toBe(true)
+      expect(ranLine(result, "sell-label")).toEqual([
+        "out: sell-label                           proof        #s  weaker      NeverNegative: not proved; violated Sell"
+      ])
+    })
+  )
+
+  it.effect.each([
+    { name: "not proved", said: "    ✗ Count: not proved" },
+    { name: "read wrongly", said: "    ✗ Count: read wrongly" },
+    { name: "not supported", said: "    ✗ Count: not supported" },
+    { name: "proved for short lists only", said: "    ✗ Count: proved for short lists only" },
+    { name: "broken at the start", said: "    ✗ does not hold on the initial state" },
+    { name: "not proved in another report", said: "✗ NeverNegative: not proved" },
+    {
+      name: "not proved in a compared line",
+      said: "expected [ 'not proved  NeverNegative' ] to deeply equal []"
+    }
+  ])(
+    "a rule not decided for one command and $name elsewhere is weaker",
+    Effect.fnUntraced(function* ({ said }): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-negative"), baseline: false },
+        {
+          files: tree,
+          answer: proofFails(`AssertionError: the proof failed\n✗ NeverNegative\n    ✗ Sell: not decided\n${said}`)
+        }
+      )
+      expect(result.report.failed).toBe(true)
+      expect(A.map(errors(result), (line) => Str.split(". Change")(line)[0])).toEqual([
+        "err: FAIL sell-negative: a rule got weaker: no rule is named now, where the trial saw NeverNegative"
+      ])
+    })
+  )
+
+  it.effect.each([
+    {
+      name: "undecided when the other is violated",
+      said: "✗ NeverNegative: violated\n✗ AlwaysCounted: not decided",
+      what: "not decided, so whether the rule still notices it is unknown: no full answer for AlwaysCounted"
+    },
+    {
+      name: "undecided when neither is decided",
+      said: "✗ NeverNegative: not decided\n✗ AlwaysCounted: not decided",
+      what: "not decided, so whether the rule still notices it is unknown: no full answer for AlwaysCounted, NeverNegative"
+    },
+    {
+      name: "weaker when the other is not proved",
+      said: "✗ NeverNegative: not proved\n✗ AlwaysCounted: not decided",
+      what: "a rule got weaker: no rule is named now, where the trial saw NeverNegative; AlwaysCounted"
+    },
+    {
+      name: "weaker when the other is proved",
+      said: "✗ AlwaysCounted: not decided",
+      what: "a rule got weaker: no rule is named now, where the trial saw NeverNegative; AlwaysCounted"
+    }
+  ])(
+    "a mutant two rules held, one of them not decided now, is $name",
+    Effect.fnUntraced(function* ({ said, what }): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-negative"), baseline: false },
+        { files: withTwoRules, answer: proofFails(`AssertionError: the proof failed\n${said}`) }
+      )
+      expect(result.report.failed).toBe(true)
+      expect(A.map(errors(result), (line) => Str.split(". Change")(line)[0])).toEqual([
+        `err: FAIL sell-negative: ${what}`
+      ])
+    })
+  )
+
+  it.effect(
+    "a mutant kept as held by a story is weaker when no story fails, also where a rule is not decided",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-label"), baseline: false },
+        {
+          files: tree,
+          answer: (one) =>
+            Effect.succeed(
+              reported(one, {
+                proof: [
+                  one.labelChanged
+                    ? failed("Shop is proved", "AssertionError: the proof failed\n✗ NeverNegative: not decided")
+                    : passed("Shop is proved")
+                ],
+                story: [passed("a sale is labelled sold")]
+              })
+            )
+        }
+      )
+      expect(A.map(errors(result), (line) => Str.split(". Change")(line)[0])).toEqual([
+        "err: FAIL sell-label: the trial saw a story fail, and none does now"
       ])
     })
   )

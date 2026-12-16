@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eced002f94a6ebed601145da2474a63d8c885fe4af0a20e52f0c2276b7a1a536",
+  "review_key": "similar-code:review:v1:26f2451620537de4bfae4e689821e1f17123768d9f174216269bab213b6faf00",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelPart forces nothing, stops on a failure, leaves the workers unset and takes its properties from the part, for an hour; packageChecks is forced, goes on after a failure and has one worker, for 30 minutes. Two rows of settings of one schema, RunnerSettings."
+}

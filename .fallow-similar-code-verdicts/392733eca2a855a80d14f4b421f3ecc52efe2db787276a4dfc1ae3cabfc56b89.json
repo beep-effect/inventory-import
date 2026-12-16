@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:392733eca2a855a80d14f4b421f3ecc52efe2db787276a4dfc1ae3cabfc56b89",
+  "review_key": "similar-code:review:v1:ebd2c338a77a82533bfc0aad9a2b4544697193212b1dd3bb3cc64a694f4bb11d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both are in @inventory/data-table: DataTableFacetedFilter is the toolbar's quick filter of a column, with badges, a reset and words it can be given; SelectFilterValue is the value box of a filter menu row and takes one or several by the row's operator. They share the Faceted parts, which are the common code."
+}

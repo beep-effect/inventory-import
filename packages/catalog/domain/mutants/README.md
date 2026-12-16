@@ -43,8 +43,12 @@ An earlier trial of this model ran 148 of these changes and found 111 held by a 
 neither. Each mutant in `mutants.json` keeps what was found for it (`expect`, the rules seen to break in
 `trialRules`, the stories in `trialStories`). A run compares with that by name, not by class alone: a mutant kept as
 `rule` is `same` only when the proof still gives every rule in its `trialRules` as violated, and is `weaker` when one
-of them is no longer violated, or when none is and the proof failed for another reason. A mutant kept as `story` is `same` while a story fails,
-whatever the proof's numbers do, and `weaker` when none does.
+of them is no longer violated, or when none is and the proof failed for another reason. It is `undecided`, not
+`weaker`, when the prover gave no full answer for any of the rules no longer violated: each is "not decided" for
+every command it fails for. The run still fails, since whether the rule notices the change is then unknown; what is
+printed names the commands the rule is proved for, as the one that broke it before may be among them. One "not
+proved", "read wrongly", "not read" or proved for every command among them makes it `weaker`. A mutant kept as
+`story` is `same` while a story fails, whatever the proof's numbers do, and `weaker` when none does.
 
 Six were added since, all in `Deciding`, when its `decide` came to ask `covered` once and make each side's checks
 there: the three refusals on the covered side (`row-saw-covered`, `row-nolonger-covered`, `row-madeon-covered`), the
@@ -225,11 +229,11 @@ target and the times. Every result goes to `.scratch/mutants-packages-catalog-do
 files are never written.
 
 It exits 1 when a mutant is held by `neither`, when all that is known of one is a `timeout`, when one is `weaker`
-(above), when a mutant does not apply, when a run gave no result, or when the unchanged copy does not pass; each is
-printed with its change and what ran, and a `weaker` one with the rules no longer named. A mutant held by a rule
-where a story was kept is printed as an `improvement`, and is not a failure. The unchanged copy must pass with no test
-out of time, a test passed in the proof and in each story file (skipped ones beside it are fine), and vitest ending
-with code 0, or nothing more is run. A file of the report counts only when its whole path in the copy is one the run
+or `undecided` (above), when a mutant does not apply, when a run gave no result, or when the unchanged copy does not
+pass; each is printed with its change and what ran, a `weaker` one with the rules no longer named, and an `undecided`
+one with the rules the prover gave no full answer for. A mutant held by a rule where a story was kept is printed as
+an `improvement`, and is not a failure. The unchanged copy must pass with no test out of time, a test passed in the
+proof and in each story file (skipped ones beside it are fine), and vitest ending with code 0, or nothing more is run. A file of the report counts only when its whole path in the copy is one the run
 asked for: vitest also runs any file whose path holds that one, and such a file is read for nothing. (The Python runner this replaced, `run.py`, stopped with exit 2 on a baseline
 that failed; the command exits 1, as every rule of the CLI does.)
 

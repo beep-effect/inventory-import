@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e528981ff34263ea7626f48cec542060d826812561f73868520307925b51aeef",
+  "review_key": "similar-code:review:v1:ab1ec912bd0faf5109d3aa6eaf45f2d3096d226d3192aada984b435c4d0ae729",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "In the kit, SelectFilterValue is the value box of one row of the filter menu, held to the row's operator and its open state; DataTableFacetedFilterContent is a toolbar button for a whole column, with badges and Clear. They share the Faceted parts, which are the common code."
+}

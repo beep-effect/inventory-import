@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3f31eda009c5236823d7344bb91e025722eaa735079dd3ba01e67b9f0aec0e11",
+  "review_key": "similar-code:review:v1:59dccbc9f62f122be1f8f38396cf4cb3b953df4aee4550f502a014d3c4927f60",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "packageChecks gives the package checks 30 minutes, one test worker and short properties while nothing is cached; slowTests gives 25 minutes, two workers and full properties. Two rows of settings of one schema, RunnerSettings, each changed for its own reason."
+}

@@ -224,6 +224,13 @@ export const github = Effect.gen(function* () {
   // The id of the Access service token agents open a preview with; absent, previews keep the email policy alone.
   const previewAgentToken = yield* secretOf(previewAgentTokenVariable)
 
+  // hazard: the repository and each environment are retained. GitHub sends a moved repository's old address on to the
+  // live one, so deleting what a replacement left behind there would delete the live environment, with every secret and
+  // variable in it, this stack's or not. Retained, an environment also stays on GitHub when its declaration is dropped,
+  // once an apply has stored this policy in its record: only the record goes, and a person removes the environment by
+  // hand. Protecting them would not do: it refuses a replacement that is new or still being made, but lets one whose
+  // new half is already recorded finish with the delete.
+
   // Production deploys after CI passed on a release branch whose head carries its tag (decisions "releases and
   // deploys"). The deploy workflow is started for that by CI's completed run, which GitHub runs from main: this
   // workflow file as main has it, with main as the run's ref. So only main may deploy to this environment: a pull
@@ -234,14 +241,16 @@ export const github = Effect.gen(function* () {
     name: "production",
     reviewers: { users: [approver] },
     deploymentBranchPolicy: { customBranchPolicies: ["main"] }
-  })
-  const preview = yield* GitHub.Environment("Preview", { ...repository, name: "preview" })
+  }).pipe(Alchemy.RemovalPolicy.retain())
+  const preview = yield* GitHub.Environment("Preview", { ...repository, name: "preview" }).pipe(
+    Alchemy.RemovalPolicy.retain()
+  )
   // Only a run for main gets the credentials for the isolated staging account.
   const staging = yield* GitHub.Environment("Staging", {
     ...repository,
     name: "staging",
     deploymentBranchPolicy: { customBranchPolicies: ["main"] }
-  })
+  }).pipe(Alchemy.RemovalPolicy.retain())
 
   const productionToken = yield* Cloudflare.ApiToken.AccountApiToken("ProductionDeployToken", {
     accountId: productionAccount,
@@ -374,7 +383,7 @@ export const github = Effect.gen(function* () {
       ...repository,
       name: cacheWriteEnvironment,
       deploymentBranchPolicy: { customBranchPolicies: [...cacheWriteBranches] }
-    })
+    }).pipe(Alchemy.RemovalPolicy.retain())
     yield* GitHub.Secret("TurboCacheWriteToken", {
       ...repository,
       environment: cacheWrite,
@@ -385,13 +394,14 @@ export const github = Effect.gen(function* () {
 
   // decision: 2026-11-26-delete-merged-head-branches
   // Keep merges on the repository gate and remove merged head branches. The release ruleset protects release
-  // branches from deletion. The provider leaves omitted settings alone and retains the repository on removal.
+  // branches from deletion. The provider leaves omitted settings alone. Retaining the repository on removal is its
+  // default, stated here.
   yield* GitHub.Repository("Repository", {
     owner: repository.owner,
     name: repository.repository,
     allowAutoMerge: false,
     deleteBranchOnMerge: true
-  })
+  }).pipe(Alchemy.RemovalPolicy.retain())
 
   // The rule on main, as code. No one bypasses it, an admin neither: a bypass lets a pull request whose checks are
   // red merge, so a drain is a deliberate edit of the ruleset.

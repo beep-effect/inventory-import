@@ -21,7 +21,8 @@ const fix = Flag.Boolean("fix").pipe(
 )
 
 /**
- * `laws configs`: type-check the repository configuration and verify Effect diagnostics cover its TypeScript files.
+ * `laws configs`: type-check the repository configuration, verify Effect diagnostics cover its TypeScript files and
+ * refuse a Worker's project that loads the browser's DOM library without declaring it.
  * The Effect pass runs even when the configuration's type-check fails, so one compiler error never hides the rest.
  *
  * @category programs
@@ -32,10 +33,15 @@ export const configsCommand = Command.make("configs", {}, () =>
     Effect.flatMap((configs) => checkEffectProjects().pipe(Effect.andThen(configs)))
   )
 ).pipe(
-  Command.withDescription(
-    "Type-check the root configuration files and verify Effect diagnostics across the repository"
+  Command.withShortDescription(
+    "Type-check the root configuration files, verify Effect diagnostics across the repository and keep the DOM library out of the Workers"
   ),
-  example({ does: "Type-checks the root configuration files and verifies Effect diagnostics across the repository" })
+  Command.withDescription(
+    "Type-check the root configuration files and verify Effect diagnostics across the repository. It also lists what each project compiles and refuses a Worker's project (one that reads `@cloudflare/workers-types`) that loads the browser's DOM library without declaring it, naming the file that brings it in: `document` would pass its type-check and fail when the Worker runs. `tsconfig.config.json`, the configuration files Node runs, is the one exemption."
+  ),
+  example({
+    does: "Type-checks the root configuration files, verifies Effect diagnostics across the repository and names any file that gives a Worker's project the DOM library"
+  })
 )
 
 /**
