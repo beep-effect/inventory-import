@@ -488,7 +488,10 @@ active stays open with its owner named.
 At `2743357d84` on December 16, the completion gates for ci-speed and ci-cache still report the
 unchecked criteria above. Their closing notes preserve the limits of the evidence.
 
-The [December 16 scheduled proofs](history/2026-12-16-nightly-proofs.md) reset the streak to zero.
+The [19:01 UTC scheduled run](history/2026-12-16-nightly-proofs.md#the-first-scheduled-pass) on
+December 16 started a new streak. One of seven consecutive scheduled runs has passed.
+
+The [03:49 UTC run](history/2026-12-16-nightly-proofs.md) that day reset the previous streak to zero.
 The [manual recovery](history/2026-12-16-nightly-proofs.md#the-manual-recovery) passed all 11 jobs
 and caught all 608 mutations across nine packages. It does not count toward the scheduled streak.
 The following changes landed after the failed run.
@@ -498,7 +501,7 @@ The following changes landed after the failed run.
 - [#1987](https://github.com/beep-effect/inventory-import/pull/1987) aligned the Catalog search with Verify's list of unread policies. The search still skips both suggestion policies and `WriteOnConfirm`.
 - [#1989](https://github.com/beep-effect/inventory-import/pull/1989) split Catalog mutations across four jobs and Access mutations across two, and limited the remaining story-only packages to one at a time.
 
-Seven consecutive scheduled passes are still required. Once alchemy-domain-uptake is complete,
+Once alchemy-domain-uptake is complete,
 reconcile Step 9 rows 6–11 and 13 against its evidence before starting the independent Step 15 review.
 
 ## Choices made along the way
