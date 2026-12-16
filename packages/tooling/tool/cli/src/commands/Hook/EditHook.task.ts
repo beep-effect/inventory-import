@@ -74,7 +74,8 @@ import { SCHEMA_IDIOM_STATE_ENV, schemaIdiomHookOutput } from "../SchemaIdioms/S
 import { LawRefused } from "./EditOnce.schema.ts"
 import { filterIdiomHints } from "./FilterIdioms.rules.ts"
 import { codeFile, posixCksum, schemaFile, typeScriptFile } from "./Hook.rules.ts"
-import { EditHook, type LawHook } from "./Hook.schema.ts"
+import type { LawHook } from "./Hook.schema.ts"
+import { EditHook } from "./Hook.schema.ts"
 import { hereRepo, refuse, within } from "./Hook.task.ts"
 import { temporalIdiomHints } from "./TemporalIdioms.rules.ts"
 

@@ -73,13 +73,13 @@ import {
   sayAnswer,
   sayOnStandardOutput
 } from "./EditHook.task.ts"
+import type { FixStageEnd } from "./EditOnce.schema.ts"
 import {
   EditDone,
   EditEnding,
   EditOutcome,
   EditRecord,
   EditTimes,
-  type FixStageEnd,
   LawFixed,
   editNotice,
   lawCountsOf
