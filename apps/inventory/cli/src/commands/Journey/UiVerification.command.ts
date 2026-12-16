@@ -129,11 +129,9 @@ const readControl = Effect.fn("journey.uiVerification.readControl")(function* (
       )
     }
     case "Refusal": {
-      const result = yield* measure(() =>
-        page.evaluate(() =>
-          uiSdkAgent.act({ steps: [{ ref: "Take back this import", action: "press", args: ["Take back 2 items"] }] })
-        )
-      )
+      const press: () => ReturnType<typeof uiSdkAgent.act> = () =>
+        uiSdkAgent.act({ steps: [{ ref: "Take back this import", action: "press", args: ["Take back 2 items"] }] })
+      const result = yield* measure(() => page.evaluate(press))
       const count = yield* measure(() => page.evaluate(() => calls))
       return { value: (result.ok ? "success" : "refused: " + result.error?.message) + " calls=" + count, detail: "" }
     }
