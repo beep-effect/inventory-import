@@ -21,7 +21,7 @@ import { $I } from "./internal/identity.ts"
  * packages. The build and a deploy never read it; the check holds it to the same formatter, Effect diagnostics, lint
  * and source laws as a package, so code graduates without rework.
  *
- * @category models
+ * @category constants
  */
 export const scratchpadFolder = "scratchpad"
 

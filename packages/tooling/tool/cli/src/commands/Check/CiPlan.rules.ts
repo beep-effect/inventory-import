@@ -539,7 +539,7 @@ const placed = (ceiling: number) => (partition: Partition) => (bins: ReadonlyArr
  * heavier than the ceiling by itself, is a bin of its own; the bins that run alone come after the packed ones, in the
  * order they were given.
  *
- * @category getters
+ * @category constructors
  */
 export const packByWeight = (input: {
   readonly partitions: ReadonlyArray<Partition>
@@ -679,7 +679,7 @@ const timesOf = (bin: ReadonlyArray<Partition>): string => {
 /**
  * The rows of one job's matrix: the partitions the plan allocates to it, packed onto runners by weight up to the
  * ceiling (`packByWeight`), a row a runner. A row of one partition carries its name, timeout and artifact as the job
- * had them; a row of several names them all, joined by " + ", and adds their timeouts.
+ * had them; a row of several names them all, joined by " + ", and adds their timeouts, up to `longestTimeout`.
  *
  * @category getters
  */
@@ -790,7 +790,7 @@ const folderFilter = (folder: string): string => `./${folder}/**`
  * The turbo filters of a selection of workspaces: none for every workspace, `--filter=<name>` for each named one and
  * `--filter=!<name>` for each left out, as words handed to turbo with no shell between.
  *
- * @category getters
+ * @category formatting
  */
 export const packageFilters: (selection: PackageSelection) => ReadonlyArray<string> = PackageSelection.match({
   All: (): ReadonlyArray<string> => [],

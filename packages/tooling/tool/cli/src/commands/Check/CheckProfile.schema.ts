@@ -1905,7 +1905,7 @@ export const skipsWork = (profile: ChangeProfile): boolean =>
  * **Details**
  *
  * What every job's profile is read from, once for a whole run: `Read` holds the base, the workspaces, the inputs
- * tasks read from outside their own and the changed paths; `Unread` says which part could not be read, and runs
+ * tasks read from outside their own, the task specs, the changed paths and the lockfile reach; `Unread` says which part could not be read, and runs
  * every job.
  *
  * @category models
@@ -1935,8 +1935,8 @@ export declare namespace ChangeRead {
    */
   export namespace Read {
     /**
-     * The `Read` case of `ChangeRead` in its serialized form, with `base`, `packages`, `taskReads`, `changedFiles`,
-     * `lock`.
+     * The `Read` case of `ChangeRead` in its serialized form, with `base`, `packages`, `taskReads`, `taskSpecs`,
+     * `changedFiles`, `lock`.
      *
      * @category models
      */

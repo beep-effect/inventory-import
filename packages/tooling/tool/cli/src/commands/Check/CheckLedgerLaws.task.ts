@@ -63,7 +63,7 @@ export const defaultLawWidth = 4
  * How many laws run at once: the workers the runner gives the task, else `defaultLawWidth`; at least one and never
  * more than there are laws.
  *
- * @category formatting
+ * @category getters
  */
 export const lawWidth = (input: { readonly given: O.Option<number>; readonly laws: number }): number =>
   input.given.pipe(

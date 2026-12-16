@@ -212,7 +212,7 @@ const resolveFlakes = Effect.fnUntraced(function* (input: {
 /**
  * Classifies each merged pull request, the latest `last` of them, or one named by `pull`, and prints one line a job,
  * clearing as flakes any skipped reds whose job passed on a later commit of the same pull request with no change
- * reaching it, then the pull requests to look at.
+ * reaching it, then how many commits to look at.
  *
  * @category programs
  */

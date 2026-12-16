@@ -437,7 +437,7 @@ export declare namespace MemoryFloor {
  *
  * Highest first: the caller's own (`--concurrency` as written, which turbo reads), a variable of the environment, the
  * host's budget file, or derived from the host; or this run's part of one of the last three, when check runs share the
- * host; or a ceiling the caller named, when it is lower.
+ * host; or a ceiling the caller named, when it is lower; or the tasks the memory above the floor carries, when that is lower.
  *
  * @category models
  */
@@ -733,7 +733,8 @@ export declare namespace HostBudgetFile {
  * **Details**
  *
  * Each already decoded: the two variables when set to a width, the two ceilings, the budget file when it is there and
- * valid and where it was looked for, and the CPUs and memory this process may use.
+ * valid and where it was looked for, the CPUs and memory this process may use, the memory floor the caller names, and whether the run is on CI or a step
+ * of a push.
  *
  * @category models
  */
@@ -884,7 +885,7 @@ export declare namespace HostRun {
 /**
  * A run counted by nobody: the only one, with no run file.
  *
- * @category constructors
+ * @category constants
  */
 export const uncountedRun: HostRun = HostRun.make({ runs: 1, file: O.none() })
 

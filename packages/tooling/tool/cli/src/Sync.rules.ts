@@ -60,7 +60,7 @@ const rewriteOutsideStrings = ({
  * JSON-with-comments text with every comment turned into spaces, so an offset into the result is the same offset
  * into the file, and a key in a comment is never mistaken for the file's own.
  *
- * @category combinators
+ * @category converting
  */
 export const blankComments = (text: string): string =>
   rewriteOutsideStrings({
@@ -87,9 +87,9 @@ const isJsonSpace = (c: string | undefined): boolean => c === " " || c === "\t" 
 /**
  * JSON text with its trailing commas removed: a comma outside every string whose next character that is not white
  * space closes an array or an object. A comma inside a string is the string's own and stays, so `"label,}"` keeps its
- * comma. Comments are blanked or stripped first.
+ * comma. The text must already have its comments blanked or stripped.
  *
- * @category combinators
+ * @category converting
  */
 export const dropTrailingCommas = (text: string): string =>
   rewriteOutsideStrings({
@@ -330,7 +330,7 @@ export const stringsIn =
  * // => '["package.json", "settings.json"]'
  * ```
  *
- * @category converting
+ * @category formatting
  */
 export const renderArray =
   (at: { readonly indent: string; readonly before: number; readonly after: number }) =>
@@ -452,7 +452,7 @@ export const entriesOf =
 /**
  * An object of strings as the formatter leaves it in a `package.json`: one entry a line, no trailing comma.
  *
- * @category converting
+ * @category formatting
  */
 export const renderObject =
   (indent: string) =>

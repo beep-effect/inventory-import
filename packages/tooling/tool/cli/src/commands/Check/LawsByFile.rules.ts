@@ -29,7 +29,7 @@ const isLedgerPart = (at: { readonly path: string; readonly shard: string }): bo
  * and whose code is in `own` (the folders of the CLI and of every workspace it imports, from the root), or none when
  * it can. `changed` is every path changed since main's commit, from the root.
  *
- * @category predicates
+ * @category getters
  */
 export const wholeReason = (input: {
   readonly changed: ReadonlyArray<string>
