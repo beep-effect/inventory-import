@@ -190,6 +190,20 @@ const selectWrite = <A, E, R, B, F, Q>(act: {
     })
   )
 
+/** How many roster reads this member's page has begun. */
+const rosterReads = keptOfMember(() => 0)
+
+// Two reads can answer out of order. Only the one begun last gives its list, so an older list never covers a newer.
+const newestRoster = <E, R>(asked: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly read: Effect.Effect<ReadonlyArray<Person>, E, R>
+}): Effect.Effect<O.Option<ReadonlyArray<Person>>, E, R> =>
+  Effect.suspend(() => {
+    const mine = asked.registry.get(rosterReads) + 1
+    asked.registry.set(rosterReads, mine)
+    return Effect.map(asked.read, (list) => (asked.registry.get(rosterReads) === mine ? O.some(list) : O.none()))
+  })
+
 const afterCommit = (change: {
   readonly commits: ReadonlyArray<Command.Commit>
   readonly reason: Sentence
@@ -199,16 +213,20 @@ const afterCommit = (change: {
   const read = readThrough(change.commits)
   return Effect.raceFirst(
     change.page.untilLeft,
-    read.pipe(
-      Effect.catch(() =>
-        Effect.sync(() => toast.info(change.reason)).pipe(
-          Effect.andThen(Effect.sleep("1 second")),
-          Effect.andThen(read.pipe(Effect.retry(recoverySchedule)))
+    newestRoster({
+      registry: change.page.registry,
+      read: read.pipe(
+        Effect.catch(() =>
+          Effect.sync(() => toast.info(change.reason)).pipe(
+            Effect.andThen(Effect.sleep("1 second")),
+            Effect.andThen(read.pipe(Effect.retry(recoverySchedule)))
+          )
         )
-      ),
-      Effect.tap((list) =>
+      )
+    }).pipe(
+      Effect.tap((newest) =>
         Effect.sync(() => {
-          if (change.page.here()) change.page.registry.set(modelPeople, list)
+          if (change.page.here() && O.isSome(newest)) change.page.registry.set(modelPeople, newest.value)
         })
       ),
       Effect.asVoid
@@ -384,13 +402,13 @@ const recoverAdd = ({
     O.match({
       onNone: () => recoverOldAdd(answer),
       onSome: (commits) =>
-        readThrough(commits).pipe(
-          Effect.retry(recoverySchedule),
-          Effect.tap((list) =>
+        newestRoster({ registry, read: readThrough(commits).pipe(Effect.retry(recoverySchedule)) }).pipe(
+          Effect.tap((newest) =>
             Effect.sync(() => {
               if (!here()) return
-              if (O.exists(registry.get(peopleWritePath), PeopleWritePath.guards.Model)) registry.set(modelPeople, list)
-              else askRosterAgain(registry)
+              if (!O.exists(registry.get(peopleWritePath), PeopleWritePath.guards.Model))
+                return askRosterAgain(registry)
+              if (O.isSome(newest)) registry.set(modelPeople, newest.value)
             })
           ),
           Effect.asVoid
