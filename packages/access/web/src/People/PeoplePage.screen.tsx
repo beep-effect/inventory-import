@@ -72,6 +72,15 @@ const skeletonColumns = (binding: typeof peopleBinding) =>
     })
   )
 
+/** The line under the title once the list is read: the organization and how many people it has. */
+const headerLine = (input: {
+  readonly who: O.Option<{ readonly organizationName: string }>
+  readonly data: O.Option<ReadonlyArray<unknown>>
+}) =>
+  O.all({ actor: input.who, data: input.data }).pipe(
+    O.map(({ actor, data }) => `${actor.organizationName} · ${data.length} ${data.length === 1 ? "person" : "people"}`)
+  )
+
 /** Who is in the organization and with what role. An admin adds people, changes roles and removes members here.
  *
  * @category constructors
@@ -96,16 +105,11 @@ export function PeoplePage() {
       <PageHeader>
         <PageHeaderContent>
           <PageHeaderTitle>People</PageHeaderTitle>
-          {O.all({ actor: who, data }).pipe(
-            O.map(
-              ({ actor, data }) =>
-                `${actor.organizationName} · ${data.length} ${data.length === 1 ? "person" : "people"}`
-            ),
-            O.match({
-              onSome: (line) => <PageHeaderLine>{line}</PageHeaderLine>,
-              onNone: () => (O.isNone(error) ? <PageHeaderLine loading /> : null)
-            })
-          )}
+          {O.match(headerLine({ who, data }), {
+            onSome: (line) => <PageHeaderLine>{line}</PageHeaderLine>,
+            // Still loading unless the read failed, which the page says below.
+            onNone: () => O.match(error, { onSome: () => null, onNone: () => <PageHeaderLine loading /> })
+          })}
         </PageHeaderContent>
         {canAdd ? (
           <PageHeaderActions>
